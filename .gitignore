@@ -1,0 +1,19 @@
+# Dependencies and package-manager state
+node_modules/
+.pnpm-store/
+
+# Turborepo and framework build output
+.turbo/
+**/.next/
+**/out/
+**/build/
+
+# Environment files (examples may be committed)
+.env*
+!.env.example
+
+# Logs and local tooling
+*.log
+.DS_Store
+.vercel/
+*.tsbuildinfo

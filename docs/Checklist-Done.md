@@ -15,7 +15,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 
 ## Kondisi Proyek Saat Ini
 
-- Frontend Next.js berada di `iuno-interface/` dan belum dipindahkan ke struktur target `apps/web`.
+- Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
 - Seluruh data finansial yang terlihat masih mock data dari `iuno-interface/lib/mock-data.ts`.
 - Belum ada backend Express, database, autentikasi, market data nyata, atau integrasi OpenAI.
 - Tidak ada transaksi otomatis. Seluruh fitur saat ini adalah decision-support/prototype UI.
@@ -162,7 +162,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Periksa `git status` dan pastikan perubahan foundation tidak menimpa pekerjaan lain.
 - [ ] Review visual bersama pemilik produk dan catat revisi yang diinginkan.
 - [ ] Commit frontend foundation secara terpisah dan terarah.
-- [ ] Tentukan apakah `iuno-interface/` akan langsung dipindahkan menjadi `apps/web` sekarang atau setelah backend scaffold dibuat.
+- [x] Pindahkan `iuno-interface/` menjadi `apps/web` saat scaffold monorepo dibuat.
 - [ ] Tambahkan `.env.example` untuk konfigurasi frontend yang aman.
 
 ### C1. Design System dan Shared UI — P0
@@ -386,8 +386,8 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### D1. Struktur Target PRD
 
-- [ ] Scaffold root pnpm workspace dan Turborepo.
-- [ ] Pindahkan frontend menjadi `apps/web` tanpa kehilangan history.
+- [x] Scaffold root pnpm workspace dan Turborepo.
+- [x] Pindahkan frontend menjadi `apps/web`; metadata repo lama disimpan sebagai bundle migrasi.
 - [ ] Buat `apps/api` untuk Express 5 + TypeScript.
 - [ ] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
 - [ ] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
@@ -482,7 +482,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [!] Apakah behavior journal diproses AI secara default atau opt-in per analisis?
 - [!] Pilih auth provider.
 - [!] Pilih market data provider berlisensi.
-- [!] Putuskan waktu migrasi ke pnpm/Turborepo `apps/web`.
+- [x] Migrasi ke pnpm/Turborepo `apps/web` dilakukan pada fase foundation.
 
 ---
 
