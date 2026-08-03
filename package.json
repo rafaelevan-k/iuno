@@ -5,9 +5,16 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "dev": "turbo run dev --filter=@iuno/web",
+    "dev:api": "turbo run dev --filter=@iuno/api",
+    "db:check": "pnpm --filter @iuno/db db:check",
+    "db:generate": "pnpm --filter @iuno/db db:generate",
+    "db:migrate": "pnpm --filter @iuno/db db:migrate",
+    "db:studio": "pnpm --filter @iuno/db db:studio",
     "build": "turbo run build",
     "lint": "turbo run lint",
-    "check": "turbo run lint build"
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "check": "turbo run lint typecheck test build"
   },
   "devDependencies": {
     "turbo": "2.10.8"

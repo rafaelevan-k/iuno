@@ -2,7 +2,7 @@
 
 > Terakhir diperbarui: 3 Agustus 2026  
 > Acuan utama: `docs/Iuno_Investment_Assistant_PRD_v1.0.md`  
-> Frontend aktif: `iuno-interface/`
+> Frontend aktif: `apps/web/`
 
 Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan, tetapi tetap verifikasi implementasi aktual sebelum mengubah checkbox.
 
@@ -16,8 +16,11 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 ## Kondisi Proyek Saat Ini
 
 - Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
-- Seluruh data finansial yang terlihat masih mock data dari `iuno-interface/lib/mock-data.ts`.
-- Belum ada backend Express, database, autentikasi, market data nyata, atau integrasi OpenAI.
+- Seluruh data finansial yang terlihat masih mock data dari `apps/web/lib/mock-data.ts`.
+- Fondasi backend Express tersedia di `apps/api`; scaffold Supabase/Drizzle dan koneksi agent tersedia, tetapi runtime Express belum terhubung dan belum ada tabel aplikasi; autentikasi, market data nyata, dan integrasi OpenAI belum tersedia.
+- Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
+- Supabase MCP dan kedua connection string lokal terverifikasi ke project `jjwthgfjdmzwjgrhxjdr`; lifecycle koneksi database belum diintegrasikan ke proses Express.
+- API memiliki environment validation, security headers, CORS allowlist, per-instance rate limit, request ID, dan structured logging minimal tanpa body/query sensitif.
 - Tidak ada transaksi otomatis. Seluruh fitur saat ini adalah decision-support/prototype UI.
 - Production build dan lint terakhir berhasil pada 3 Agustus 2026.
 
@@ -388,22 +391,22 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Scaffold root pnpm workspace dan Turborepo.
 - [x] Pindahkan frontend menjadi `apps/web`; metadata repo lama disimpan sebagai bundle migrasi.
-- [ ] Buat `apps/api` untuk Express 5 + TypeScript.
-- [ ] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
+- [x] Buat `apps/api` untuk Express 5 + TypeScript.
+- [x] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
 - [ ] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
-- [ ] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
+- [x] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
 - [ ] Buat `packages/ai` untuk prompt, schema, validator, dan evals.
 - [ ] Buat `packages/data-adapters` untuk provider interfaces.
-- [ ] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation.
+- [~] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation. Shared env validation selesai; konsolidasi preset TypeScript/ESLint belum dilakukan.
 
 ### D2. API dan Data Platform
 
-- [ ] Scaffold Express API dengan versioned `/v1` routes.
-- [ ] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy.
-- [ ] Implementasikan problem+json errors dan stable error codes.
-- [ ] Implementasikan cursor pagination.
+- [x] Scaffold Express API dengan versioned `/v1` routes.
+- [~] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Validation, Helmet, CORS allowlist, dan per-instance rate limit selesai; secure cookies, CSRF, dan shared Redis store menunggu auth/deployment design.
+- [x] Implementasikan problem+json errors dan stable error codes.
+- [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia; penerapan pada endpoint list menunggu endpoint domain.
 - [ ] Implementasikan Idempotency-Key middleware.
-- [ ] Provision PostgreSQL dan Drizzle migrations.
+- [~] Provision PostgreSQL dan Drizzle migrations. Project Supabase aktif dan koneksi MCP terverifikasi; migration aplikasi pertama belum dibuat.
 - [ ] Implementasikan seluruh core entities dari PRD.
 - [ ] Simpan uang sebagai decimal/NUMERIC, bukan floating point.
 - [ ] Simpan timestamp UTC dan tampilkan Asia/Jakarta.
@@ -463,7 +466,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Terapkan redaction sebelum data dikirim ke AI.
 - [ ] Tetapkan retention schedule.
 - [ ] Buat export/delete workflows.
-- [ ] Pastikan logs tidak merekam raw financial profile.
+- [x] Pastikan logs tidak merekam raw financial profile.
 - [ ] Buat dependency and secret scanning.
 - [ ] Uji authZ, CSRF, injection, rate limit, dan secret leak.
 - [!] Lakukan kajian hukum Indonesia sebelum penggunaan publik/multi-user/monetisasi.
@@ -531,6 +534,56 @@ Bagian ini tidak boleh dianggap production-ready.
 - Memisahkan mock data dan navigation config.
 - Melakukan lint, production build, serta QA visual desktop/mobile.
 - Status akhir: frontend foundation berhasil dibangun; integrasi data dan fitur produksi belum dimulai.
+
+### 3 Agustus 2026 — Backend Foundation: Express API v1
+
+- Target: membuat bagian backend terkecil berupa workspace Express 5 + TypeScript dan route API berversi.
+- Yang selesai: membuat `apps/api`, entry point server, `GET /v1`, `GET /v1/health`, konfigurasi lint/type-check/build, serta dua integration smoke test dengan Supertest/Vitest.
+- File utama yang berubah: `apps/api/**`, `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `pnpm-lock.yaml`, `README.md`, dan `.gitignore`.
+- Verifikasi yang dijalankan: baseline `pnpm run lint` dan `pnpm run build`; lint, type-check, dan test khusus API; lalu `pnpm run check` untuk seluruh workspace (6 task lulus, 2 test API lulus).
+- Masalah/risiko tersisa: health check baru memeriksa proses API; belum ada database readiness, middleware keamanan, kontrak Zod, `problem+json`, observability, atau endpoint domain.
+- Checklist yang diperbarui: D1 `apps/api` dan D2 scaffold Express API `/v1` ditandai selesai.
+- Rekomendasi langkah berikutnya: pada sesi backend berikutnya, kerjakan error foundation kecil berupa `problem+json`, stable error codes, handler 404/error, dan integration test-nya.
+
+### 3 Agustus 2026 — Backend Contracts dan Error Foundation
+
+- Target: membuat shared API contracts dan format error konsisten sebagai fondasi sebelum endpoint domain ditambahkan.
+- Yang selesai: membuat `packages/contracts` dengan Zod schemas, inferred DTO types, generator OpenAPI 3.1, dan contract tests; menghubungkan response API ke shared types; menyediakan `GET /v1/openapi.json`; serta menambahkan centralized `problem+json` handler untuk route tidak ditemukan, malformed JSON, dan internal error dengan stable error codes.
+- File utama yang berubah: `packages/contracts/**`, `apps/api/src/http/errors.ts`, route dan test API, `apps/api/package.json`, `turbo.json`, `pnpm-lock.yaml`, `README.md`, dan dokumen checklist ini.
+- Verifikasi yang dijalankan: baseline `pnpm run check`, verifikasi terpisah contracts, dan final `pnpm run check` untuk seluruh workspace; 10 task lulus, 6 integration test API lulus, dan 3 contract test lulus.
+- Masalah/risiko tersisa: OpenAPI baru mencakup endpoint foundation; belum ada validation middleware untuk request domain, structured logging, cursor pagination, idempotency persistence, atau middleware keamanan.
+- Checklist yang diperbarui: D1 `packages/contracts` dan D2 `problem+json`/stable error codes ditandai selesai.
+- Rekomendasi langkah berikutnya: kerjakan request foundation berupa Zod validation middleware, cursor pagination contract/helper, dan integration tests; lanjutkan idempotency hanya setelah desain penyimpanan replay/dedupe ditetapkan.
+
+### 3 Agustus 2026 — Request, Pagination, dan Supabase Database Scaffold
+
+- Target: menambahkan request validation, fondasi cursor pagination, serta template setup database untuk project Supabase yang sudah dibuat pemilik produk.
+- Yang selesai: membuat Zod request-validation middleware dengan field-level problem details; menambahkan pagination query/page contracts, opaque versioned cursor codec, dan tests; membuat `packages/db` dengan Drizzle ORM/Postgres.js, env validation, runtime client factory, Drizzle Kit config, migration/schema/repository structure, root `.env.example`, dan panduan setup Supabase.
+- File utama yang berubah: `apps/api/src/http/**`, shared contract schemas/tests, `packages/db/**`, `.env.example`, root scripts/README, `pnpm-lock.yaml`, dan checklist ini.
+- Verifikasi yang dijalankan: targeted contracts/API/database checks, `drizzle-kit check` dengan URL dummy tanpa koneksi eksternal, dan final `pnpm run check`; 14 task lulus dengan 9 API tests, 5 contract tests, dan 2 database env tests.
+- Masalah/risiko tersisa: tidak ada credential yang dipasang atau koneksi nyata yang dicoba; schema produk, SQL migration, repository domain, dan readiness check database belum dibuat; cursor belum dipakai endpoint list; secure cookies, CSRF, rate limit, dan CORS belum dikerjakan.
+- Checklist yang diperbarui: D1 `packages/db` selesai; D2 validation/security bundle dan cursor pagination ditandai parsial sesuai lingkup aktual.
+- Rekomendasi langkah berikutnya: setelah `.env` diisi pemilik produk, verifikasi koneksi read-only lalu tetapkan ownership/auth model sebelum membuat migration pertama untuk users/financial profiles; secara paralel, lanjutkan idempotency design atau security middleware sebagai kelompok terpisah.
+
+### 3 Agustus 2026 — Verifikasi Koneksi Supabase
+
+- Target: menghubungkan workspace dengan project Supabase yang telah diotorisasi melalui plugin dan memverifikasi kondisi database nyata.
+- Yang selesai: menemukan project `rafaelevan-k's Project` (`jjwthgfjdmzwjgrhxjdr`) di region Singapore; memverifikasi status `ACTIVE_HEALTHY`, PostgreSQL 17.6, query SQL remote, daftar tabel `public`, migration history, serta security/performance advisors; mengikat `.env.example` ke project ref, API URL, dan direct database host yang benar.
+- File utama yang berubah: `.env.example`, `packages/db/README.md`, dan dokumen checklist ini.
+- Verifikasi yang dijalankan: query `current_database/current_user/server_version`, list tabel dan migration melalui Supabase MCP, serta security dan performance advisors. Tidak ada tabel aplikasi, migration, atau advisory issue saat pemeriksaan.
+- Masalah/risiko tersisa: connector tidak mengekspos password Postgres atau connection string runtime; pemilik produk tetap harus menyalin transaction pooler URL dan password dari dashboard ke `.env` lokal sebelum Express dapat membuka koneksi langsung.
+- Checklist yang diperbarui: D2 provisioning PostgreSQL/Drizzle ditandai parsial—project dan koneksi agent sudah aktif, migration aplikasi belum ada.
+- Rekomendasi langkah berikutnya: isi `.env` lokal tanpa membagikan secret, lalu jalankan readiness query dari Express; setelah keputusan auth/ownership dibuat, bangun dan terapkan migration pertama dengan RLS serta audit advisors ulang.
+
+### 3 Agustus 2026 — API Config, Security, dan Safe Logging
+
+- Target: menambahkan konfigurasi environment tervalidasi, guard HTTP dasar, dan observability request yang tidak merekam data finansial mentah.
+- Yang selesai: membuat `packages/config` untuk API env parsing dan root `.env` loading; menambahkan Helmet, strict CORS allowlist, configurable rate limit, stable CORS/rate-limit problem codes, UUID request ID, serta Pino HTTP logging dengan serializer minimal yang membuang query string, headers, body, error message, dan stack.
+- File utama yang berubah: `packages/config/**`, `apps/api/src/http/security.ts`, `apps/api/src/http/request-logging.ts`, API app/server/tests, shared problem codes, `.env.example`, `README.md`, `pnpm-lock.yaml`, dan checklist ini.
+- Verifikasi yang dijalankan: targeted config/API lint, type-check, tests, dan build; final `pnpm run check` menjalankan 18 task sukses dengan 13 API tests, 5 contract tests, 3 config tests, dan 2 database tests.
+- Masalah/risiko tersisa: rate limit masih memakai memory store per proses; production multi-instance membutuhkan Redis; secure cookies dan CSRF menunggu pilihan auth/session; preset TypeScript dan ESLint belum dikonsolidasikan ke `packages/config`; trace ID belum diteruskan ke database/job/AI karena komponen tersebut belum terintegrasi.
+- Checklist yang diperbarui: D1 `packages/config` parsial, D2 security bundle tetap parsial dengan cakupan terbaru, dan D6 larangan raw financial profile pada logs ditandai selesai.
+- Rekomendasi langkah berikutnya: putuskan auth provider/session model untuk secure cookies dan CSRF, atau kerjakan database readiness endpoint serta graceful connection lifecycle sebagai kelompok backend independen berikutnya.
 
 ### Template Log Sesi Baru
 

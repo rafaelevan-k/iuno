@@ -6,9 +6,13 @@ Iuno Investment Assistant dikelola sebagai monorepo pnpm + Turborepo.
 
 ```text
 apps/
+  api/        # Express REST API
   web/        # Next.js PWA
 docs/         # PRD dan checklist implementasi
-packages/     # Shared packages yang akan ditambahkan bertahap
+packages/
+  config/     # Shared environment validation
+  contracts/  # Zod schemas, DTO types, dan OpenAPI 3.1
+  db/         # Drizzle schema, migrations, dan repositories
 ```
 
 Workspace root sudah mencakup `apps/*` dan `packages/*`, sehingga aplikasi API dan shared packages dari PRD dapat ditambahkan tanpa membuat repository Git terpisah.
@@ -34,3 +38,22 @@ Untuk menjalankan script frontend secara langsung:
 ```bash
 pnpm --filter @iuno/web dev
 ```
+
+Untuk menjalankan backend Express di `http://localhost:3001`:
+
+```bash
+pnpm dev:api
+```
+
+Endpoint awal yang tersedia:
+
+- `GET /v1` — metadata versi API
+- `GET /v1/health` — health check proses API
+- `GET /v1/openapi.json` — dokumen OpenAPI 3.1
+
+## Menyiapkan database Supabase
+
+Salin `.env.example` menjadi `.env`, lalu isi connection string dari tombol
+**Connect** pada dashboard Supabase. Panduan lengkap dan perintah migrasi ada di
+`packages/db/README.md`. Jangan pernah commit `.env` atau mengirim database URL
+ke browser.

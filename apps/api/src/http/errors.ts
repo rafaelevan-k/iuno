@@ -1,0 +1,126 @@
+import {
+  PROBLEM_CODES,
+  type ProblemCode,
+  type ProblemDetails,
+  type ValidationIssue,
+} from "@iuno/contracts";
+import type { ErrorRequestHandler, RequestHandler } from "express";
+
+type ProblemDefinition = {
+  status: number;
+  title: string;
+  defaultDetail: string;
+};
+
+const problemDefinitions = {
+  [PROBLEM_CODES.routeNotFound]: {
+    status: 404,
+    title: "Route not found",
+    defaultDetail: "The requested API route does not exist.",
+  },
+  [PROBLEM_CODES.malformedJson]: {
+    status: 400,
+    title: "Malformed JSON",
+    defaultDetail: "The request body contains malformed JSON.",
+  },
+  [PROBLEM_CODES.validationError]: {
+    status: 400,
+    title: "Request validation failed",
+    defaultDetail: "One or more request fields are invalid.",
+  },
+  [PROBLEM_CODES.invalidCursor]: {
+    status: 400,
+    title: "Invalid pagination cursor",
+    defaultDetail: "The pagination cursor is invalid or no longer supported.",
+  },
+  [PROBLEM_CODES.corsOriginDenied]: {
+    status: 403,
+    title: "Origin not allowed",
+    defaultDetail: "The request origin is not allowed to access this API.",
+  },
+  [PROBLEM_CODES.rateLimitExceeded]: {
+    status: 429,
+    title: "Rate limit exceeded",
+    defaultDetail: "Too many requests were sent in the current time window.",
+  },
+  [PROBLEM_CODES.internalServerError]: {
+    status: 500,
+    title: "Internal server error",
+    defaultDetail: "The API could not complete the request.",
+  },
+} as const satisfies Record<ProblemCode, ProblemDefinition>;
+
+export class ApiError extends Error {
+  readonly code: ProblemCode;
+  readonly issues: ValidationIssue[] | undefined;
+
+  constructor(
+    code: ProblemCode,
+    detail?: string,
+    issues?: ValidationIssue[],
+  ) {
+    super(detail ?? problemDefinitions[code].defaultDetail);
+    this.name = "ApiError";
+    this.code = code;
+    this.issues = issues;
+  }
+}
+
+function isMalformedJsonError(error: unknown): boolean {
+  return (
+    error instanceof SyntaxError &&
+    "type" in error &&
+    error.type === "entity.parse.failed"
+  );
+}
+
+function getApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) {
+    return error;
+  }
+
+  if (isMalformedJsonError(error)) {
+    return new ApiError(PROBLEM_CODES.malformedJson);
+  }
+
+  return new ApiError(PROBLEM_CODES.internalServerError);
+}
+
+export const notFoundHandler: RequestHandler = (request, _response, next) => {
+  next(
+    new ApiError(
+      PROBLEM_CODES.routeNotFound,
+      `No route matches ${request.method} ${request.path}.`,
+    ),
+  );
+};
+
+export const errorHandler: ErrorRequestHandler = (
+  error,
+  request,
+  response,
+  next,
+) => {
+  if (response.headersSent) {
+    next(error);
+    return;
+  }
+
+  const apiError = getApiError(error);
+  const definition = problemDefinitions[apiError.code];
+  const problem: ProblemDetails = {
+    type: `urn:iuno:problem:${apiError.code.toLowerCase()}`,
+    title: definition.title,
+    status: definition.status,
+    detail: apiError.message,
+    instance: request.path,
+    code: apiError.code,
+    ...(apiError.issues === undefined ? {} : { errors: apiError.issues }),
+  };
+
+  response
+    .status(definition.status)
+    .type("application/problem+json")
+    .set("Cache-Control", "no-store")
+    .json(problem);
+};
