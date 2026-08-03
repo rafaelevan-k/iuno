@@ -1,0 +1,547 @@
+# Iuno Investment Assistant — Development Checklist
+
+> Terakhir diperbarui: 3 Agustus 2026  
+> Acuan utama: `docs/Iuno_Investment_Assistant_PRD_v1.0.md`  
+> Frontend aktif: `iuno-interface/`
+
+Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan, tetapi tetap verifikasi implementasi aktual sebelum mengubah checkbox.
+
+## Arti Status
+
+- `[x]` Selesai dan sudah diverifikasi sesuai lingkup yang ditulis.
+- `[ ]` Belum dikerjakan atau belum selesai.
+- `[~]` Prototype/parsial; UI mungkin sudah terlihat tetapi belum terhubung ke data atau alur produksi.
+- `[!]` Membutuhkan keputusan pemilik produk, akses eksternal, kajian legal, atau dependensi lain.
+
+## Kondisi Proyek Saat Ini
+
+- Frontend Next.js berada di `iuno-interface/` dan belum dipindahkan ke struktur target `apps/web`.
+- Seluruh data finansial yang terlihat masih mock data dari `iuno-interface/lib/mock-data.ts`.
+- Belum ada backend Express, database, autentikasi, market data nyata, atau integrasi OpenAI.
+- Tidak ada transaksi otomatis. Seluruh fitur saat ini adalah decision-support/prototype UI.
+- Production build dan lint terakhir berhasil pada 3 Agustus 2026.
+
+---
+
+## A. Pekerjaan yang Sudah Selesai
+
+### A1. Pemahaman Produk dan Arah Desain
+
+- [x] Membaca dan memetakan PRD v1.0.
+- [x] Menetapkan produk sebagai personal decision-support, bukan penasihat investasi atau auto-trading.
+- [x] Menjadikan nominal feasibility, data freshness, evidence, confidence, dan no-buy state sebagai elemen utama UI.
+- [x] Menetapkan palet inti Iuno: biru, putih, dan hitam.
+- [x] Menetapkan tema visual “cahaya bulan yang menyinari malam hari”.
+- [x] Membuat elemen identitas `lunar allocation orbit` sebagai signature visual.
+- [x] Menggunakan tipografi editorial untuk keputusan dan utility typography untuk data.
+
+### A2. Application Shell dan Information Architecture
+
+- [x] Membuat shared product layout melalui App Router route group `app/(product)`.
+- [x] Membuat sidebar desktop.
+- [x] Membuat topbar dan action area.
+- [x] Membuat drawer navigation pada tablet/mobile.
+- [x] Membuat bottom navigation untuk mobile.
+- [x] Membuat status freshness/sinkronisasi di application shell.
+- [x] Membuat struktur navigasi terpisah di `lib/navigation.ts`.
+- [x] Menyediakan route sesuai IA PRD:
+  - [x] `/`
+  - [x] `/onboarding`
+  - [x] `/dashboard`
+  - [x] `/portfolio`
+  - [x] `/explore`
+  - [x] `/assistant`
+  - [x] `/recommendations/[id]`
+  - [x] `/behavior`
+  - [x] `/goals`
+  - [x] `/settings`
+  - [x] `/system-health`
+
+### A3. Dashboard Frontend
+
+- [x] Membuat greeting dan status data EOD.
+- [x] Membuat kartu nilai portofolio.
+- [x] Membuat kontrol tampil/sembunyikan saldo.
+- [x] Membuat grafik perubahan portofolio berbasis SVG.
+- [x] Membuat pemilih periode grafik.
+- [x] Membuat visualisasi lunar allocation orbit.
+- [x] Membuat allocation legend dan allocation drift status.
+- [x] Membuat latest decision brief dengan action `ACCUMULATE_CASH`.
+- [x] Menampilkan nominal tersedia, gap minimum, confidence, dan review date.
+- [x] Menampilkan calculated fact/evidence badges.
+- [x] Membuat goal progress card.
+- [x] Membuat contribution rhythm/streak card.
+- [x] Membuat holdings snapshot.
+- [x] Menampilkan disclaimer decision-support.
+- [x] Memisahkan mock data dari komponen dashboard.
+
+### A4. Onboarding Prototype
+
+- [x] Membuat tampilan multi-step onboarding.
+- [x] Membuat step consent/disclaimer.
+- [x] Membuat step financial baseline.
+- [x] Membuat step risk profile.
+- [x] Membuat step goal setup.
+- [x] Membuat step portfolio CSV/manual setup.
+- [x] Membuat navigasi antar-step di sisi client.
+
+### A5. Assistant dan Recommendation Prototype
+
+- [x] Membuat empty state dan suggested prompts untuk Assistant.
+- [x] Membuat input pertanyaan dan respons analisis contoh.
+- [x] Menampilkan konteks yang digunakan oleh analisis.
+- [x] Menampilkan fakta, inferensi awal, dan larangan transaksi otomatis.
+- [x] Membuat dynamic recommendation detail route.
+- [x] Menampilkan action, nominal plan, confidence, dan data as-of.
+- [x] Menampilkan evidence fact IDs.
+- [x] Menampilkan invalidation/change triggers.
+- [x] Menampilkan risiko dan asumsi.
+- [x] Menampilkan metadata audit versi snapshot, policy, formula, model, prompt, dan validator.
+
+### A6. Prototype Modul Domain
+
+- [x] Membuat reusable module page pattern.
+- [x] Membuat halaman prototype Portfolio.
+- [x] Membuat halaman prototype Explore.
+- [x] Membuat halaman prototype Goals.
+- [x] Membuat halaman prototype Journal & Behavior.
+- [x] Membuat halaman prototype Settings.
+- [x] Membuat halaman prototype System Health.
+
+### A7. PWA dan Project Foundation
+
+- [x] Membuat `manifest.ts`.
+- [x] Menetapkan standalone display, start URL, theme color, dan background color.
+- [x] Membuat SVG app icon dengan identitas bulan sabit Iuno.
+- [x] Menambahkan Apple Web App metadata dasar.
+- [x] Menghilangkan dependensi runtime/build terhadap Google Fonts.
+- [x] Membuat font stack lokal agar build deterministik.
+- [x] Memperbarui README dengan struktur frontend dan cara menjalankan aplikasi.
+
+### A8. Quality Verification yang Sudah Dilakukan
+
+- [x] `npm run lint` berhasil.
+- [x] `npm run build` berhasil.
+- [x] TypeScript production type-check berhasil.
+- [x] Seluruh route berhasil ditemukan oleh Next.js build.
+- [x] QA visual dashboard desktop dilakukan.
+- [x] QA visual dashboard mobile dilakukan.
+- [x] QA visual onboarding desktop dilakukan.
+- [x] Perbaikan overflow greeting pada viewport sempit dilakukan.
+- [x] Reduced-motion rule dasar tersedia.
+- [x] Global visible focus style tersedia.
+
+---
+
+## B. Sudah Ada, tetapi Masih Prototype/Parsial
+
+Bagian ini tidak boleh dianggap production-ready.
+
+- [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
+- [~] Dashboard lengkap secara visual, tetapi seluruh nilai masih mock.
+- [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
+- [~] Onboarding dapat berpindah langkah, tetapi jawaban belum divalidasi atau disimpan.
+- [~] Consent checkbox belum memblokir kelanjutan onboarding.
+- [~] Risk profile hanya pilihan visual; belum menghitung capacity dan willingness secara terpisah.
+- [~] CSV import baru berupa dropzone visual; belum ada preview, mapping, validation, deduplication, atau commit.
+- [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
+- [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
+- [~] Portfolio, Explore, Goals, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern.
+- [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
+- [~] PWA manifest tersedia, tetapi installability belum lengkap.
+- [~] Maskable icon masih SVG `sizes:any`; PNG 192x192 dan 512x512 belum tersedia.
+- [~] Responsive styling tersedia, tetapi belum diuji pada matriks perangkat Android/iOS yang lengkap.
+- [~] Accessibility dasar tersedia, tetapi belum melalui audit WCAG 2.2 AA.
+
+---
+
+## C. Prioritas Berikutnya — Frontend
+
+### C0. Housekeeping Sebelum Melanjutkan
+
+- [ ] Periksa `git status` dan pastikan perubahan foundation tidak menimpa pekerjaan lain.
+- [ ] Review visual bersama pemilik produk dan catat revisi yang diinginkan.
+- [ ] Commit frontend foundation secara terpisah dan terarah.
+- [ ] Tentukan apakah `iuno-interface/` akan langsung dipindahkan menjadi `apps/web` sekarang atau setelah backend scaffold dibuat.
+- [ ] Tambahkan `.env.example` untuk konfigurasi frontend yang aman.
+
+### C1. Design System dan Shared UI — P0
+
+- [ ] Ekstrak color, typography, spacing, radius, shadow, dan motion menjadi design tokens global.
+- [ ] Buat primitive `Button`, `IconButton`, `Card`, `Badge`, `Input`, `Select`, `Checkbox`, `Dialog`, `Drawer`, `Tabs`, dan `Toast`.
+- [ ] Buat status component untuk fresh, stale, offline, pending sync, conflict, invalid, dan insufficient data.
+- [ ] Buat reusable currency, percentage, date/time, confidence, dan source/freshness display.
+- [ ] Buat skeleton/loading state per route.
+- [ ] Buat error boundary dan retry UI per route.
+- [ ] Buat empty state yang memberikan action jelas.
+- [ ] Buat global not-found page sesuai identitas Iuno.
+- [ ] Hilangkan duplikasi CSS dan tetapkan aturan responsive breakpoint yang konsisten.
+- [ ] Tentukan apakah shadcn/ui akan digunakan sesuai rekomendasi PRD.
+
+### C2. Data Layer Frontend — P0
+
+- [ ] Tambahkan TanStack Query untuk server state.
+- [ ] Tambahkan Zustand hanya untuk state UI lokal yang benar-benar lintas komponen.
+- [ ] Buat typed REST client.
+- [ ] Buat query key factory per domain.
+- [ ] Buat adapter dari API DTO ke view model.
+- [ ] Implementasikan problem+json error mapping.
+- [ ] Implementasikan cursor pagination helper.
+- [ ] Implementasikan Idempotency-Key pada seluruh mutasi.
+- [ ] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
+- [ ] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks.
+
+### C3. Authentication dan Session UI — P0
+
+- [ ] Pilih Better Auth/Auth.js/Clerk sesuai keputusan arsitektur.
+- [ ] Buat halaman masuk.
+- [ ] Buat passkey/OAuth flow.
+- [ ] Buat MFA optional flow.
+- [ ] Buat loading dan expired-session state.
+- [ ] Lindungi seluruh route produk.
+- [ ] Buat session management UI.
+- [ ] Pastikan token jangka panjang/API key tidak disimpan di browser.
+
+### C4. Onboarding Production Flow — P0
+
+- [ ] Buat state machine/form flow yang dapat dipulihkan.
+- [ ] Tambahkan validasi field dan error message spesifik.
+- [ ] Wajibkan privacy notice dan disclaimer sebelum lanjut.
+- [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
+- [ ] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need.
+- [ ] Tampilkan effective date dan histori perubahan baseline.
+- [ ] Implementasikan risk questionnaire lengkap.
+- [ ] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
+- [ ] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
+- [ ] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas.
+- [ ] Implementasikan pilihan manual entry atau CSV import.
+- [ ] Simpan progress onboarding dan resume state.
+- [ ] Buat confirmation summary sebelum onboarding selesai.
+
+### C5. Portfolio Core — P0
+
+- [ ] Implementasikan transaction ledger.
+- [ ] Buat tambah/edit transaksi buy, sell, subscription, redemption, dividend, coupon, fee, tax, dan cash.
+- [ ] Buat CSV upload dan preview.
+- [ ] Buat column mapping.
+- [ ] Buat validation error table.
+- [ ] Buat deduplication preview.
+- [ ] Buat commit/rollback import flow.
+- [ ] Buat holdings table production dengan sorting, filtering, pagination, dan detail.
+- [ ] Tampilkan quantity, average cost, value, realized/unrealized P&L, income, fee, dan tax.
+- [ ] Buat allocation breakdown dan drift detail.
+- [ ] Buat performance chart multi-periode.
+- [ ] Sediakan tabel alternatif untuk setiap chart.
+- [ ] Buat transaction detail drawer/modal.
+
+### C6. Goals — P0
+
+- [ ] Implementasikan CRUD goal bucket.
+- [ ] Implementasikan target nominal, date, priority, liquidity need, dan target allocation.
+- [ ] Hitung required monthly contribution.
+- [ ] Tampilkan progress versus plan.
+- [ ] Tampilkan goal risk mismatch.
+- [ ] Tampilkan dampak perubahan kontribusi atau target date.
+- [ ] Hubungkan goal ke recommendation request.
+
+### C7. Explore dan Watchlist — P0/P1
+
+- [ ] Buat katalog instrumen dengan filtering asset class.
+- [ ] Tambahkan filter minimum buy, fee, risk, horizon, liquidity, issuer/manager, dan quality status.
+- [ ] Tampilkan source, as-of, received-at, dan freshness pada setiap instrumen.
+- [ ] Buat instrument detail page.
+- [ ] Buat compare flow untuk instrumen sekelas/horizon sepadan.
+- [ ] Buat watchlist CRUD.
+- [ ] Buat target/alert dan alasan pemantauan.
+- [ ] Buat stale-data dan insufficient-data states.
+
+### C8. Recommendation Request dan Progress — P0
+
+- [ ] Buat form recommendation request: goal, nominal, horizon, asset class, dan constraints.
+- [ ] Validasi nominal terhadap budget dan free cash.
+- [ ] Tampilkan eligibility gate progress.
+- [ ] Tampilkan quantitative scoring progress.
+- [ ] Tampilkan nominal optimizer progress.
+- [ ] Tampilkan AI synthesis dan validator progress.
+- [ ] Implementasikan SSE client dengan polling fallback.
+- [ ] Buat retry, timeout, cancel, failed-job, dan degraded-mode UI.
+- [ ] Pastikan no-buy state terlihat sebagai hasil valid, bukan error.
+
+### C9. Recommendation Detail Production — P0
+
+- [ ] Render action enum secara konsisten: CONSIDER_BUY, HOLD, WATCH, ACCUMULATE_CASH, REVIEW, dan INSUFFICIENT_DATA.
+- [ ] Render nominal allocation, units/lots, fee, dan remaining cash.
+- [ ] Render reasons dan risks beserta evidence fact IDs.
+- [ ] Render confidence beserta alasan completeness/freshness.
+- [ ] Render assumptions yang dapat dikonfirmasi pengguna.
+- [ ] Render maksimal tiga alternatives yang lolos eligibility.
+- [ ] Render invalidation triggers.
+- [ ] Render sumber dan data-as-of terlengkap.
+- [ ] Render component score breakdown dan raw metrics.
+- [ ] Render policy/formula/prompt/model/schema versions.
+- [ ] Buat decision action: accept, reject, atau defer.
+- [ ] Catat nominal aktual, alasan, dan optional emotion tag.
+- [ ] Wajib tampilkan human confirmation dan disclaimer pada titik keputusan.
+
+### C10. Assistant Production — P1
+
+- [ ] Hubungkan Assistant ke backend recommendation/analysis API.
+- [ ] Kirim hanya konteks yang dipilih/diperlukan.
+- [ ] Tampilkan progress streaming tanpa mengarang hasil sementara.
+- [ ] Pisahkan fakta, inferensi, asumsi, dan pertanyaan lanjutan.
+- [ ] Tampilkan citation/evidence references.
+- [ ] Tampilkan insufficient-data response dengan action perbaikan.
+- [ ] Tambahkan consent sebelum mengirim behavior journal ke AI.
+- [ ] Buat history analisis sesuai retention policy.
+- [ ] Buat cost estimate/usage hint dari konfigurasi, bukan hard-coded price.
+
+### C11. Behavior dan Journal — P1
+
+- [ ] Implementasikan journal CRUD dan offline draft.
+- [ ] Buat field thesis, emotion, expectation, dan review date.
+- [ ] Implementasikan decision/outcome review.
+- [ ] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis.
+- [ ] Tampilkan evidence dan confidence setiap behavior signal.
+- [ ] Berikan correction, disable, dan delete controls.
+- [ ] Catat correction ke audit trail.
+- [ ] Tampilkan process adherence, bukan hanya return hasil.
+
+### C12. Settings, Privacy, dan Account Control — P0/P1
+
+- [ ] Implementasikan profile settings dan histori versi.
+- [ ] Implementasikan privacy consent settings.
+- [ ] Implementasikan data-source settings.
+- [ ] Implementasikan AI monthly budget dan usage limit UI.
+- [ ] Implementasikan notification preferences.
+- [ ] Implementasikan JSON/CSV export request flow.
+- [ ] Implementasikan account deletion dengan re-auth dan grace period.
+- [ ] Buat sensitive-action confirmation dialog yang jelas.
+
+### C13. System Health — P1
+
+- [ ] Hubungkan data-health endpoint.
+- [ ] Tampilkan feed freshness per provider.
+- [ ] Tampilkan quality status, stale source, dan provider outage.
+- [ ] Tampilkan sync queue dan conflict count.
+- [ ] Tampilkan failed/retrying jobs.
+- [ ] Tampilkan AI usage dan cost.
+- [ ] Tampilkan OpenAI outage/degraded mode.
+- [ ] Tampilkan trace ID yang aman untuk troubleshooting.
+
+### C14. PWA dan Offline — P0/P1
+
+- [ ] Buat PNG icon 192x192.
+- [ ] Buat PNG icon 512x512.
+- [ ] Buat maskable PNG icon.
+- [ ] Tambahkan service worker/Serwist.
+- [ ] Precache app shell.
+- [ ] Terapkan stale-while-revalidate untuk katalog non-sensitif.
+- [ ] Terapkan network-first untuk portfolio dan recommendation.
+- [ ] Tambahkan IndexedDB/Dexie.
+- [ ] Simpan snapshot minimum untuk offline read.
+- [ ] Simpan transaction/journal draft offline.
+- [ ] Buat idempotent sync queue.
+- [ ] Buat retry with backoff.
+- [ ] Buat pending-sync indicators.
+- [ ] Buat conflict resolution UI.
+- [ ] Buat service-worker update prompt.
+- [ ] Buat IndexedDB schema migration strategy dan tests.
+- [ ] Buat iOS Add to Home Screen guidance.
+- [ ] Pastikan push notification tidak menampilkan data finansial sensitif.
+
+### C15. Accessibility, Performance, dan UX Quality — P0
+
+- [ ] Audit WCAG 2.2 AA menggunakan keyboard dan screen reader.
+- [ ] Verifikasi contrast seluruh token dan state.
+- [ ] Verifikasi focus order dan focus trap pada dialog/drawer.
+- [ ] Tambahkan live region untuk progress AI, toast, sync, dan error.
+- [ ] Tambahkan accessible name untuk seluruh chart dan action.
+- [ ] Sediakan data table alternatif untuk visualisasi.
+- [ ] Uji reduced motion.
+- [ ] Uji zoom 200% dan text resizing.
+- [ ] Uji viewport Android dan iOS utama.
+- [ ] Audit Lighthouse performance/accessibility/PWA.
+- [ ] Tetapkan dan pantau dashboard p75 < 2,5 detik.
+- [ ] Optimalkan client-component boundary dan bundle size.
+
+### C16. Frontend Testing — P0
+
+- [ ] Tambahkan Vitest dan React Testing Library.
+- [ ] Tambahkan MSW untuk API mocks.
+- [ ] Unit test currency/date/percentage formatting.
+- [ ] Unit test allocation dan recommendation presentation states.
+- [ ] Component test form validation dan error states.
+- [ ] Component test navigation desktop/mobile.
+- [ ] Tambahkan Playwright E2E.
+- [ ] E2E onboarding → import → recommendation → decision.
+- [ ] E2E online → offline → draft → resync.
+- [ ] E2E stale data dan insufficient data.
+- [ ] E2E Android/iOS viewport.
+- [ ] Tambahkan accessibility regression tests.
+- [ ] Tambahkan screenshot/visual regression baseline.
+
+---
+
+## D. Arsitektur Monorepo dan Backend yang Belum Dikerjakan
+
+### D1. Struktur Target PRD
+
+- [ ] Scaffold root pnpm workspace dan Turborepo.
+- [ ] Pindahkan frontend menjadi `apps/web` tanpa kehilangan history.
+- [ ] Buat `apps/api` untuk Express 5 + TypeScript.
+- [ ] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
+- [ ] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
+- [ ] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
+- [ ] Buat `packages/ai` untuk prompt, schema, validator, dan evals.
+- [ ] Buat `packages/data-adapters` untuk provider interfaces.
+- [ ] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation.
+
+### D2. API dan Data Platform
+
+- [ ] Scaffold Express API dengan versioned `/v1` routes.
+- [ ] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy.
+- [ ] Implementasikan problem+json errors dan stable error codes.
+- [ ] Implementasikan cursor pagination.
+- [ ] Implementasikan Idempotency-Key middleware.
+- [ ] Provision PostgreSQL dan Drizzle migrations.
+- [ ] Implementasikan seluruh core entities dari PRD.
+- [ ] Simpan uang sebagai decimal/NUMERIC, bukan floating point.
+- [ ] Simpan timestamp UTC dan tampilkan Asia/Jakarta.
+- [ ] Buat immutable facts dan point-in-time snapshots.
+- [ ] Buat audit trail.
+- [ ] Provision Redis/QStash/Workflow.
+- [ ] Implementasikan job retry, dedupe, reconciliation, dan DLQ.
+
+### D3. Domain dan Analytics Engine
+
+- [ ] Implementasikan holdings/cost-basis engine.
+- [ ] Implementasikan return, CAGR, volatility, max drawdown, allocation, dan concentration.
+- [ ] Implementasikan asset-class-specific metrics.
+- [ ] Implementasikan eligibility engine beserta reason codes.
+- [ ] Implementasikan stale data gate.
+- [ ] Implementasikan emergency-fund dan cash-buffer gate.
+- [ ] Implementasikan versioned scoring policy.
+- [ ] Implementasikan nominal optimizer dengan min subscription/lot, fee, exposure, dan cash buffer.
+- [ ] Pastikan total allocation tidak melebihi investable cash.
+- [ ] Hasilkan HOLD/ACCUMULATE_CASH saat tidak ada solusi feasible.
+- [ ] Implementasikan scenario analysis.
+
+### D4. Market Data
+
+- [!] Putuskan provider data resmi/berlisensi untuk saham, obligasi, dan reksa dana.
+- [!] Putuskan batas biaya market data bulanan.
+- [ ] Buat provider adapter interface.
+- [ ] Implementasikan raw dan normalized market snapshots.
+- [ ] Validasi timestamp, completeness, outlier, dan corporate actions.
+- [ ] Integrasikan publikasi resmi BI/OJK/BPS.
+- [ ] Implementasikan source, as-of, received-at, dan quality status.
+- [ ] Buat provider failure/degraded-mode runbook.
+
+### D5. AI Orchestrator
+
+- [!] Putuskan monthly OpenAI budget dan per-request token ceiling.
+- [!] Putuskan apakah behavior journal opt-in per analisis atau default dengan consent.
+- [ ] Integrasikan OpenAI Responses API hanya dari backend.
+- [ ] Gunakan model/configuration dari environment, bukan browser.
+- [ ] Buat strict JSON Schema untuk recommendation output.
+- [ ] Kirim candidate IDs dan fact IDs, bukan universe instrumen terbuka.
+- [ ] Implementasikan grounded numeric validator.
+- [ ] Tolak instrument ID yang tidak dikenal.
+- [ ] Tolak angka tanpa fact reference.
+- [ ] Tolak allocation yang tidak feasible.
+- [ ] Simpan model, prompt, policy, formula, schema, dan snapshot versions.
+- [ ] Buat insufficient-data fallback.
+- [ ] Buat AI evaluation dataset dan release gates.
+
+### D6. Security, Privacy, dan Compliance
+
+- [ ] Buat threat model, termasuk prompt injection dari sumber eksternal.
+- [ ] Terapkan encryption in transit dan at rest.
+- [ ] Terapkan field-level encryption untuk catatan sangat sensitif.
+- [ ] Terapkan least-privilege DB roles.
+- [ ] Review RLS sebagai defense-in-depth.
+- [ ] Terapkan redaction sebelum data dikirim ke AI.
+- [ ] Tetapkan retention schedule.
+- [ ] Buat export/delete workflows.
+- [ ] Pastikan logs tidak merekam raw financial profile.
+- [ ] Buat dependency and secret scanning.
+- [ ] Uji authZ, CSRF, injection, rate limit, dan secret leak.
+- [!] Lakukan kajian hukum Indonesia sebelum penggunaan publik/multi-user/monetisasi.
+- [!] Verifikasi klasifikasi Penasihat Investasi, perlindungan konsumen, privasi, dan lisensi market data.
+
+---
+
+## E. Keputusan Produk yang Masih Terbuka
+
+- [!] Apakah MVP hanya satu akun pribadi atau mendukung keluarga/multi-user?
+- [!] Platform transaksi apa yang digunakan dan format CSV apa yang tersedia?
+- [!] Cakupan obligasi: hanya SBN ritel atau termasuk tradable government/corporate bonds?
+- [!] Apakah data EOD cukup atau diperlukan intraday?
+- [!] Berapa target dana darurat dan aturan hard block sebelum investasi?
+- [!] Berapa batas biaya OpenAI dan market data per bulan?
+- [!] Apakah behavior journal diproses AI secara default atau opt-in per analisis?
+- [!] Pilih auth provider.
+- [!] Pilih market data provider berlisensi.
+- [!] Putuskan waktu migrasi ke pnpm/Turborepo `apps/web`.
+
+---
+
+## F. Definition of Done MVP
+
+- [ ] Onboarding, risk profile, goal, transaction, dan portfolio summary dapat diselesaikan dengan data nyata.
+- [ ] Semua kandidat memiliki source, freshness, quality status, min order, dan point-in-time snapshot.
+- [ ] Pipeline hanya menghasilkan rekomendasi feasible atau explicit no-buy state.
+- [ ] Seluruh output AI schema-valid dan lulus numeric/evidence validation.
+- [ ] Recommendation dapat direkonstruksi dari snapshot dan version metadata.
+- [ ] Decision accept/reject/defer tercatat dan dapat ditinjau.
+- [ ] Offline read, draft, sync, retry, dan conflict lulus pengujian.
+- [ ] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus.
+- [ ] Tidak ada auto-trading.
+- [ ] Disclaimer dan data limitation terlihat pada titik keputusan.
+- [ ] Runbook provider failure, stale data, OpenAI outage, retry, dan account deletion tersedia.
+
+---
+
+## G. Urutan Kerja yang Disarankan untuk Sesi Berikutnya
+
+1. Baca dokumen ini, PRD, dan `iuno-interface/AGENTS.md`.
+2. Jalankan `git status` di repository yang relevan dan jangan menimpa perubahan pengguna.
+3. Jalankan `npm run lint` dan `npm run build` sebagai baseline.
+4. Ambil satu kelompok pekerjaan P0 yang paling kecil tetapi lengkap.
+5. Implementasikan sampai state loading, success, empty, error, offline, dan accessibility-nya sesuai risiko fitur.
+6. Verifikasi dengan lint, type-check/build, test, dan QA visual responsif.
+7. Perbarui checkbox dan catatan sesi di dokumen ini.
+
+### Rekomendasi Fokus Sesi Berikutnya
+
+- [ ] **Pilihan utama:** rapikan design system/shared UI dan buat MSW/API contract mock sebagai fondasi integrasi.
+- [ ] **Setelah itu:** ubah onboarding prototype menjadi form tervalidasi yang dapat disimpan/resume.
+- [ ] **Berikutnya:** bangun Portfolio Core dan CSV import sebelum menghubungkan recommendation pipeline.
+
+---
+
+## H. Log Sesi
+
+### 3 Agustus 2026 — Frontend Foundation
+
+- Membaca PRD v1.0.
+- Menerapkan arahan visual moonlight dengan palet biru, putih, dan hitam.
+- Membangun landing page, application shell, dashboard, onboarding, Assistant, recommendation detail, dan seluruh route IA.
+- Menambahkan PWA manifest dan app icon dasar.
+- Memisahkan mock data dan navigation config.
+- Melakukan lint, production build, serta QA visual desktop/mobile.
+- Status akhir: frontend foundation berhasil dibangun; integrasi data dan fitur produksi belum dimulai.
+
+### Template Log Sesi Baru
+
+```md
+### YYYY-MM-DD — Nama Fokus
+
+- Target:
+- Yang selesai:
+- File utama yang berubah:
+- Verifikasi yang dijalankan:
+- Masalah/risiko tersisa:
+- Checklist yang diperbarui:
+- Rekomendasi langkah berikutnya:
+```
