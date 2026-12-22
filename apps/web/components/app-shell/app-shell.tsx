@@ -57,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className={styles.workspace}>
         <header className={styles.topbar}>
-          <button className={styles.menuButton} type="button" onClick={() => setMenuOpen(true)} aria-label="Buka navigasi">
+          <button className={styles.menuButton} type="button" onClick={() => setMenuOpen(true)} aria-label="Buka navigasi" aria-expanded={menuOpen}>
             <Icon name="menu" />
           </button>
           <div className={styles.mobileBrand}><Brand /></div>

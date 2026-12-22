@@ -18,6 +18,10 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@iuno/web#typecheck": {
+      "dependsOn": ["^build", "^typecheck", "build"],
+      "outputs": []
+    },
     "typecheck": {
       "dependsOn": ["^build", "^typecheck"],
       "outputs": []

@@ -1,0 +1,103 @@
+import {
+  PortfolioInstrumentSchema,
+  PortfolioSummarySchema,
+  PortfolioTransactionSchema,
+  type PortfolioInstrument,
+  type PortfolioSummary,
+  type PortfolioTransaction,
+} from "@iuno/contracts";
+
+/**
+ * Checks a fixture against the API contract. It throws while the test file
+ * loads, so a fixture that no longer matches fails the whole file.
+ */
+export function fixture<Output>(schema: { parse: (value: unknown) => Output }, value: Output): Output {
+  return schema.parse(value);
+}
+
+const timestamp = "2026-12-20T03:00:00.000Z";
+
+export const moneyMarketFund: PortfolioInstrument = fixture(PortfolioInstrumentSchema, {
+  id: "00000000-0000-4000-8000-000000000001",
+  externalId: "test:money-market",
+  assetClass: "money_market_fund",
+  symbol: "TMMF",
+  name: "Test Money Market Fund",
+  issuerOrManager: "Test Manager",
+  currency: "IDR",
+  status: "active",
+});
+
+export const deposit: PortfolioTransaction = fixture(PortfolioTransactionSchema, {
+  id: "00000000-0000-4000-8000-000000000011",
+  type: "cash_deposit",
+  instrument: null,
+  goalId: null,
+  currency: "IDR",
+  quantity: null,
+  unitPrice: null,
+  grossAmount: "500000.00",
+  feeAmount: "0.00",
+  taxAmount: "0.00",
+  cashAmount: "500000.00",
+  occurredAt: timestamp,
+  notes: "Setoran awal",
+  version: 3,
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  voidedAt: null,
+});
+
+export const subscription: PortfolioTransaction = fixture(PortfolioTransactionSchema, {
+  ...deposit,
+  id: "00000000-0000-4000-8000-000000000012",
+  type: "subscription",
+  instrument: moneyMarketFund,
+  quantity: "131.280400",
+  unitPrice: "1523.45670000",
+  grossAmount: "200000.00",
+  cashAmount: "-200000.00",
+  notes: null,
+  version: 1,
+});
+
+export const summary: PortfolioSummary = fixture(PortfolioSummarySchema, {
+  currency: "IDR",
+  asOf: timestamp,
+  totalValue: "512500.00",
+  investedAmount: "200000.00",
+  cashBalance: "300000.00",
+  unrealizedPnl: "12500.00",
+  realizedPnl: "0.00",
+  transactionCount: 2,
+  holdings: [{
+    instrument: moneyMarketFund,
+    quantity: "131.280400",
+    costBasis: "200000.00",
+    averageUnitCost: "1523.45670000",
+    latestUnitPrice: "1618.67000000",
+    currentValue: "212500.00",
+    unrealizedPnl: "12500.00",
+    realizedPnl: "0.00",
+    allocationPercent: "41.46",
+    priceAsOf: timestamp,
+    priceQuality: "valid",
+  }],
+  allocation: [
+    { assetClass: "cash", value: "300000.00", percent: "58.54" },
+    { assetClass: "money_market_fund", value: "212500.00", percent: "41.46" },
+  ],
+});
+
+export const emptySummary: PortfolioSummary = fixture(PortfolioSummarySchema, {
+  currency: "IDR",
+  asOf: timestamp,
+  totalValue: "0.00",
+  investedAmount: "0.00",
+  cashBalance: "0.00",
+  unrealizedPnl: "0.00",
+  realizedPnl: "0.00",
+  transactionCount: 0,
+  holdings: [],
+  allocation: [],
+});

@@ -1,0 +1,17 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { handlers } from "./handlers";
+import { server } from "./server";
+
+// jsdom has no modal dialogs. This covers opening and closing only; Escape and
+// the focus trap need a real browser.
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+// axe asks for a canvas to measure text, which jsdom does not draw.
+HTMLCanvasElement.prototype.getContext = () => null;
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => server.resetHandlers(...handlers()));
+afterEach(cleanup);
+afterAll(() => server.close());

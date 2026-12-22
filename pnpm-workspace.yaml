@@ -8,5 +8,7 @@ allowBuilds:
   "@embedded-postgres/linux-x64": true
   "@embedded-postgres/windows-x64": true
   esbuild: true
+  # Only copies the browser worker, which the tests do not use.
+  msw: false
   sharp: true
   unrs-resolver: true

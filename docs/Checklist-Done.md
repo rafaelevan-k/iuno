@@ -191,7 +191,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Implementasikan problem+json error mapping.
 - [ ] Implementasikan cursor pagination helper.
 - [x] Implementasikan Idempotency-Key pada seluruh mutasi.
-- [ ] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
+- [x] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
 - [ ] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks.
 
 ### C3. Authentication dan Session UI — P0
@@ -369,12 +369,12 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C16. Frontend Testing — P0
 
-- [ ] Tambahkan Vitest dan React Testing Library.
-- [ ] Tambahkan MSW untuk API mocks.
+- [x] Tambahkan Vitest dan React Testing Library.
+- [x] Tambahkan MSW untuk API mocks.
 - [ ] Unit test currency/date/percentage formatting.
 - [ ] Unit test allocation dan recommendation presentation states.
-- [ ] Component test form validation dan error states.
-- [ ] Component test navigation desktop/mobile.
+- [x] Component test form validation dan error states.
+- [x] Component test navigation desktop/mobile.
 - [ ] Tambahkan Playwright E2E.
 - [ ] E2E onboarding → import → recommendation → decision.
 - [ ] E2E online → offline → draft → resync.

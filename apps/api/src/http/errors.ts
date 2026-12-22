@@ -38,6 +38,11 @@ const problemDefinitions = {
     title: "Origin not allowed",
     defaultDetail: "The request origin is not allowed to access this API.",
   },
+  [PROBLEM_CODES.authenticationRequired]: {
+    status: 401,
+    title: "Authentication required",
+    defaultDetail: "Sign in to use this resource.",
+  },
   [PROBLEM_CODES.rateLimitExceeded]: {
     status: 429,
     title: "Rate limit exceeded",
