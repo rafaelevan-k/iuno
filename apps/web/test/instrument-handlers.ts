@@ -46,6 +46,10 @@ export function instrumentHandlers(initial: Instrument[] = []) {
       const hasNextPage = start + query.limit < found.length;
       return HttpResponse.json(fixture(InstrumentPageSchema, { items: found.slice(start, start + query.limit), pageInfo: { hasNextPage, nextCursor: hasNextPage ? String(start + query.limit) : null } }));
     }),
+    http.get("*/v1/instruments/:id", ({ request, params }) => {
+      const found = state.instruments.find(({ id }) => id === params.id);
+      return found ? HttpResponse.json(found) : problem(request, 404, PROBLEM_CODES.resourceNotFound, "Instrumen tidak ditemukan.");
+    }),
     http.post("*/v1/instruments", async ({ request }) => {
       const input = await readMutation(request, CreateInstrumentSchema);
       if (input instanceof Response) return input;

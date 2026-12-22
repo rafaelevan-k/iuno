@@ -35,7 +35,7 @@ const old = makeInstrument({ id: instrumentId(4), name: "Dana Lama", status: "un
 
 const open = (query = "") => window.history.replaceState(null, "", `/explore${query}`);
 const rows = () => within(screen.getByRole("table", { name: "Instrumen" })).getAllByRole("row").slice(1);
-const names = () => rows().map((row) => within(row).getByRole("rowheader").querySelector("strong")?.textContent);
+const names = () => rows().map((row) => within(row).getByRole("link").textContent);
 const row = (name: string) => within(rows()[names().indexOf(name)]!);
 const listed = () => requests.loaded.filter((path) => path.includes("/v1/instruments"));
 

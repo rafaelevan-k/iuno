@@ -11,6 +11,8 @@ export function getInstrumentPage(filters: InstrumentQuery): Promise<InstrumentP
   return apiRequest(`${INSTRUMENTS}?${query}`, InstrumentPageSchema);
 }
 
+export const getInstrument = (id: string) => apiRequest(`${INSTRUMENTS}/${id}`, InstrumentSchema);
+
 /** The whole active catalog, for pickers that search in it while you type. */
 export async function getInstruments(): Promise<Instrument[]> {
   const instruments: Instrument[] = [];

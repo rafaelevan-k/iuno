@@ -28,7 +28,7 @@ export async function openCsvFile(file: File): Promise<CsvFile | { problem: stri
   if (content.includes("\0") || content.startsWith("PK\u0003") || content.startsWith("%PDF")) return { problem: "Ini bukan file CSV. Buka di Excel atau Google Sheets, lalu simpan sebagai CSV." };
   const delimiter = detectDelimiter(content);
   const header = readImportHeader(content, delimiter);
-  if (header === null || header.headers.filter(Boolean).length < 2) return { problem: "Judul kolomnya tidak ditemukan. Baris pertama harus berisi judul seperti Tanggal, Jenis, dan Nominal." };
+  if (header === null || header.headers.filter(Boolean).length < 2) return { problem: "Judul kolomnya tidak ditemukan. Baris pertama harus berisi judul seperti Tanggal dan Harga." };
   return { name: file.name.slice(-200), content, delimiter, headers: header.headers, samples: header.samples };
 }
 

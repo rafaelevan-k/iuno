@@ -10,4 +10,7 @@ export const INSTRUMENT_CLASS_LABELS: Record<Exclude<AssetClass, "cash">, string
   equity: "Saham",
 };
 
+/** Funds have a NAV where everything else has a price. */
+export const isFund = (assetClass: AssetClass) => assetClass.endsWith("_fund");
+
 export const ASSET_CLASS_LABELS: Record<AssetClass, string> = { cash: "Kas", ...INSTRUMENT_CLASS_LABELS };

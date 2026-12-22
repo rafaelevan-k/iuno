@@ -1,4 +1,5 @@
 import type { IncomeAndCosts, PortfolioHolding } from "@iuno/contracts";
+import Link from "next/link";
 import { useId } from "react";
 import { Figure } from "@/components/data/figure";
 import { PriceQualityBadge } from "@/components/data/price-quality";
@@ -43,6 +44,7 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
           <DateTime value={holding.priceAsOf} />{age !== null && ` (${age})`}.
           {holding.priceSource !== null && ` Sumber: ${holding.priceSource}.`}
         </Note>
+        <Link href={`/explore/${instrument.id}`} className="inline-flex min-h-touch items-center justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4">Riwayat harga dan data instrumen</Link>
       </Section>
       <Section title="Laba/rugi">
         <Figures>

@@ -62,7 +62,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         </Command.Group>
         {instruments.data && instruments.data.length > 0 && (
           <Command.Group heading="Instrumen" className={groupStyle}>
-            {instruments.data.map(({ id, name, symbol }) => item(id, `/portfolio#instrument-${id}`, "portfolio", name, symbol ?? undefined))}
+            {instruments.data.map(({ id, name, symbol }) => item(id, `/explore/${id}`, "compass", name, symbol ?? undefined))}
           </Command.Group>
         )}
       </Command.List>

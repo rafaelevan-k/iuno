@@ -1,11 +1,10 @@
 import { useId, useState } from "react";
 import { Icon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { IMPORT_TEMPLATE_URL } from "@/lib/api/imports";
 import { cn } from "@/lib/utils";
 import { openCsvFile, type CsvFile } from "./files";
 
-export function FileStep({ onOpened }: { onOpened: (file: CsvFile) => void }) {
+/** `children` helps somebody who has no file yet. */
+export function FileStep({ onOpened, children }: { onOpened: (file: CsvFile) => void; children?: React.ReactNode }) {
   const id = useId();
   const [problem, setProblem] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
@@ -50,10 +49,7 @@ export function FileStep({ onOpened }: { onOpened: (file: CsvFile) => void }) {
         />
       </div>
       {problem !== null && <p id={`${id}-problem`} role="alert" className="m-0 text-sm text-negative">{problem}</p>}
-      <div className="grid justify-items-start gap-2">
-        <p className="m-0 text-sm leading-relaxed text-muted-foreground">Belum punya file? Isi template Iuno. File dari sekuritas juga bisa dipakai; kolomnya kamu cocokkan di langkah berikutnya.</p>
-        <Button asChild variant="outline"><a href={IMPORT_TEMPLATE_URL} download>Unduh template</a></Button>
-      </div>
+      {children}
     </div>
   );
 }

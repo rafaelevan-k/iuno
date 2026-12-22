@@ -11,6 +11,7 @@ import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { useDeleteImportMapping, useImportMappings, usePreviewImport, useSaveImportMapping } from "@/lib/queries/imports";
 import type { CsvFile } from "./files";
+import { FormatFields, headersOf, type FormatChoice } from "./format-fields";
 
 const NONE = "none";
 const REQUIRED = new Set<ImportField>(["date", "type"]);
@@ -20,12 +21,7 @@ const HINTS: Partial<Record<ImportField, string>> = {
   grossAmount: "Sebelum biaya dan pajak. Boleh kosong kalau unit dan harganya ada.",
 };
 
-const DATE_FORMATS: Record<ImportFormat["dateFormat"], string> = {
-  "DD/MM/YYYY": "Hari/bulan/tahun (31/12/2026)",
-  "YYYY-MM-DD": "Tahun-bulan-hari (2026-12-31)",
-  "MM/DD/YYYY": "Bulan/hari/tahun (12/31/2026)",
-};
-const NUMBER_FORMATS: Record<ImportFormat["numberFormat"], string> = { id: "Indonesia (1.234,56)", en: "Internasional (1,234.56)" };
+const FIELDS = IMPORT_FIELDS.map((name) => ({ name, label: IMPORT_FIELD_LABELS[name], hint: HINTS[name], optional: !REQUIRED.has(name) }));
 
 /** What the API found wrong with the whole file or its columns. */
 function problemsOf(error: unknown): ImportIssue[] {
@@ -51,11 +47,8 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
   const preview = usePreviewImport();
   const saveMapping = useSaveImportMapping();
   const deleteMapping = useDeleteImportMapping();
-  // Two columns with one name cannot be told apart, and a column without a name cannot be chosen.
-  const headers = [...new Set(file.headers.filter(Boolean))];
-  const [columns, setColumns] = useState<ImportFormat["columns"]>(() => initial?.columns ?? suggestColumns(headers));
-  const [dateFormat, setDateFormat] = useState<ImportFormat["dateFormat"] | "">(initial?.dateFormat ?? "");
-  const [numberFormat, setNumberFormat] = useState<ImportFormat["numberFormat"]>(initial?.numberFormat ?? "id");
+  const headers = headersOf(file);
+  const [choice, setChoice] = useState<FormatChoice<ImportField>>(() => initial ?? { columns: suggestColumns(headers), dateFormat: "", numberFormat: "id" });
   const [mappingId, setMappingId] = useState(NONE);
   const [source, setSource] = useState("");
   const [problems, setProblems] = useState<readonly ImportIssue[]>([]);
@@ -64,23 +57,17 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
   const chosen = mappings.find(({ id }) => id === mappingId);
 
   const problemOf = (field: ImportField) => problems.find((problem) => problem.field === field)?.message;
-  const sampleOf = (header: string | undefined) => {
-    const index = header === undefined ? -1 : file.headers.indexOf(header);
-    const values = [...new Set(file.samples.map((cells) => cells[index] ?? "").filter(Boolean))].slice(0, 3);
-    return values.length === 0 ? null : `Contoh: ${values.join(" · ")}`;
-  };
 
   function applyMapping(id: string) {
     setMappingId(id);
     const format = mappings.find((mapping) => mapping.id === id)?.format;
     if (format === undefined) return;
     // This file may lack a column that the source had before.
-    setColumns(Object.fromEntries(Object.entries(format.columns).flatMap(([field, header]) => {
+    const columns = Object.fromEntries(Object.entries(format.columns).flatMap(([field, header]) => {
       const present = headers.find((candidate) => candidate.toLowerCase() === header.toLowerCase());
       return present === undefined ? [] : [[field, present]];
-    })));
-    setDateFormat(format.dateFormat);
-    setNumberFormat(format.numberFormat);
+    }));
+    setChoice({ columns, dateFormat: format.dateFormat, numberFormat: format.numberFormat });
     setProblems([]);
     setDateMissing(false);
   }
@@ -91,6 +78,7 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
   }
 
   function check() {
+    const { columns, dateFormat, numberFormat } = choice;
     setDateMissing(dateFormat === "");
     const format: ImportFormat = { delimiter: file.delimiter, numberFormat, dateFormat: dateFormat || "DD/MM/YYYY", columns };
     // The same rules as the API has, without waiting for it.
@@ -129,52 +117,19 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
           {chosen && <Button variant="ghost" disabled={deleteMapping.isPending} onClick={() => deleteMapping.mutate({ id: chosen.id, idempotencyKey: crypto.randomUUID() }, { onSuccess: () => { setMappingId(NONE); toast.success("Format dihapus", `Format ${chosen.source} tidak lagi tersimpan.`); }, onError: (error) => toast.error("Format belum terhapus", describeApiError(error)) })}>Hapus format ini</Button>}
         </div>
       )}
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Format tanggal" hint={sampleOf(columns.date) ?? "Iuno tidak menebaknya, karena 03/04/2026 bisa berarti dua tanggal."} error={dateMissing ? "Pilih format tanggal di file ini." : undefined}>
-          {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
-            <Select value={dateFormat} onValueChange={(value) => { setDateFormat(value as ImportFormat["dateFormat"]); setDateMissing(false); }}>
-              <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={describedBy}><SelectValue placeholder="Pilih format" /></SelectTrigger>
-              <SelectContent>{Object.entries(DATE_FORMATS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
-            </Select>
-          )}
-        </Field>
-        <Field label="Format angka" hint={sampleOf(columns.grossAmount ?? columns.unitPrice) ?? "Hanya menentukan angka yang bisa dibaca dua cara, seperti 1.234."}>
-          {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
-            <Select value={numberFormat} onValueChange={(value) => setNumberFormat(value as ImportFormat["numberFormat"])}>
-              <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={describedBy}><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(NUMBER_FORMATS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
-            </Select>
-          )}
-        </Field>
-      </div>
-      <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0">
-        <legend className="mb-4 p-0 text-sm font-strong">Kolom di file</legend>
-        <div className="grid gap-5 sm:grid-cols-2">
-          {IMPORT_FIELDS.map((field) => (
-            <Field key={field} label={IMPORT_FIELD_LABELS[field]} optional={!REQUIRED.has(field)} hint={[HINTS[field], sampleOf(columns[field])].filter(Boolean).join(" ") || undefined} error={problemOf(field)}>
-              {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
-                <Select
-                  value={columns[field] ?? NONE}
-                  onValueChange={(value) => {
-                    setColumns((current) => {
-                      const next = { ...current };
-                      delete next[field];
-                      return value === NONE ? next : { ...next, [field]: value };
-                    });
-                    setProblems((current) => current.filter((problem) => problem.field !== field));
-                  }}
-                >
-                  <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={describedBy}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>Tidak ada di file</SelectItem>
-                    {headers.map((header) => <SelectItem key={header} value={header}>{header}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              )}
-            </Field>
-          ))}
-        </div>
-      </fieldset>
+      <FormatFields
+        file={file}
+        fields={FIELDS}
+        numbers={["grossAmount", "unitPrice"]}
+        choice={choice}
+        dateMissing={dateMissing}
+        problemOf={problemOf}
+        onChange={(next, changed) => {
+          setChoice(next);
+          if (next.dateFormat !== "") setDateMissing(false);
+          setProblems((current) => current.filter((problem) => problem.field !== changed || changed === null));
+        }}
+      />
       <Field label="Simpan format ini dengan nama" optional hint="Misalnya nama sekuritasmu, supaya file berikutnya tidak perlu dicocokkan lagi. Nama yang sama menggantikan yang lama.">
         {(control) => <Input {...control} maxLength={80} autoComplete="off" value={source} onChange={(event) => setSource(event.target.value)} />}
       </Field>

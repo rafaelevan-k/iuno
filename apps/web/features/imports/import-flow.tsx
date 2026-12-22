@@ -3,6 +3,7 @@
 import type { ImportBatch, ImportFormat } from "@iuno/contracts";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IMPORT_TEMPLATE_URL } from "@/lib/api/imports";
 import { FileStep } from "./file-step";
 import type { CsvFile } from "./files";
 import { MappingStep } from "./mapping-step";
@@ -38,7 +39,14 @@ export function ImportFlow({ afterImport }: { /** Where to go next, beside impor
         <p className="m-0 text-xs text-muted-foreground">Langkah {position + 1} dari {ORDER.length}</p>
         <h3 ref={heading} tabIndex={-1} className="m-0 font-display text-xl font-normal tracking-title outline-none">{STEPS[stage.step]}</h3>
       </div>
-      {stage.step === "file" && <FileStep onOpened={(file) => setStage({ step: "mapping", file, format: null })} />}
+      {stage.step === "file" && (
+        <FileStep onOpened={(file) => setStage({ step: "mapping", file, format: null })}>
+          <div className="grid justify-items-start gap-2">
+            <p className="m-0 text-sm leading-relaxed text-muted-foreground">Belum punya file? Isi template Iuno. File dari sekuritas juga bisa dipakai; kolomnya kamu cocokkan di langkah berikutnya.</p>
+            <Button asChild variant="outline"><a href={IMPORT_TEMPLATE_URL} download>Unduh template</a></Button>
+          </div>
+        </FileStep>
+      )}
       {stage.step === "mapping" && (
         <MappingStep
           file={stage.file}

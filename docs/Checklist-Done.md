@@ -252,7 +252,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat katalog instrumen dengan filtering asset class. API (BE16) dan halaman Jelajahi (FE15).
 - [ ] Tambahkan filter minimum buy, fee, risk, horizon, liquidity, issuer/manager, dan quality status. Minimum, risiko, jangka waktu, dan status harga selesai (FE15); penerbit lewat pencarian. Biaya dan likuiditas belum.
 - [ ] Tampilkan source, as-of, received-at, dan freshness pada setiap instrumen. Semua kecuali received-at sudah tampil (FE15).
-- [ ] Buat instrument detail page.
+- [x] Buat instrument detail page dengan riwayat harga, input harga, dan impor CSV harga (FE16).
 - [ ] Buat compare flow untuk instrumen sekelas/horizon sepadan.
 - [ ] Buat watchlist CRUD.
 - [ ] Buat target/alert dan alasan pemantauan.

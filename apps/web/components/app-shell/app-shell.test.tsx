@@ -197,7 +197,7 @@ describe("search", () => {
     await screen.findByRole("option", { name: new RegExp(moneyMarketFund.name) });
     await user.keyboard(moneyMarketFund.name);
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(address()).toBe(`/portfolio#instrument-${moneyMarketFund.id}`));
+    await waitFor(() => expect(address()).toBe(`/explore/${moneyMarketFund.id}`));
   });
 
   it("says when nothing matches", async () => {

@@ -27,6 +27,7 @@ import { budgetGap } from "./budget-gap";
 import { CatalogFilterBar } from "./catalog-filter-bar";
 import { countCatalogFilters, NO_CATALOG_FILTERS, readCatalogFilters, writeCatalogFilters, type CatalogFilters } from "./catalog-filters";
 import { InstrumentForm } from "./instrument-form";
+import { Unknown } from "./unknown";
 import { describeMissing, INSTRUMENT_STATUSES, METADATA_STATUSES } from "./labels";
 
 const COLUMNS = ["Instrumen", "Minimum pembelian", "Harga terakhir", "Tanggal harga", "Data instrumen"];
@@ -34,14 +35,12 @@ const ADD_BUTTON = "add-instrument";
 const HEADING = "catalog-heading";
 const editButtonId = (id: string) => `instrument-${id}-edit`;
 
-export const Unknown = () => <span className="text-muted-foreground">Belum diketahui</span>;
-
 function InstrumentRow({ instrument, gap, onEdit }: { instrument: Instrument; gap: string | null; onEdit: () => void }) {
   const { name, symbol, assetClass, price, metadata, minimumPurchase, status } = instrument;
   return (
     <StackedRow>
       <StackedRowHeader>
-        <strong className="block text-base font-strong wrap-anywhere xl:text-sm">{name}</strong>
+        <Link href={`/explore/${instrument.id}`} className="block text-base font-strong wrap-anywhere text-foreground underline-offset-4 hover:underline xl:text-sm">{name}</Link>
         <span className="mt-1 block text-xs text-muted-foreground">{ASSET_CLASS_LABELS[assetClass]}{symbol && ` · ${symbol}`}</span>
         {status !== "active" && <Badge variant="neutral" className="mt-2">{INSTRUMENT_STATUSES[status]}</Badge>}
       </StackedRowHeader>
@@ -95,7 +94,10 @@ export default function Explore() {
           <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display outline-none">Jelajahi instrumen</h1>
           <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Reksa dana, obligasi, dan saham yang kamu catat, beserta dari mana datanya dan seberapa baru. Daftar ini bukan rekomendasi untuk membeli.</p>
         </div>
-        <Button id={ADD_BUTTON} onClick={() => add(ADD_BUTTON)}><Icon name="plus" />Tambah instrumen</Button>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild variant="secondary"><Link href="/explore/import"><Icon name="upload" />Impor harga</Link></Button>
+          <Button id={ADD_BUTTON} onClick={() => add(ADD_BUTTON)}><Icon name="plus" />Tambah instrumen</Button>
+        </div>
       </header>
 
       <section aria-labelledby={HEADING} className="grid gap-5">
