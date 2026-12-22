@@ -15,6 +15,13 @@
       "when": 1785763300000,
       "tag": "0001_audit_actor_fallback",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797930661772,
+      "tag": "0002_unit_price_precision",
+      "breakpoints": true
     }
   ]
 }

@@ -74,7 +74,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 `pnpm check` lulus, tetapi hal berikut memengaruhi urutan pekerjaan:
 
 - **Perhitungan unit pecahan salah.** Membeli 1,5 unit terbaca 51 unit, dan transaksi baru dilaporkan gagal walau tersimpan. Diperbaiki di BE01; dugaan transaksi ganda masih perlu diperiksa.
-- **NAB lebih dari 2 desimal ditolak.** Diperbaiki di BE03.
+- **NAB lebih dari 2 desimal ditolak.** Diperbaiki di BE03; migration `0002_unit_price_precision` harus diterapkan ke Supabase sebelum mencatat NAB berdesimal panjang, karena kolom lama membulatkannya ke 2 desimal.
 - **API belum memakai login.** Jangan dibuka ke internet sebelum BE08 selesai.
 - **Hanya Portofolio yang memakai data nyata.** Dashboard masih campuran; halaman lainnya contoh.
 
@@ -88,7 +88,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 |---|---|---|---|---|
 | `[~]` | [BE01](#be01) | Perbaiki bug desimal pada ledger | Must | — |
 | `[x]` | [BE02](#be02) | Integration test memakai database PostgreSQL lokal | Must | BE01 |
-| `[ ]` | [BE03](#be03) | Dukung presisi NAB dan pembulatan unit reksa dana | Must | BE02 |
+| `[~]` | [BE03](#be03) | Dukung presisi NAB dan pembulatan unit reksa dana | Must | BE02 |
 | `[ ]` | [BE04](#be04) | Transaksi database atomik dengan konteks audit | Must | BE02 |
 | `[ ]` | [BE05](#be05) | Idempotency-Key dan kontrol versi untuk semua mutasi | Must | BE04 |
 | `[ ]` | [BE06](#be06) | CI GitHub Actions | Must | BE02 |
@@ -209,6 +209,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-22 | BE03 | Harga per unit 8 desimal, cost basis memakai nominal bruto yang dicatat, toleransi mengikuti pembulatan unit dan NAB, dan snapshot `invalid` tidak dipakai untuk valuasi. Data lama terbukti tetap sama saat migration dijalankan di PostgreSQL 17 lokal. | Migration `0002_unit_price_precision` belum diterapkan ke Supabase karena project tidak bisa dihubungi. Setelah aktif, jalankan `pnpm db:migrate`, lalu ubah status menjadi `[x]`. Temuan di luar cakupan: dialog transaksi muncul di pojok kiri atas pada layar lebar, bukan di tengah. |
 | 2026-12-22 | BE02 | Repository, service, API, migration, trigger, dan audit diuji pada PostgreSQL 17 dalam proses (`@iuno/db/testing`), tanpa `.env` dan jaringan. Perbaikan BE01 terbukti di sini. | PGlite hanya punya satu koneksi, jadi uji penjualan bersamaan di BE04 butuh pendekatan lain atau PostgreSQL terpisah. |
 | 2026-12-22 | BE01 | Unit pecahan, replay, dan tanda nominal negatif dihitung benar lewat `@iuno/domain/decimal`. Script baca-saja `pnpm db:find-duplicates` tersedia. | Pemeriksaan duplikat belum berhasil dijalankan: pooler Supabase menjawab "tenant/user not found", kemungkinan project dijeda. Aktifkan project, jalankan script, lalu ubah status menjadi `[x]`. |
 

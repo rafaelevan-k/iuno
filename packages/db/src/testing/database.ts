@@ -31,20 +31,25 @@ export type TestDatabase = {
   db: IunoDatabase;
   /** Empties every application table while keeping the migrated schema. */
   reset: () => Promise<void>;
+  /** Applies the migrations that have not run yet. */
+  migrate: () => Promise<void>;
   close: () => Promise<void>;
 };
 
 /**
  * Starts an in-process PostgreSQL and applies every migration from scratch.
- * Create one per test file and call `reset` between tests.
+ * Create one per test file and call `reset` between tests. Pass another folder
+ * to start from an older schema and then upgrade it with `migrate`.
  */
-export async function createTestDatabase(): Promise<TestDatabase> {
+export async function createTestDatabase(
+  initialMigrationsFolder = migrationsFolder,
+): Promise<TestDatabase> {
   const client = await PGlite.create({ extensions: { pgcrypto } });
 
   try {
     await client.exec(SUPABASE_PREREQUISITES);
     const db = drizzle({ client });
-    await migrate(db, { migrationsFolder });
+    await migrate(db, { migrationsFolder: initialMigrationsFolder });
 
     return {
       db,
@@ -57,6 +62,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
         // TRUNCATE does not fire the row-level immutability triggers.
         if (names !== "") await client.exec(`TRUNCATE ${names} CASCADE`);
       },
+      migrate: () => migrate(db, { migrationsFolder }),
       close: () => client.close(),
     };
   } catch (error) {

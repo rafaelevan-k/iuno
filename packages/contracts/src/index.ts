@@ -25,6 +25,7 @@ export {
   ProblemDetailsSchema,
   QuantityAmountSchema,
   ReplacePortfolioTransactionSchema,
+  UnitPriceSchema,
   ValidationIssueSchema,
   createCursorPageSchema,
   type ApiMetadata,

@@ -1,0 +1,2 @@
+ALTER TABLE "holding_snapshot_positions" ALTER COLUMN "average_cost" SET DATA TYPE numeric(28, 8);--> statement-breakpoint
+ALTER TABLE "transactions" ALTER COLUMN "unit_price" SET DATA TYPE numeric(28, 8);

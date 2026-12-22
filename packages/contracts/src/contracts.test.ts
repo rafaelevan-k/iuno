@@ -8,6 +8,7 @@ import {
   HealthResponseSchema,
   ProblemDetailsSchema,
   ReplacePortfolioTransactionSchema,
+  UnitPriceSchema,
   createCursorPageSchema,
 } from "./schemas.js";
 import { createOpenApiDocument } from "./openapi.js";
@@ -99,6 +100,15 @@ describe("shared API contracts", () => {
         occurredAt: "2026-08-03T10:00:00.000Z",
       }).success,
     ).toBe(false);
+  });
+
+  it("accepts unit prices with up to 8 decimals", () => {
+    for (const price of ["0", "9250", "1523.4567", "1.12345678"]) {
+      expect(UnitPriceSchema.safeParse(price).success).toBe(true);
+    }
+    for (const price of ["1.123456789", "-1", "01", "1,5", "1e3", ""]) {
+      expect(UnitPriceSchema.safeParse(price).success).toBe(false);
+    }
   });
 
   it("generates an OpenAPI 3.1 document from the schemas", () => {

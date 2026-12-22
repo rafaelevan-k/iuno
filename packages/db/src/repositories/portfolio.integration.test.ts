@@ -94,7 +94,7 @@ describe("PortfolioRepository", () => {
 
     expect(await repository.getTransaction(id ?? "")).toMatchObject({
       quantity: "1.50000000",
-      unitPrice: "1000.00",
+      unitPrice: "1000.00000000",
       grossAmount: "1500.00",
       cashAmount: "-1500.50",
       metadata: { notes: "Catatan" },
@@ -159,6 +159,16 @@ describe("PortfolioRepository", () => {
     const snapshots = await repository.getLatestMarketSnapshots([first.id, second.id]);
     expect(snapshots).toHaveLength(2);
     expect(snapshots.find(({ instrumentId }) => instrumentId === first.id)?.normalizedValues).toEqual({ price: "950" });
+  });
+
+  it("skips invalid snapshots in favor of the newest usable one", async () => {
+    const { repository } = await setup();
+    const instrument = await seedInstrument(database.db);
+    await seedMarketSnapshot(database.db, instrument.id, { asOf: new Date("2026-08-01T10:00:00Z"), qualityStatus: "stale" });
+    await seedMarketSnapshot(database.db, instrument.id, { asOf: new Date("2026-08-02T10:00:00Z"), qualityStatus: "invalid" });
+
+    const snapshots = await repository.getLatestMarketSnapshots([instrument.id]);
+    expect(snapshots.map(({ qualityStatus }) => qualityStatus)).toEqual(["stale"]);
   });
 });
 

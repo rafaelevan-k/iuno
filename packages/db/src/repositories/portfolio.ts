@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -242,6 +242,7 @@ export class PortfolioRepository {
     return updated.length === 1;
   }
 
+  /** Newest usable snapshot per instrument; invalid data never sets a value. */
   async getLatestMarketSnapshots(
     instrumentIds: string[],
   ): Promise<LatestMarketSnapshotRow[]> {
@@ -255,7 +256,12 @@ export class PortfolioRepository {
         normalizedValues: marketSnapshots.normalizedValues,
       })
       .from(marketSnapshots)
-      .where(inArray(marketSnapshots.instrumentId, instrumentIds))
+      .where(
+        and(
+          inArray(marketSnapshots.instrumentId, instrumentIds),
+          ne(marketSnapshots.qualityStatus, "invalid"),
+        ),
+      )
       .orderBy(desc(marketSnapshots.asOf));
 
     const seen = new Set<string>();

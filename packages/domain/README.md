@@ -7,6 +7,9 @@ network, framework, or environment dependencies.
 
 - Money is an integer `bigint` in the currency's configured minor unit. For
   IDR, one unit can represent one rupiah.
+- Unit prices use millionths of a minor unit (8 decimals of a rupiah), because
+  fund NAVs carry more than 2 decimals. The recorded gross amount, not
+  units × price, is the source of cost basis.
 - Quantities use fixed-point micro-units (`1_000_000n` = one instrument unit).
 - Rates and analytics outputs are decimal ratios (`0.1` = 10%) and are not
   money values.

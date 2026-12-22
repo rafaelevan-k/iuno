@@ -17,14 +17,15 @@ import {
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
   calculateHoldingsCostBasis,
-  QUANTITY_SCALE,
+  calculateUnitsValue,
+  checkGrossAmount,
+  MONEY_FRACTION_DIGITS,
+  QUANTITY_FRACTION_DIGITS,
+  UNIT_PRICE_FRACTION_DIGITS,
   type PortfolioTransaction as CostBasisTransaction,
 } from "@iuno/domain/portfolio";
 
 import { ApiError } from "../http/errors.js";
-
-const MONEY_FRACTION_DIGITS = 2;
-const QUANTITY_FRACTION_DIGITS = 6;
 
 const moneyToMinor = (value: string) =>
   parseDecimal(value, MONEY_FRACTION_DIGITS);
@@ -34,8 +35,14 @@ const quantityToMicros = (value: string) =>
   parseDecimal(value, QUANTITY_FRACTION_DIGITS);
 const quantityFromMicros = (value: bigint) =>
   formatDecimal(value, QUANTITY_FRACTION_DIGITS);
+const parseUnitPrice = (value: string) =>
+  parseDecimal(value, UNIT_PRICE_FRACTION_DIGITS);
+const formatUnitPrice = (value: bigint) =>
+  formatDecimal(value, UNIT_PRICE_FRACTION_DIGITS);
 
 const canonicalMoney = (value: string) => moneyFromMinor(moneyToMinor(value));
+const canonicalUnitPrice = (value: string) =>
+  formatUnitPrice(parseUnitPrice(value));
 const canonicalQuantity = (value: string) =>
   quantityFromMicros(quantityToMicros(value));
 
@@ -110,7 +117,7 @@ function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
     goalId: row.goalId,
     currency: row.currency,
     quantity: row.quantity === null ? null : canonicalQuantity(row.quantity),
-    unitPrice: row.unitPrice === null ? null : canonicalMoney(row.unitPrice),
+    unitPrice: row.unitPrice === null ? null : canonicalUnitPrice(row.unitPrice),
     grossAmount: canonicalMoney(row.grossAmount),
     feeAmount: canonicalMoney(row.feeAmount),
     taxAmount: canonicalMoney(row.taxAmount),
@@ -130,7 +137,7 @@ function sameWrite(existing: PortfolioTransactionRow, write: TransactionWriteRec
     existing.goalId === write.goalId &&
     existing.currency === write.currency &&
     sameDecimal(existing.quantity, write.quantity, quantityToMicros) &&
-    sameDecimal(existing.unitPrice, write.unitPrice, moneyToMinor) &&
+    sameDecimal(existing.unitPrice, write.unitPrice, parseUnitPrice) &&
     sameDecimal(existing.grossAmount, write.grossAmount, moneyToMinor) &&
     sameDecimal(existing.feeAmount, write.feeAmount, moneyToMinor) &&
     sameDecimal(existing.taxAmount, write.taxAmount, moneyToMinor) &&
@@ -146,7 +153,7 @@ function asCostBasisTransaction(
 ): CostBasisTransaction | null {
   const type = row.type as PortfolioTransactionType;
   if (!["buy", "subscription", "sell", "redemption"].includes(type)) return null;
-  if (row.instrumentId === null || row.quantity === null || row.unitPrice === null) {
+  if (row.instrumentId === null || row.quantity === null) {
     throw new ApiError(PROBLEM_CODES.portfolioConflict, "Data transaksi kepemilikan tidak lengkap.");
   }
   return {
@@ -154,21 +161,35 @@ function asCostBasisTransaction(
     instrumentId: row.instrumentId,
     side: type === "buy" || type === "subscription" ? "buy" : "sell",
     quantityMicros: quantityToMicros(row.quantity),
-    unitPriceMinor: moneyToMinor(row.unitPrice),
+    grossMinor: moneyToMinor(row.grossAmount),
     feeMinor: moneyToMinor(row.feeAmount),
     taxMinor: moneyToMinor(row.taxAmount),
     occurredAt: row.occurredAt.toISOString(),
   };
 }
 
-function normalizedPrice(values: Record<string, unknown>): string | null {
+type HoldingPriceQuality = PortfolioHolding["priceQuality"];
+
+const usableSnapshotQualities = new Set<string>([
+  "valid",
+  "warning",
+  "stale",
+] satisfies HoldingPriceQuality[]);
+
+/** Price in millionths of a minor unit, or null when it cannot be trusted. */
+function snapshotUnitPrice(values: Record<string, unknown>): bigint | null {
   for (const key of ["unitPrice", "price", "nav", "close"]) {
     const value = values[key];
-    if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
-      return value.toFixed(2);
-    }
-    if (typeof value === "string" && /^\d+(\.\d{1,2})?$/.test(value)) {
-      return value;
+    const decimal =
+      typeof value === "number" && Number.isFinite(value)
+        ? value.toFixed(UNIT_PRICE_FRACTION_DIGITS)
+        : value;
+    if (typeof decimal !== "string") continue;
+    try {
+      const price = parseUnitPrice(decimal);
+      if (price >= 0n) return price;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
     }
   }
   return null;
@@ -225,22 +246,19 @@ export class PortfolioService implements PortfolioOperations {
     idempotencyKey: string,
   ): Promise<TransactionWriteRecord> {
     if (input.quantity !== undefined && input.unitPrice !== undefined) {
-      const expectedGross = roundDivide(
-        quantityToMicros(input.quantity) * moneyToMinor(input.unitPrice),
-        QUANTITY_SCALE,
-      );
-      const suppliedGross = moneyToMinor(input.grossAmount);
-      const difference = expectedGross > suppliedGross
-        ? expectedGross - suppliedGross
-        : suppliedGross - expectedGross;
-      if (difference > 1n) {
+      const check = checkGrossAmount({
+        quantity: input.quantity,
+        unitPrice: input.unitPrice,
+        grossAmount: input.grossAmount,
+      });
+      if (!check.matches) {
         throw new ApiError(
           PROBLEM_CODES.validationError,
           "Nominal bruto harus sesuai dengan jumlah unit × harga per unit.",
           [{
             path: ["body", "grossAmount"],
             code: "custom",
-            message: `Gunakan ${moneyFromMinor(expectedGross)} untuk unit dan harga tersebut`,
+            message: `Gunakan sekitar ${moneyFromMinor(check.expectedGrossMinor)} untuk unit dan harga tersebut`,
           }],
         );
       }
@@ -372,10 +390,21 @@ export class PortfolioService implements PortfolioOperations {
         const instrument = instrumentById.get(holding.instrumentId);
         if (instrument === undefined) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Referensi instrumen portofolio tidak tersedia.");
         const snapshot = snapshotByInstrument.get(holding.instrumentId);
-        const fallbackPrice = rows.find((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null)?.unitPrice ?? "0";
-        const latestPrice = snapshot === undefined ? fallbackPrice : normalizedPrice(snapshot.normalizedValues) ?? fallbackPrice;
-        const currentValue = roundDivide(holding.quantityMicros * moneyToMinor(latestPrice), QUANTITY_SCALE);
-        return { holding, instrument, snapshot, latestPrice, currentValue };
+        const snapshotPrice = snapshot !== undefined && usableSnapshotQualities.has(snapshot.qualityStatus)
+          ? snapshotUnitPrice(snapshot.normalizedValues)
+          : null;
+        // Without a usable market price the last recorded price is only a
+        // placeholder, so it is reported as "unavailable".
+        const latestPrice = snapshotPrice ?? parseUnitPrice(
+          rows.find((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null)?.unitPrice ?? "0",
+        );
+        return {
+          holding,
+          instrument,
+          priceSnapshot: snapshotPrice === null ? undefined : snapshot,
+          latestPrice,
+          currentValue: calculateUnitsValue(holding.quantityMicros, latestPrice),
+        };
       });
 
     const holdingsValue = holdingDrafts.reduce((sum, item) => sum + item.currentValue, 0n);
@@ -385,18 +414,18 @@ export class PortfolioService implements PortfolioOperations {
     const unrealizedPnl = holdingsValue - investedAmount;
     const realizedPnl = costBases.reduce((sum, item) => sum + item.realizedPnlMinor, 0n);
 
-    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, snapshot, latestPrice, currentValue }) => ({
+    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, priceSnapshot, latestPrice, currentValue }) => ({
       instrument: mapInstrument(instrument),
       quantity: quantityFromMicros(holding.quantityMicros),
       costBasis: moneyFromMinor(holding.costBasisMinor),
-      averageUnitCost: holding.averageUnitCostMinor === null ? null : moneyFromMinor(holding.averageUnitCostMinor),
-      latestUnitPrice: canonicalMoney(latestPrice),
+      averageUnitCost: holding.averageUnitCostMicroMinor === null ? null : formatUnitPrice(holding.averageUnitCostMicroMinor),
+      latestUnitPrice: formatUnitPrice(latestPrice),
       currentValue: moneyFromMinor(currentValue),
       unrealizedPnl: moneyFromMinor(currentValue - holding.costBasisMinor),
       realizedPnl: moneyFromMinor(holding.realizedPnlMinor),
       allocationPercent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
-      priceAsOf: snapshot?.asOf.toISOString() ?? null,
-      priceQuality: snapshot === undefined ? "unavailable" : snapshot.qualityStatus as PortfolioHolding["priceQuality"],
+      priceAsOf: priceSnapshot?.asOf.toISOString() ?? null,
+      priceQuality: priceSnapshot === undefined ? "unavailable" : priceSnapshot.qualityStatus as HoldingPriceQuality,
     }));
 
     const allocationValues = new Map<AssetClass, bigint>();
@@ -409,7 +438,7 @@ export class PortfolioService implements PortfolioOperations {
     const latestTimestamp = Math.max(
       0,
       ...rows.map((row) => row.occurredAt.getTime()),
-      ...snapshots.map((snapshot) => snapshot.asOf.getTime()),
+      ...holdingDrafts.flatMap(({ priceSnapshot }) => priceSnapshot === undefined ? [] : [priceSnapshot.asOf.getTime()]),
     );
 
     return {

@@ -1,15 +1,46 @@
-import { readdirSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { coreTables } from "../schema/core.js";
+import { coreTables, transactions } from "../schema/core.js";
 import {
   createTestDatabase,
   migrationsFolder,
+  seedInstrument,
+  seedTransaction,
+  seedUser,
   type TestDatabase,
 } from "./index.js";
+
+/** Copies the migrations before `tag`, as an already deployed database has. */
+function migrationsBefore(tag: string): string {
+  const journal = JSON.parse(
+    readFileSync(join(migrationsFolder, "meta/_journal.json"), "utf8"),
+  ) as { entries: { tag: string }[] };
+  const end = journal.entries.findIndex((entry) => entry.tag === tag);
+  if (end < 0) throw new Error(`Unknown migration: ${tag}`);
+
+  const folder = mkdtempSync(join(tmpdir(), "iuno-migrations-"));
+  const entries = journal.entries.slice(0, end);
+  mkdirSync(join(folder, "meta"));
+  writeFileSync(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
+  for (const entry of entries) {
+    copyFileSync(join(migrationsFolder, `${entry.tag}.sql`), join(folder, `${entry.tag}.sql`));
+  }
+  return folder;
+}
 
 describe("migrations on a fresh PostgreSQL", () => {
   let database: TestDatabase;
@@ -65,4 +96,38 @@ describe("migrations on a fresh PostgreSQL", () => {
     `);
     expect(exposed).toEqual([]);
   });
+});
+
+describe("0002_unit_price_precision", () => {
+  it("keeps recorded transactions unchanged while allowing NAV decimals", async () => {
+    const folder = migrationsBefore("0002_unit_price_precision");
+    let database: TestDatabase | undefined;
+    try {
+      database = await createTestDatabase(folder);
+      const { db } = database;
+      const user = await seedUser(db);
+      const instrument = await seedInstrument(db);
+      const entry = {
+        type: "subscription",
+        instrumentId: instrument.id,
+        quantity: "1.5",
+        unitPrice: "1523.46",
+        grossAmount: "2285.19",
+        cashAmount: "-2285.19",
+      };
+      const before = await seedTransaction(db, user.id, entry);
+      expect(before.unitPrice).toBe("1523.46");
+
+      await database.migrate();
+
+      expect(await db.select().from(transactions)).toEqual([
+        { ...before, unitPrice: "1523.46000000" },
+      ]);
+      const precise = await seedTransaction(db, user.id, { ...entry, unitPrice: "1523.45670001" });
+      expect(precise.unitPrice).toBe("1523.45670001");
+    } finally {
+      await database?.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

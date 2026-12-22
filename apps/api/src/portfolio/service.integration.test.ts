@@ -106,6 +106,52 @@ describe("portfolio API on PostgreSQL", () => {
     expect((await summary()).holdings[0]).toMatchObject({ quantity: "1.5", costBasis: "1800" });
   });
 
+  it("records a fund at a four-decimal NAV through staged buys and a redemption", async () => {
+    const first = await create(subscription("131.2804", "200000", { unitPrice: "1523.4567" })).expect(201);
+    expect(first.body).toMatchObject({ unitPrice: "1523.4567", grossAmount: "200000" });
+    await create(subscription("130.7094", "200000", {
+      unitPrice: "1530.1122",
+      occurredAt: "2026-08-03T03:00:00.000Z",
+    })).expect(201);
+    await create(subscription("65.6402", "101000", {
+      type: "redemption",
+      unitPrice: "1538.6911",
+      occurredAt: "2026-08-04T03:00:00.000Z",
+    })).expect(201);
+    await seedMarketSnapshot(database.db, instrumentId, { normalizedValues: { nav: "1540.1234" } });
+
+    // Cost follows the money paid: 400.000 minus half of the first lot.
+    // Value is 196.3496 × 1540.1234 = 302402.6135...
+    expect((await summary()).holdings[0]).toMatchObject({
+      quantity: "196.3496",
+      costBasis: "300000",
+      averageUnitCost: "1527.8869934",
+      latestUnitPrice: "1540.1234",
+      currentValue: "302402.61",
+      realizedPnl: "1000",
+      priceQuality: "valid",
+    });
+  });
+
+  it("rejects a gross amount that units and NAV cannot explain", async () => {
+    const response = await create(subscription("131.2804", "20000", { unitPrice: "1523.4567" })).expect(400);
+    expect(response.body.code).toBe(PROBLEM_CODES.validationError);
+    expect((await summary()).transactionCount).toBe(0);
+  });
+
+  it("never values a holding with an invalid or unreadable snapshot", async () => {
+    await create(subscription("1.5", "1500")).expect(201);
+    await seedMarketSnapshot(database.db, instrumentId, { qualityStatus: "invalid", normalizedValues: { nav: "9999" } });
+    const unavailable = { latestUnitPrice: "1000", currentValue: "1500", priceAsOf: null, priceQuality: "unavailable" };
+    expect((await summary()).holdings[0]).toMatchObject(unavailable);
+
+    await seedMarketSnapshot(database.db, instrumentId, {
+      asOf: new Date("2026-08-04T10:00:00Z"),
+      normalizedValues: { nav: "n/a" },
+    });
+    expect((await summary()).holdings[0]).toMatchObject(unavailable);
+  });
+
   it("rejects overselling and protects lots that later sales use", async () => {
     const bought = await create(subscription("1.5", "1500")).expect(201);
     const later = { type: "redemption", occurredAt: "2026-08-03T03:00:00.000Z" };

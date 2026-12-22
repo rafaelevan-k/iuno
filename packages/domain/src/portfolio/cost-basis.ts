@@ -7,13 +7,15 @@ import {
 } from "../internal/assertions.js";
 
 export const QUANTITY_SCALE = 1_000_000n;
+const MICROS_PER_MINOR = 1_000_000n;
 
 export type PortfolioTransaction = Readonly<{
   id: string;
   instrumentId: string;
   side: "buy" | "sell";
   quantityMicros: bigint;
-  unitPriceMinor: bigint;
+  /** Recorded amount before fee and tax; never recomputed from a unit price. */
+  grossMinor: bigint;
   feeMinor?: bigint;
   taxMinor?: bigint;
   occurredAt: string;
@@ -30,7 +32,8 @@ export type HoldingCostBasis = Readonly<{
   instrumentId: string;
   quantityMicros: bigint;
   costBasisMinor: bigint;
-  averageUnitCostMinor: bigint | null;
+  /** In millionths of a minor unit, because fund NAVs exceed 2 decimals. */
+  averageUnitCostMicroMinor: bigint | null;
   realizedPnlMinor: bigint;
   openLots: readonly OpenLot[];
 }>;
@@ -47,18 +50,11 @@ type InstrumentState = {
   realizedPnlMinor: bigint;
 };
 
-function transactionGrossMinor(transaction: PortfolioTransaction): bigint {
-  return roundDivide(
-    transaction.quantityMicros * transaction.unitPriceMinor,
-    QUANTITY_SCALE,
-  );
-}
-
 function validateTransaction(transaction: PortfolioTransaction): void {
   assertNonEmpty(transaction.id, "transaction.id");
   assertNonEmpty(transaction.instrumentId, "transaction.instrumentId");
   assertPositive(transaction.quantityMicros, "transaction.quantityMicros");
-  assertNonNegative(transaction.unitPriceMinor, "transaction.unitPriceMinor");
+  assertNonNegative(transaction.grossMinor, "transaction.grossMinor");
   assertNonNegative(transaction.feeMinor ?? 0n, "transaction.feeMinor");
   assertNonNegative(transaction.taxMinor ?? 0n, "transaction.taxMinor");
   parseInstant(transaction.occurredAt, "transaction.occurredAt");
@@ -135,7 +131,7 @@ export function calculateHoldingsCostBasis(
 
     const feeMinor = transaction.feeMinor ?? 0n;
     const taxMinor = transaction.taxMinor ?? 0n;
-    const grossMinor = transactionGrossMinor(transaction);
+    const { grossMinor } = transaction;
 
     if (transaction.side === "buy") {
       state.lots.push({
@@ -168,10 +164,13 @@ export function calculateHoldingsCostBasis(
         instrumentId,
         quantityMicros,
         costBasisMinor,
-        averageUnitCostMinor:
+        averageUnitCostMicroMinor:
           quantityMicros === 0n
             ? null
-            : roundDivide(costBasisMinor * QUANTITY_SCALE, quantityMicros),
+            : roundDivide(
+                costBasisMinor * MICROS_PER_MINOR * QUANTITY_SCALE,
+                quantityMicros,
+              ),
         realizedPnlMinor: state.realizedPnlMinor,
         openLots: state.lots.map((lot) => ({ ...lot })),
       };

@@ -17,7 +17,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "IDX:ABC",
         side: "buy",
         quantityMicros: 2n * QUANTITY_SCALE,
-        unitPriceMinor: 10_000n,
+        grossMinor: 20_000n,
         feeMinor: 100n,
         occurredAt: at(1),
       },
@@ -26,7 +26,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "IDX:ABC",
         side: "buy",
         quantityMicros: QUANTITY_SCALE,
-        unitPriceMinor: 12_000n,
+        grossMinor: 12_000n,
         taxMinor: 50n,
         occurredAt: at(2),
       },
@@ -36,7 +36,7 @@ describe("calculateHoldingsCostBasis", () => {
     expect(result[0]).toMatchObject({
       quantityMicros: 3n * QUANTITY_SCALE,
       costBasisMinor: 32_150n,
-      averageUnitCostMinor: 10_717n,
+      averageUnitCostMicroMinor: 10_716_666_667n,
       realizedPnlMinor: 0n,
     });
     expect(result[0]?.openLots).toHaveLength(2);
@@ -49,7 +49,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "IDX:ABC",
         side: "sell",
         quantityMicros: 3n * QUANTITY_SCALE,
-        unitPriceMinor: 15_000n,
+        grossMinor: 45_000n,
         feeMinor: 200n,
         taxMinor: 100n,
         occurredAt: at(3),
@@ -59,7 +59,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "IDX:ABC",
         side: "buy",
         quantityMicros: 2n * QUANTITY_SCALE,
-        unitPriceMinor: 12_000n,
+        grossMinor: 24_000n,
         occurredAt: at(2),
       },
       {
@@ -67,7 +67,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "IDX:ABC",
         side: "buy",
         quantityMicros: 2n * QUANTITY_SCALE,
-        unitPriceMinor: 10_000n,
+        grossMinor: 20_000n,
         occurredAt: at(1),
       },
     ] satisfies PortfolioTransaction[]);
@@ -75,7 +75,7 @@ describe("calculateHoldingsCostBasis", () => {
     expect(result[0]).toMatchObject({
       quantityMicros: QUANTITY_SCALE,
       costBasisMinor: 12_000n,
-      averageUnitCostMinor: 12_000n,
+      averageUnitCostMicroMinor: 12_000_000_000n,
       realizedPnlMinor: 12_700n,
     });
     expect(result[0]?.openLots[0]?.sourceTransactionId).toBe("buy-2");
@@ -88,7 +88,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "MF:RDO",
         side: "buy",
         quantityMicros: 1_500_000n,
-        unitPriceMinor: 2_000n,
+        grossMinor: 3_000n,
         occurredAt: at(1),
       },
       {
@@ -96,7 +96,7 @@ describe("calculateHoldingsCostBasis", () => {
         instrumentId: "MF:RDO",
         side: "sell",
         quantityMicros: 500_000n,
-        unitPriceMinor: 2_400n,
+        grossMinor: 1_200n,
         occurredAt: at(2),
       },
     ] satisfies PortfolioTransaction[]);
@@ -108,13 +108,37 @@ describe("calculateHoldingsCostBasis", () => {
     });
   });
 
+  it("tracks fund purchases by the amount paid, then a partial redemption", () => {
+    // Two subscriptions at NAV 1.523,4567 and 1.530,1122 with units rounded to
+    // 4 decimals. The cost basis stays exactly the money that left the account.
+    const subscription = { instrumentId: "MF:RDPU", side: "buy" as const, grossMinor: 20_000_000n };
+    const result = calculateHoldingsCostBasis([
+      { ...subscription, id: "buy-1", quantityMicros: 131_280_400n, occurredAt: at(1) },
+      { ...subscription, id: "buy-2", quantityMicros: 130_709_400n, occurredAt: at(2) },
+      {
+        id: "sell",
+        instrumentId: "MF:RDPU",
+        side: "sell",
+        quantityMicros: 65_640_200n,
+        grossMinor: 10_100_000n,
+        occurredAt: at(3),
+      },
+    ] satisfies PortfolioTransaction[]);
+
+    expect(result[0]).toMatchObject({
+      quantityMicros: 196_349_600n,
+      costBasisMinor: 30_000_000n,
+      realizedPnlMinor: 100_000n,
+    });
+  });
+
   it("rejects overselling, duplicates, invalid amounts, and offset-less dates", () => {
     const buy: PortfolioTransaction = {
       id: "same",
       instrumentId: "IDX:ABC",
       side: "buy",
       quantityMicros: QUANTITY_SCALE,
-      unitPriceMinor: 10_000n,
+      grossMinor: 10_000n,
       occurredAt: at(1),
     };
 
@@ -128,6 +152,9 @@ describe("calculateHoldingsCostBasis", () => {
     expect(() =>
       calculateHoldingsCostBasis([{ ...buy, quantityMicros: 0n }]),
     ).toThrow(/must be positive/u);
+    expect(() =>
+      calculateHoldingsCostBasis([{ ...buy, grossMinor: -1n }]),
+    ).toThrow(/must be non-negative/u);
     expect(() =>
       calculateHoldingsCostBasis([
         { ...buy, id: "local-date", occurredAt: "2026-01-01T00:00:00" },

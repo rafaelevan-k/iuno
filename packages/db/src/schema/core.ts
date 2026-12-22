@@ -17,6 +17,9 @@ import {
 } from "drizzle-orm/pg-core";
 
 const money = (name: string) => numeric(name, { precision: 20, scale: 2 });
+/** Prices per unit keep 8 decimals because fund NAVs exceed money precision. */
+const unitPrice = (name: string) =>
+  numeric(name, { precision: 28, scale: 8 });
 const quantity = (name: string) =>
   numeric(name, { precision: 24, scale: 8 });
 const ratio = (name: string) => numeric(name, { precision: 12, scale: 10 });
@@ -278,7 +281,7 @@ export const transactions = pgTable(
     type: text("type").notNull(),
     currency: text("currency").notNull().default("IDR"),
     quantity: quantity("quantity"),
-    unitPrice: money("unit_price"),
+    unitPrice: unitPrice("unit_price"),
     grossAmount: money("gross_amount").notNull(),
     feeAmount: money("fee_amount").notNull().default("0"),
     taxAmount: money("tax_amount").notNull().default("0"),
@@ -376,7 +379,7 @@ export const holdingSnapshotPositions = pgTable(
       { onDelete: "restrict" },
     ),
     quantity: quantity("quantity").notNull(),
-    averageCost: money("average_cost").notNull(),
+    averageCost: unitPrice("average_cost").notNull(),
     costBasis: money("cost_basis").notNull(),
     marketValue: money("market_value").notNull(),
     realizedPnl: money("realized_pnl").notNull(),

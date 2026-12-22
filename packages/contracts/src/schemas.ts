@@ -158,6 +158,11 @@ export const MoneyAmountSchema = z
   .string()
   .regex(/^(0|[1-9]\d{0,17})(\.\d{1,2})?$/, "Use a non-negative decimal with at most 2 fraction digits");
 
+/** Price or NAV per unit. Funds publish more decimals than money amounts use. */
+export const UnitPriceSchema = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,17})(\.\d{1,8})?$/, "Use a non-negative decimal with at most 8 fraction digits");
+
 export const QuantityAmountSchema = z
   .string()
   .regex(/^(0|[1-9]\d{0,15})(\.\d{1,6})?$/, "Use a non-negative decimal with at most 6 fraction digits")
@@ -193,7 +198,7 @@ const TransactionWriteFieldsSchema = z.strictObject({
   goalId: z.uuid().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).default("IDR"),
   quantity: QuantityAmountSchema.optional(),
-  unitPrice: MoneyAmountSchema.optional(),
+  unitPrice: UnitPriceSchema.optional(),
   grossAmount: MoneyAmountSchema,
   feeAmount: MoneyAmountSchema.default("0"),
   taxAmount: MoneyAmountSchema.default("0"),
