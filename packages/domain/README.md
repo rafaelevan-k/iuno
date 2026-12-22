@@ -14,6 +14,9 @@ network, framework, or environment dependencies.
 
 ## Modules
 
+- `decimal`: exact conversion between decimal strings and fixed-point `bigint`.
+  Accepts the zero padding PostgreSQL adds to `NUMERIC` and rejects precision
+  that would be lost.
 - `portfolio`: chronological FIFO lots, open cost basis, and realized P/L.
 - `analytics`: cash-flow-adjusted time-weighted return, CAGR, annualized
   volatility, max drawdown, allocation, and concentration.

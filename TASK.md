@@ -73,11 +73,10 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 
 `pnpm check` lulus, tetapi hal berikut memengaruhi urutan pekerjaan:
 
-- **Perhitungan unit pecahan salah.** Membeli 1,5 unit terbaca 51 unit, dan transaksi baru dilaporkan gagal walau tersimpan. Sampai BE01 selesai, jangan mencatat transaksi nyata.
+- **Perhitungan unit pecahan salah.** Membeli 1,5 unit terbaca 51 unit, dan transaksi baru dilaporkan gagal walau tersimpan. Diperbaiki di BE01; dugaan transaksi ganda masih perlu diperiksa.
 - **NAB lebih dari 2 desimal ditolak.** Diperbaiki di BE03.
 - **API belum memakai login.** Jangan dibuka ke internet sebelum BE08 selesai.
 - **Hanya Portofolio yang memakai data nyata.** Dashboard masih campuran; halaman lainnya contoh.
-- **Pekerjaan CRUD portofolio belum di-commit.** BE01 meng-commit-nya lebih dulu.
 
 ## Daftar task
 
@@ -87,7 +86,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 
 | Status | ID | Task | Prioritas | Butuh |
 |---|---|---|---|---|
-| `[ ]` | [BE01](#be01) | Perbaiki bug desimal pada ledger | Must | — |
+| `[~]` | [BE01](#be01) | Perbaiki bug desimal pada ledger | Must | — |
 | `[ ]` | [BE02](#be02) | Integration test memakai database PostgreSQL lokal | Must | BE01 |
 | `[ ]` | [BE03](#be03) | Dukung presisi NAB dan pembulatan unit reksa dana | Must | BE02 |
 | `[ ]` | [BE04](#be04) | Transaksi database atomik dengan konteks audit | Must | BE02 |
@@ -210,6 +209,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-22 | BE01 | Unit pecahan, replay, dan tanda nominal negatif dihitung benar lewat `@iuno/domain/decimal`. Script baca-saja `pnpm db:find-duplicates` tersedia. | Pemeriksaan duplikat belum berhasil dijalankan: pooler Supabase menjawab "tenant/user not found", kemungkinan project dijeda. Aktifkan project, jalankan script, lalu ubah status menjadi `[x]`. |
 
 ---
 

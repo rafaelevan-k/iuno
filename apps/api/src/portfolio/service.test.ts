@@ -1,10 +1,20 @@
-import { PROBLEM_CODES } from "@iuno/contracts";
+import { randomUUID } from "node:crypto";
+
+import { readApiConfig } from "@iuno/config";
+import {
+  PortfolioSummarySchema,
+  PortfolioTransactionSchema,
+  PROBLEM_CODES,
+  ReplacePortfolioTransactionSchema,
+} from "@iuno/contracts";
 import type {
   PortfolioTransactionRow,
   TransactionWriteRecord,
 } from "@iuno/db";
+import request from "supertest";
 import { describe, expect, it } from "vitest";
 
+import { createApp } from "../app.js";
 import { PortfolioService } from "./service.js";
 
 function instrument(id: string) {
@@ -29,6 +39,14 @@ function instrument(id: string) {
   };
 }
 
+/** PostgreSQL returns NUMERIC values padded to the full column scale. */
+function pgNumeric(value: string, scale: number): string {
+  const [whole = "0", fraction = ""] = value.split(".");
+  return `${whole}.${fraction.padEnd(scale, "0")}`;
+}
+
+const pgMoney = (value: string) => pgNumeric(value, 2);
+
 function row(
   id: string,
   input: TransactionWriteRecord,
@@ -40,12 +58,12 @@ function row(
     type: input.type,
     goalId: input.goalId,
     currency: input.currency,
-    quantity: input.quantity,
-    unitPrice: input.unitPrice,
-    grossAmount: input.grossAmount,
-    feeAmount: input.feeAmount,
-    taxAmount: input.taxAmount,
-    cashAmount: input.cashAmount,
+    quantity: input.quantity === null ? null : pgNumeric(input.quantity, 8),
+    unitPrice: input.unitPrice === null ? null : pgMoney(input.unitPrice),
+    grossAmount: pgMoney(input.grossAmount),
+    feeAmount: pgMoney(input.feeAmount),
+    taxAmount: pgMoney(input.taxAmount),
+    cashAmount: pgMoney(input.cashAmount),
     occurredAt: input.occurredAt,
     idempotencyKey: input.idempotencyKey,
     metadata: input.notes === null ? {} : { notes: input.notes },
@@ -67,7 +85,7 @@ class MemoryPortfolioRepository {
   async getTransaction(id: string) { return this.rows.find((item) => item.id === id) ?? null; }
   async findByIdempotencyKey(key: string) { return this.rows.find((item) => item.idempotencyKey === key) ?? null; }
   async createTransaction(input: TransactionWriteRecord) {
-    const id = "79341635-d48c-44b7-bfff-f4cc27a7c720";
+    const id = randomUUID();
     this.rows.push(row(id, input));
     return id;
   }
@@ -165,6 +183,144 @@ describe("PortfolioService", () => {
 
     await expect(service.voidTransaction("buy")).rejects.toMatchObject({
       code: PROBLEM_CODES.portfolioConflict,
+    });
+  });
+
+  describe("with database-scaled decimals", () => {
+    const instrumentId = "639bd439-0e55-4e4a-83ee-6636f41a821d";
+
+    function buy(quantity: string, unitPrice: string, grossAmount: string) {
+      return {
+        type: "buy" as const,
+        instrumentId,
+        currency: "IDR",
+        quantity,
+        unitPrice,
+        grossAmount,
+        feeAmount: "0",
+        taxAmount: "0",
+        occurredAt: "2026-08-03T10:00:00.000Z",
+        idempotencyKey: randomUUID(),
+      };
+    }
+
+    it.each([
+      { quantity: "1", unitPrice: "1000", gross: "1000" },
+      { quantity: "1.5", unitPrice: "1000", gross: "1500" },
+      { quantity: "0.000001", unitPrice: "1000000", gross: "1" },
+      { quantity: "131.2751", unitPrice: "1523.45", gross: "199991.05" },
+    ])("records and summarizes a buy of $quantity units", async ({ quantity, unitPrice, gross }) => {
+      const service = new PortfolioService(new MemoryPortfolioRepository());
+
+      const created = await service.createTransaction(buy(quantity, unitPrice, gross));
+      const summary = await service.getSummary();
+
+      expect(created.replayed).toBe(false);
+      expect(created.transaction).toMatchObject({ quantity, unitPrice, grossAmount: gross });
+      expect(summary.holdings).toHaveLength(1);
+      expect(summary.holdings[0]).toMatchObject({
+        quantity,
+        latestUnitPrice: unitPrice,
+        costBasis: gross,
+      });
+    });
+
+    it("returns 201 over HTTP and then summarizes the fractional holding", async () => {
+      const app = createApp({
+        config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
+        portfolioOperations: new PortfolioService(new MemoryPortfolioRepository()),
+      });
+      const payload = buy("1.5", "1000", "1500");
+
+      const created = await request(app)
+        .post("/v1/portfolio/transactions").send(payload).expect(201);
+      const replayed = await request(app)
+        .post("/v1/portfolio/transactions").send(payload).expect(200);
+      const summary = await request(app).get("/v1/portfolio/summary").expect(200);
+
+      expect(PortfolioTransactionSchema.parse(created.body).quantity).toBe("1.5");
+      expect(replayed.body).toEqual(created.body);
+      expect(PortfolioSummarySchema.parse(summary.body).holdings[0]?.quantity).toBe("1.5");
+    });
+
+    it("replays an identical fractional buy written with different zero padding", async () => {
+      const repository = new MemoryPortfolioRepository();
+      const service = new PortfolioService(repository);
+      const input = buy("1.5", "1000", "1500");
+
+      const created = await service.createTransaction(input);
+      const replayed = await service.createTransaction({
+        ...input,
+        quantity: "1.50",
+        unitPrice: "1000.00",
+        grossAmount: "1500.0",
+      });
+
+      expect(replayed.replayed).toBe(true);
+      expect(replayed.transaction.id).toBe(created.transaction.id);
+      expect(repository.rows).toHaveLength(1);
+    });
+
+    it("rejects a different payload that reuses the idempotency key", async () => {
+      const repository = new MemoryPortfolioRepository();
+      const service = new PortfolioService(repository);
+      const input = buy("1.5", "1000", "1500");
+      await service.createTransaction(input);
+
+      await expect(
+        service.createTransaction({ ...input, quantity: "1.6", grossAmount: "1600" }),
+      ).rejects.toMatchObject({ code: PROBLEM_CODES.idempotencyConflict });
+      expect(repository.rows).toHaveLength(1);
+    });
+
+    it("returns a stored fractional transaction that can be submitted again as a correction", async () => {
+      const service = new PortfolioService(new MemoryPortfolioRepository());
+      const { transaction } = await service.createTransaction(buy("1.5", "1000", "1500"));
+
+      const correction = ReplacePortfolioTransactionSchema.parse({
+        type: transaction.type,
+        instrumentId,
+        currency: transaction.currency,
+        quantity: transaction.quantity,
+        unitPrice: "1200",
+        grossAmount: "1800",
+        feeAmount: transaction.feeAmount,
+        taxAmount: transaction.taxAmount,
+        occurredAt: transaction.occurredAt,
+      });
+      const replaced = await service.replaceTransaction(transaction.id, correction);
+      const summary = await service.getSummary();
+
+      expect(replaced).toMatchObject({ quantity: "1.5", unitPrice: "1200", cashAmount: "-1800" });
+      expect(summary.holdings[0]).toMatchObject({ quantity: "1.5", costBasis: "1800" });
+    });
+
+    it("rejects selling more than a fractional holding", async () => {
+      const service = new PortfolioService(new MemoryPortfolioRepository());
+      await service.createTransaction(buy("1.5", "1000", "1500"));
+
+      await expect(
+        service.createTransaction({
+          ...buy("1.6", "1000", "1600"),
+          type: "sell",
+          occurredAt: "2026-08-04T10:00:00.000Z",
+        }),
+      ).rejects.toMatchObject({ code: PROBLEM_CODES.portfolioConflict });
+    });
+
+    it("keeps the sign and cents of negative cash movements", async () => {
+      const service = new PortfolioService(new MemoryPortfolioRepository());
+      const cash = {
+        currency: "IDR",
+        feeAmount: "0",
+        taxAmount: "0",
+        occurredAt: "2026-08-03T10:00:00.000Z",
+      };
+      await service.createTransaction({ ...cash, type: "cash_deposit", grossAmount: "1000", idempotencyKey: randomUUID() });
+      await service.createTransaction({ ...cash, type: "fee", grossAmount: "0.5", idempotencyKey: randomUUID() });
+      await service.createTransaction({ ...cash, type: "tax", grossAmount: "10.25", idempotencyKey: randomUUID() });
+
+      expect((await service.getSummary()).cashBalance).toBe("989.25");
     });
   });
 });

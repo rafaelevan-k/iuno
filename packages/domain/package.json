@@ -12,6 +12,10 @@
       "types": "./dist/analytics/index.d.ts",
       "import": "./dist/analytics/index.js"
     },
+    "./decimal": {
+      "types": "./dist/decimal/index.d.ts",
+      "import": "./dist/decimal/index.js"
+    },
     "./gates": {
       "types": "./dist/gates/index.d.ts",
       "import": "./dist/gates/index.js"

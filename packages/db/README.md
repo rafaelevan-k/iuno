@@ -56,6 +56,10 @@ pnpm db:migrate
 Inspect generated SQL before running `pnpm db:migrate`. To inspect the database
 interactively, run `pnpm db:studio`; this also requires the migration URL.
 
+To list active ledger entries that look like accidental duplicates, run
+`pnpm db:find-duplicates`. It reads the database configured in `DATABASE_URL`
+inside a read-only transaction and never changes data.
+
 The initial migration contains reviewed custom SQL after the Drizzle-generated
 DDL for updated-at triggers, immutable snapshot/fact guards, audit capture, and
 least-privilege grants. Preserve that custom section when regenerating or

@@ -20,6 +20,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "db:check": "drizzle-kit check",
+    "db:find-duplicates": "tsc -p tsconfig.build.json && node dist/scripts/find-duplicate-transactions.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",

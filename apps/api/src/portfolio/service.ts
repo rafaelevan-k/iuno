@@ -14,42 +14,38 @@ import {
   type PortfolioTransactionRow,
   type TransactionWriteRecord,
 } from "@iuno/db";
+import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
   calculateHoldingsCostBasis,
+  QUANTITY_SCALE,
   type PortfolioTransaction as CostBasisTransaction,
 } from "@iuno/domain/portfolio";
 
 import { ApiError } from "../http/errors.js";
 
-const QUANTITY_SCALE = 1_000_000n;
+const MONEY_FRACTION_DIGITS = 2;
+const QUANTITY_FRACTION_DIGITS = 6;
 
-function decimalToScaled(value: string, fractionDigits: number): bigint {
-  const [whole = "0", fraction = ""] = value.split(".");
-  return BigInt(whole) * 10n ** BigInt(fractionDigits) +
-    BigInt(fraction.padEnd(fractionDigits, "0"));
-}
+const moneyToMinor = (value: string) =>
+  parseDecimal(value, MONEY_FRACTION_DIGITS);
+const moneyFromMinor = (value: bigint) =>
+  formatDecimal(value, MONEY_FRACTION_DIGITS);
+const quantityToMicros = (value: string) =>
+  parseDecimal(value, QUANTITY_FRACTION_DIGITS);
+const quantityFromMicros = (value: bigint) =>
+  formatDecimal(value, QUANTITY_FRACTION_DIGITS);
 
-function moneyToMinor(value: string): bigint {
-  return decimalToScaled(value, 2);
-}
+const canonicalMoney = (value: string) => moneyFromMinor(moneyToMinor(value));
+const canonicalQuantity = (value: string) =>
+  quantityFromMicros(quantityToMicros(value));
 
-function quantityToMicros(value: string): bigint {
-  return decimalToScaled(value, 6);
-}
-
-function scaledToDecimal(value: bigint, fractionDigits: number): string {
-  const sign = value < 0n ? "-" : "";
-  const absolute = value < 0n ? -value : value;
-  const scale = 10n ** BigInt(fractionDigits);
-  const fraction = (absolute % scale)
-    .toString()
-    .padStart(fractionDigits, "0")
-    .replace(/0+$/, "");
-  return `${sign}${absolute / scale}${fraction.length === 0 ? "" : `.${fraction}`}`;
-}
-
-function moneyFromMinor(value: bigint): string {
-  return scaledToDecimal(value, 2);
+function sameDecimal(
+  left: string | null,
+  right: string | null,
+  parse: (value: string) => bigint,
+) {
+  if (left === null || right === null) return left === right;
+  return parse(left) === parse(right);
 }
 
 function roundDivide(numerator: bigint, denominator: bigint): bigint {
@@ -113,12 +109,12 @@ function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
     instrument: row.instrument === null ? null : mapInstrument(row.instrument),
     goalId: row.goalId,
     currency: row.currency,
-    quantity: row.quantity,
-    unitPrice: row.unitPrice,
-    grossAmount: row.grossAmount,
-    feeAmount: row.feeAmount,
-    taxAmount: row.taxAmount,
-    cashAmount: row.cashAmount,
+    quantity: row.quantity === null ? null : canonicalQuantity(row.quantity),
+    unitPrice: row.unitPrice === null ? null : canonicalMoney(row.unitPrice),
+    grossAmount: canonicalMoney(row.grossAmount),
+    feeAmount: canonicalMoney(row.feeAmount),
+    taxAmount: canonicalMoney(row.taxAmount),
+    cashAmount: canonicalMoney(row.cashAmount),
     occurredAt: row.occurredAt.toISOString(),
     notes: notesFromMetadata(row.metadata),
     createdAt: row.createdAt.toISOString(),
@@ -133,12 +129,12 @@ function sameWrite(existing: PortfolioTransactionRow, write: TransactionWriteRec
     existing.instrument?.id === (write.instrumentId ?? undefined) &&
     existing.goalId === write.goalId &&
     existing.currency === write.currency &&
-    existing.quantity === write.quantity &&
-    existing.unitPrice === write.unitPrice &&
-    existing.grossAmount === write.grossAmount &&
-    existing.feeAmount === write.feeAmount &&
-    existing.taxAmount === write.taxAmount &&
-    existing.cashAmount === write.cashAmount &&
+    sameDecimal(existing.quantity, write.quantity, quantityToMicros) &&
+    sameDecimal(existing.unitPrice, write.unitPrice, moneyToMinor) &&
+    sameDecimal(existing.grossAmount, write.grossAmount, moneyToMinor) &&
+    sameDecimal(existing.feeAmount, write.feeAmount, moneyToMinor) &&
+    sameDecimal(existing.taxAmount, write.taxAmount, moneyToMinor) &&
+    sameDecimal(existing.cashAmount, write.cashAmount, moneyToMinor) &&
     existing.occurredAt.getTime() === write.occurredAt.getTime() &&
     notesFromMetadata(existing.metadata) === write.notes
   );
@@ -391,14 +387,14 @@ export class PortfolioService implements PortfolioOperations {
 
     const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, snapshot, latestPrice, currentValue }) => ({
       instrument: mapInstrument(instrument),
-      quantity: scaledToDecimal(holding.quantityMicros, 6),
+      quantity: quantityFromMicros(holding.quantityMicros),
       costBasis: moneyFromMinor(holding.costBasisMinor),
       averageUnitCost: holding.averageUnitCostMinor === null ? null : moneyFromMinor(holding.averageUnitCostMinor),
-      latestUnitPrice: latestPrice,
+      latestUnitPrice: canonicalMoney(latestPrice),
       currentValue: moneyFromMinor(currentValue),
       unrealizedPnl: moneyFromMinor(currentValue - holding.costBasisMinor),
       realizedPnl: moneyFromMinor(holding.realizedPnlMinor),
-      allocationPercent: allocationBase <= 0n ? "0" : scaledToDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
+      allocationPercent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
       priceAsOf: snapshot?.asOf.toISOString() ?? null,
       priceQuality: snapshot === undefined ? "unavailable" : snapshot.qualityStatus as PortfolioHolding["priceQuality"],
     }));
@@ -429,7 +425,7 @@ export class PortfolioService implements PortfolioOperations {
       allocation: [...allocationValues.entries()].map(([assetClass, value]) => ({
         assetClass,
         value: moneyFromMinor(value),
-        percent: allocationBase <= 0n ? "0" : scaledToDecimal(roundDivide(value * 10_000n, allocationBase), 2),
+        percent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(value * 10_000n, allocationBase), 2),
       })),
     };
   }
