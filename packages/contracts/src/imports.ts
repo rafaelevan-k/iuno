@@ -82,6 +82,22 @@ export const ImportBatchSchema = z.strictObject({
 
 export type ImportBatch = z.infer<typeof ImportBatchSchema>;
 
+/** Imports that were committed, also when they were taken back later. */
+export const ImportBatchPageSchema = createCursorPageSchema(ImportBatchSchema);
+export type ImportBatchPage = z.infer<typeof ImportBatchPageSchema>;
+
+const RowNumbersSchema = z.array(z.number().int().positive()).max(5_000).default([]);
+
+export const CommitImportSchema = z.strictObject({
+  importId: z.uuid(),
+  /** Valid rows to leave out. */
+  skipRows: RowNumbersSchema,
+  /** Suspected duplicates to add anyway. The others are left out. */
+  includeDuplicates: RowNumbersSchema,
+});
+
+export type CommitImport = z.infer<typeof CommitImportSchema>;
+
 export const ImportRowStatusSchema = z.enum(["valid", "duplicate", "error"]);
 export type ImportRowStatus = z.infer<typeof ImportRowStatusSchema>;
 

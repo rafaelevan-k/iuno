@@ -1,9 +1,13 @@
 import {
+  CommitImportSchema,
+  CursorPaginationQuerySchema,
   ImportMappingParamsSchema,
   ImportParamsSchema,
   ImportRowQuerySchema,
   PreviewImportSchema,
   SaveImportMappingSchema,
+  type CommitImport,
+  type CursorPaginationQuery,
   type ImportRowQuery,
   type PreviewImport,
   type SaveImportMapping,
@@ -36,6 +40,31 @@ export function createImportRouter() {
       const { body } = getValidatedRequest<{ body: PreviewImport }>(response);
       const batch = await getUserServices(response).imports.preview(body, context);
       return { status: 201, headers: { Location: `/v1/imports/${batch.id}` }, body: batch };
+    }),
+  );
+
+  router.post(
+    "/imports/transactions/commit",
+    validateRequest({ body: CommitImportSchema }),
+    idempotentMutation(async (_request, response, context) => {
+      const { body } = getValidatedRequest<{ body: CommitImport }>(response);
+      const { batch, replayed } = await getUserServices(response).imports.commit(body, context);
+      return { status: 200, body: batch, replayed };
+    }),
+  );
+
+  router.get("/imports", validateRequest({ query: CursorPaginationQuerySchema }), async (_request, response) => {
+    const { query } = getValidatedRequest<{ query: CursorPaginationQuery }>(response);
+    response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).imports.list(query));
+  });
+
+  router.post(
+    "/imports/:importId/rollback",
+    validateRequest({ params: ImportParamsSchema }),
+    idempotentMutation(async (_request, response, context) => {
+      const { params } = getValidatedRequest<ImportParams>(response);
+      const { batch, replayed } = await getUserServices(response).imports.rollBack(params.importId, context);
+      return { status: 200, body: batch, replayed };
     }),
   );
 

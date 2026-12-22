@@ -36,3 +36,14 @@ Baris digabung dengan ledger dan diperiksa menurut waktu. Penjualan ditolak kala
 ## Penyimpanan
 
 Pratinjau tidak menulis apa pun ke `transactions` atau `instruments`. Isinya disimpan di `import_batches` dan `import_rows`, lalu dihapus otomatis setelah 24 jam. Isi asli file tidak disimpan.
+
+Saat disimpan, baris yang dipilih diperiksa lagi terhadap ledger terkini. Kalau ada satu saja yang tidak lagi cocok, tidak ada yang disimpan dan barisnya disebutkan. Setelah berhasil, salinan barisnya dihapus karena ledger sudah memilikinya.
+
+## Pembatalan
+
+Membatalkan impor menandai semua transaksinya sebagai batal; tidak ada yang dihapus. Pembatalan ditolak, dengan daftar transaksinya, kalau:
+
+- transaksi dari impor itu sudah dikoreksi, atau
+- penjualan yang dicatat di luar impor memakai unit dari impor itu.
+
+Transaksi impor yang sudah dibatalkan satu per satu tidak menghalangi. Instrumen baru tetap ada di katalog.

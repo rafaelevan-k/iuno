@@ -146,7 +146,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Onboarding tersimpan di server, dapat dilanjutkan, dan dapat diselesaikan; semua langkahnya memakai data nyata (FE07–FE10).
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
-- [~] CSV import: preview, mapping, validation, dan deduplication tersedia di API (BE14); commit di BE15 dan halamannya di FE14.
+- [~] CSV import: preview, mapping, validation, dan deduplication tersedia di API (BE14), begitu juga commit dan rollback (BE15); halamannya di FE14.
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
 - [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
@@ -229,7 +229,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Pemetaan kolom dan penyimpanannya per sumber tersedia di API (BE14); halamannya di FE14.
 - [ ] Buat validation error table.
 - [~] Dugaan duplikat terhadap ledger dan di dalam file tersedia di API (BE14); halamannya di FE14.
-- [ ] Buat commit/rollback import flow.
+- [~] Commit dan rollback impor tersedia di API (BE15); halamannya di FE14.
 - [x] Holdings table memakai data ledger production dan empty/error state, dengan sorting, filter kelas aset, serta detail instrumen (FE12). Semua kepemilikan tampil sekaligus, tanpa pagination.
 - [x] Quantity, cost basis, average cost, value, realized/unrealized P&L, serta income, fee, dan tax terpisah tersedia di API (BE13) dan UI (FE12).
 - [x] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift tersedia di API (BE13), Portofolio, dan orbit Ringkasan (FE12).

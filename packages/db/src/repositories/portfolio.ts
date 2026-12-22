@@ -92,6 +92,9 @@ export type LatestMarketSnapshotRow = {
   normalizedValues: Record<string, unknown>;
 };
 
+/** The driver allows 65,535 values in one statement. */
+const ENTRIES_PER_INSERT = 1_000;
+
 export class PortfolioRepository {
   constructor(
     private readonly db: IunoDatabase,
@@ -314,6 +317,34 @@ export class PortfolioRepository {
       .returning({ id: transactions.id });
 
     return inserted[0]?.id ?? null;
+  }
+
+  /** Adds the rows of one import. Meant for one transaction with its checks. */
+  async addImported(importBatchId: string, entries: readonly (TransactionWriteRecord & { externalReference: string | null })[]) {
+    for (let start = 0; start < entries.length; start += ENTRIES_PER_INSERT) {
+      await this.db.insert(transactions).values(entries.slice(start, start + ENTRIES_PER_INSERT).map(({ notes, ...entry }) => ({
+        ...entry,
+        userId: this.ownerUserId,
+        source: "csv_import",
+        importBatchId,
+        metadata: notes === null ? {} : { notes },
+      })));
+    }
+  }
+
+  /** Everything that an import added, voided entries included. */
+  async listImported(importBatchId: string): Promise<PortfolioTransactionRow[]> {
+    const rows = await this.selectTransactions()
+      .where(and(eq(transactions.userId, this.ownerUserId), eq(transactions.importBatchId, importBatchId)))
+      .orderBy(asc(transactions.occurredAt), asc(transactions.id));
+    return rows.map(({ transaction, instrument }) => ({ ...transaction, instrument }));
+  }
+
+  async voidImported(importBatchId: string): Promise<void> {
+    await this.db
+      .update(transactions)
+      .set({ voidedAt: new Date(), version: sql`${transactions.version} + 1` })
+      .where(and(eq(transactions.userId, this.ownerUserId), eq(transactions.importBatchId, importBatchId), isNull(transactions.voidedAt)));
   }
 
   async replaceTransaction(id: string, input: TransactionWriteRecord) {

@@ -1,4 +1,8 @@
+import type { ZodType } from "zod";
+
 import {
+  CommitImportSchema,
+  ImportBatchPageSchema,
   ImportBatchSchema,
   ImportMappingListSchema,
   ImportMappingSchema,
@@ -16,9 +20,11 @@ const conflictProblem = { $ref: "#/components/responses/ConflictProblem" };
 const idempotencyKey = { $ref: "#/components/parameters/IdempotencyKey" };
 const idOf = (name: string) => ({ name, in: "path", required: true, schema: { type: "string", format: "uuid" } });
 
-export const importSchemas = {
+export const importSchemas: Record<string, ZodType> = {
   PreviewImport: PreviewImportSchema,
   ImportBatch: ImportBatchSchema,
+  ImportBatchPage: ImportBatchPageSchema,
+  CommitImport: CommitImportSchema,
   ImportRowPage: ImportRowPageSchema,
   SaveImportMapping: SaveImportMappingSchema,
   ImportMapping: ImportMappingSchema,
@@ -47,6 +53,33 @@ export const importPaths = {
         "413": problem,
         default: problem,
       },
+    },
+  },
+  "/v1/imports/transactions/commit": {
+    post: {
+      operationId: "commitTransactionImport",
+      summary: "Add the rows of a preview to the ledger, all or none",
+      description: "Checked again against the ledger as it is now. A batch is added once: repeating this, also with another key, returns the same result. With 409 `PORTFOLIO_CONFLICT`, `errors` names the rows as `[\"body\", \"rows\", rowNumber]`.",
+      parameters: [idempotencyKey],
+      requestBody: { required: true, content: jsonOf("CommitImport") },
+      responses: { "200": { description: "The committed import", content: jsonOf("ImportBatch") }, "400": validationProblem, "404": problem, "409": conflictProblem, default: problem },
+    },
+  },
+  "/v1/imports": {
+    get: {
+      operationId: "listImports",
+      summary: "List the committed imports, the latest first",
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }],
+      responses: { "200": { description: "Imports", content: jsonOf("ImportBatchPage") }, default: problem },
+    },
+  },
+  "/v1/imports/{importId}/rollback": {
+    post: {
+      operationId: "rollBackImport",
+      summary: "Void every transaction of an import",
+      description: "Refused with 409 `PORTFOLIO_CONFLICT` when one of them was corrected (`corrected`) or a later sale needs its units (`needed_later`); `errors` names those transactions as `[\"transactions\", transactionId]`.",
+      parameters: [idOf("importId"), idempotencyKey],
+      responses: { "200": { description: "The import that was taken back", content: jsonOf("ImportBatch") }, "404": problem, "409": conflictProblem, default: problem },
     },
   },
   "/v1/imports/{importId}": {

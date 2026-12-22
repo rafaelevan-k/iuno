@@ -79,7 +79,7 @@ function roundDivide(numerator: bigint, denominator: bigint): bigint {
   return quotient + (remainder * 2n >= denominator ? 1n : 0n);
 }
 
-function deriveCashAmount(input: {
+export function deriveCashAmount(input: {
   type: PortfolioTransactionType;
   grossAmount: string;
   feeAmount: string;

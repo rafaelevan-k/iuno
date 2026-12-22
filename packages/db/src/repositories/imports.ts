@@ -1,8 +1,9 @@
-import { and, asc, eq, gt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { importBatches, importMappings, importRows } from "../schema/core.js";
-import { withUserTransaction } from "../transaction.js";
+import { withLockedUserTransaction, withUserTransaction } from "../transaction.js";
+import { PortfolioRepository } from "./portfolio.js";
 
 export type ImportBatchRow = typeof importBatches.$inferSelect;
 export type ImportRowRecord = Omit<typeof importRows.$inferSelect, "batchId">;
@@ -21,6 +22,17 @@ export class ImportRepository {
     private readonly db: IunoDatabase,
     readonly ownerUserId: string,
   ) {}
+
+  /** Runs a check-then-write on an import while no other change to the ledger can run. */
+  withLedgerTransaction<Result>(
+    context: { traceId: string },
+    work: (scope: { imports: ImportRepository; ledger: PortfolioRepository }) => Promise<Result>,
+  ): Promise<Result> {
+    return withLockedUserTransaction(this.db, { userId: this.ownerUserId, actorType: "user", ...context }, "ledger", (transaction) => work({
+      imports: new ImportRepository(transaction, this.ownerUserId),
+      ledger: new PortfolioRepository(transaction, this.ownerUserId),
+    }));
+  }
 
   /** Keeps what a preview found. This never touches the ledger. */
   createPreview(context: { traceId: string }, batch: ImportPreviewRecord, rows: readonly ImportRowRecord[]): Promise<ImportBatchRow> {
@@ -47,6 +59,40 @@ export class ImportRepository {
         eq(importBatches.userId, this.ownerUserId),
         or(sql`${importBatches.expiresAt} is null`, gt(importBatches.expiresAt, sql`now()`)),
       ));
+    return batch;
+  }
+
+  /** Imports that reached the ledger, the latest first. */
+  async listCommitted({ after, limit }: { after?: { committedAt: Date; id: string } | undefined; limit: number }): Promise<ImportBatchRow[]> {
+    return this.db
+      .select()
+      .from(importBatches)
+      .where(and(
+        eq(importBatches.userId, this.ownerUserId),
+        isNotNull(importBatches.committedAt),
+        after && sql`(${importBatches.committedAt}, ${importBatches.id}) < (${after.committedAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
+      ))
+      .orderBy(desc(importBatches.committedAt), desc(importBatches.id))
+      .limit(limit);
+  }
+
+  /** From here on the ledger has the rows, so the copies are deleted. */
+  async markCommitted(id: string, importedCount: number): Promise<ImportBatchRow> {
+    await this.db.delete(importRows).where(eq(importRows.batchId, id));
+    return this.change(id, "previewed", { status: "committed", importedCount, committedAt: new Date(), expiresAt: null });
+  }
+
+  async markRolledBack(id: string): Promise<ImportBatchRow> {
+    return this.change(id, "committed", { status: "rolled_back", rolledBackAt: new Date() });
+  }
+
+  private async change(id: string, from: string, values: Partial<ImportBatchRow>): Promise<ImportBatchRow> {
+    const [batch] = await this.db
+      .update(importBatches)
+      .set(values)
+      .where(and(eq(importBatches.id, id), eq(importBatches.userId, this.ownerUserId), eq(importBatches.status, from)))
+      .returning();
+    if (batch === undefined) throw new Error("The import changed while it was locked");
     return batch;
   }
 

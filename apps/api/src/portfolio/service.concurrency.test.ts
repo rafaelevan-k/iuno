@@ -116,6 +116,25 @@ describe("portfolio API under concurrent writes", () => {
     }
   }, 30_000);
 
+  it("adds an import once when two requests commit it at the same time", async () => {
+    const post = (app: number, path: string, body: object) => browser(apps[app]!).post(path).set("Idempotency-Key", randomUUID()).send(body);
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const { body: batch } = await post(0, "/v1/imports/transactions/preview", {
+        fileName: "riwayat.csv",
+        content: `Tanggal;Jenis;Nominal\n01/07/2026;Setoran;${900_000 + round}`,
+        format: { numberFormat: "id", dateFormat: "DD/MM/YYYY", columns: { date: "Tanggal", type: "Jenis", grossAmount: "Nominal" } },
+      }).expect(201);
+      const responses = await Promise.all([0, 1].map((app) => post(app, "/v1/imports/transactions/commit", { importId: batch.id })));
+      expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+      expect(responses[0]?.body).toEqual(responses[1]?.body);
+
+      const undone = await Promise.all([0, 1].map((app) => post(app, `/v1/imports/${batch.id}/rollback`, {})));
+      expect(undone.map(({ status }) => status)).toEqual([200, 200]);
+      const { body } = await browser(apps[0]!).get(`/v1/portfolio/transactions?from=2026-07-01&to=2026-07-01&status=all&limit=100`).expect(200);
+      expect((body.items as { grossAmount: string }[]).filter(({ grossAmount }) => Number(grossAmount) === 900_000 + round)).toHaveLength(1);
+    }
+  }, 60_000);
+
   it("reports readiness and turns unready when the database goes away", async () => {
     const ready = await browser(apps[0]!).get("/v1/ready").expect(200);
     expect(ReadinessResponseSchema.parse(ready.body).status).toBe("ready");
