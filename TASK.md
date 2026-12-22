@@ -87,7 +87,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 | Status | ID | Task | Prioritas | Butuh |
 |---|---|---|---|---|
 | `[~]` | [BE01](#be01) | Perbaiki bug desimal pada ledger | Must | — |
-| `[ ]` | [BE02](#be02) | Integration test memakai database PostgreSQL lokal | Must | BE01 |
+| `[x]` | [BE02](#be02) | Integration test memakai database PostgreSQL lokal | Must | BE01 |
 | `[ ]` | [BE03](#be03) | Dukung presisi NAB dan pembulatan unit reksa dana | Must | BE02 |
 | `[ ]` | [BE04](#be04) | Transaksi database atomik dengan konteks audit | Must | BE02 |
 | `[ ]` | [BE05](#be05) | Idempotency-Key dan kontrol versi untuk semua mutasi | Must | BE04 |
@@ -209,6 +209,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-22 | BE02 | Repository, service, API, migration, trigger, dan audit diuji pada PostgreSQL 17 dalam proses (`@iuno/db/testing`), tanpa `.env` dan jaringan. Perbaikan BE01 terbukti di sini. | PGlite hanya punya satu koneksi, jadi uji penjualan bersamaan di BE04 butuh pendekatan lain atau PostgreSQL terpisah. |
 | 2026-12-22 | BE01 | Unit pecahan, replay, dan tanda nominal negatif dihitung benar lewat `@iuno/domain/decimal`. Script baca-saja `pnpm db:find-duplicates` tersedia. | Pemeriksaan duplikat belum berhasil dijalankan: pooler Supabase menjawab "tenant/user not found", kemungkinan project dijeda. Aktifkan project, jalankan script, lalu ubah status menjadi `[x]`. |
 
 ---

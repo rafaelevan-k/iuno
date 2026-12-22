@@ -1,3 +1,4 @@
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
@@ -26,4 +27,5 @@ export function createDatabaseClient(options: DatabaseClientOptions = {}) {
 }
 
 export type DatabaseClient = ReturnType<typeof createDatabaseClient>;
-export type IunoDatabase = DatabaseClient["db"];
+/** Driver-neutral, so repositories also run on the in-process test database. */
+export type IunoDatabase = PgDatabase<PgQueryResultHKT, Record<string, never>>;

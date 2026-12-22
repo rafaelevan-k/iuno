@@ -56,10 +56,6 @@ pnpm db:migrate
 Inspect generated SQL before running `pnpm db:migrate`. To inspect the database
 interactively, run `pnpm db:studio`; this also requires the migration URL.
 
-To list active ledger entries that look like accidental duplicates, run
-`pnpm db:find-duplicates`. It reads the database configured in `DATABASE_URL`
-inside a read-only transaction and never changes data.
-
 The initial migration contains reviewed custom SQL after the Drizzle-generated
 DDL for updated-at triggers, immutable snapshot/fact guards, audit capture, and
 least-privilege grants. Preserve that custom section when regenerating or
@@ -69,3 +65,26 @@ The remote `drizzle.__drizzle_migrations` table is baselined to local migration
 timestamp `1785759308924`. Supabase migration history separately records
 `iuno_core_schema` and `register_drizzle_baseline`; both histories were verified
 after deployment so `pnpm db:migrate` will not recreate the initial tables.
+
+## Integration tests
+
+`@iuno/db/testing` starts an in-process PostgreSQL (PGlite), creates the objects
+Supabase normally provides, and applies every migration from scratch. It needs
+no `.env`, Docker, or network:
+
+```ts
+const database = await createTestDatabase(); // once per test file
+await database.reset(); // between tests
+await database.close();
+```
+
+PGlite is pinned to 0.4.x because that line ships PostgreSQL 17, the same major
+version as the Supabase project; newer releases ship 18 or 19. A test fails if
+the major version changes. PGlite has a single connection, so it cannot prove
+behavior under truly concurrent connections.
+
+## Maintenance
+
+To list active ledger entries that look like accidental duplicates, run
+`pnpm db:find-duplicates`. It reads the database configured in `DATABASE_URL`
+inside a read-only transaction and never changes data.
