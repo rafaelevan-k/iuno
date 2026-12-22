@@ -8,6 +8,8 @@ import { server } from "./server";
 // the focus trap need a real browser.
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+// The checkbox measures itself; nothing has a size in jsdom.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 // axe asks for a canvas to measure text, which jsdom does not draw.
 HTMLCanvasElement.prototype.getContext = () => null;
 

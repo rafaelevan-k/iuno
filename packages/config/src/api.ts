@@ -175,7 +175,8 @@ export function readApiConfig(
   const {
     IUNO_OWNER_EMAIL: ownerEmail,
     BETTER_AUTH_SECRET: secret,
-    BETTER_AUTH_URL: url = `http://localhost:${result.data.PORT}`,
+    // The web app passes `/api/auth` on, so browsers only ever see its origin.
+    BETTER_AUTH_URL: url = result.data.CORS_ALLOWED_ORIGINS[0] ?? "",
     GOOGLE_CLIENT_ID: clientId,
     GOOGLE_CLIENT_SECRET: clientSecret,
   } = result.data;

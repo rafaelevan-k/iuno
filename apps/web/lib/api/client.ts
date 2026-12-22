@@ -6,7 +6,8 @@ import {
   type ProblemDetails,
 } from "@iuno/contracts";
 
-const API_URL = (process.env.NEXT_PUBLIC_IUNO_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
+/** Our own address: `next.config.ts` passes it on, so the session cookie stays first-party. */
+const API_BASE = "/api";
 const TIMEOUT_MS = 15_000;
 
 /** The API's own codes, plus what only the browser can notice. */
@@ -29,9 +30,10 @@ export class IunoApiError extends Error {
 type ResponseSchema<Output> = { safeParse: (value: unknown) => { success: true; data: Output } | { success: false } };
 
 async function readProblem(response: Response): Promise<IunoApiError> {
+  // Our API always explains itself, so a bare 5xx comes from the proxy: the API is not running.
   const problem = ProblemDetailsSchema.safeParse(await response.json().catch(() => null)).data;
   const retryAfter = Number(response.headers.get("Retry-After") ?? NaN);
-  return new IunoApiError(problem?.code ?? "UNKNOWN", response.status, {
+  return new IunoApiError(problem?.code ?? (response.status >= 500 ? "SERVICE_UNAVAILABLE" : "UNKNOWN"), response.status, {
     ...(problem ? { problem } : {}),
     ...(Number.isFinite(retryAfter) ? { retryAfter } : {}),
   });
@@ -43,7 +45,7 @@ async function readProblem(response: Response): Promise<IunoApiError> {
  */
 export async function apiRequest<Output>(path: string, schema: ResponseSchema<Output> | null, init: RequestInit = {}): Promise<Output> {
   try {
-    const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         Accept: "application/json, application/problem+json",

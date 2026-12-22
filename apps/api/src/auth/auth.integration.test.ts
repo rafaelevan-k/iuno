@@ -18,6 +18,7 @@ import { createUserServices } from "../http/user-services.js";
 import { createTestPasskey, totpCode } from "../testing/authenticators.js";
 import { createAuth } from "./auth.js";
 import { createAuthenticator } from "./authenticate.js";
+import { createSignInOptions } from "./sign-in-options.js";
 import { checkNewPassword, resetPassword } from "./reset-password.js";
 
 const WEB = "http://localhost:3000";
@@ -59,6 +60,7 @@ describe("sign-in on PostgreSQL", () => {
       config,
       auth,
       authenticate: createAuthenticator({ auth, db, ownerEmail: config.auth.ownerEmail }),
+      getSignInOptions: createSignInOptions(config.auth, db),
       createUserServices: createUserServices(db),
     });
   }
@@ -98,6 +100,16 @@ describe("sign-in on PostgreSQL", () => {
       const stranger = await device().signUp({ email: "someone@example.com" }).expect(403);
       expect(again.body).toEqual(stranger.body);
       expect(await database.db.select().from(authUsers)).toHaveLength(1);
+    });
+
+    it("tells the sign-in page what it can offer", async () => {
+      const options = async (target = app) => (await request(target).get("/v1/sign-in-options").expect(200)).body;
+      expect(await options()).toEqual({ registrationOpen: true, passkey: false, google: false });
+      await device().signUp().expect(200);
+      expect(await options()).toEqual({ registrationOpen: false, passkey: false, google: false });
+      expect(await options(start({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" }))).toMatchObject({ google: true });
+      await request(createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }) }))
+        .get("/v1/sign-in-options").expect(503);
     });
 
     it("refuses a short password", async () => {
@@ -303,6 +315,7 @@ describe("sign-in on PostgreSQL", () => {
     await owner.signUp().expect(200);
     const passkey = createTestPasskey(WEB);
     expect((await addPasskey(owner, passkey)).status).toBe(200);
+    expect((await request(app).get("/v1/sign-in-options").expect(200)).body).toMatchObject({ passkey: true });
 
     const phone = device();
     expect((await signInWithPasskey(phone, passkey)).status).toBe(200);

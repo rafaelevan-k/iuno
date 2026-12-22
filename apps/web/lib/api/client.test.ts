@@ -14,7 +14,8 @@ describe("apiRequest", () => {
   it.each([
     ["an amount sent as a number", () => HttpResponse.json({ ...summary, totalValue: 512500 }), { code: "INVALID_RESPONSE", status: 200 }],
     ["a page instead of JSON", () => HttpResponse.html("<h1>Proxy</h1>"), { code: "INVALID_RESPONSE", status: 200 }],
-    ["an error without details", () => HttpResponse.html("<h1>Bad gateway</h1>", { status: 502 }), { code: "UNKNOWN", status: 502 }],
+    ["an error from the proxy", () => new HttpResponse("Internal Server Error", { status: 500 }), { code: "SERVICE_UNAVAILABLE", status: 500 }],
+    ["an error without details", () => HttpResponse.html("<h1>Teapot</h1>", { status: 418 }), { code: "UNKNOWN", status: 418 }],
   ])("rejects %s", async (_name, respond, expected) => {
     server.use(http.get("*/v1/portfolio/summary", respond));
     expect(await failure(getPortfolioSummary())).toMatchObject(expected);

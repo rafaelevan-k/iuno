@@ -3,6 +3,7 @@ import express, { type Express } from "express";
 
 import type { Auth } from "./auth/auth.js";
 import { createAuthRouter } from "./auth/routes.js";
+import type { GetSignInOptions } from "./auth/sign-in-options.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { createRateLimits, type CreateRateLimitStore } from "./http/rate-limits.js";
 import { createRequestLogger } from "./http/request-logging.js";
@@ -17,6 +18,7 @@ export type CreateAppOptions = {
   auth?: Pick<Auth, "handler">;
   /** Everything that needs a session answers 503 without it. */
   authenticate?: Authenticate;
+  getSignInOptions?: GetSignInOptions;
   createUserServices?: CreateUserServices;
   checkReadiness?: ReadinessCheck;
   /** Rate limits are counted per process without it. */
@@ -37,6 +39,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     limits,
     trustedOrigins: config.corsAllowedOrigins,
     authenticate: options.authenticate,
+    getSignInOptions: options.getSignInOptions,
     createUserServices: options.createUserServices,
     checkReadiness: options.checkReadiness,
   }));

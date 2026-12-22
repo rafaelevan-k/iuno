@@ -197,13 +197,13 @@ Bagian ini tidak boleh dianggap production-ready.
 ### C3. Authentication dan Session UI — P0
 
 - [x] Pilih Better Auth/Auth.js/Clerk sesuai keputusan arsitektur. Better Auth.
-- [ ] Buat halaman masuk.
-- [~] Buat passkey/OAuth flow. Backend selesai (BE07); halaman menunggu FE05.
-- [~] Buat MFA optional flow. Backend TOTP selesai (BE07); halaman menunggu FE05.
-- [ ] Buat loading dan expired-session state.
-- [ ] Lindungi seluruh route produk.
+- [x] Buat halaman masuk.
+- [~] Buat passkey/OAuth flow. Halaman masuk selesai (FE05); mendaftarkan passkey menunggu FE35.
+- [~] Buat MFA optional flow. Halaman kode selesai (FE05); mengaktifkan TOTP menunggu FE35.
+- [x] Buat loading dan expired-session state.
+- [x] Lindungi seluruh route produk.
 - [ ] Buat session management UI.
-- [ ] Pastikan token jangka panjang/API key tidak disimpan di browser.
+- [x] Pastikan token jangka panjang/API key tidak disimpan di browser.
 
 ### C4. Onboarding Production Flow — P0
 

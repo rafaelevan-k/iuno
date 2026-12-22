@@ -1,5 +1,6 @@
 export {
   connectAccountToOwner,
+  findAccountMethods,
   findUserIdByAccount,
   resetAccountPassword,
   type OwnerIdentity,

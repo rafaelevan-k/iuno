@@ -9,10 +9,11 @@ const authEnvironment = {
 
 describe("API configuration", () => {
   it("enables sign-in once the owner email is set", () => {
-    expect(readApiConfig({ PORT: "4000", ...authEnvironment }).auth).toEqual({
+    expect(readApiConfig({ CORS_ALLOWED_ORIGINS: "http://localhost:4100", ...authEnvironment }).auth).toEqual({
       ownerEmail: "owner@example.com",
       secret: authEnvironment.BETTER_AUTH_SECRET,
-      url: "http://localhost:4000",
+      // Browsers sign in through the web app, not at the API's own port.
+      url: "http://localhost:4100",
     });
     expect(
       readApiConfig({ ...authEnvironment, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "google-secret" }).auth?.google,
@@ -28,6 +29,7 @@ describe("API configuration", () => {
   it.each([
     ["production without sign-in", { NODE_ENV: "production" }, "IUNO_OWNER_EMAIL: Required in production"],
     ["production over plain HTTP", { NODE_ENV: "production", ...authEnvironment, BETTER_AUTH_URL: "http://iuno.example" }, "Must use HTTPS"],
+    ["production without a public address", { NODE_ENV: "production", ...authEnvironment }, "BETTER_AUTH_URL: Required in production"],
     ["an email without a secret", { IUNO_OWNER_EMAIL: "owner@example.com" }, "BETTER_AUTH_SECRET"],
     ["a short secret", { ...authEnvironment, BETTER_AUTH_SECRET: "hunter2-short" }, "at least 32 characters"],
     ["a URL with a path", { ...authEnvironment, BETTER_AUTH_URL: "http://localhost:3001/api" }, "without a path"],

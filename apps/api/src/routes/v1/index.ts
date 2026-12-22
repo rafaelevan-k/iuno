@@ -7,6 +7,7 @@ import {
 } from "@iuno/contracts";
 import { json, Router } from "express";
 
+import type { GetSignInOptions } from "../../auth/sign-in-options.js";
 import { ApiError } from "../../http/errors.js";
 import type { RateLimits } from "../../http/rate-limits.js";
 import {
@@ -39,6 +40,7 @@ export type V1RouterOptions = {
   limits: RateLimits;
   trustedOrigins: readonly string[];
   authenticate?: Authenticate | undefined;
+  getSignInOptions?: GetSignInOptions | undefined;
   createUserServices?: CreateUserServices | undefined;
   checkReadiness?: ReadinessCheck | undefined;
 };
@@ -47,6 +49,7 @@ export function createV1Router({
   limits,
   trustedOrigins,
   authenticate,
+  getSignInOptions,
   createUserServices,
   checkReadiness,
 }: V1RouterOptions) {
@@ -92,6 +95,13 @@ export function createV1Router({
       timestamp: new Date().toISOString(),
     };
     response.status(200).set("Cache-Control", "no-store").json(body);
+  });
+
+  v1Router.get("/sign-in-options", limits.read, async (_request, response) => {
+    if (getSignInOptions === undefined) {
+      throw new ApiError(PROBLEM_CODES.serviceUnavailable, "Sign-in is not configured for this process.");
+    }
+    response.status(200).set("Cache-Control", "no-store").json(await getSignInOptions());
   });
 
   // Everything below needs a session, including routes that do not exist.

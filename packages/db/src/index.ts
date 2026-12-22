@@ -9,6 +9,7 @@ export { readDatabaseUrl, type DatabaseUrlName } from "./env.js";
 export {
   connectAccountToOwner,
   deleteExpiredIdempotencyRecords,
+  findAccountMethods,
   findUserIdByAccount,
   IdempotencyRepository,
   PortfolioRepository,

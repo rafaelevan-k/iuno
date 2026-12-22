@@ -222,7 +222,7 @@ describe("changing an entry", () => {
     await user.click(dialog().getByRole("button", { name: "Simpan koreksi" }));
 
     expect(await screen.findByText("Perubahan tersimpan")).toBeInTheDocument();
-    expect(sent[0]).toMatchObject({ method: "PUT", path: `/v1/portfolio/transactions/${deposit.id}`, ifMatch: `"${deposit.version}"`, body: { grossAmount: "450000", occurredAt: deposit.occurredAt } });
+    expect(sent[0]).toMatchObject({ method: "PUT", path: `/api/v1/portfolio/transactions/${deposit.id}`, ifMatch: `"${deposit.version}"`, body: { grossAmount: "450000", occurredAt: deposit.occurredAt } });
   });
 
   it("cancels an entry only after confirmation", async () => {
@@ -251,7 +251,7 @@ describe("after a change", () => {
     const { user } = await renderPortfolio();
     await user.type((await openNewTransaction(user)).getByLabelText(/Nominal bruto/), "1000");
     await save(user);
-    await waitFor(() => expect([...loaded].sort()).toEqual(["/v1/portfolio/summary", "/v1/portfolio/transactions"]));
+    await waitFor(() => expect([...loaded].sort()).toEqual(["/api/v1/portfolio/summary", "/api/v1/portfolio/transactions"]));
 
     const form = await openNewTransaction(user);
     await user.selectOptions(form.getByLabelText("Jenis transaksi"), "dividend");
@@ -259,7 +259,7 @@ describe("after a change", () => {
     await user.type(form.getByLabelText("Nama instrumen"), "Reksa Baru");
     await user.type(form.getByLabelText(/Nominal bruto/), "1000");
     await save(user);
-    await waitFor(() => expect(loaded).toContain("/v1/instruments"));
+    await waitFor(() => expect(loaded).toContain("/api/v1/instruments"));
   });
 
   it("reloads the ledger when the entry turned out to be outdated", async () => {
@@ -270,7 +270,7 @@ describe("after a change", () => {
     await user.click(dialog().getByRole("button", { name: "Ya, batalkan" }));
     expect(await screen.findByText("Pembatalan gagal")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(loaded).toContain("/v1/portfolio/transactions"));
+    await waitFor(() => expect(loaded).toContain("/api/v1/portfolio/transactions"));
   });
 
   it("repeats the same key when a cancellation is confirmed again", async () => {

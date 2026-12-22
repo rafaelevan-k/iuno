@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { primaryNavigation, secondaryNavigation } from "@/lib/navigation";
+import { SignOutButton } from "./sign-out-button";
 import styles from "./app-shell.module.css";
 
 function Brand() {
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span><strong>Rafael</strong><small>Profil personal</small></span>
             <Icon name="chevron" />
           </button>
+          <SignOutButton />
         </div>
       </aside>
 

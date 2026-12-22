@@ -11,6 +11,7 @@ import {
 import { createApp } from "./app.js";
 import { createAuth } from "./auth/auth.js";
 import { createAuthenticator } from "./auth/authenticate.js";
+import { createSignInOptions } from "./auth/sign-in-options.js";
 import { createRedisRateLimitStore } from "./http/redis-rate-limit-store.js";
 import { createUserServices } from "./http/user-services.js";
 
@@ -32,6 +33,7 @@ const server = createApp({
   ...(auth && {
     auth,
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
+    getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
   createUserServices: createUserServices(database.db),
   checkReadiness: () => pingDatabase(database.db),

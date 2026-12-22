@@ -12,6 +12,7 @@ import {
   ProblemDetailsSchema,
   ReadinessResponseSchema,
   ReplacePortfolioTransactionSchema,
+  SignInOptionsSchema,
 } from "./schemas.js";
 
 function toOpenApiSchema(schema: ZodType): Record<string, unknown> {
@@ -101,6 +102,21 @@ export function createOpenApiDocument() {
                   schema: { $ref: "#/components/schemas/ReadinessResponse" },
                 },
               },
+            },
+            "503": { $ref: "#/components/responses/Problem" },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/sign-in-options": {
+        get: {
+          operationId: "getSignInOptions",
+          security: [],
+          summary: "Get the ways to sign in at `/api/auth`",
+          responses: {
+            "200": {
+              description: "Available ways to sign in",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/SignInOptions" } } },
             },
             "503": { $ref: "#/components/responses/Problem" },
             default: { $ref: "#/components/responses/Problem" },
@@ -302,6 +318,7 @@ export function createOpenApiDocument() {
         ApiMetadata: toOpenApiSchema(ApiMetadataSchema),
         HealthResponse: toOpenApiSchema(HealthResponseSchema),
         ReadinessResponse: toOpenApiSchema(ReadinessResponseSchema),
+        SignInOptions: toOpenApiSchema(SignInOptionsSchema),
         ProblemDetails: toOpenApiSchema(ProblemDetailsSchema),
         CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),

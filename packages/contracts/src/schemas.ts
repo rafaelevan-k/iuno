@@ -23,6 +23,17 @@ export const ReadinessResponseSchema = HealthResponseSchema.extend({
 
 export type ReadinessResponse = z.infer<typeof ReadinessResponseSchema>;
 
+/** What the sign-in page can offer. Public, so it never names the owner. */
+export const SignInOptionsSchema = z.strictObject({
+  /** The owner has no account yet; it can be created once. */
+  registrationOpen: z.boolean(),
+  /** At least one passkey is registered. */
+  passkey: z.boolean(),
+  google: z.boolean(),
+});
+
+export type SignInOptions = z.infer<typeof SignInOptionsSchema>;
+
 const problemCodeValues = [
   "ROUTE_NOT_FOUND",
   "MALFORMED_JSON",

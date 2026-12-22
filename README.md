@@ -51,9 +51,10 @@ Endpoint awal yang tersedia:
 - `GET /v1` — metadata versi API
 - `GET /v1/health` — health check proses API
 - `GET /v1/ready` — cek koneksi database; 503 bila database tidak bisa dihubungi
+- `GET /v1/sign-in-options` — cara login yang tersedia
 - `GET /v1/openapi.json` — dokumen OpenAPI 3.1
 
-Selain tiga alamat pertama, semua `/v1` menjawab 401 tanpa login, termasuk route
+Selain empat alamat pertama, semua `/v1` menjawab 401 tanpa login, termasuk route
 baru yang ditambahkan nanti. Perubahan data juga harus dikirim dari alamat di
 `CORS_ALLOWED_ORIGINS`. Batas permintaan dihitung terpisah untuk membaca,
 mengubah, login, dan AI; isi `REDIS_URL` bila API berjalan di lebih dari satu proses.
@@ -65,7 +66,7 @@ terakhir agar perubahan yang lebih baru tidak tertimpa.
 ## Akun dan login
 
 Isi `IUNO_OWNER_EMAIL` dan `BETTER_AUTH_SECRET` di `.env`, lalu jalankan
-`pnpm db:migrate`. Login dilayani di `/api/auth`. Hanya email itu yang bisa punya
+`pnpm db:migrate`. Buka `http://localhost:3000/login` untuk membuat akun atau masuk. Hanya email itu yang bisa punya
 akun, dan akunnya hanya bisa dibuat sekali. **Buat akunmu sebelum API dibuka ke
 internet**, karena pendaftaran pertama tidak memverifikasi kepemilikan email.
 
@@ -77,6 +78,14 @@ pnpm auth:reset-password
 
 Semua perangkat akan dikeluarkan. Kalau perangkat TOTP atau passkey juga hilang,
 tambahkan `--remove-other-methods` untuk menghapus keduanya beserta tautan Google.
+
+Browser hanya berbicara dengan alamat web. Next.js meneruskan `/api/auth` dan
+`/api/v1` ke API, sehingga cookie login tetap milik situs yang sama. Kalau API
+tidak berjalan di `http://localhost:3001`, isi `IUNO_API_URL` di environment
+sebelum `pnpm dev` atau `pnpm build`.
+
+Halaman produk baru harus ditambahkan ke `matcher` di `apps/web/proxy.ts`; test
+akan gagal bila terlewat.
 
 ## Menyiapkan database Supabase
 

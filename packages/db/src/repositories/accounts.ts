@@ -13,6 +13,20 @@ import { users } from "../schema/core.js";
 
 export type OwnerIdentity = { provider: string; subject: string };
 
+/** Whether the email has an account, and whether a passkey can open it. */
+export async function findAccountMethods(
+  db: IunoDatabase,
+  email: string,
+): Promise<{ exists: boolean; hasPasskey: boolean }> {
+  const [account] = await db
+    .select({ passkeyId: authPasskeys.id })
+    .from(authUsers)
+    .leftJoin(authPasskeys, eq(authPasskeys.userId, authUsers.id))
+    .where(eq(authUsers.email, email))
+    .limit(1);
+  return { exists: account !== undefined, hasPasskey: Boolean(account?.passkeyId) };
+}
+
 /** The owner of the financial data that an account may use. */
 export async function findUserIdByAccount(
   db: IunoDatabase,

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getAccount } from "@/lib/auth/client";
+import { HOME, loginPath } from "@/lib/auth/redirect";
 import styles from "./landing-page.module.css";
 
 const scenarios = [
@@ -116,8 +118,16 @@ export default function LandingPage() {
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const [activeLens, setActiveLens] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const scenario = scenarios[scenarioIndex];
   const lens = lenses[activeLens];
+
+  useEffect(() => {
+    // Without an answer the visitor counts as signed out; the sign-in page checks again.
+    getAccount().then((account) => setSignedIn(account !== null), () => undefined);
+  }, []);
+
+  const productHref = signedIn ? HOME : loginPath();
 
   useEffect(() => {
     const targets = document.querySelectorAll<HTMLElement>("[data-reveal]");
@@ -155,8 +165,8 @@ export default function LandingPage() {
           <a href="#prinsip">Prinsip</a>
         </nav>
 
-        <a className={styles.headerCta} href="/dashboard">
-          Masuk ke ruang keputusan
+        <a className={styles.headerCta} href={productHref}>
+          {signedIn ? "Buka ruang keputusan" : "Masuk ke ruang keputusan"}
           <ArrowIcon />
         </a>
 
@@ -182,8 +192,8 @@ export default function LandingPage() {
             <a href="#prinsip" onClick={() => setMenuOpen(false)}>
               Prinsip
             </a>
-            <a href="/dashboard" onClick={() => setMenuOpen(false)}>
-              Mulai sekarang <ArrowIcon />
+            <a href={productHref} onClick={() => setMenuOpen(false)}>
+              {signedIn ? "Buka ruang keputusan" : "Masuk"} <ArrowIcon />
             </a>
           </nav>
         )}

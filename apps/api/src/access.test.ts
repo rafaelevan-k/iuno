@@ -14,7 +14,7 @@ const config = readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" });
 const LEDGER = "/v1/portfolio/transactions";
 
 /** Adding a route here opens it to everyone. Sign-in checks its own requests. */
-const PUBLIC = ["GET /v1", "GET /v1/health", "GET /v1/ready", "ALL /api/auth/x"];
+const PUBLIC = ["GET /v1", "GET /v1/health", "GET /v1/ready", "GET /v1/sign-in-options", "ALL /api/auth/x"];
 const MOUNTS = ["/v1"];
 
 type Layer = {
