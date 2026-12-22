@@ -467,7 +467,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tetapkan retention schedule.
 - [ ] Buat export/delete workflows.
 - [x] Pastikan logs tidak merekam raw financial profile.
-- [ ] Buat dependency and secret scanning.
+- [x] Buat dependency and secret scanning.
 - [ ] Uji authZ, CSRF, injection, rate limit, dan secret leak.
 - [!] Lakukan kajian hukum Indonesia sebelum penggunaan publik/multi-user/monetisasi.
 - [!] Verifikasi klasifikasi Penasihat Investasi, perlindungan konsumen, privasi, dan lisensi market data.

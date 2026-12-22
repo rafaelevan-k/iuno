@@ -63,3 +63,19 @@ Salin `.env.example` menjadi `.env`, lalu isi connection string dari tombol
 **Connect** pada dashboard Supabase. Panduan lengkap dan perintah migrasi ada di
 `packages/db/README.md`. Jangan pernah commit `.env` atau mengirim database URL
 ke browser.
+
+## Pemeriksaan otomatis
+
+GitHub Actions (`.github/workflows/ci.yml`) memeriksa setiap push dan pull
+request. Untuk menjalankan pemeriksaan yang sama secara lokal, pakai Node dari
+`.nvmrc`, lalu:
+
+```bash
+pnpm check
+pnpm audit:prod
+gitleaks git --redact .
+```
+
+Kalau gitleaks menandai nilai contoh di test, persempit pengecualiannya di
+`.gitleaks.toml`. Kalau yang ditemukan rahasia sungguhan, cabut dulu di layanannya;
+menghapusnya dari kode tidak cukup karena riwayat Git tetap menyimpannya.

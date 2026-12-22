@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+# Tests use fixed UUIDs as idempotency keys. Anything else in a test file, and
+# every UUID outside tests, is still reported.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "UUID idempotency keys in tests"
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+  paths = ['''\.test\.ts$''']
