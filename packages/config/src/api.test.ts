@@ -31,6 +31,7 @@ describe("API configuration", () => {
     ["an email without a secret", { IUNO_OWNER_EMAIL: "owner@example.com" }, "BETTER_AUTH_SECRET"],
     ["a short secret", { ...authEnvironment, BETTER_AUTH_SECRET: "hunter2-short" }, "at least 32 characters"],
     ["a URL with a path", { ...authEnvironment, BETTER_AUTH_URL: "http://localhost:3001/api" }, "without a path"],
+    ["a Redis URL of another kind", { ...authEnvironment, REDIS_URL: "https://user:hunter2@cache.example" }, "redis://"],
     ["half of the Google credentials", { ...authEnvironment, GOOGLE_CLIENT_SECRET: "google-secret" }, "GOOGLE_CLIENT_ID"],
   ])("rejects %s without echoing values", (_name, environment, message) => {
     const read = () => readApiConfig(environment);
@@ -44,7 +45,7 @@ describe("API configuration", () => {
       port: 3001,
       corsAllowedOrigins: ["http://localhost:3000"],
       rateLimitWindowMs: 900_000,
-      rateLimitMax: 100,
+      rateLimits: { read: 1_000, mutation: 200, auth: 30, ai: 20 },
       logLevel: "info",
       requestLogging: true,
       trustProxy: false,
@@ -61,7 +62,8 @@ describe("API configuration", () => {
         CORS_ALLOWED_ORIGINS:
           "https://iuno.example, https://admin.iuno.example",
         RATE_LIMIT_WINDOW_MS: "60000",
-        RATE_LIMIT_MAX: "25",
+        RATE_LIMIT_READ_MAX: "25",
+        REDIS_URL: "rediss://cache.example:6380",
         LOG_LEVEL: "warn",
         REQUEST_LOGGING: "false",
         TRUST_PROXY: "1",
@@ -75,7 +77,8 @@ describe("API configuration", () => {
         "https://admin.iuno.example",
       ],
       rateLimitWindowMs: 60_000,
-      rateLimitMax: 25,
+      rateLimits: { read: 25, mutation: 200 },
+      redisUrl: "rediss://cache.example:6380",
       logLevel: "warn",
       requestLogging: false,
       trustProxy: 1,

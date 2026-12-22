@@ -12,10 +12,10 @@ import type {
   PortfolioTransactionRow,
   TransactionWriteRecord,
 } from "@iuno/db";
-import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
+import { browser, signedInAs } from "../testing/browser.js";
 import { createMemoryIdempotencyStore } from "../testing/memory-idempotency-store.js";
 import { PortfolioService } from "./service.js";
 
@@ -245,18 +245,22 @@ describe("PortfolioService", () => {
     });
 
     it("returns 201 over HTTP and then summarizes the fractional holding", async () => {
+      const services = {
+        portfolio: new PortfolioService(new MemoryPortfolioRepository()),
+        idempotencyStore: createMemoryIdempotencyStore(),
+      };
       const app = createApp({
         config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
-        portfolioOperations: new PortfolioService(new MemoryPortfolioRepository()),
-        idempotencyStore: createMemoryIdempotencyStore(),
+        authenticate: signedInAs("owner"),
+        createUserServices: () => services,
       });
       const { idempotencyKey, ...payload } = buy("1.5", "1000", "1500");
 
-      const created = await request(app)
+      const created = await browser(app)
         .post("/v1/portfolio/transactions").set("Idempotency-Key", idempotencyKey).send(payload).expect(201);
-      const replayed = await request(app)
+      const replayed = await browser(app)
         .post("/v1/portfolio/transactions").set("Idempotency-Key", idempotencyKey).send(payload).expect(201);
-      const summary = await request(app).get("/v1/portfolio/summary").expect(200);
+      const summary = await browser(app).get("/v1/portfolio/summary").expect(200);
 
       expect(PortfolioTransactionSchema.parse(created.body).quantity).toBe("1.5");
       expect(replayed.body).toEqual(created.body);

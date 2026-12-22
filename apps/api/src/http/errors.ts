@@ -43,6 +43,11 @@ const problemDefinitions = {
     title: "Authentication required",
     defaultDetail: "Sign in to use this resource.",
   },
+  [PROBLEM_CODES.reauthenticationRequired]: {
+    status: 403,
+    title: "Recent sign-in required",
+    defaultDetail: "Sign in again to confirm this action.",
+  },
   [PROBLEM_CODES.rateLimitExceeded]: {
     status: 429,
     title: "Rate limit exceeded",

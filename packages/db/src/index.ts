@@ -12,7 +12,6 @@ export {
   findUserIdByAccount,
   IdempotencyRepository,
   PortfolioRepository,
-  createPortfolioRepository,
   resetAccountPassword,
   type IdempotencyClaim,
   type IdempotentRequest,

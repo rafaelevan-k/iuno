@@ -5,6 +5,7 @@ import type { IdempotencyRepository, StoredResponse } from "@iuno/db";
 import type { Request, RequestHandler, Response } from "express";
 
 import { ApiError } from "./errors.js";
+import { getUserServices } from "./user-services.js";
 
 export type IdempotencyStore = Pick<
   IdempotencyRepository,
@@ -60,7 +61,6 @@ function send(response: Response, result: StoredResponse, replayed: boolean) {
  * and a retry may succeed. Place it after `validateRequest`.
  */
 export function idempotentMutation(
-  store: IdempotencyStore | undefined,
   mutate: (
     request: Request,
     response: Response,
@@ -68,8 +68,7 @@ export function idempotentMutation(
   ) => Promise<MutationResult>,
 ): RequestHandler {
   return async (request, response) => {
-    if (store === undefined) throw new ApiError(PROBLEM_CODES.serviceUnavailable);
-
+    const store = getUserServices(response).idempotencyStore;
     const key = readKey(request);
     const claim = await store.claim({
       key,

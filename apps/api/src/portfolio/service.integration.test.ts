@@ -6,19 +6,19 @@ import {
   PortfolioTransactionSchema,
   PROBLEM_CODES,
 } from "@iuno/contracts";
-import { createPortfolioRepository, IdempotencyRepository } from "@iuno/db";
 import { auditEvents, idempotencyRecords, instruments, transactions } from "@iuno/db/schema";
 import {
   createTestDatabase,
   seedInstrument,
   seedMarketSnapshot,
+  seedUser,
   type TestDatabase,
 } from "@iuno/db/testing";
-import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
-import { PortfolioService } from "./service.js";
+import { createUserServices } from "../http/user-services.js";
+import { browser, signedInAs } from "../testing/browser.js";
 
 const LEDGER = "/v1/portfolio/transactions";
 
@@ -33,15 +33,11 @@ describe("portfolio API on PostgreSQL", () => {
   }, 30_000);
   beforeEach(async () => {
     await database.reset();
-    const repository = await createPortfolioRepository(database.db, {
-      provider: "test",
-      subject: "owner",
-    });
-    ownerUserId = repository.ownerUserId;
+    ownerUserId = (await seedUser(database.db)).id;
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
-      portfolioOperations: new PortfolioService(repository),
-      idempotencyStore: new IdempotencyRepository(database.db, repository.ownerUserId),
+      authenticate: signedInAs(ownerUserId),
+      createUserServices: createUserServices(database.db),
     });
     instrumentId = (await seedInstrument(database.db)).id;
   });
@@ -60,13 +56,13 @@ describe("portfolio API on PostgreSQL", () => {
     ...overrides,
   });
   const create = ({ idempotencyKey, ...body }: { idempotencyKey: string } & Record<string, unknown>) =>
-    request(app).post(LEDGER).set("Idempotency-Key", idempotencyKey).send(body);
+    browser(app).post(LEDGER).set("Idempotency-Key", idempotencyKey).send(body);
   /** `put` or `delete` on one entry, with a new key unless one is given. */
   const change = (method: "put" | "delete", id: string, key: string = randomUUID()) =>
-    request(app)[method](`${LEDGER}/${id}`).set("Idempotency-Key", key);
+    browser(app)[method](`${LEDGER}/${id}`).set("Idempotency-Key", key);
   const summary = async () =>
     PortfolioSummarySchema.parse(
-      (await request(app).get("/v1/portfolio/summary").expect(200)).body,
+      (await browser(app).get("/v1/portfolio/summary").expect(200)).body,
     );
 
   it("starts with an empty, contract-valid summary", async () => {
@@ -187,7 +183,7 @@ describe("portfolio API on PostgreSQL", () => {
     }
     await change("delete", body.id).set("If-Match", '"1"').expect(412);
 
-    const current = await request(app).get(`${LEDGER}/${body.id}`).expect(200);
+    const current = await browser(app).get(`${LEDGER}/${body.id}`).expect(200);
     expect(current.headers.etag).toBe('"2"');
     expect(current.body).toMatchObject({ version: 2, quantity: "2", voidedAt: null });
     await change("put", body.id).set("If-Match", "*").send(correction).expect(200);
@@ -231,10 +227,10 @@ describe("portfolio API on PostgreSQL", () => {
     void _key;
     const { body: entry } = await create(subscription("1", "1000")).expect(201);
     const missing = [
-      request(app).post(LEDGER).send(body),
-      request(app).post(LEDGER).set("Idempotency-Key", "not-a-uuid").send(body),
-      request(app).put(`${LEDGER}/${entry.id}`).send(body),
-      request(app).delete(`${LEDGER}/${entry.id}`),
+      browser(app).post(LEDGER).send(body),
+      browser(app).post(LEDGER).set("Idempotency-Key", "not-a-uuid").send(body),
+      browser(app).put(`${LEDGER}/${entry.id}`).send(body),
+      browser(app).delete(`${LEDGER}/${entry.id}`),
     ];
     for (const attempt of missing) {
       const response = await attempt.expect(400);

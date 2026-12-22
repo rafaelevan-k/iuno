@@ -1,6 +1,6 @@
 import { readApiConfig } from "@iuno/config";
 import { PROBLEM_CODES } from "@iuno/contracts";
-import { createPortfolioRepository, findUserIdByAccount, PortfolioRepository } from "@iuno/db";
+import { findUserIdByAccount } from "@iuno/db";
 import {
   authAccounts,
   authSessions,
@@ -8,21 +8,22 @@ import {
   authUsers,
   users,
 } from "@iuno/db/schema";
-import { createTestDatabase, seedTransaction, type TestDatabase } from "@iuno/db/testing";
+import { createTestDatabase, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
-import { PortfolioService } from "../portfolio/service.js";
+import { createUserServices } from "../http/user-services.js";
 import { createTestPasskey, totpCode } from "../testing/authenticators.js";
 import { createAuth } from "./auth.js";
+import { createAuthenticator } from "./authenticate.js";
 import { checkNewPassword, resetPassword } from "./reset-password.js";
 
 const WEB = "http://localhost:3000";
 const EMAIL = "owner@example.com";
 const PASSWORD = "correct horse battery";
-const LEDGER_OWNER = { provider: "iuno-local", subject: "local-owner" };
+const LEDGER_OWNER = { identityProvider: "iuno-local", identitySubject: "local-owner" };
 
 describe("sign-in on PostgreSQL", () => {
   let database: TestDatabase;
@@ -46,15 +47,19 @@ describe("sign-in on PostgreSQL", () => {
     const config = readApiConfig({
       NODE_ENV: "test",
       REQUEST_LOGGING: "false",
-      RATE_LIMIT_MAX: "1000",
+      RATE_LIMIT_AUTH_MAX: "1000",
       IUNO_OWNER_EMAIL: EMAIL,
       BETTER_AUTH_SECRET: "test-secret-with-at-least-32-characters",
       ...environment,
     } as NodeJS.ProcessEnv);
     if (config.auth === undefined) throw new Error("Sign-in is not configured");
+    const { db } = database;
+    const auth = createAuth({ config: { ...config, auth: config.auth }, db, rateLimit });
     return createApp({
       config,
-      auth: createAuth({ config: { ...config, auth: config.auth }, db: database.db, rateLimit }),
+      auth,
+      authenticate: createAuthenticator({ auth, db, ownerEmail: config.auth.ownerEmail }),
+      createUserServices: createUserServices(db),
     });
   }
 
@@ -67,6 +72,7 @@ describe("sign-in on PostgreSQL", () => {
     return {
       post,
       get,
+      summary: () => agent.get("/v1/portfolio/summary").set("Origin", WEB),
       signUp: (overrides = {}) =>
         post("/sign-up/email", { name: "Owner", email: EMAIL, password: PASSWORD, ...overrides }),
       signIn: (overrides = {}) => post("/sign-in/email", { email: EMAIL, password: PASSWORD, ...overrides }),
@@ -101,21 +107,68 @@ describe("sign-in on PostgreSQL", () => {
   });
 
   it("gives the first sign-in the ledger recorded before accounts existed", async () => {
-    const before = await createPortfolioRepository(database.db, LEDGER_OWNER);
-    await seedTransaction(database.db, before.ownerUserId, { grossAmount: "250000", cashAmount: "250000" });
+    const before = await seedUser(database.db, LEDGER_OWNER);
+    await seedTransaction(database.db, before.id, { grossAmount: "250000", cashAmount: "250000" });
 
     const owner = device();
     await owner.signUp().expect(200);
     const { body } = await owner.get("/get-session").expect(200);
 
     const userId = await findUserIdByAccount(database.db, body.user.id);
-    expect(userId).toBe(before.ownerUserId);
-    const summary = await new PortfolioService(new PortfolioRepository(database.db, userId ?? "")).getSummary();
-    expect(summary).toMatchObject({ cashBalance: "250000", transactionCount: 1 });
+    expect(userId).toBe(before.id);
+    expect((await owner.summary().expect(200)).body).toMatchObject({ cashBalance: "250000", transactionCount: 1 });
 
     // Later sign-ins keep it, even when the configured identity changes.
     await device(start({ IUNO_OWNER_SUBJECT: "changed" })).signIn().expect(200);
-    expect(await database.db.select({ id: users.id }).from(users)).toEqual([{ id: before.ownerUserId }]);
+    expect(await database.db.select({ id: users.id }).from(users)).toEqual([{ id: before.id }]);
+  });
+
+  describe("access to the portfolio", () => {
+    it("follows the session: none, signed in, signed out, revoked, forged, expired", async () => {
+      await device().summary().expect(401);
+      const [phone, laptop] = [device(), device()];
+      const signedUp = await phone.signUp().expect(200);
+      const cookie = signedUp.get("Set-Cookie")?.[0]?.split(";")[0] ?? "";
+      await laptop.signIn().expect(200);
+      await phone.summary().expect(200);
+
+      await phone.post("/revoke-other-sessions").expect(200);
+      await laptop.summary().expect(401);
+
+      // One changed character in a valid cookie breaks its signature.
+      const withCookie = (value: string) => request(app).get("/v1/portfolio/summary").set("Cookie", value);
+      await withCookie(cookie).expect(200);
+      await withCookie(cookie.replace(/=(.)/, (_, first) => `=${first === "a" ? "b" : "a"}`)).expect(401);
+
+      await database.db.update(authSessions).set({ expiresAt: new Date(Date.now() - 1_000) });
+      await phone.summary().expect(401);
+
+      await phone.signIn().expect(200);
+      await phone.summary().expect(200);
+      await phone.post("/sign-out").expect(200);
+      await phone.summary().expect(401);
+    });
+
+    it("renews the cookie of a session that stays in use", async () => {
+      const owner = device();
+      await owner.signUp().expect(200);
+      expect((await owner.summary().expect(200)).get("Set-Cookie")).toBeUndefined();
+
+      const dueForRenewal = new Date(Date.now() + 5 * 86_400_000);
+      await database.db.update(authSessions).set({ expiresAt: dueForRenewal });
+      const [cookie] = (await owner.summary().expect(200)).get("Set-Cookie") ?? [];
+      expect(cookie).toMatch(/^iuno\.session_token=.*Max-Age=604800/);
+      const [session] = await database.db.select().from(authSessions);
+      expect(session!.expiresAt.getTime()).toBeGreaterThan(dueForRenewal.getTime());
+    });
+
+    it("ends when the configured owner changes", async () => {
+      const response = await device().signUp().expect(200);
+      const cookie = (response.get("Set-Cookie") ?? []).map((value) => value.split(";")[0]).join("; ");
+      await request(app).get("/v1/portfolio/summary").set("Cookie", cookie).expect(200);
+      await request(start({ IUNO_OWNER_EMAIL: "new@example.com" }))
+        .get("/v1/portfolio/summary").set("Cookie", cookie).expect(401);
+    });
   });
 
   describe("sessions", () => {

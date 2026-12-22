@@ -5,7 +5,6 @@ import {
   instruments,
   marketSnapshots,
   transactions,
-  users,
 } from "../schema/core.js";
 import { withUserTransaction } from "../transaction.js";
 
@@ -319,42 +318,4 @@ export class PortfolioRepository {
       return true;
     });
   }
-}
-
-export async function createPortfolioRepository(
-  db: IunoDatabase,
-  identity: { provider: string; subject: string },
-) {
-  const inserted = await db
-    .insert(users)
-    .values({
-      identityProvider: identity.provider,
-      identitySubject: identity.subject,
-    })
-    .onConflictDoNothing({
-      target: [users.identityProvider, users.identitySubject],
-    })
-    .returning({ id: users.id });
-
-  let ownerUserId = inserted[0]?.id;
-  if (ownerUserId === undefined) {
-    const existing = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.identityProvider, identity.provider),
-          eq(users.identitySubject, identity.subject),
-          isNull(users.deletedAt),
-        ),
-      )
-      .limit(1);
-    ownerUserId = existing[0]?.id;
-  }
-
-  if (ownerUserId === undefined) {
-    throw new Error("The configured Iuno owner identity is unavailable");
-  }
-
-  return new PortfolioRepository(db, ownerUserId);
 }

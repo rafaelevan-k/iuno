@@ -20,7 +20,6 @@ import {
   type TestDatabase,
 } from "../testing/index.js";
 import {
-  createPortfolioRepository,
   PortfolioRepository,
   type TransactionWriteRecord,
 } from "./portfolio.js";
@@ -70,13 +69,6 @@ describe("PortfolioRepository", () => {
     const user = await seedUser(database.db);
     return { user, repository: new PortfolioRepository(database.db, user.id) };
   }
-
-  it("maps one configured identity to one stable user", async () => {
-    const identity = { provider: "iuno-local", subject: "owner" };
-    const first = await createPortfolioRepository(database.db, identity);
-    const second = await createPortfolioRepository(database.db, identity);
-    expect(second.ownerUserId).toBe(first.ownerUserId);
-  });
 
   it("stores exact decimals and returns them at full column scale", async () => {
     const { repository } = await setup();

@@ -4,34 +4,42 @@ import express, { type Express } from "express";
 import type { Auth } from "./auth/auth.js";
 import { createAuthRouter } from "./auth/routes.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
-import type { IdempotencyStore } from "./http/idempotency.js";
+import { createRateLimits, type CreateRateLimitStore } from "./http/rate-limits.js";
 import { createRequestLogger } from "./http/request-logging.js";
 import { configureSecurityMiddleware } from "./http/security.js";
-import type { PortfolioOperations } from "./portfolio/service.js";
+import type { Authenticate } from "./http/session.js";
+import type { CreateUserServices } from "./http/user-services.js";
 import { createV1Router, type ReadinessCheck } from "./routes/v1/index.js";
 
 export type CreateAppOptions = {
   config?: ApiConfig;
   /** Sign-in answers 503 without it. */
   auth?: Pick<Auth, "handler">;
-  portfolioOperations?: PortfolioOperations;
+  /** Everything that needs a session answers 503 without it. */
+  authenticate?: Authenticate;
+  createUserServices?: CreateUserServices;
   checkReadiness?: ReadinessCheck;
-  /** Mutations answer 503 without it. */
-  idempotencyStore?: IdempotencyStore;
+  /** Rate limits are counted per process without it. */
+  createRateLimitStore?: CreateRateLimitStore;
 };
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   const config = options.config ?? readApiConfig();
+  const limits = createRateLimits(config, options.createRateLimitStore);
 
   app.disable("x-powered-by");
   app.set("json escape", true);
   app.use(createRequestLogger(config));
   configureSecurityMiddleware(app, config);
-  app.use(createAuthRouter(options.auth));
-  app.use(express.json({ limit: "1mb" }));
-
-  app.use("/v1", createV1Router(options.portfolioOperations, options.checkReadiness, options.idempotencyStore));
+  app.use(createAuthRouter(limits.signIn, options.auth));
+  app.use("/v1", createV1Router({
+    limits,
+    trustedOrigins: config.corsAllowedOrigins,
+    authenticate: options.authenticate,
+    createUserServices: options.createUserServices,
+    checkReadiness: options.checkReadiness,
+  }));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

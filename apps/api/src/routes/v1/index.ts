@@ -5,11 +5,17 @@ import {
   type HealthResponse,
   type ReadinessResponse,
 } from "@iuno/contracts";
-import { Router } from "express";
+import { json, Router } from "express";
 
 import { ApiError } from "../../http/errors.js";
-import type { IdempotencyStore } from "../../http/idempotency.js";
-import type { PortfolioOperations } from "../../portfolio/service.js";
+import type { RateLimits } from "../../http/rate-limits.js";
+import {
+  identifyUser,
+  requireSession,
+  requireTrustedOrigin,
+  type Authenticate,
+} from "../../http/session.js";
+import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
 import { createPortfolioRouter } from "./portfolio.js";
 
 const READINESS_TIMEOUT_MS = 2_000;
@@ -29,63 +35,83 @@ async function withTimeout(work: Promise<void>, milliseconds: number) {
   }
 }
 
-export function createV1Router(
-  portfolioOperations?: PortfolioOperations,
-  checkReadiness?: ReadinessCheck,
-  idempotencyStore?: IdempotencyStore,
-) {
-const v1Router = Router();
+export type V1RouterOptions = {
+  limits: RateLimits;
+  trustedOrigins: readonly string[];
+  authenticate?: Authenticate | undefined;
+  createUserServices?: CreateUserServices | undefined;
+  checkReadiness?: ReadinessCheck | undefined;
+};
 
-v1Router.get("/", (_request, response) => {
-  const body: ApiMetadata = {
-    name: "Iuno Investment Assistant API",
-    apiVersion: "v1",
-    status: "available",
-  };
+export function createV1Router({
+  limits,
+  trustedOrigins,
+  authenticate,
+  createUserServices,
+  checkReadiness,
+}: V1RouterOptions) {
+  const v1Router = Router();
 
-  response.status(200).json(body);
-});
+  v1Router.get("/", limits.read, (_request, response) => {
+    const body: ApiMetadata = {
+      name: "Iuno Investment Assistant API",
+      apiVersion: "v1",
+      status: "available",
+    };
 
-v1Router.get("/health", (_request, response) => {
-  const body: HealthResponse = {
-    status: "ok",
-    service: "iuno-api",
-    apiVersion: "v1",
-    timestamp: new Date().toISOString(),
-  };
+    response.status(200).json(body);
+  });
 
-  response.status(200).json(body);
-});
+  v1Router.get("/health", (_request, response) => {
+    const body: HealthResponse = {
+      status: "ok",
+      service: "iuno-api",
+      apiVersion: "v1",
+      timestamp: new Date().toISOString(),
+    };
 
-v1Router.get("/ready", async (_request, response) => {
-  try {
-    if (checkReadiness === undefined) throw new Error("Not configured");
-    await withTimeout(checkReadiness(), READINESS_TIMEOUT_MS);
-  } catch {
-    // The cause can name internal hosts, so the client only learns the state.
-    throw new ApiError(
-      PROBLEM_CODES.serviceUnavailable,
-      "The database is not reachable.",
-    );
-  }
+    response.status(200).json(body);
+  });
 
-  const body: ReadinessResponse = {
-    status: "ready",
-    service: "iuno-api",
-    apiVersion: "v1",
-    timestamp: new Date().toISOString(),
-  };
-  response.status(200).set("Cache-Control", "no-store").json(body);
-});
+  v1Router.get("/ready", limits.read, async (_request, response) => {
+    try {
+      if (checkReadiness === undefined) throw new Error("Not configured");
+      await withTimeout(checkReadiness(), READINESS_TIMEOUT_MS);
+    } catch {
+      // The cause can name internal hosts, so the client only learns the state.
+      throw new ApiError(
+        PROBLEM_CODES.serviceUnavailable,
+        "The database is not reachable.",
+      );
+    }
 
-v1Router.get("/openapi.json", (_request, response) => {
-  response
-    .status(200)
-    .type("application/vnd.oai.openapi+json")
-    .json(createOpenApiDocument());
-});
+    const body: ReadinessResponse = {
+      status: "ready",
+      service: "iuno-api",
+      apiVersion: "v1",
+      timestamp: new Date().toISOString(),
+    };
+    response.status(200).set("Cache-Control", "no-store").json(body);
+  });
 
-v1Router.use(createPortfolioRouter(portfolioOperations, idempotencyStore));
+  // Everything below needs a session, including routes that do not exist.
+  v1Router.use(
+    identifyUser(authenticate),
+    limits.data,
+    requireSession,
+    requireTrustedOrigin(trustedOrigins),
+    provideUserServices(createUserServices),
+    json({ limit: "1mb" }),
+  );
 
-return v1Router;
+  v1Router.get("/openapi.json", (_request, response) => {
+    response
+      .status(200)
+      .type("application/vnd.oai.openapi+json")
+      .json(createOpenApiDocument());
+  });
+
+  v1Router.use(createPortfolioRouter());
+
+  return v1Router;
 }

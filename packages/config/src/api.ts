@@ -71,7 +71,15 @@ const ApiEnvironmentSchema = z.object({
   RATE_LIMIT_WINDOW_MS: integerFromEnvironment(1_000, 3_600_000).default(
     900_000,
   ),
-  RATE_LIMIT_MAX: integerFromEnvironment(1, 10_000).default(100),
+  RATE_LIMIT_READ_MAX: integerFromEnvironment(1, 100_000).default(1_000),
+  RATE_LIMIT_MUTATION_MAX: integerFromEnvironment(1, 100_000).default(200),
+  RATE_LIMIT_AUTH_MAX: integerFromEnvironment(1, 100_000).default(30),
+  RATE_LIMIT_AI_MAX: integerFromEnvironment(1, 100_000).default(20),
+  REDIS_URL: optional(
+    z.string().refine((value) => URL.canParse(value) && /^rediss?:\/\//.test(value), {
+      message: "Must be a redis:// or rediss:// URL",
+    }),
+  ),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -138,10 +146,14 @@ export type ApiConfig = {
   port: number;
   corsAllowedOrigins: string[];
   rateLimitWindowMs: number;
-  rateLimitMax: number;
+  /** Requests per window: per user once signed in, otherwise per address. */
+  rateLimits: { read: number; mutation: number; auth: number; ai: number };
+  /** Shares the rate limit counts between processes. */
+  redisUrl?: string;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   requestLogging: boolean;
   trustProxy: false | "loopback" | 1;
+  /** Names the ledger that the first sign-in takes over; not used per request. */
   ownerIdentityProvider: string;
   ownerSubject: string;
   /** Absent until IUNO_OWNER_EMAIL is set; production requires it. */
@@ -174,7 +186,13 @@ export function readApiConfig(
     port: result.data.PORT,
     corsAllowedOrigins: result.data.CORS_ALLOWED_ORIGINS,
     rateLimitWindowMs: result.data.RATE_LIMIT_WINDOW_MS,
-    rateLimitMax: result.data.RATE_LIMIT_MAX,
+    rateLimits: {
+      read: result.data.RATE_LIMIT_READ_MAX,
+      mutation: result.data.RATE_LIMIT_MUTATION_MAX,
+      auth: result.data.RATE_LIMIT_AUTH_MAX,
+      ai: result.data.RATE_LIMIT_AI_MAX,
+    },
+    ...(result.data.REDIS_URL ? { redisUrl: result.data.REDIS_URL } : {}),
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,
     trustProxy: result.data.TRUST_PROXY,

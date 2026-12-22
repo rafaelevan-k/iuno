@@ -19,7 +19,6 @@ export {
 } from "./idempotency.js";
 export {
   PortfolioRepository,
-  createPortfolioRepository,
   type LatestMarketSnapshotRow,
   type ManualInstrumentRecord,
   type PortfolioTransactionRow,

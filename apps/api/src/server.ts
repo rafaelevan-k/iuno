@@ -4,38 +4,38 @@ import {
 } from "@iuno/config";
 import {
   createDatabaseClient,
-  createPortfolioRepository,
   deleteExpiredIdempotencyRecords,
-  IdempotencyRepository,
   pingDatabase,
 } from "@iuno/db";
 
 import { createApp } from "./app.js";
 import { createAuth } from "./auth/auth.js";
-import { PortfolioService } from "./portfolio/service.js";
+import { createAuthenticator } from "./auth/authenticate.js";
+import { createRedisRateLimitStore } from "./http/redis-rate-limit-store.js";
+import { createUserServices } from "./http/user-services.js";
 
 loadEnvironmentFileIfPresent(new URL("../../../.env", import.meta.url));
 
 const config = readApiConfig();
 const database = createDatabaseClient();
-const repository = await createPortfolioRepository(database.db, {
-  provider: config.ownerIdentityProvider,
-  subject: config.ownerSubject,
-});
-const portfolioOperations = new PortfolioService(repository);
-const auth =
-  config.auth === undefined
-    ? undefined
-    : createAuth({ config: { ...config, auth: config.auth }, db: database.db });
-if (auth === undefined) {
-  console.warn("Sign-in is disabled: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
+const authConfig = config.auth;
+if (authConfig === undefined) {
+  console.warn("Sign-in is disabled, so no data can be opened: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
 }
+const auth =
+  authConfig && createAuth({ config: { ...config, auth: authConfig }, db: database.db });
+const rateLimitStore =
+  config.redisUrl === undefined ? undefined : await createRedisRateLimitStore(config.redisUrl);
+
 const server = createApp({
   config,
-  ...(auth === undefined ? {} : { auth }),
-  portfolioOperations,
-  idempotencyStore: new IdempotencyRepository(database.db, repository.ownerUserId),
+  ...(auth && {
+    auth,
+    authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
+  }),
+  createUserServices: createUserServices(database.db),
   checkReadiness: () => pingDatabase(database.db),
+  ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
 }).listen(config.port);
 
 // Stored responses contain financial data, so they must not outlive their use.
@@ -53,6 +53,7 @@ async function shutdown() {
   shuttingDown = true;
   clearInterval(cleanup);
   server.close(async () => {
+    rateLimitStore?.close();
     await database.close();
     process.exitCode = 0;
   });

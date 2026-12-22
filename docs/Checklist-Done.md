@@ -402,7 +402,7 @@ Bagian ini tidak boleh dianggap production-ready.
 ### D2. API dan Data Platform
 
 - [x] Scaffold Express API dengan versioned `/v1` routes.
-- [~] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Validation, Helmet, CORS allowlist, per-instance rate limit, dan secure cookies (BE07) selesai; CSRF dan shared Redis store menunggu BE08.
+- [x] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Rate limit per kelas dengan store Redis opsional (BE08).
 - [x] Implementasikan problem+json errors dan stable error codes.
 - [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia; penerapan pada endpoint list menunggu endpoint domain.
 - [x] Implementasikan Idempotency-Key middleware.
@@ -468,7 +468,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Buat export/delete workflows.
 - [x] Pastikan logs tidak merekam raw financial profile.
 - [x] Buat dependency and secret scanning.
-- [ ] Uji authZ, CSRF, injection, rate limit, dan secret leak.
+- [~] Uji authZ, CSRF, injection, rate limit, dan secret leak. AuthZ, CSRF, dan rate limit selesai (BE08); secret leak dipindai di CI (BE06); injection belum diuji khusus.
 - [!] Lakukan kajian hukum Indonesia sebelum penggunaan publik/multi-user/monetisasi.
 - [!] Verifikasi klasifikasi Penasihat Investasi, perlindungan konsumen, privasi, dan lisensi market data.
 

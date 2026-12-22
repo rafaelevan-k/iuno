@@ -4,21 +4,19 @@ import { readApiConfig } from "@iuno/config";
 import { ReadinessResponseSchema, PROBLEM_CODES } from "@iuno/contracts";
 import {
   createDatabaseClient,
-  createPortfolioRepository,
-  IdempotencyRepository,
   pingDatabase,
   type DatabaseClient,
 } from "@iuno/db";
-import { seedInstrument } from "@iuno/db/testing";
+import { seedInstrument, seedUser } from "@iuno/db/testing";
 import {
   createTestDatabaseServer,
   type TestDatabaseServer,
 } from "@iuno/db/testing/server";
-import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
-import { PortfolioService } from "./service.js";
+import { createUserServices } from "../http/user-services.js";
+import { browser, signedInAs } from "../testing/browser.js";
 
 const LEDGER = "/v1/portfolio/transactions";
 const ROUNDS = 15;
@@ -34,12 +32,12 @@ describe("portfolio API under concurrent writes", () => {
     server = await createTestDatabaseServer();
     clients = [0, 1].map(() =>
       createDatabaseClient({ connectionString: server.connectionString }));
+    const user = await seedUser(clients[0]!.db);
     for (const { db } of clients) {
-      const repository = await createPortfolioRepository(db, { provider: "test", subject: "owner" });
       apps.push(createApp({
-        config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MAX: "10000" }),
-        portfolioOperations: new PortfolioService(repository),
-        idempotencyStore: new IdempotencyRepository(db, repository.ownerUserId),
+        config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MUTATION_MAX: "10000" }),
+        authenticate: signedInAs(user.id),
+        createUserServices: createUserServices(db),
         checkReadiness: () => pingDatabase(db),
       }));
     }
@@ -63,9 +61,9 @@ describe("portfolio API under concurrent writes", () => {
     idempotencyKey: randomUUID(),
   });
   const create = (app: number, { idempotencyKey, ...body }: ReturnType<typeof entry>) =>
-    request(apps[app]!).post(LEDGER).set("Idempotency-Key", idempotencyKey).send(body);
+    browser(apps[app]!).post(LEDGER).set("Idempotency-Key", idempotencyKey).send(body);
   const openQuantity = async () => {
-    const { body } = await request(apps[0]!).get("/v1/portfolio/summary").expect(200);
+    const { body } = await browser(apps[0]!).get("/v1/portfolio/summary").expect(200);
     return (body.holdings as { instrument: { id: string }; quantity: string }[])
       .find((holding) => holding.instrument.id === instrumentId)?.quantity ?? "0";
   };
@@ -86,7 +84,7 @@ describe("portfolio API under concurrent writes", () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const bought = await create(0, entry("subscription", 1)).expect(201);
       const [voided, sold] = await Promise.all([
-        request(apps[0]!).delete(`${LEDGER}/${bought.body.id}`).set("Idempotency-Key", randomUUID()),
+        browser(apps[0]!).delete(`${LEDGER}/${bought.body.id}`).set("Idempotency-Key", randomUUID()),
         create(1, entry("redemption", 2)),
       ]);
 
@@ -113,20 +111,20 @@ describe("portfolio API under concurrent writes", () => {
       const retried = await create(1, body).expect(201);
       expect(retried.body.id).toBe(created?.body.id);
       expect(await openQuantity()).toBe("1.5");
-      await request(apps[0]!).delete(`${LEDGER}/${created?.body.id}`)
+      await browser(apps[0]!).delete(`${LEDGER}/${created?.body.id}`)
         .set("Idempotency-Key", randomUUID()).expect(204);
     }
   }, 30_000);
 
   it("reports readiness and turns unready when the database goes away", async () => {
-    const ready = await request(apps[0]!).get("/v1/ready").expect(200);
+    const ready = await browser(apps[0]!).get("/v1/ready").expect(200);
     expect(ReadinessResponseSchema.parse(ready.body).status).toBe("ready");
 
     await server.close();
 
-    const unready = await request(apps[0]!).get("/v1/ready").expect(503);
+    const unready = await browser(apps[0]!).get("/v1/ready").expect(503);
     expect(unready.body.code).toBe(PROBLEM_CODES.serviceUnavailable);
     expect(JSON.stringify(unready.body)).not.toMatch(/127\.0\.0\.1|ECONN/);
-    await request(apps[0]!).get("/v1/health").expect(200);
+    await browser(apps[0]!).get("/v1/health").expect(200);
   }, 20_000);
 });

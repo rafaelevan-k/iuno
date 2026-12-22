@@ -49,10 +49,13 @@ export function createOpenApiDocument() {
         description: "Local development",
       },
     ],
+    // Every operation needs a session unless it says otherwise.
+    security: [{ session: [] }],
     paths: {
       "/v1": {
         get: {
           operationId: "getApiMetadata",
+          security: [],
           summary: "Get API metadata",
           responses: {
             "200": {
@@ -70,6 +73,7 @@ export function createOpenApiDocument() {
       "/v1/health": {
         get: {
           operationId: "getHealth",
+          security: [],
           summary: "Check API process health",
           responses: {
             "200": {
@@ -87,6 +91,7 @@ export function createOpenApiDocument() {
       "/v1/ready": {
         get: {
           operationId: "getReadiness",
+          security: [],
           summary: "Check whether the API can reach its database",
           responses: {
             "200": {
@@ -240,6 +245,14 @@ export function createOpenApiDocument() {
       },
     },
     components: {
+      securitySchemes: {
+        session: {
+          type: "apiKey",
+          in: "cookie",
+          name: "iuno.session_token",
+          description: "Set by signing in at `/api/auth`; named `__Secure-iuno.session_token` over HTTPS. Changes also need an allowed `Origin` header.",
+        },
+      },
       parameters: {
         TransactionId: {
           name: "transactionId",

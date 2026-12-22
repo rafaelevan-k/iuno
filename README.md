@@ -53,6 +53,11 @@ Endpoint awal yang tersedia:
 - `GET /v1/ready` — cek koneksi database; 503 bila database tidak bisa dihubungi
 - `GET /v1/openapi.json` — dokumen OpenAPI 3.1
 
+Selain tiga alamat pertama, semua `/v1` menjawab 401 tanpa login, termasuk route
+baru yang ditambahkan nanti. Perubahan data juga harus dikirim dari alamat di
+`CORS_ALLOWED_ORIGINS`. Batas permintaan dihitung terpisah untuk membaca,
+mengubah, login, dan AI; isi `REDIS_URL` bila API berjalan di lebih dari satu proses.
+
 Setiap mutasi wajib mengirim header `Idempotency-Key` berisi UUID. Kirim ulang
 permintaan yang sama dengan kunci yang sama; kirim `If-Match` berisi `ETag`
 terakhir agar perubahan yang lebih baru tidak tertimpa.

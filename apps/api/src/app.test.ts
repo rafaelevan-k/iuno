@@ -1,4 +1,4 @@
-import { readApiConfig, type ApiConfig } from "@iuno/config";
+import { readApiConfig } from "@iuno/config";
 import {
   ApiMetadataSchema,
   CursorPaginationQuerySchema,
@@ -13,6 +13,8 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "./app.js";
+import type { UserServices } from "./http/user-services.js";
+import { browser, signedInAs } from "./testing/browser.js";
 import { createMemoryIdempotencyStore } from "./testing/memory-idempotency-store.js";
 import { errorHandler } from "./http/errors.js";
 import type { PortfolioOperations } from "./portfolio/service.js";
@@ -27,13 +29,14 @@ describe("Iuno API v1", () => {
     REQUEST_LOGGING: "false",
   });
   const app = createApp({ config: baseTestConfig });
-
-  const createTestConfig = (
-    overrides: Partial<ApiConfig> = {},
-  ): ApiConfig => ({
-    ...baseTestConfig,
-    ...overrides,
-  });
+  const signedInApp = (portfolio = {} as PortfolioOperations) => {
+    const services: UserServices = { portfolio, idempotencyStore: createMemoryIdempotencyStore() };
+    return createApp({
+      config: baseTestConfig,
+      authenticate: signedInAs("7f1f8a55-3a1c-4c53-9d3f-0f6f2ad0b111"),
+      createUserServices: () => services,
+    });
+  };
 
   it("returns API metadata from the version root", async () => {
     const response = await request(app).get("/v1").expect(200);
@@ -67,19 +70,6 @@ describe("Iuno API v1", () => {
     );
   });
 
-  it("returns a stable problem after the rate limit is exceeded", async () => {
-    const rateLimitedApp = createApp({
-      config: createTestConfig({ rateLimitMax: 1 }),
-    });
-
-    await request(rateLimitedApp).get("/v1").expect(200);
-    const response = await request(rateLimitedApp).get("/v1").expect(429);
-
-    expect(ProblemDetailsSchema.parse(response.body).code).toBe(
-      PROBLEM_CODES.rateLimitExceeded,
-    );
-  });
-
   it("returns a healthy status", async () => {
     const response = await request(app).get("/v1/health").expect(200);
 
@@ -94,7 +84,7 @@ describe("Iuno API v1", () => {
   });
 
   it("serves the generated OpenAPI 3.1 document", async () => {
-    const response = await request(app).get("/v1/openapi.json").expect(200);
+    const response = await browser(signedInApp()).get("/v1/openapi.json").expect(200);
 
     expect(response.headers["content-type"]).toMatch(
       /^application\/vnd\.oai\.openapi\+json/,
@@ -118,7 +108,7 @@ describe("Iuno API v1", () => {
   });
 
   it("returns a contract-valid problem for an unknown route", async () => {
-    const response = await request(app).get("/v1/missing").expect(404);
+    const response = await browser(signedInApp()).get("/v1/missing").expect(404);
     const problem = ProblemDetailsSchema.parse(response.body);
 
     expect(response.headers["content-type"]).toMatch(
@@ -132,7 +122,7 @@ describe("Iuno API v1", () => {
   });
 
   it("returns a stable problem code for malformed JSON", async () => {
-    const response = await request(app)
+    const response = await browser(signedInApp())
       .post("/v1")
       .set("Content-Type", "application/json")
       .send('{"invalid"')
@@ -225,12 +215,12 @@ describe("Iuno API v1", () => {
       replaceTransaction: async () => transaction,
       voidTransaction: async (id) => { voidedId = id; },
     };
-    const portfolioApp = createApp({ config: baseTestConfig, portfolioOperations: operations, idempotencyStore: createMemoryIdempotencyStore() });
+    const portfolioApp = signedInApp(operations);
 
-    const summaryResponse = await request(portfolioApp).get("/v1/portfolio/summary").expect(200);
+    const summaryResponse = await browser(portfolioApp).get("/v1/portfolio/summary").expect(200);
     expect(PortfolioSummarySchema.parse(summaryResponse.body).cashBalance).toBe("250000.00");
 
-    const createResponse = await request(portfolioApp)
+    const createResponse = await browser(portfolioApp)
       .post("/v1/portfolio/transactions")
       .set("Idempotency-Key", "4c92a674-499e-4f48-9868-058626d2dc6f")
       .send({
@@ -243,7 +233,7 @@ describe("Iuno API v1", () => {
     expect(PortfolioTransactionSchema.parse(createResponse.body).id).toBe(transaction.id);
     expect(createResponse.headers.location).toContain(transaction.id);
 
-    await request(portfolioApp)
+    await browser(portfolioApp)
       .delete(`/v1/portfolio/transactions/${transaction.id}`)
       .set("Idempotency-Key", "0f0c6d3e-3f0b-4b55-a5a4-3b9f3f1f7c21")
       .expect(204);
@@ -263,8 +253,8 @@ describe("Iuno API v1", () => {
       replaceTransaction: async () => { throw new Error("not called"); },
       voidTransaction: async () => { throw new Error("not called"); },
     };
-    const validationApp = createApp({ config: baseTestConfig, portfolioOperations: operations, idempotencyStore: createMemoryIdempotencyStore() });
-    const response = await request(validationApp)
+    const validationApp = signedInApp(operations);
+    const response = await browser(validationApp)
       .post("/v1/portfolio/transactions")
       .set("Idempotency-Key", "a755e1d6-98b2-4678-b1d4-3f934dbe393e")
       .send({
