@@ -172,12 +172,12 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Ekstrak color, typography, spacing, radius, shadow, dan motion menjadi design tokens global.
 - [x] Buat primitive `Button`, `IconButton`, `Card`, `Badge`, `Input`, `Select`, `Checkbox`, `Dialog`, `Drawer`, `Tabs`, dan `Toast`.
-- [ ] Buat status component untuk fresh, stale, offline, pending sync, conflict, invalid, dan insufficient data.
-- [ ] Buat reusable currency, percentage, date/time, confidence, dan source/freshness display.
-- [ ] Buat skeleton/loading state per route.
-- [ ] Buat error boundary dan retry UI per route.
-- [ ] Buat empty state yang memberikan action jelas.
-- [ ] Buat global not-found page sesuai identitas Iuno.
+- [x] Buat status component untuk fresh, stale, offline, pending sync, conflict, invalid, dan insufficient data.
+- [x] Buat reusable currency, percentage, date/time, confidence, dan source/freshness display.
+- [x] Buat skeleton/loading state per route.
+- [x] Buat error boundary dan retry UI per route.
+- [~] Buat empty state yang memberikan action jelas. Komponennya ada; tombol aksi dipasang saat tiap halaman dikerjakan.
+- [x] Buat global not-found page sesuai identitas Iuno.
 - [~] Hilangkan duplikasi CSS dan tetapkan aturan responsive breakpoint yang konsisten. Breakpoint sudah satu aturan; duplikasi antar halaman hilang saat halaman memakai komponen dasar.
 - [x] Tentukan apakah shadcn/ui akan digunakan sesuai rekomendasi PRD. Digunakan, dengan tema dari token global.
 
@@ -371,7 +371,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Tambahkan Vitest dan React Testing Library.
 - [x] Tambahkan MSW untuk API mocks.
-- [ ] Unit test currency/date/percentage formatting.
+- [x] Unit test currency/date/percentage formatting.
 - [ ] Unit test allocation dan recommendation presentation states.
 - [x] Component test form validation dan error states.
 - [x] Component test navigation desktop/mobile.

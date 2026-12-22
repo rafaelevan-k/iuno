@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Forms show local time, so tests use the time zone the product is built for.
-process.env.TZ = "Asia/Jakarta";
+// Far from Jakarta, so a page that uses device time instead of WIB fails.
+process.env.TZ = "America/New_York";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },

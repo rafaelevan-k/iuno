@@ -22,6 +22,10 @@ export type IconName =
   | "close"
   | "check"
   | "upload"
+  | "alert"
+  | "info"
+  | "offline"
+  | "sync"
   | "moon";
 
 type IconProps = SVGProps<SVGSVGElement> & { name: IconName };
@@ -48,6 +52,10 @@ export function Icon({ name, ...props }: IconProps) {
     menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
     check: <><path d="m5 12 4 4L19 6" /></>,
+    alert: <><path d="M12 4 2.8 20h18.4L12 4Z" /><path d="M12 10v4.5M12 17.2v.1" /></>,
+    info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.1" /></>,
+    offline: <><path d="M5 12.5a10 10 0 0 1 4-2.4M19 12.5a10 10 0 0 0-5-2.7M8.5 16a5 5 0 0 1 7 0M12 19.5v.1M4 4l16 16" /></>,
+    sync: <><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" /></>,
     upload: <><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></>,
     moon: <><path d="M20.5 15.2A8.8 8.8 0 0 1 8.8 3.5 9 9 0 1 0 20.5 15.2Z" /></>,
   };

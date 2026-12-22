@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DateTime, Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { ContentSkeleton } from "@/components/states/page-skeleton";
+import { EmptyState, ErrorState } from "@/components/states/page-states";
 import {
   createPortfolioTransaction,
   getPortfolioInstruments,
@@ -14,7 +17,7 @@ import {
   type PortfolioSummary,
   type PortfolioTransaction,
 } from "@/lib/iuno-api";
-import { formatRupiah } from "@/lib/mock-data";
+import { formatDate, formatMoney, fromJakartaInput, toJakartaInput } from "@/lib/format";
 import styles from "./portfolio.module.css";
 
 const TYPE_LABELS = {
@@ -51,11 +54,6 @@ type FormState = {
 const investmentTypes = new Set<TransactionType>(["buy", "sell", "subscription", "redemption", "dividend", "coupon"]);
 const quantityTypes = new Set<TransactionType>(["buy", "sell", "subscription", "redemption"]);
 
-function localDateTimeValue(date = new Date()) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
 function emptyForm(type: TransactionType = "cash_deposit"): FormState {
   return {
     type,
@@ -69,12 +67,11 @@ function emptyForm(type: TransactionType = "cash_deposit"): FormState {
     grossAmount: "",
     feeAmount: "0",
     taxAmount: "0",
-    occurredAt: localDateTimeValue(),
+    occurredAt: toJakartaInput(new Date()),
     notes: "",
   };
 }
 
-const amount = (value: string | null | undefined) => formatRupiah(Number(value ?? 0));
 /** The entry changed after this page loaded it. */
 const isOutdated = (error: unknown) => error instanceof IunoApiError && error.status === 412;
 const errorMessage = (error: unknown) => {
@@ -92,6 +89,13 @@ function assetClassLabel(value: string) {
     corporate_bond: "Obligasi korporasi",
     equity: "Saham",
   } as Record<string, string>)[value] ?? value;
+}
+
+/** The API does not judge the age of a price yet, so a valid one gets its date, not "terkini". */
+function priceNote({ priceQuality, priceAsOf }: PortfolioSummary["holdings"][number]) {
+  if (priceQuality === "unavailable") return "Harga memakai transaksi terakhir";
+  const warning = { valid: "", warning: " · perlu dicek", stale: " · kedaluwarsa" }[priceQuality];
+  return `Harga ${formatDate(priceAsOf) ?? "tanpa tanggal"}${warning}`;
 }
 
 function TransactionDialog({
@@ -121,7 +125,7 @@ function TransactionDialog({
     grossAmount: editing.grossAmount,
     feeAmount: editing.feeAmount,
     taxAmount: editing.taxAmount,
-    occurredAt: localDateTimeValue(new Date(editing.occurredAt)),
+    occurredAt: toJakartaInput(new Date(editing.occurredAt)),
     notes: editing.notes ?? "",
   });
   const [saving, setSaving] = useState(false);
@@ -155,7 +159,7 @@ function TransactionDialog({
       grossAmount: form.grossAmount,
       feeAmount: form.feeAmount || "0",
       taxAmount: form.taxAmount || "0",
-      occurredAt: new Date(form.occurredAt).toISOString(),
+      occurredAt: fromJakartaInput(form.occurredAt),
       ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
       ...(requiresQuantity ? { quantity: form.quantity, unitPrice: form.unitPrice } : {}),
       ...(requiresInstrument && form.instrumentMode === "existing" ? { instrumentId: form.instrumentId } : {}),
@@ -211,7 +215,7 @@ function TransactionDialog({
           </>}
           {requiresQuantity && <><label>Jumlah unit<input required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,6})?" value={form.quantity} onChange={(event) => update("quantity", event.target.value.replace(",", "."))} placeholder="0.000000" /></label><label>Harga per unit<input required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" value={form.unitPrice} onChange={(event) => update("unitPrice", event.target.value.replace(",", "."))} placeholder="1523.4567" /><small>Isi NAB lengkap dengan desimalnya.</small></label></>}
           <label>Nominal bruto<input required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={form.grossAmount} onChange={(event) => update("grossAmount", event.target.value.replace(",", "."))} placeholder="250000" /><small>Sebelum biaya dan pajak.</small></label>
-          <label>Waktu transaksi<input required type="datetime-local" value={form.occurredAt} onChange={(event) => update("occurredAt", event.target.value)} /></label>
+          <label>Waktu transaksi (WIB)<input required type="datetime-local" value={form.occurredAt} onChange={(event) => update("occurredAt", event.target.value)} /></label>
           <label>Biaya<input required inputMode="decimal" value={form.feeAmount} onChange={(event) => update("feeAmount", event.target.value.replace(",", "."))} /></label>
           <label>Pajak<input required inputMode="decimal" value={form.taxAmount} onChange={(event) => update("taxAmount", event.target.value.replace(",", "."))} /></label>
           <label className={styles.fullField}>Catatan (opsional)<textarea maxLength={500} value={form.notes} onChange={(event) => update("notes", event.target.value)} placeholder="Konteks singkat agar mudah ditelusuri nanti." /></label>
@@ -238,7 +242,7 @@ function VoidDialog({
 
   return (
     <dialog ref={dialogRef} className={`${styles.dialog} ${styles.confirmDialog}`} onCancel={(event) => { event.preventDefault(); if (!voiding) onClose(); }}>
-      <div><span>Konfirmasi pembatalan</span><h2>Batalkan transaksi ini?</h2><p>{TYPE_LABELS[target.type]} senilai {amount(target.grossAmount)} akan dikeluarkan dari perhitungan. Riwayatnya tetap disimpan.</p><footer><button type="button" className={styles.ghostButton} onClick={onClose} disabled={voiding}>Kembali</button><button type="button" className={styles.dangerButton} onClick={onConfirm} disabled={voiding}>{voiding ? "Membatalkan…" : "Ya, batalkan"}</button></footer></div>
+      <div><span>Konfirmasi pembatalan</span><h2>Batalkan transaksi ini?</h2><p>{TYPE_LABELS[target.type]} senilai <Money value={target.grossAmount} /> akan dikeluarkan dari perhitungan. Riwayatnya tetap disimpan.</p><footer><button type="button" className={styles.ghostButton} onClick={onClose} disabled={voiding}>Kembali</button><button type="button" className={styles.dangerButton} onClick={onConfirm} disabled={voiding}>{voiding ? "Membatalkan…" : "Ya, batalkan"}</button></footer></div>
     </dialog>
   );
 }
@@ -291,8 +295,6 @@ export default function Portfolio() {
     return () => window.clearTimeout(timeout);
   }, []);
 
-  const latestDate = useMemo(() => summary === null ? "—" : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(summary.asOf)), [summary]);
-
   async function afterSaved(message: string) {
     setDialog(null);
     setLoading(true);
@@ -323,23 +325,25 @@ export default function Portfolio() {
   return (
     <div className={styles.page}>
       <header className={styles.header}><div><span className={styles.eyebrow}><Icon name="portfolio" />Portfolio core · ledger nyata</span><h1>Portofolio</h1><p>Kepemilikan, kas, biaya, dan hasil dihitung dari transaksi yang dapat ditelusuri—tanpa eksekusi otomatis.</p></div><button type="button" onClick={() => setDialog({ editing: null, type: "cash_deposit" })}><Icon name="plus" />Catat transaksi</button></header>
-      {loadError && <section className={styles.loadError} role="alert"><div><strong>Data portofolio belum dapat dimuat</strong><p>{loadError}</p></div><button type="button" onClick={() => { setLoading(true); void load(); }}>Coba lagi</button></section>}
+      {loadError && <ErrorState title="Data portofolio belum dapat dimuat" description={loadError} retrying={loading} onRetry={() => { setLoading(true); void load(); }} />}
+      {summary === null ? loading && !loadError && <ContentSkeleton shape="list" /> : <>
       <section className={styles.stats} aria-busy={loading}>
-        <article><span>Nilai portofolio</span><strong>{summary ? amount(summary.totalValue) : "—"}</strong><small>Per {latestDate}</small></article>
-        <article><span>Unrealized P/L</span><strong className={Number(summary?.unrealizedPnl ?? 0) >= 0 ? styles.positive : styles.negative}>{summary ? amount(summary.unrealizedPnl) : "—"}</strong><small>Harga terakhir atau harga transaksi</small></article>
-        <article><span>Kas tercatat</span><strong>{summary ? amount(summary.cashBalance) : "—"}</strong><small>{summary?.transactionCount ?? 0} transaksi aktif</small></article>
+        <article><span>Nilai portofolio</span><strong><Money value={summary.totalValue} /></strong><small>Per <DateTime value={summary.asOf} /></small></article>
+        <article><span>Unrealized P/L</span><strong><Money signed value={summary.unrealizedPnl} /></strong><small>Harga terakhir atau harga transaksi</small></article>
+        <article><span>Kas tercatat</span><strong><Money value={summary.cashBalance} /></strong><small>{summary.transactionCount} transaksi aktif</small></article>
       </section>
       <div className={styles.contentGrid}>
         <main>
-          <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Snapshot</span><h2>Kepemilikan aktif</h2></div><small>{summary?.holdings.length ?? 0} instrumen</small></div>
-            <div className={styles.holdings}>{summary?.holdings.length ? summary.holdings.map((holding) => <article key={holding.instrument.id}><span className={styles.assetMark}>{holding.instrument.symbol?.slice(0, 2) ?? "IU"}</span><div><h3>{holding.instrument.name}</h3><p>{assetClassLabel(holding.instrument.assetClass)} · {holding.quantity} unit</p><small>{holding.priceQuality === "unavailable" ? "Harga memakai transaksi terakhir" : `Harga ${holding.priceQuality} · ${holding.priceAsOf ? new Date(holding.priceAsOf).toLocaleDateString("id-ID") : "—"}`}</small></div><div className={styles.holdingValue}><strong>{amount(holding.currentValue)}</strong><span className={Number(holding.unrealizedPnl) >= 0 ? styles.positive : styles.negative}>{amount(holding.unrealizedPnl)}</span></div></article>) : <div className={styles.emptyState}><Icon name="moon" /><h3>Belum ada kepemilikan</h3><p>Catat pembelian atau subscription pertama. Setoran kas tetap muncul di ringkasan kas.</p></div>}</div>
+          <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Snapshot</span><h2>Kepemilikan aktif</h2></div><small>{summary.holdings.length} instrumen</small></div>
+            <div className={styles.holdings}>{summary.holdings.length ? summary.holdings.map((holding) => <article key={holding.instrument.id}><span className={styles.assetMark}>{holding.instrument.symbol?.slice(0, 2) ?? "IU"}</span><div><h3>{holding.instrument.name}</h3><p>{assetClassLabel(holding.instrument.assetClass)} · <Quantity value={holding.quantity} /></p><small>{priceNote(holding)}</small></div><div className={styles.holdingValue}><strong><Money value={holding.currentValue} /></strong><span><Money signed value={holding.unrealizedPnl} /></span></div></article>) : <EmptyState title="Belum ada kepemilikan" description="Catat pembelian atau subscription pertama. Setoran kas tetap muncul di ringkasan kas." />}</div>
           </section>
           <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Audit trail</span><h2>Transaksi terbaru</h2></div><small>{transactions.length} entri</small></div>
-            <div className={styles.transactions}>{transactions.length ? transactions.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(transaction.occurredAt))}{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong>{amount(transaction.grossAmount)}</strong><small>Kas {Number(transaction.cashAmount) >= 0 ? "+" : ""}{amount(transaction.cashAmount)}</small></div><div className={styles.rowActions}><button type="button" onClick={() => setDialog({ editing: transaction, type: transaction.type })}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : <div className={styles.emptyState}><h3>Ledger masih kosong</h3><p>Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi.</p></div>}</div>
+            <div className={styles.transactions}>{transactions.length ? transactions.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p><DateTime value={transaction.occurredAt} />{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong><Money value={transaction.grossAmount} /></strong><small>Kas {formatMoney(transaction.cashAmount, { signed: true })}</small></div><div className={styles.rowActions}><button type="button" onClick={() => setDialog({ editing: transaction, type: transaction.type })}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />}</div>
           </section>
         </main>
-        <aside><Icon name="shield" /><span>Prinsip ledger</span><h2>Koreksi tanpa menghapus jejak.</h2><p>Edit tercatat sebagai perubahan audit. Pembatalan menandai entri tidak aktif, sehingga angka ringkasan pulih tanpa menghilangkan histori.</p><dl><div><dt>Modal tercatat</dt><dd>{summary ? amount(summary.investedAmount) : "—"}</dd></div><div><dt>Realized P/L</dt><dd>{summary ? amount(summary.realizedPnl) : "—"}</dd></div></dl></aside>
+        <aside><Icon name="shield" /><span>Prinsip ledger</span><h2>Koreksi tanpa menghapus jejak.</h2><p>Edit tercatat sebagai perubahan audit. Pembatalan menandai entri tidak aktif, sehingga angka ringkasan pulih tanpa menghilangkan histori.</p><dl><div><dt>Modal tercatat</dt><dd><Money value={summary.investedAmount} /></dd></div><div><dt>Realized P/L</dt><dd><Money signed value={summary.realizedPnl} /></dd></div></dl></aside>
       </div>
+      </>}
       {dialog && <TransactionDialog editing={dialog.editing} instruments={instruments} initialType={dialog.type} onClose={() => setDialog(null)} onSaved={(message) => void afterSaved(message)} onError={(message, outdated) => { notify("error", "Penyimpanan gagal", message); if (outdated) void load(); }} />}
       {voidTarget && <VoidDialog target={voidTarget} voiding={voiding} onClose={() => setVoidTarget(null)} onConfirm={() => void confirmVoid()} />}
       {notice && <div className={`${styles.toast} ${styles[notice.kind]}`} role={notice.kind === "error" ? "alert" : "status"} aria-live={notice.kind === "error" ? "assertive" : "polite"}><span>{notice.kind === "success" ? "✓" : "!"}</span><div><strong>{notice.title}</strong><p>{notice.message}</p></div><button type="button" aria-label="Tutup notifikasi" onClick={() => setNotice(null)}>×</button></div>}

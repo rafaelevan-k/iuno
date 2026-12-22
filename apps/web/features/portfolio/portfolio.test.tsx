@@ -175,7 +175,7 @@ describe("changing an entry", () => {
     await user.click(row("Setoran awal").getByRole("button", { name: "Koreksi" }));
     const amount = dialog().getByLabelText(/Nominal bruto/);
     expect(amount).toHaveValue("500000.00");
-    expect(dialog().getByLabelText("Waktu transaksi")).toHaveValue("2026-12-20T10:00");
+    expect(dialog().getByLabelText("Waktu transaksi (WIB)")).toHaveValue("2026-12-20T10:00");
 
     await user.clear(amount);
     await user.type(amount, "450000");
@@ -201,6 +201,21 @@ describe("changing an entry", () => {
 });
 
 describe("loading the page", () => {
+  it("does not call the ledger empty before it knows", async () => {
+    server.use(http.get("*/v1/portfolio/summary", () => new Promise<HttpResponse<null>>(() => {})));
+    render(<Portfolio />);
+    expect(screen.getByRole("status")).toHaveTextContent("Memuat data…");
+    expect(screen.queryByText(/masih kosong|Belum ada kepemilikan/)).toBeNull();
+  });
+
+  it("shows amounts, units, and times in one format", async () => {
+    await renderPortfolio();
+    expect(row("Setoran awal").getByText("20 Des 2026, 10.00 WIB")).toBeInTheDocument();
+    expect(screen.getByText("131,2804 unit")).toBeInTheDocument();
+    expect(screen.getByText("Harga 20 Des 2026")).toBeInTheDocument();
+    expect(screen.getAllByText(/^\+Rp\s12\.500$/)[0]).toHaveClass("text-positive!");
+  });
+
   it("explains an empty ledger", async () => {
     server.use(...scenarios.empty());
     await renderPortfolio();
@@ -212,7 +227,7 @@ describe("loading the page", () => {
     server.use(...scenarios.unavailable());
     const { user } = await renderPortfolio();
     expect(screen.getByRole("alert")).toHaveTextContent("Data portofolio belum dapat dimuat");
-    expect(document.body).not.toHaveTextContent(/Rp/);
+    expect(document.body).not.toHaveTextContent(/Rp|masih kosong|Belum ada kepemilikan/);
 
     server.use(...scenarios.success());
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));

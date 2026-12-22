@@ -8,17 +8,11 @@
 .header p { max-width: 680px; margin: 0; color: var(--color-moon-muted); font-size: var(--text-body); line-height: 1.6; }
 .header > button, .primaryButton { display: flex; min-height: 42px; flex: 0 0 auto; align-items: center; gap: --spacing(2); padding: 0 --spacing(4); border: 0; border-radius: var(--radius-md); color: var(--color-on-moon); background: var(--color-moon); font-size: var(--text-detail); font-weight: var(--font-weight-strong); cursor: pointer; }
 .header > button svg { width: 15px; }
-.loadError { display: flex; align-items: center; justify-content: space-between; gap: --spacing(5); padding: --spacing(4) 18px; border: 1px solid --alpha(var(--color-negative) / 30%); border-radius: var(--radius-lg); background: rgba(112,31,48,.15); }
-.loadError strong { font-size: var(--text-detail); }
-.loadError p { margin: --spacing(1) 0 0; color: var(--color-moon-muted); font-size: var(--text-caption); }
-.loadError button { min-height: 34px; padding: 0 13px; border: 1px solid rgba(255,255,255,.14); border-radius: var(--radius-sm); color: var(--color-moon); background: transparent; cursor: pointer; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: --spacing(3); }
 .stats article { display: grid; min-height: 130px; align-content: center; gap: 7px; padding: 22px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--background-image-panel); }
 .stats span, .stats small { color: var(--color-moon-dim); font-size: var(--text-caption); }
 .stats strong { font-family: var(--font-display); font-size: var(--text-figure); font-weight: 400; letter-spacing: var(--tracking-title); }
 .stats small { color: var(--color-iuno-blue-soft); }
-.positive { color: var(--color-positive) !important; }
-.negative { color: var(--color-negative) !important; }
 .contentGrid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(250px, .55fr); gap: --spacing(4); }
 .contentGrid main { display: grid; min-width: 0; gap: 30px; }
 .sectionBlock { min-width: 0; }
@@ -44,10 +38,6 @@
 .rowActions { display: flex; gap: --spacing(1.5); }
 .rowActions button { min-height: 31px; padding: 0 9px; border: 1px solid var(--color-line); border-radius: 7px; color: var(--color-moon-muted); background: transparent; font-size: var(--text-micro); cursor: pointer; }
 .rowActions .dangerAction { color: #ff9ca7; }
-.emptyState { display: grid; min-height: 175px; place-items: center; align-content: center; padding: 30px; text-align: center; }
-.emptyState svg { width: 28px; margin-bottom: --spacing(3); color: var(--color-iuno-blue-soft); }
-.emptyState h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; }
-.emptyState p { max-width: 430px; margin: --spacing(2) 0 0; color: var(--color-moon-muted); font-size: var(--text-caption); line-height: 1.6; }
 .contentGrid aside { min-height: 310px; align-self: start; padding: 27px; border: 1px solid --alpha(var(--color-iuno-blue) / 16%); border-radius: var(--radius-xl); background: radial-gradient(circle at 0 0, --alpha(var(--color-iuno-blue) / 17%), transparent 52%), rgba(9,16,31,.7); }
 .contentGrid aside > svg { width: 28px; margin-bottom: 29px; color: var(--color-iuno-blue-soft); }
 .contentGrid aside h2 { margin: --spacing(3) 0 --spacing(2.5); font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 400; line-height: 1.15; letter-spacing: -.03em; }
