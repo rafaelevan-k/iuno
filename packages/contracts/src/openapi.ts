@@ -5,6 +5,7 @@ import {
   CreatePortfolioTransactionSchema,
   HealthResponseSchema,
   IdempotencyKeySchema,
+  PortfolioInstrumentListSchema,
   PortfolioSummarySchema,
   PortfolioTransactionListSchema,
   PortfolioTransactionSchema,
@@ -113,6 +114,19 @@ export function createOpenApiDocument() {
                   schema: { type: "object" },
                 },
               },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/instruments": {
+        get: {
+          operationId: "listInstruments",
+          summary: "List the instruments that transactions can refer to",
+          responses: {
+            "200": {
+              description: "Instruments",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioInstrumentList" } } },
             },
             default: { $ref: "#/components/responses/Problem" },
           },
@@ -279,6 +293,7 @@ export function createOpenApiDocument() {
         CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),
         PortfolioTransaction: toOpenApiSchema(PortfolioTransactionSchema),
+        PortfolioInstrumentList: toOpenApiSchema(PortfolioInstrumentListSchema),
         PortfolioTransactionList: toOpenApiSchema(PortfolioTransactionListSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
       },

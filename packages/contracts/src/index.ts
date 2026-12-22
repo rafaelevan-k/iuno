@@ -14,6 +14,7 @@ export {
   MoneyAmountSchema,
   PortfolioAllocationSchema,
   PortfolioHoldingSchema,
+  PortfolioInstrumentListSchema,
   PortfolioInstrumentSchema,
   PortfolioSummarySchema,
   PortfolioTransactionListSchema,

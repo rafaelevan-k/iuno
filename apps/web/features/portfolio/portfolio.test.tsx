@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { delay, http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "@/test/axe";
 import { deposit, moneyMarketFund } from "@/test/fixtures";
 import { scenarios } from "@/test/handlers";
+import { renderPage } from "@/test/render";
 import { server } from "@/test/server";
 import Portfolio from "./portfolio";
 
@@ -12,12 +13,18 @@ type Sent = { method: string; path: string; key: string | null; ifMatch: string 
 
 /** Every change the page sent, in order. */
 let sent: Sent[];
+/** Every path the page loaded, in order. */
+let loaded: string[];
 
 beforeEach(() => {
   sent = [];
+  loaded = [];
   server.events.removeAllListeners();
   server.events.on("request:start", async ({ request }) => {
-    if (request.method === "GET") return;
+    if (request.method === "GET") {
+      loaded.push(new URL(request.url).pathname);
+      return;
+    }
     const entry: Sent = { method: request.method, path: new URL(request.url).pathname, key: request.headers.get("Idempotency-Key"), ifMatch: request.headers.get("If-Match"), body: null };
     sent.push(entry);
     const text = await request.clone().text();
@@ -27,8 +34,7 @@ beforeEach(() => {
 
 async function renderPortfolio() {
   const user = userEvent.setup();
-  // The product layout provides the landmark.
-  const view = render(<Portfolio />, { wrapper: ({ children }) => <main>{children}</main> });
+  const view = renderPage(<Portfolio />);
   await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
   return { user, ...view };
 }
@@ -54,7 +60,7 @@ describe("transaction dialog", () => {
 
     expect(await screen.findByText("Perubahan tersimpan")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText(/Gaji Desember/)).toBeInTheDocument();
+    expect(await screen.findByText(/Gaji Desember/)).toBeInTheDocument();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ method: "POST", ifMatch: null, body: { type: "cash_deposit", currency: "IDR", grossAmount: "250000.50", feeAmount: "0", taxAmount: "0", notes: "Gaji Desember" } });
   });
@@ -107,11 +113,11 @@ describe("transaction dialog", () => {
   });
 
   it.each([
-    ["conflict", "The portfolio change conflicts with the current ledger."],
-    ["outdated", "Transaksi ini sudah diubah dari tempat lain."],
-    ["unauthenticated", "Sign in to use this resource."],
-    ["rateLimited", "Too many requests were sent in the current time window."],
-    ["unavailable", "The portfolio service is not configured for this process."],
+    ["conflict", "Jumlah penjualan atau pencairan melebihi unit yang tercatat."],
+    ["outdated", "Data ini sudah diubah dari tempat lain."],
+    ["unauthenticated", "Kamu perlu masuk dulu untuk melihat data ini."],
+    ["rateLimited", "Terlalu banyak permintaan. Coba lagi dalam 1 menit."],
+    ["unavailable", "Layanan Iuno sedang tidak tersedia."],
     ["offline", "API Iuno belum dapat dijangkau."],
   ] as const)("keeps the form and explains the problem: %s", async (name, message) => {
     const { user } = await renderPortfolio();
@@ -145,6 +151,40 @@ describe("transaction dialog", () => {
 
     expect(sent[1]?.key).toBe(sent[0]?.key);
     expect(sent[2]?.key).not.toBe(sent[0]?.key);
+  });
+
+  it("repeats the same key after the server took too long to answer", async () => {
+    const { user } = await renderPortfolio();
+    const form = await openNewTransaction(user);
+    await user.type(form.getByLabelText(/Nominal bruto/), "250000");
+    server.use(http.post("*/v1/portfolio/transactions", () => delay("infinite")));
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), 100);
+      return controller.signal;
+    });
+
+    await user.click(form.getByRole("button", { name: "Simpan transaksi" }));
+    expect(await form.findByRole("alert")).toHaveTextContent("Server terlalu lama menjawab.");
+
+    timeout.mockRestore();
+    server.use(...scenarios.success());
+    await user.click(form.getByRole("button", { name: "Simpan transaksi" }));
+    expect(await screen.findByText("Perubahan tersimpan")).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it.each([
+    [{ path: ["body", "feeAmount"], code: "invalid_format", message: "Use a non-negative decimal" }, "Periksa isian ini: Biaya."],
+    [{ path: ["body", "grossAmount"], code: "custom", message: "Gunakan sekitar 200000.00 untuk unit dan harga tersebut" }, "Gunakan sekitar 200000.00 untuk unit dan harga tersebut."],
+  ])("names the field the API rejected", async (issue, message) => {
+    const { user } = await renderPortfolio();
+    const form = await openNewTransaction(user);
+    await user.type(form.getByLabelText(/Nominal bruto/), "250000");
+    server.use(...scenarios.rejected([issue]));
+    await user.click(form.getByRole("button", { name: "Simpan transaksi" }));
+    expect(await form.findByRole("alert")).toHaveTextContent(message);
   });
 
   it("sends one request while saving", async () => {
@@ -195,15 +235,70 @@ describe("changing an entry", () => {
     await user.click(dialog().getByRole("button", { name: "Ya, batalkan" }));
 
     expect(await screen.findByText("Transaksi dibatalkan")).toBeInTheDocument();
-    expect(screen.queryByText(/Setoran awal/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/Setoran awal/)).toBeNull());
     expect(sent[0]).toMatchObject({ method: "DELETE", ifMatch: `"${deposit.version}"` });
   });
 });
 
+describe("after a change", () => {
+  const save = async (user: UserEvent) => {
+    loaded = [];
+    await user.click(dialog().getByRole("button", { name: "Simpan transaksi" }));
+    await screen.findByText("Perubahan tersimpan");
+  };
+
+  it("reloads the ledger, and the catalog only when it grew", async () => {
+    const { user } = await renderPortfolio();
+    await user.type((await openNewTransaction(user)).getByLabelText(/Nominal bruto/), "1000");
+    await save(user);
+    await waitFor(() => expect([...loaded].sort()).toEqual(["/v1/portfolio/summary", "/v1/portfolio/transactions"]));
+
+    const form = await openNewTransaction(user);
+    await user.selectOptions(form.getByLabelText("Jenis transaksi"), "dividend");
+    await user.selectOptions(form.getByLabelText("Sumber instrumen"), "manual");
+    await user.type(form.getByLabelText("Nama instrumen"), "Reksa Baru");
+    await user.type(form.getByLabelText(/Nominal bruto/), "1000");
+    await save(user);
+    await waitFor(() => expect(loaded).toContain("/v1/instruments"));
+  });
+
+  it("reloads the ledger when the entry turned out to be outdated", async () => {
+    const { user } = await renderPortfolio();
+    await user.click(row("Setoran awal").getByRole("button", { name: "Batalkan" }));
+    server.use(...scenarios.outdated());
+    loaded = [];
+    await user.click(dialog().getByRole("button", { name: "Ya, batalkan" }));
+    expect(await screen.findByText("Pembatalan gagal")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(loaded).toContain("/v1/portfolio/transactions"));
+  });
+
+  it("repeats the same key when a cancellation is confirmed again", async () => {
+    const { user } = await renderPortfolio();
+    await user.click(row("Setoran awal").getByRole("button", { name: "Batalkan" }));
+    server.use(...scenarios.offline());
+    for (const count of [1, 2]) {
+      await user.click(await dialog().findByRole("button", { name: "Ya, batalkan" }));
+      await waitFor(() => expect(sent).toHaveLength(count));
+      await dialog().findByRole("button", { name: "Ya, batalkan" });
+    }
+    expect(sent[1]?.key).toBe(sent[0]?.key);
+  });
+});
+
 describe("loading the page", () => {
+  it("says so when only the catalog is missing, instead of calling it empty", async () => {
+    server.use(http.get("*/v1/instruments", () => HttpResponse.error()));
+    const { user } = await renderPortfolio();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Data terbaru belum dapat dimuat");
+    const form = await openNewTransaction(user);
+    await user.selectOptions(form.getByLabelText("Jenis transaksi"), "dividend");
+    expect(form.getByText(/Katalog belum dapat dimuat/)).toBeInTheDocument();
+  });
+
   it("does not call the ledger empty before it knows", async () => {
     server.use(http.get("*/v1/portfolio/summary", () => new Promise<HttpResponse<null>>(() => {})));
-    render(<Portfolio />);
+    renderPage(<Portfolio />);
     expect(screen.getByRole("status")).toHaveTextContent("Memuat data…");
     expect(screen.queryByText(/masih kosong|Belum ada kepemilikan/)).toBeNull();
   });

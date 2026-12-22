@@ -1,18 +1,14 @@
 import { PortfolioSummarySchema, PortfolioTransactionSchema } from "@iuno/contracts";
 import { describe, expect, it } from "vitest";
-import {
-  createPortfolioTransaction,
-  getPortfolioInstruments,
-  getPortfolioSummary,
-  getPortfolioTransactions,
-  IunoApiError,
-} from "@/lib/iuno-api";
+import { IunoApiError } from "@/lib/api/client";
+import { getInstruments } from "@/lib/api/instruments";
+import { createPortfolioTransaction, getPortfolioSummary, getPortfolioTransactions } from "@/lib/api/portfolio";
 import { deposit, fixture, summary } from "./fixtures";
 import { scenarios } from "./handlers";
 import { server } from "./server";
 
 const newDeposit = { type: "cash_deposit", currency: "IDR", grossAmount: "1000", feeAmount: "0", taxAmount: "0", occurredAt: "2026-12-22T03:00:00.000Z" } as const;
-const outcome = (request: Promise<unknown>) => request.then(() => "ok", (error: unknown) => error instanceof IunoApiError ? { status: error.status, code: error.problem?.code } : error);
+const outcome = (request: Promise<unknown>) => request.then(() => "ok", (error: unknown) => error instanceof IunoApiError ? { status: error.status, code: error.code } : error);
 
 describe("fixtures", () => {
   it("are rejected when a field leaves the contract", () => {
@@ -29,14 +25,14 @@ describe("mock API scenarios", () => {
 
     server.use(...scenarios.empty());
     expect(await getPortfolioTransactions()).toEqual([]);
-    expect(await getPortfolioInstruments()).toEqual([]);
+    expect(await getInstruments()).toEqual([]);
   });
 
   it.each([
     ["unauthenticated", { status: 401, code: "AUTHENTICATION_REQUIRED" }],
     ["rateLimited", { status: 429, code: "RATE_LIMIT_EXCEEDED" }],
     ["unavailable", { status: 503, code: "SERVICE_UNAVAILABLE" }],
-    ["offline", { status: 0, code: undefined }],
+    ["offline", { status: 0, code: "NETWORK" }],
   ] as const)("%s fails every request", async (name, expected) => {
     server.use(...scenarios[name]());
     expect(await outcome(getPortfolioSummary())).toEqual(expected);

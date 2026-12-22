@@ -183,16 +183,16 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C2. Data Layer Frontend — P0
 
-- [ ] Tambahkan TanStack Query untuk server state.
+- [x] Tambahkan TanStack Query untuk server state.
 - [ ] Tambahkan Zustand hanya untuk state UI lokal yang benar-benar lintas komponen.
-- [ ] Buat typed REST client.
-- [ ] Buat query key factory per domain.
+- [x] Buat typed REST client.
+- [x] Buat query key factory per domain.
 - [ ] Buat adapter dari API DTO ke view model.
-- [ ] Implementasikan problem+json error mapping.
-- [ ] Implementasikan cursor pagination helper.
+- [x] Implementasikan problem+json error mapping.
+- [x] Implementasikan cursor pagination helper.
 - [x] Implementasikan Idempotency-Key pada seluruh mutasi.
 - [x] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
-- [ ] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks.
+- [~] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks. Portofolio dan bagian ledger Dashboard selesai; tujuan, kontribusi, dan rekomendasi menunggu API-nya.
 
 ### C3. Authentication dan Session UI — P0
 

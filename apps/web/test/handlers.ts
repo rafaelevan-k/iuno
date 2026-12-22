@@ -1,6 +1,7 @@
 import {
   CreatePortfolioTransactionSchema,
   IdempotencyKeySchema,
+  PortfolioInstrumentListSchema,
   PortfolioTransactionListSchema,
   PortfolioTransactionSchema,
   PROBLEM_CODES,
@@ -42,7 +43,7 @@ const invalid = (request: Request, errors: ValidationIssue[]) =>
 function rejectMissingKey(request: Request): Response | null {
   return IdempotencyKeySchema.safeParse(request.headers.get("Idempotency-Key")).success
     ? null
-    : invalid(request, [{ path: ["Idempotency-Key"], code: "invalid_format", message: "A UUID is required" }]);
+    : invalid(request, [{ path: ["headers", "idempotency-key"], code: "invalid_format", message: "A UUID is required" }]);
 }
 
 /** Rejects what the real API rejects: a missing key or a body outside the contract. */
@@ -50,7 +51,7 @@ async function readMutation(request: Request): Promise<CreatePortfolioTransactio
   const rejected = rejectMissingKey(request);
   if (rejected) return rejected;
   const body = CreatePortfolioTransactionSchema.safeParse(await request.json());
-  return body.success ? body.data : invalid(request, body.error.issues.map(({ path, code, message }) => ({ path: path.map((key) => typeof key === "symbol" ? String(key) : key), code, message })));
+  return body.success ? body.data : invalid(request, body.error.issues.map(({ path, code, message }) => ({ path: ["body", ...path].map((key) => typeof key === "symbol" ? String(key) : key), code, message })));
 }
 
 /**
@@ -93,7 +94,7 @@ function ledgerHandlers(initial: Ledger): HttpHandler[] {
 
   return [
     http.get("*/v1/portfolio/summary", () => HttpResponse.json(ledger.summary)),
-    http.get("*/v1/instruments", () => HttpResponse.json({ items: ledger.instruments })),
+    http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
     http.get(TRANSACTIONS, () => HttpResponse.json(fixture(PortfolioTransactionListSchema, { items: ledger.transactions }))),
     http.post(TRANSACTIONS, async ({ request }) => {
       const input = await readMutation(request);
@@ -140,9 +141,10 @@ export const scenarios = {
   success: handlers,
   empty: () => ledgerHandlers({ summary: emptySummary, transactions: [], instruments: [] }),
   unauthenticated: () => every((request) => problem(request, 401, PROBLEM_CODES.authenticationRequired, "Sign in to use this resource.")),
-  conflict: () => mutations((request) => problem(request, 409, PROBLEM_CODES.portfolioConflict, "The portfolio change conflicts with the current ledger.")),
+  conflict: () => mutations((request) => problem(request, 409, PROBLEM_CODES.portfolioConflict, "Jumlah penjualan atau pencairan melebihi unit yang tercatat.")),
   outdated: () => mutations((request) => problem(request, 412, PROBLEM_CODES.preconditionFailed, "The resource changed since the version in If-Match.")),
   rateLimited: () => every((request) => problem(request, 429, PROBLEM_CODES.rateLimitExceeded, "Too many requests were sent in the current time window.", { retryAfter: 60 })),
   unavailable: () => every((request) => problem(request, 503, PROBLEM_CODES.serviceUnavailable, "The portfolio service is not configured for this process.")),
   offline: () => every(() => HttpResponse.error()),
+  rejected: (errors: ValidationIssue[]) => mutations((request) => invalid(request, errors)),
 };

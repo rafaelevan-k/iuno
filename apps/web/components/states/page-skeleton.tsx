@@ -6,13 +6,16 @@ const repeat = (count: number, className: string) => Array.from({ length: count 
 const columns = "grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(250px,.55fr)]";
 const stats = <div className="grid gap-3 md:grid-cols-3">{repeat(3, "h-32")}</div>;
 
+const overview = <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.75fr)]">{repeat(2, "h-96")}</div>;
+
 /** The content below a page's heading, in the shape it will have. */
 const SHAPES = {
   dashboard: <>
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.75fr)]">{repeat(2, "h-96")}</div>
+    {overview}
     <Skeleton className={cn(block, "h-56")} />
     <div className="grid gap-4 md:grid-cols-2">{repeat(2, "h-64")}</div>
   </>,
+  overview,
   list: <>{stats}<div className={columns}><div className="grid gap-3">{repeat(5, "h-22")}</div><Skeleton className={cn(block, "h-78")} /></div></>,
   detail: <><Skeleton className={cn(block, "h-56")} /><div className={columns}><div className="grid gap-4">{repeat(3, "h-40")}</div><Skeleton className={cn(block, "h-78")} /></div></>,
   chat: <div className={columns}>{repeat(2, "h-[590px]")}</div>,

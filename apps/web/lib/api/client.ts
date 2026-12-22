@@ -1,0 +1,87 @@
+import {
+  CursorPaginationQuerySchema,
+  ProblemDetailsSchema,
+  type CursorPageInfo,
+  type ProblemCode,
+  type ProblemDetails,
+} from "@iuno/contracts";
+
+const API_URL = (process.env.NEXT_PUBLIC_IUNO_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
+const TIMEOUT_MS = 15_000;
+
+/** The API's own codes, plus what only the browser can notice. */
+export type ApiErrorCode = ProblemCode | "NETWORK" | "TIMEOUT" | "INVALID_RESPONSE" | "UNKNOWN";
+
+/** `describeApiError` turns this into text for the page. */
+export class IunoApiError extends Error {
+  readonly problem: ProblemDetails | undefined;
+  /** Seconds to wait, when the API said so. */
+  readonly retryAfter: number | undefined;
+
+  constructor(readonly code: ApiErrorCode, readonly status: number, details: { problem?: ProblemDetails; retryAfter?: number } = {}) {
+    super(`${code} (${status})`);
+    this.name = "IunoApiError";
+    this.problem = details.problem;
+    this.retryAfter = details.retryAfter;
+  }
+}
+
+type ResponseSchema<Output> = { safeParse: (value: unknown) => { success: true; data: Output } | { success: false } };
+
+async function readProblem(response: Response): Promise<IunoApiError> {
+  const problem = ProblemDetailsSchema.safeParse(await response.json().catch(() => null)).data;
+  const retryAfter = Number(response.headers.get("Retry-After") ?? NaN);
+  return new IunoApiError(problem?.code ?? "UNKNOWN", response.status, {
+    ...(problem ? { problem } : {}),
+    ...(Number.isFinite(retryAfter) ? { retryAfter } : {}),
+  });
+}
+
+/**
+ * Every response is checked against its contract, so a page never renders data
+ * of the wrong shape. Pass `null` as the schema when there is no content.
+ */
+export async function apiRequest<Output>(path: string, schema: ResponseSchema<Output> | null, init: RequestInit = {}): Promise<Output> {
+  try {
+    const response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json, application/problem+json",
+        ...(init.body == null ? {} : { "Content-Type": "application/json" }),
+        ...init.headers,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) throw await readProblem(response);
+    if (schema === null) return undefined as Output;
+
+    const body = schema.safeParse(await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) return undefined;
+      throw error;
+    }));
+    if (!body.success) throw new IunoApiError("INVALID_RESPONSE", response.status);
+    return body.data;
+  } catch (error) {
+    if (error instanceof IunoApiError) throw error;
+    throw new IunoApiError((error as Error | null)?.name === "TimeoutError" ? "TIMEOUT" : "NETWORK", 0);
+  }
+}
+
+/**
+ * `idempotencyKey` identifies one intended change. Reuse it when the same
+ * change is sent again, for example after the connection dropped. `version` is
+ * the one the user was looking at, so a newer change is not overwritten.
+ */
+export function mutationHeaders(idempotencyKey: string, version?: number): Record<string, string> {
+  return { "Idempotency-Key": idempotencyKey, ...(version === undefined ? {} : { "If-Match": `"${version}"` }) };
+}
+
+/** Adds the paging query. An invalid page size or cursor throws here instead of at the API. */
+export function pagePath(path: string, page: { cursor?: string | null; limit?: number } = {}): string {
+  const { cursor, limit } = CursorPaginationQuerySchema.parse({ limit: page.limit, ...(page.cursor ? { cursor: page.cursor } : {}) });
+  return `${path}?${new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) })}`;
+}
+
+/** For `getNextPageParam`: `null` ends the list. */
+export const nextCursor = (page: { pageInfo: CursorPageInfo }) => page.pageInfo.hasNextPage ? page.pageInfo.nextCursor : null;

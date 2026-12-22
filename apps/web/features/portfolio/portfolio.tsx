@@ -1,23 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { PortfolioInstrument, PortfolioSummary, PortfolioTransaction } from "@iuno/contracts";
+import { useEffect, useRef, useState } from "react";
 import { DateTime, Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
-import {
-  createPortfolioTransaction,
-  getPortfolioInstruments,
-  getPortfolioSummary,
-  getPortfolioTransactions,
-  IunoApiError,
-  replacePortfolioTransaction,
-  voidPortfolioTransaction,
-  type PortfolioInstrument,
-  type PortfolioSummary,
-  type PortfolioTransaction,
-} from "@/lib/iuno-api";
+import { IunoApiError } from "@/lib/api/client";
+import { describeApiError } from "@/lib/api/errors";
 import { formatDate, formatMoney, fromJakartaInput, toJakartaInput } from "@/lib/format";
+import { useInstruments } from "@/lib/queries/instruments";
+import { usePortfolioSummary, usePortfolioTransactions, useSaveTransaction, useVoidTransaction } from "@/lib/queries/portfolio";
 import styles from "./portfolio.module.css";
 
 const TYPE_LABELS = {
@@ -72,12 +65,28 @@ function emptyForm(type: TransactionType = "cash_deposit"): FormState {
   };
 }
 
-/** The entry changed after this page loaded it. */
-const isOutdated = (error: unknown) => error instanceof IunoApiError && error.status === 412;
-const errorMessage = (error: unknown) => {
-  if (isOutdated(error)) return "Transaksi ini sudah diubah dari tempat lain. Daftar sudah diperbarui; buka lagi transaksinya lalu ulangi perubahanmu.";
-  return error instanceof IunoApiError ? error.message : "Terjadi kendala tak terduga. Coba lagi.";
+const FIELD_LABELS: Record<string, string> = {
+  type: "Jenis transaksi",
+  instrumentId: "Instrumen",
+  instrument: "Instrumen",
+  quantity: "Jumlah unit",
+  unitPrice: "Harga per unit",
+  grossAmount: "Nominal bruto",
+  feeAmount: "Biaya",
+  taxAmount: "Pajak",
+  occurredAt: "Waktu transaksi",
+  notes: "Catatan",
 };
+
+/** Names the fields the API rejected, when it said which. */
+function describeSaveError(error: unknown) {
+  const issues = error instanceof IunoApiError && error.code === "VALIDATION_ERROR" ? error.problem?.errors ?? [] : [];
+  // The only rule of this kind: units × price. The API adds the amount it expected.
+  const mismatch = issues.find(({ path, code }) => path.at(-1) === "grossAmount" && code === "custom");
+  if (mismatch) return `Nominal bruto tidak sesuai dengan jumlah unit × harga per unit. ${mismatch.message}.`;
+  const fields = new Set(issues.flatMap(({ path }) => path.map((part) => FIELD_LABELS[part]).find(Boolean) ?? []));
+  return fields.size > 0 ? `Periksa isian ini: ${[...fields].join(", ")}.` : describeApiError(error);
+}
 
 function assetClassLabel(value: string) {
   return ({
@@ -107,11 +116,12 @@ function TransactionDialog({
   onError,
 }: {
   editing: PortfolioTransaction | null;
-  instruments: PortfolioInstrument[];
+  /** Undefined until the catalog has loaded. */
+  instruments: PortfolioInstrument[] | undefined;
   initialType: TransactionType;
   onClose: () => void;
   onSaved: (message: string) => void;
-  onError: (message: string, outdated: boolean) => void;
+  onError: (message: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // Kept until the form changes, so submitting again cannot record it twice.
@@ -128,7 +138,8 @@ function TransactionDialog({
     occurredAt: toJakartaInput(new Date(editing.occurredAt)),
     notes: editing.notes ?? "",
   });
-  const [saving, setSaving] = useState(false);
+  const save = useSaveTransaction();
+  const saving = save.isPending;
   const [formError, setFormError] = useState<string | null>(null);
   const requiresInstrument = investmentTypes.has(form.type);
   const requiresQuantity = quantityTypes.has(form.type);
@@ -174,21 +185,14 @@ function TransactionDialog({
       } : {}),
     };
 
-    setSaving(true);
     setFormError(null);
     try {
-      if (editing === null) {
-        await createPortfolioTransaction(base, idempotencyKey);
-        onSaved("Transaksi ditambahkan ke ledger dan ringkasan sudah diperbarui.");
-      } else {
-        await replacePortfolioTransaction(editing, base, idempotencyKey);
-        onSaved("Koreksi tersimpan dan tetap tercatat di audit trail.");
-      }
+      await save.mutateAsync({ editing, input: base, idempotencyKey });
+      onSaved(editing === null ? "Transaksi ditambahkan ke ledger." : "Koreksi tersimpan dan tetap tercatat di audit trail.");
     } catch (error) {
-      const message = errorMessage(error);
+      const message = describeSaveError(error);
       setFormError(message);
-      onError(message, isOutdated(error));
-      setSaving(false);
+      onError(message);
     }
   }
 
@@ -206,7 +210,7 @@ function TransactionDialog({
           {requiresInstrument && <>
             <label className={styles.fullField}>Sumber instrumen<select value={form.instrumentMode} onChange={(event) => update("instrumentMode", event.target.value as FormState["instrumentMode"])}><option value="existing">Pilih dari katalog</option><option value="manual">Catat instrumen baru</option></select></label>
             {form.instrumentMode === "existing" ? (
-              <label className={styles.fullField}>Instrumen<select required value={form.instrumentId} onChange={(event) => update("instrumentId", event.target.value)}><option value="">Pilih instrumen</option>{instruments.map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.symbol ? `${instrument.symbol} · ` : ""}{instrument.name}</option>)}</select><small>{instruments.length === 0 ? "Katalog kosong—pilih ‘Catat instrumen baru’." : "Gunakan instrumen yang sama agar lot dan P/L tetap tersambung."}</small></label>
+              <label className={styles.fullField}>Instrumen<select required value={form.instrumentId} onChange={(event) => update("instrumentId", event.target.value)}><option value="">Pilih instrumen</option>{instruments?.map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.symbol ? `${instrument.symbol} · ` : ""}{instrument.name}</option>)}</select><small>{instruments === undefined ? "Katalog belum dapat dimuat. Kamu tetap bisa memakai ‘Catat instrumen baru’." : instruments.length === 0 ? "Katalog kosong—pilih ‘Catat instrumen baru’." : "Gunakan instrumen yang sama agar lot dan P/L tetap tersambung."}</small></label>
             ) : <>
               <label>Nama instrumen<input required minLength={2} value={form.instrumentName} onChange={(event) => update("instrumentName", event.target.value)} placeholder="Sucorinvest Money Market Fund" /></label>
               <label>Simbol (opsional)<input value={form.instrumentSymbol} onChange={(event) => update("instrumentSymbol", event.target.value)} placeholder="SMMF" /></label>
@@ -228,41 +232,46 @@ function TransactionDialog({
 
 function VoidDialog({
   target,
-  voiding,
   onClose,
-  onConfirm,
+  onVoided,
+  onError,
 }: {
   target: PortfolioTransaction;
-  voiding: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onVoided: () => void;
+  onError: (error: unknown) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const voidEntry = useVoidTransaction();
+  const voiding = voidEntry.isPending;
   useEffect(() => { dialogRef.current?.showModal(); }, []);
 
   return (
     <dialog ref={dialogRef} className={`${styles.dialog} ${styles.confirmDialog}`} onCancel={(event) => { event.preventDefault(); if (!voiding) onClose(); }}>
-      <div><span>Konfirmasi pembatalan</span><h2>Batalkan transaksi ini?</h2><p>{TYPE_LABELS[target.type]} senilai <Money value={target.grossAmount} /> akan dikeluarkan dari perhitungan. Riwayatnya tetap disimpan.</p><footer><button type="button" className={styles.ghostButton} onClick={onClose} disabled={voiding}>Kembali</button><button type="button" className={styles.dangerButton} onClick={onConfirm} disabled={voiding}>{voiding ? "Membatalkan…" : "Ya, batalkan"}</button></footer></div>
+      <div><span>Konfirmasi pembatalan</span><h2>Batalkan transaksi ini?</h2><p>{TYPE_LABELS[target.type]} senilai <Money value={target.grossAmount} /> akan dikeluarkan dari perhitungan. Riwayatnya tetap disimpan.</p><footer><button type="button" className={styles.ghostButton} onClick={onClose} disabled={voiding}>Kembali</button><button type="button" className={styles.dangerButton} onClick={() => voidEntry.mutate({ entry: target, idempotencyKey }, { onSuccess: onVoided, onError })} disabled={voiding}>{voiding ? "Membatalkan…" : "Ya, batalkan"}</button></footer></div>
     </dialog>
   );
 }
 
 export default function Portfolio() {
-  const [summary, setSummary] = useState<PortfolioSummary | null>(null);
-  const [transactions, setTransactions] = useState<PortfolioTransaction[]>([]);
-  const [instruments, setInstruments] = useState<PortfolioInstrument[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const summaryQuery = usePortfolioSummary();
+  const transactionsQuery = usePortfolioTransactions();
+  const instrumentsQuery = useInstruments();
+  const queries = [summaryQuery, transactionsQuery, instrumentsQuery];
+  const failed = queries.filter((query) => query.isError);
+  const loading = queries.some((query) => query.isFetching);
+  const summary = summaryQuery.data;
+  const transactions = transactionsQuery.data;
   const [dialog, setDialog] = useState<{ editing: PortfolioTransaction | null; type: TransactionType } | null>(null);
   const [voidTarget, setVoidTarget] = useState<PortfolioTransaction | null>(null);
-  const [voiding, setVoiding] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeSequence = useRef(0);
 
-  const notify = useCallback((kind: Notice["kind"], title: string, message: string) => {
+  function notify(kind: Notice["kind"], title: string, message: string) {
     noticeSequence.current += 1;
     setNotice({ id: noticeSequence.current, kind, title, message });
-  }, []);
+  }
 
   useEffect(() => {
     if (notice?.kind !== "success") return;
@@ -270,22 +279,6 @@ export default function Portfolio() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  const load = useCallback(() => {
-    return Promise.all([
-      getPortfolioSummary(), getPortfolioTransactions(), getPortfolioInstruments(),
-    ]).then(([nextSummary, nextTransactions, nextInstruments]) => {
-      setLoadError(null);
-      setSummary(nextSummary);
-      setTransactions(nextTransactions);
-      setInstruments(nextInstruments);
-    }).catch((error: unknown) => {
-      setLoadError(errorMessage(error));
-    }).finally(() => {
-      setLoading(false);
-    });
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       if (new URLSearchParams(window.location.search).get("add") === "contribution") {
@@ -295,38 +288,22 @@ export default function Portfolio() {
     return () => window.clearTimeout(timeout);
   }, []);
 
-  async function afterSaved(message: string) {
-    setDialog(null);
-    setLoading(true);
-    await load();
-    notify("success", "Perubahan tersimpan", message);
+  function afterVoided() {
+    setVoidTarget(null);
+    notify("success", "Transaksi dibatalkan", "Entri tidak dihapus permanen; riwayat audit tetap tersedia.");
   }
 
-  async function confirmVoid() {
-    if (voidTarget === null) return;
-    setVoiding(true);
-    try {
-      await voidPortfolioTransaction(voidTarget, crypto.randomUUID());
-      setVoidTarget(null);
-      setLoading(true);
-      await load();
-      notify("success", "Transaksi dibatalkan", "Entri tidak dihapus permanen; riwayat audit tetap tersedia.");
-    } catch (error) {
-      notify("error", "Pembatalan gagal", errorMessage(error));
-      if (isOutdated(error)) {
-        setVoidTarget(null);
-        await load();
-      }
-    } finally {
-      setVoiding(false);
-    }
+  function voidFailed(error: unknown) {
+    notify("error", "Pembatalan gagal", describeApiError(error));
+    // This version is gone, so confirming again cannot work.
+    if (error instanceof IunoApiError && (error.status === 412 || error.status === 404)) setVoidTarget(null);
   }
 
   return (
     <div className={styles.page}>
       <header className={styles.header}><div><span className={styles.eyebrow}><Icon name="portfolio" />Portfolio core · ledger nyata</span><h1>Portofolio</h1><p>Kepemilikan, kas, biaya, dan hasil dihitung dari transaksi yang dapat ditelusuri—tanpa eksekusi otomatis.</p></div><button type="button" onClick={() => setDialog({ editing: null, type: "cash_deposit" })}><Icon name="plus" />Catat transaksi</button></header>
-      {loadError && <ErrorState title="Data portofolio belum dapat dimuat" description={loadError} retrying={loading} onRetry={() => { setLoading(true); void load(); }} />}
-      {summary === null ? loading && !loadError && <ContentSkeleton shape="list" /> : <>
+      {failed[0] && <ErrorState title={summary && transactions ? "Data terbaru belum dapat dimuat" : "Data portofolio belum dapat dimuat"} description={describeApiError(failed[0].error)} retrying={loading} onRetry={() => failed.forEach((query) => void query.refetch())} />}
+      {summary === undefined || transactions === undefined ? failed.length === 0 && <ContentSkeleton shape="list" /> : <>
       <section className={styles.stats} aria-busy={loading}>
         <article><span>Nilai portofolio</span><strong><Money value={summary.totalValue} /></strong><small>Per <DateTime value={summary.asOf} /></small></article>
         <article><span>Unrealized P/L</span><strong><Money signed value={summary.unrealizedPnl} /></strong><small>Harga terakhir atau harga transaksi</small></article>
@@ -344,8 +321,8 @@ export default function Portfolio() {
         <aside><Icon name="shield" /><span>Prinsip ledger</span><h2>Koreksi tanpa menghapus jejak.</h2><p>Edit tercatat sebagai perubahan audit. Pembatalan menandai entri tidak aktif, sehingga angka ringkasan pulih tanpa menghilangkan histori.</p><dl><div><dt>Modal tercatat</dt><dd><Money value={summary.investedAmount} /></dd></div><div><dt>Realized P/L</dt><dd><Money signed value={summary.realizedPnl} /></dd></div></dl></aside>
       </div>
       </>}
-      {dialog && <TransactionDialog editing={dialog.editing} instruments={instruments} initialType={dialog.type} onClose={() => setDialog(null)} onSaved={(message) => void afterSaved(message)} onError={(message, outdated) => { notify("error", "Penyimpanan gagal", message); if (outdated) void load(); }} />}
-      {voidTarget && <VoidDialog target={voidTarget} voiding={voiding} onClose={() => setVoidTarget(null)} onConfirm={() => void confirmVoid()} />}
+      {dialog && <TransactionDialog editing={dialog.editing} instruments={instrumentsQuery.data} initialType={dialog.type} onClose={() => setDialog(null)} onSaved={(message) => { setDialog(null); notify("success", "Perubahan tersimpan", message); }} onError={(message) => notify("error", "Penyimpanan gagal", message)} />}
+      {voidTarget && <VoidDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={afterVoided} onError={voidFailed} />}
       {notice && <div className={`${styles.toast} ${styles[notice.kind]}`} role={notice.kind === "error" ? "alert" : "status"} aria-live={notice.kind === "error" ? "assertive" : "polite"}><span>{notice.kind === "success" ? "✓" : "!"}</span><div><strong>{notice.title}</strong><p>{notice.message}</p></div><button type="button" aria-label="Tutup notifikasi" onClick={() => setNotice(null)}>×</button></div>}
     </div>
   );

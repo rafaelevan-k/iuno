@@ -193,6 +193,10 @@ export const PortfolioInstrumentSchema = z.strictObject({
 
 export type PortfolioInstrument = z.infer<typeof PortfolioInstrumentSchema>;
 
+export const PortfolioInstrumentListSchema = z.strictObject({
+  items: z.array(PortfolioInstrumentSchema),
+});
+
 export const ManualInstrumentSchema = z.strictObject({
   externalId: z.string().min(1).max(160),
   assetClass: AssetClassSchema.exclude(["cash"]),

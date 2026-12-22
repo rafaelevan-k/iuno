@@ -7,7 +7,8 @@
 .welcome h1 { margin: --spacing(3) 0 --spacing(2); font-family: var(--font-display); font-size: clamp(34px, 4vw, 52px); font-weight: 400; line-height: 1.05; letter-spacing: var(--tracking-display); }
 .welcome p { margin: 0; color: var(--color-moon-muted); font-size: var(--text-sm); }
 .freshness { display: flex; min-width: 230px; align-items: center; gap: 11px; padding: --spacing(3) 15px; border: 1px solid var(--color-line); border-radius: 12px; background: rgba(255,255,255,.018); }
-.freshness > i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--color-positive); box-shadow: 0 0 12px --alpha(var(--color-positive) / 80%); }
+.freshness > i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--color-moon-dim); }
+.freshness[data-connected="true"] > i { background: var(--color-positive); box-shadow: 0 0 12px --alpha(var(--color-positive) / 80%); }
 .freshness span { display: grid; gap: 3px; }
 .freshness strong { font-size: var(--text-detail); font-weight: 580; }
 .freshness small { color: var(--color-moon-dim); font-size: var(--text-caption); }
@@ -61,6 +62,10 @@
 .driftNote span { display: grid; gap: --spacing(0.5); }
 .driftNote strong { color: var(--color-moon-muted); font-size: var(--text-caption); font-weight: 550; }
 .driftNote small { color: var(--color-moon-dim); font-size: var(--text-micro); }
+
+.exampleTag { display: inline-block; padding: 2px --spacing(1.5); border: 1px solid --alpha(var(--color-warning) / 35%); border-radius: var(--radius-pill); color: var(--color-warning); background: --alpha(var(--color-warning) / 8%); font-family: var(--font-sans); font-size: var(--text-label); font-weight: 560; letter-spacing: 0; vertical-align: middle; }
+.chartArea .exampleTag { position: absolute; top: 0; left: --spacing(2); }
+.allocationLegend p { margin: 0; color: var(--color-moon-muted); font-size: var(--text-xs); }
 
 .sectionHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: --spacing(6); margin-bottom: --spacing(3.5); }
 .sectionHeading > div { display: grid; gap: --spacing(1.5); }
@@ -129,8 +134,6 @@
 .secondaryButton svg { width: 13px; }
 
 .holdingsTable { overflow: hidden; }
-.emptyHoldings { padding: --spacing(7) 22px; border-top: 1px solid var(--color-line); color: var(--color-moon-muted); font-size: var(--text-label); text-align: center; }
-.emptyHoldings a { color: var(--color-iuno-blue-soft); }
 .tableHead, .holdingRow { display: grid; grid-template-columns: minmax(260px, 1.6fr) minmax(100px,.7fr) minmax(120px,.7fr) minmax(80px,.5fr) 20px; align-items: center; gap: 18px; padding: 0 22px; }
 .tableHead { min-height: 42px; color: var(--color-moon-dim); font-size: var(--text-micro); text-transform: uppercase; letter-spacing: .09em; background: rgba(255,255,255,.018); }
 .holdingRow { min-height: 69px; border-top: 1px solid var(--color-line); color: var(--color-moon-muted); font-size: var(--text-label); transition: background var(--duration-fast) ease; }

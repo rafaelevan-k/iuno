@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Money, Percent } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { ContentSkeleton } from "@/components/states/page-skeleton";
+import { EmptyState, ErrorState } from "@/components/states/page-states";
+import { Button } from "@/components/ui/button";
+import { describeApiError } from "@/lib/api/errors";
 import { formatDateTime, formatPercent, signOf } from "@/lib/format";
-import { dashboardSnapshot, holdings, recommendation } from "@/lib/mock-data";
-import { getPortfolioSummary, type PortfolioSummary } from "@/lib/iuno-api";
+import { dashboardSnapshot, recommendation } from "@/lib/mock-data";
+import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import styles from "./dashboard.module.css";
 
 const periods = ["1B", "3B", "6B", "1T", "Semua"];
@@ -18,10 +22,15 @@ const chartPoints: Record<string, string> = {
   Semua: "0,96 8,92 17,82 25,86 34,70 42,76 50,56 58,63 67,48 75,51 84,32 92,36 100,15",
 };
 
-function SectionHeading({ eyebrow, title, action, href }: { eyebrow?: string; title: string; action?: string; href?: string }) {
+/** Marks what does not come from the ledger yet, so nobody plans around it. */
+function ExampleTag() {
+  return <mark className={styles.exampleTag}>Contoh</mark>;
+}
+
+function SectionHeading({ eyebrow, title, action, href, example = false }: { eyebrow?: string; title: string; action?: string; href?: string; example?: boolean }) {
   return (
     <div className={styles.sectionHeading}>
-      <div>{eyebrow && <span>{eyebrow}</span>}<h2>{title}</h2></div>
+      <div>{eyebrow && <span>{eyebrow}</span>}<h2>{title}{example && <> <ExampleTag /></>}</h2></div>
       {action && href && <Link href={href}>{action}<Icon name="arrow" /></Link>}
     </div>
   );
@@ -30,29 +39,16 @@ function SectionHeading({ eyebrow, title, action, href }: { eyebrow?: string; ti
 export default function Dashboard() {
   const [period, setPeriod] = useState("3B");
   const [balanceVisible, setBalanceVisible] = useState(true);
-  const [portfolioSummary, setPortfolioSummary] = useState<PortfolioSummary | null>(null);
-  const [portfolioStatus, setPortfolioStatus] = useState("Menghubungkan ledger…");
+  const { data: portfolioSummary, error, isFetching, refetch } = usePortfolioSummary();
   const snapshot = dashboardSnapshot;
-  const portfolioValue = portfolioSummary?.totalValue ?? snapshot.portfolio.value;
-  const portfolioGain = portfolioSummary?.unrealizedPnl ?? snapshot.portfolio.gain;
-  const portfolioInvested = portfolioSummary?.investedAmount ?? snapshot.portfolio.invested;
-  const liveAllocation = portfolioSummary?.allocation.map((item, index) => ({
+  const connection = portfolioSummary
+    ? { title: error ? "Belum diperbarui" : "Ledger tersambung", detail: `Data per ${formatDateTime(portfolioSummary.asOf)}` }
+    : error ? { title: "Ledger tidak tersambung", detail: "Nilai portofolio belum tersedia" } : { title: "Menghubungkan ledger…", detail: "Memuat data terbaru" };
+  const allocation = portfolioSummary?.allocation.map((item, index) => ({
     label: ({ cash: "Kas", money_market_fund: "Pasar uang", bond_fund: "Obligasi", equity_fund: "Reksa dana saham", government_bond: "SBN", corporate_bond: "Obligasi korporasi", equity: "Saham" } as Record<string, string>)[item.assetClass] ?? item.assetClass,
     value: item.percent,
     color: ["#f7faff", "#4b8dff", "#183562", "#78d6a2"][index % 4] ?? "#4b8dff",
-  })) ?? snapshot.allocation;
-
-  useEffect(() => {
-    let active = true;
-    getPortfolioSummary().then((summary) => {
-      if (!active) return;
-      setPortfolioSummary(summary);
-      setPortfolioStatus(`Ledger · ${formatDateTime(summary.asOf)}`);
-    }).catch(() => {
-      if (active) setPortfolioStatus("Backend belum tersambung · menampilkan pratinjau");
-    });
-    return () => { active = false; };
-  }, []);
+  })) ?? [];
 
   return (
     <div className={styles.dashboard}>
@@ -60,12 +56,13 @@ export default function Dashboard() {
         <div>
           <span className={styles.date}>SENIN, 3 AGUSTUS 2026</span>
           <h1>Selamat malam, Rafael.</h1>
-          <p>Ringkasanmu tersambung ke ledger. Tinjau konteks sebelum membuat keputusan baru.</p>
+          <p>Tinjau konteks sebelum membuat keputusan baru.</p>
         </div>
-        <div className={styles.freshness}><i /><span><strong>{portfolioSummary ? "Ledger tersinkron" : "Status data"}</strong><small>{portfolioStatus}</small></span></div>
+        <div className={styles.freshness} data-connected={portfolioSummary !== undefined && !error}><i /><span><strong>{connection.title}</strong><small>{connection.detail}</small></span></div>
       </section>
 
-      <section className={styles.topGrid}>
+      {error && <ErrorState title={portfolioSummary ? "Data terbaru belum dapat dimuat" : "Nilai portofolio belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
+      {portfolioSummary === undefined ? !error && <ContentSkeleton shape="overview" /> : <section className={styles.topGrid}>
         <article className={styles.portfolioCard}>
           <div className={styles.cardTop}>
             <span>Nilai portofolio</span>
@@ -74,11 +71,12 @@ export default function Dashboard() {
             </button>
           </div>
           <div className={styles.portfolioValue}>
-            <strong>{balanceVisible ? <Money value={portfolioValue} /> : "Rp •••••••"}</strong>
-            <span><Icon name="trend" className={signOf(portfolioGain) < 0 ? "-scale-y-100" : undefined} /> {balanceVisible ? <Money signed value={portfolioGain} /> : "Rp •••••"} unrealized</span>
+            <strong>{balanceVisible ? <Money value={portfolioSummary.totalValue} /> : "Rp •••••••"}</strong>
+            <span><Icon name="trend" className={signOf(portfolioSummary.unrealizedPnl) < 0 ? "-scale-y-100" : undefined} /> {balanceVisible ? <Money signed value={portfolioSummary.unrealizedPnl} /> : "Rp •••••"} unrealized</span>
           </div>
-          <div className={styles.chartArea} aria-label={`Grafik perubahan portofolio periode ${period}`}>
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img">
+          <div className={styles.chartArea}>
+            <ExampleTag />
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`Contoh grafik portofolio periode ${period}, bukan data milikmu`}>
               <defs>
                 <linearGradient id="lineFill" x1="0" x2="0" y1="0" y2="1">
                   <stop offset="0" stopColor="#4b8dff" stopOpacity=".28" />
@@ -92,8 +90,8 @@ export default function Dashboard() {
             <div className={styles.chartLabels}><span>Mei</span><span>Jun</span><span>Jul</span><span>Ags</span></div>
           </div>
           <div className={styles.portfolioFoot}>
-            <div><span>Modal tercatat</span><strong>{balanceVisible ? <Money value={portfolioInvested} /> : "Rp •••••"}</strong></div>
-            <div><span>Unrealized P/L</span><strong>{balanceVisible ? <Money signed value={portfolioGain} /> : "Rp •••••"}</strong></div>
+            <div><span>Modal tercatat</span><strong>{balanceVisible ? <Money value={portfolioSummary.investedAmount} /> : "Rp •••••"}</strong></div>
+            <div><span>Kas</span><strong>{balanceVisible ? <Money value={portfolioSummary.cashBalance} /> : "Rp •••••"}</strong></div>
             <div className={styles.periods}>{periods.map((item) => <button key={item} type="button" className={period === item ? styles.activePeriod : ""} onClick={() => setPeriod(item)}>{item}</button>)}</div>
           </div>
         </article>
@@ -101,27 +99,28 @@ export default function Dashboard() {
         <article className={styles.orbitCard}>
           <div className={styles.cardTop}><span>Orbit alokasi</span><Link href="/portfolio">Detail <Icon name="arrow" /></Link></div>
           <div className={styles.orbitVisual}>
-            <div className={styles.orbitRing} aria-label={`Alokasi aset: ${liveAllocation.map((item) => `${item.label} ${formatPercent(item.value)}`).join(", ") || "belum tersedia"}`}>
+            <div className={styles.orbitRing} aria-label={`Alokasi aset: ${allocation.map((item) => `${item.label} ${formatPercent(item.value)}`).join(", ") || "belum tersedia"}`}>
               <div className={styles.orbitMoon}>
-                <span><strong>{liveAllocation.length}</strong>kelas aset</span>
+                <span><strong>{allocation.length}</strong>kelas aset</span>
               </div>
               <i className={styles.satelliteOne} /><i className={styles.satelliteTwo} />
             </div>
           </div>
           <div className={styles.allocationLegend}>
-            {liveAllocation.map((item) => (
+            {allocation.map((item) => (
               <div key={item.label}>
                 <span><i style={{ background: item.color }} />{item.label}</span>
                 <strong><Percent value={item.value} /></strong>
               </div>
             ))}
+            {allocation.length === 0 && <p>Alokasi muncul setelah transaksi pertama dicatat.</p>}
           </div>
-          <div className={styles.driftNote}><Icon name="shield" /><span><strong>Alokasi masih dalam batas</strong><small>Drift tertinggi 3,2% · batas 5%</small></span></div>
+          <div className={styles.driftNote}><Icon name="shield" /><span><strong>Alokasi masih dalam batas <ExampleTag /></strong><small>Drift tertinggi 3,2% · batas 5%</small></span></div>
         </article>
-      </section>
+      </section>}
 
       <section className={styles.recommendationSection}>
-        <SectionHeading eyebrow="Decision brief terbaru" title="Keputusan yang perlu kamu pahami" action="Lihat riwayat" href="/recommendations/demo" />
+        <SectionHeading eyebrow="Decision brief terbaru" title="Keputusan yang perlu kamu pahami" example action="Lihat riwayat" href="/recommendations/demo" />
         <article className={styles.recommendationCard}>
           <div className={styles.recommendationGlow} aria-hidden="true" />
           <div className={styles.actionColumn}>
@@ -146,7 +145,7 @@ export default function Dashboard() {
 
       <section className={styles.bottomGrid}>
         <article className={styles.goalCard}>
-          <SectionHeading eyebrow="Tujuan utama" title={snapshot.goal.name} action="Kelola" href="/goals" />
+          <SectionHeading eyebrow="Tujuan utama" title={snapshot.goal.name} example action="Kelola" href="/goals" />
           <div className={styles.goalProgress}>
             <div><strong><Percent value={snapshot.goal.progress} /></strong><span>tercapai</span></div>
             <div className={styles.progressTrack}><i style={{ width: `${snapshot.goal.progress}%` }} /></div>
@@ -160,7 +159,7 @@ export default function Dashboard() {
         </article>
 
         <article className={styles.contributionCard}>
-          <SectionHeading eyebrow="Ritme bulan ini" title="Kontribusi rutin" />
+          <SectionHeading eyebrow="Ritme bulan ini" title="Kontribusi rutin" example />
           <div className={styles.contributionAmount}><strong><Money value={snapshot.contribution.current} /></strong><span>dari <Money value={snapshot.contribution.target} /></span></div>
           <div className={styles.contributionTrack}><i /></div>
           <div className={styles.streak}><Icon name="moon" /><span><strong>{snapshot.contribution.streak} bulan konsisten</strong><small>Ritmemu membantu mengurangi keputusan impulsif.</small></span></div>
@@ -168,19 +167,11 @@ export default function Dashboard() {
         </article>
       </section>
 
-      <section className={styles.holdingsSection}>
+      {portfolioSummary && <section className={styles.holdingsSection}>
         <SectionHeading eyebrow="Snapshot portofolio" title="Kepemilikan" action="Lihat semua" href="/portfolio" />
         <div className={styles.holdingsTable}>
-          <div className={styles.tableHead}><span>Instrumen</span><span>Kelas</span><span>Nilai kini</span><span>Hari ini</span><span /></div>
-          {portfolioSummary === null ? holdings.map((holding, index) => (
-            <Link href="/portfolio" key={holding.code} className={styles.holdingRow}>
-              <span className={styles.instrument}><i>{index === 0 ? "PU" : index === 1 ? "OB" : "KS"}</i><span><strong>{holding.name}</strong><small>{holding.code}</small></span></span>
-              <span className={styles.assetClass}>{holding.class}</span>
-              <strong><Money value={holding.value} /></strong>
-              <span><Percent signed value={holding.change} /></span>
-              <Icon name="chevron" />
-            </Link>
-          )) : portfolioSummary.holdings.map((holding) => (
+          <div className={styles.tableHead}><span>Instrumen</span><span>Kelas</span><span>Nilai kini</span><span>Laba/rugi</span><span /></div>
+          {portfolioSummary.holdings.map((holding) => (
             <Link href="/portfolio" key={holding.instrument.id} className={styles.holdingRow}>
               <span className={styles.instrument}><i>{(holding.instrument.symbol ?? "IU").slice(0, 2)}</i><span><strong>{holding.instrument.name}</strong><small>{holding.instrument.symbol ?? "MANUAL"}</small></span></span>
               <span className={styles.assetClass}>{holding.instrument.assetClass.replaceAll("_", " ")}</span>
@@ -189,9 +180,9 @@ export default function Dashboard() {
               <Icon name="chevron" />
             </Link>
           ))}
-          {portfolioSummary !== null && portfolioSummary.holdings.length === 0 && <div className={styles.emptyHoldings}>Belum ada kepemilikan aktif. <Link href="/portfolio">Catat transaksi pertama</Link>.</div>}
+          {portfolioSummary.holdings.length === 0 && <EmptyState title="Belum ada kepemilikan" description="Kepemilikan muncul setelah pembelian pertama dicatat." action={<Button asChild variant="secondary"><Link href="/portfolio">Buka Portofolio</Link></Button>} />}
         </div>
-      </section>
+      </section>}
 
       <footer className={styles.disclaimer}>
         <Icon name="shield" />
