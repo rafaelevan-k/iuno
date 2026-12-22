@@ -13,9 +13,8 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "./app.js";
-import type { UserServices } from "./http/user-services.js";
 import { browser, signedInAs } from "./testing/browser.js";
-import { createMemoryIdempotencyStore } from "./testing/memory-idempotency-store.js";
+import { stubUserServices } from "./testing/user-services.js";
 import { errorHandler } from "./http/errors.js";
 import type { PortfolioOperations } from "./portfolio/service.js";
 import {
@@ -30,11 +29,7 @@ describe("Iuno API v1", () => {
   });
   const app = createApp({ config: baseTestConfig });
   const signedInApp = (portfolio = {} as PortfolioOperations) => {
-    const services: UserServices = {
-      portfolio,
-      financialBaselines: {} as UserServices["financialBaselines"],
-      idempotencyStore: createMemoryIdempotencyStore(),
-    };
+    const services = stubUserServices({ portfolio });
     return createApp({
       config: baseTestConfig,
       authenticate: signedInAs("7f1f8a55-3a1c-4c53-9d3f-0f6f2ad0b111"),

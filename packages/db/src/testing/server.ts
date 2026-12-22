@@ -45,7 +45,9 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
     user: "postgres",
     password: "test",
     port,
-    persistent: false,
+    // `close` removes the files: the library does it only once, and on Windows
+    // the server's child processes can still hold them for a moment.
+    persistent: true,
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
     postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "fsync=off"],
     onLog: () => undefined,
@@ -54,7 +56,7 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
   const connectionString = `postgresql://postgres:test@127.0.0.1:${port}/postgres`;
   const close = async () => {
     await server.stop();
-    await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+    await rm(directory, { recursive: true, force: true, maxRetries: 10 });
   };
 
   try {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
-import type { FinancialBaseline } from "@iuno/contracts";
+import type { FinancialBaseline, RiskQuestionnaire } from "@iuno/contracts";
 import { createDatabaseClient, type DatabaseClient } from "@iuno/db";
 import { seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
@@ -15,7 +15,7 @@ const PATH = "/v1/profile/financial-baselines";
 const ROUNDS = 15;
 
 /** Two API processes, each with its own connection to one real PostgreSQL. */
-describe("financial baselines under concurrent writes", () => {
+describe("profile versions under concurrent writes", () => {
   let server: TestDatabaseServer;
   let clients: DatabaseClient[] = [];
   let apps: ReturnType<typeof createApp>[] = [];
@@ -67,5 +67,21 @@ describe("financial baselines under concurrent writes", () => {
       expect(statuses(await writeTwice({}, { "If-Match": `"${ROUNDS + round}"` }))).toEqual([201, 412]);
     }
     expect(await history()).toHaveLength(ROUNDS * 2);
+  }, 30_000);
+
+  it("accepts one of two risk assessments with the same base", async () => {
+    const path = "/v1/risk-assessments";
+    const { version, questions } = (await browser(apps[0]!).get(`${path}/questionnaire`)).body as RiskQuestionnaire;
+    const body = {
+      questionnaireVersion: version,
+      answers: Object.fromEntries(questions.map(({ id, options }) => [id, options[0]!.id])),
+    };
+    const assessTwice = (headers: Record<string, string>) => Promise.all(apps.map((app) =>
+      browser(app).post(path).set("Idempotency-Key", randomUUID()).set(headers).send(body)));
+
+    expect(statuses(await assessTwice({}))).toEqual([201, 201]);
+    for (let round = 0; round < ROUNDS; round += 1) {
+      expect(statuses(await assessTwice({ "If-Match": `"${2 + round}"` }))).toEqual([201, 412]);
+    }
   }, 30_000);
 });

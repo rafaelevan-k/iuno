@@ -44,7 +44,7 @@ export function withUserTransaction<Result>(
 export function withLockedUserTransaction<Result>(
   db: IunoDatabase,
   context: UserTransactionContext,
-  scope: "ledger" | "financial-profile",
+  scope: "ledger" | "financial-profile" | "risk-assessment",
   work: (transaction: IunoDatabase) => Promise<Result>,
 ): Promise<Result> {
   return withUserTransaction(db, context, async (transaction) => {
@@ -55,4 +55,12 @@ export function withLockedUserTransaction<Result>(
     );
     return work(transaction);
   });
+}
+
+/** The database's own clock, so that API processes agree on the order. */
+export async function readDatabaseClock(db: IunoDatabase): Promise<Date> {
+  const [row] = await db
+    .select({ now: sql<string>`floor(extract(epoch from clock_timestamp()) * 1000)::bigint` })
+    .from(sql`(select 1) as one`);
+  return new Date(Number(row?.now));
 }

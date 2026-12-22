@@ -423,3 +423,73 @@ export const FinancialBaselineSchema = z.strictObject({
 export type FinancialBaseline = z.infer<typeof FinancialBaselineSchema>;
 
 export const FinancialBaselinePageSchema = createCursorPageSchema(FinancialBaselineSchema);
+
+export const RiskDimensionSchema = z.enum([
+  "capacity",
+  "willingness",
+  "lossTolerance",
+  "knowledge",
+  "horizon",
+]);
+
+export type RiskDimension = z.infer<typeof RiskDimensionSchema>;
+
+const RiskKeySchema = z.string().min(1).max(64);
+
+export const RiskQuestionnaireSchema = z.strictObject({
+  /** Send it back with the answers. */
+  version: z.string().min(1).max(32),
+  questions: z.array(z.strictObject({
+    id: RiskKeySchema,
+    dimension: RiskDimensionSchema,
+    prompt: z.string().min(1),
+    options: z.array(z.strictObject({
+      id: RiskKeySchema,
+      label: z.string().min(1),
+      /** The loss that this option accepts, for an example in Rupiah. */
+      lossPercent: z.number().int().min(0).max(100).nullable(),
+    })).min(2),
+  })).min(1),
+});
+
+export type RiskQuestionnaire = z.infer<typeof RiskQuestionnaireSchema>;
+
+/** Only the answers count. Other fields, such as scores, are ignored. */
+export const CreateRiskAssessmentSchema = z.object({
+  questionnaireVersion: z.string().min(1).max(32),
+  /** Chosen option ID per question ID; every question needs one. */
+  answers: z.record(RiskKeySchema, RiskKeySchema),
+});
+
+export type CreateRiskAssessment = z.infer<typeof CreateRiskAssessmentSchema>;
+
+const RiskScoreSchema = z.number().int().min(0).max(100);
+
+/** One version. Its content never changes; a newer version only closes it. */
+export const RiskAssessmentSchema = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  questionnaireVersion: z.string(),
+  scores: z.strictObject({
+    capacity: RiskScoreSchema,
+    willingness: RiskScoreSchema,
+    lossTolerance: RiskScoreSchema,
+    knowledge: RiskScoreSchema,
+    horizon: RiskScoreSchema,
+  }),
+  /** The lower one of capacity and willingness. */
+  riskLimitScore: RiskScoreSchema,
+  /** Highest instrument risk level that fits the limit. */
+  maxInstrumentRiskLevel: z.number().int().min(1).max(7),
+  answers: z.record(z.string(), z.string()),
+  effectiveFrom: z.iso.datetime({ offset: true }),
+  /** Null for the current version. */
+  effectiveTo: z.iso.datetime({ offset: true }).nullable(),
+  recordedAt: z.iso.datetime({ offset: true }),
+  /** Why to assess again. Always empty for a version that was replaced. */
+  reassessmentReasons: z.array(z.enum(["OLDER_THAN_12_MONTHS", "BASELINE_CHANGED"])),
+});
+
+export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
+
+export const RiskAssessmentPageSchema = createCursorPageSchema(RiskAssessmentSchema);

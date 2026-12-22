@@ -145,7 +145,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
 - [~] Onboarding dapat berpindah langkah, tetapi jawaban belum divalidasi atau disimpan.
 - [~] Consent checkbox belum memblokir kelanjutan onboarding.
-- [~] Risk profile hanya pilihan visual; belum menghitung capacity dan willingness secara terpisah.
+- [~] Risk profile di onboarding masih pilihan visual. Perhitungannya sudah ada di API (BE10); form di FE09.
 - [~] CSV import baru berupa dropzone visual; belum ada preview, mapping, validation, deduplication, atau commit.
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
@@ -213,9 +213,9 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
 - [~] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need. API selesai (BE09); form di FE08.
 - [ ] Tampilkan effective date dan histori perubahan baseline.
-- [ ] Implementasikan risk questionnaire lengkap.
-- [ ] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
-- [ ] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
+- [~] Implementasikan risk questionnaire lengkap. API selesai (BE10); form di FE09.
+- [x] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
+- [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
 - [ ] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas.
 - [ ] Implementasikan pilihan manual entry atau CSV import.
 - [ ] Simpan progress onboarding dan resume state.

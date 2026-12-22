@@ -15,9 +15,8 @@ import type {
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
-import type { UserServices } from "../http/user-services.js";
 import { browser, signedInAs } from "../testing/browser.js";
-import { createMemoryIdempotencyStore } from "../testing/memory-idempotency-store.js";
+import { stubUserServices } from "../testing/user-services.js";
 import { PortfolioService } from "./service.js";
 
 function instrument(id: string) {
@@ -246,11 +245,7 @@ describe("PortfolioService", () => {
     });
 
     it("returns 201 over HTTP and then summarizes the fractional holding", async () => {
-      const services = {
-        portfolio: new PortfolioService(new MemoryPortfolioRepository()),
-        financialBaselines: {} as UserServices["financialBaselines"],
-        idempotencyStore: createMemoryIdempotencyStore(),
-      };
+      const services = stubUserServices({ portfolio: new PortfolioService(new MemoryPortfolioRepository()) });
       const app = createApp({
         config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
         authenticate: signedInAs("owner"),

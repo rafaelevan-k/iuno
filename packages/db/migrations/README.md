@@ -15,6 +15,10 @@ Migration `0004_auth_accounts` adds the sign-in tables (`auth_*`) and the
 Migration `0005_financial_baseline_versions` marks calculated emergency-fund
 targets and lets a financial profile version change only by being closed.
 
+Migration `0006_risk_assessment_versions` applies the same rule to risk
+assessments, through the shared trigger function `iuno_allow_only_closing`, and
+stores the highest instrument risk level that each assessment allows.
+
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using
 the migration connection configured through `DATABASE_MIGRATION_URL`.

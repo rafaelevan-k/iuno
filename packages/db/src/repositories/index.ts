@@ -30,3 +30,8 @@ export {
   type PortfolioTransactionRow,
   type TransactionWriteRecord,
 } from "./portfolio.js";
+export {
+  RiskAssessmentRepository,
+  type RiskAssessmentRecord,
+  type RiskAssessmentRow,
+} from "./risk-assessments.js";

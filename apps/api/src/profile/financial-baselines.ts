@@ -11,10 +11,10 @@ import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { budgetExceedsSurplus, defaultEmergencyFundTarget } from "@iuno/domain/profile";
 
-import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { pageByVersion } from "../http/version-page.js";
 
 const toMinor = (value: string) => parseDecimal(value, MONEY_FRACTION_DIGITS);
 const fromMinor = (value: bigint) => formatDecimal(value, MONEY_FRACTION_DIGITS);
@@ -116,29 +116,13 @@ export class FinancialBaselineService {
     return row && mapBaseline(row);
   }
 
-  async list({ cursor, limit }: CursorPaginationQuery): Promise<CursorPage<FinancialBaseline>> {
-    const rows = await this.profiles.list({
-      beforeVersion: cursor === undefined ? undefined : readCursor(cursor),
-      limit: limit + 1,
-    });
-    const items = rows.slice(0, limit).map(mapBaseline);
-    const last = rows.length > limit ? items.at(-1) : undefined;
-    return {
-      items,
-      pageInfo: {
-        nextCursor: last === undefined ? null : encodeCursor([String(last.version)]),
-        hasNextPage: last !== undefined,
-      },
-    };
+  list(query: CursorPaginationQuery): Promise<CursorPage<FinancialBaseline>> {
+    return pageByVersion(
+      query,
+      (options) => this.profiles.list(options),
+      (rows) => rows.map(mapBaseline),
+    );
   }
-}
-
-function readCursor(cursor: string): number {
-  const [version = "", ...rest] = decodeCursor(cursor);
-  if (rest.length > 0 || !/^[1-9]\d{0,8}$/.test(version)) {
-    throw new ApiError(PROBLEM_CODES.invalidCursor);
-  }
-  return Number(version);
 }
 
 export type FinancialBaselineOperations = Pick<

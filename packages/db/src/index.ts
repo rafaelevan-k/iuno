@@ -15,6 +15,7 @@ export {
   IdempotencyRepository,
   PortfolioRepository,
   resetAccountPassword,
+  RiskAssessmentRepository,
   type FinancialProfileRecord,
   type FinancialProfileRow,
   type IdempotencyClaim,
@@ -25,6 +26,8 @@ export {
   type PasswordReset,
   type PortfolioTransactionRow,
   type RepositoryContext,
+  type RiskAssessmentRecord,
+  type RiskAssessmentRow,
   type StoredResponse,
   type TransactionWriteRecord,
 } from "./repositories/index.js";

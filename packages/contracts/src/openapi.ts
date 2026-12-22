@@ -4,6 +4,7 @@ import {
   ApiMetadataSchema,
   CreateFinancialBaselineSchema,
   CreatePortfolioTransactionSchema,
+  CreateRiskAssessmentSchema,
   CursorTokenSchema,
   DEFAULT_PAGE_SIZE,
   FinancialBaselinePageSchema,
@@ -18,6 +19,9 @@ import {
   ProblemDetailsSchema,
   ReadinessResponseSchema,
   ReplacePortfolioTransactionSchema,
+  RiskAssessmentPageSchema,
+  RiskAssessmentSchema,
+  RiskQuestionnaireSchema,
   SignInOptionsSchema,
 } from "./schemas.js";
 
@@ -199,6 +203,78 @@ export function createOpenApiDocument() {
               description: "Current version",
               headers: { ETag: { $ref: "#/components/headers/ETag" } },
               content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialBaseline" } } },
+            },
+            "404": { $ref: "#/components/responses/Problem" },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/risk-assessments/questionnaire": {
+        get: {
+          operationId: "getRiskQuestionnaire",
+          summary: "Get the questions to answer for a risk assessment",
+          responses: {
+            "200": {
+              description: "Current questionnaire",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/RiskQuestionnaire" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/risk-assessments": {
+        get: {
+          operationId: "listRiskAssessments",
+          summary: "List every version of the risk assessment, newest first",
+          parameters: [
+            { $ref: "#/components/parameters/Cursor" },
+            { $ref: "#/components/parameters/Limit" },
+          ],
+          responses: {
+            "200": {
+              description: "Risk assessment versions",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/RiskAssessmentPage" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        post: {
+          operationId: "createRiskAssessment",
+          summary: "Score the answers and make the result the current risk assessment",
+          description: "Scores are always calculated here. A missing or unknown answer is reported at `body.answers.<question ID>`. `If-Match` refers to the current version.",
+          parameters: [
+            { $ref: "#/components/parameters/IdempotencyKey" },
+            { $ref: "#/components/parameters/IfMatch" },
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/CreateRiskAssessment" } } },
+          },
+          responses: {
+            "201": {
+              description: "Assessment recorded",
+              headers: {
+                ETag: { $ref: "#/components/headers/ETag" },
+                "Idempotency-Replayed": { $ref: "#/components/headers/IdempotencyReplayed" },
+              },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/RiskAssessment" } } },
+            },
+            "400": { $ref: "#/components/responses/ValidationProblem" },
+            "409": { $ref: "#/components/responses/ConflictProblem" },
+            "412": { $ref: "#/components/responses/PreconditionProblem" },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/risk-assessments/current": {
+        get: {
+          operationId: "getCurrentRiskAssessment",
+          summary: "Get the risk assessment in effect; 404 until the first one is recorded",
+          responses: {
+            "200": {
+              description: "Current version",
+              headers: { ETag: { $ref: "#/components/headers/ETag" } },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/RiskAssessment" } } },
             },
             "404": { $ref: "#/components/responses/Problem" },
             default: { $ref: "#/components/responses/Problem" },
@@ -401,6 +477,10 @@ export function createOpenApiDocument() {
         CreateFinancialBaseline: toOpenApiSchema(CreateFinancialBaselineSchema),
         FinancialBaseline: toOpenApiSchema(FinancialBaselineSchema),
         FinancialBaselinePage: toOpenApiSchema(FinancialBaselinePageSchema),
+        RiskQuestionnaire: toOpenApiSchema(RiskQuestionnaireSchema),
+        CreateRiskAssessment: toOpenApiSchema(CreateRiskAssessmentSchema),
+        RiskAssessment: toOpenApiSchema(RiskAssessmentSchema),
+        RiskAssessmentPage: toOpenApiSchema(RiskAssessmentPageSchema),
         CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),
         PortfolioTransaction: toOpenApiSchema(PortfolioTransactionSchema),

@@ -3,6 +3,7 @@ import {
   FinancialProfileRepository,
   IdempotencyRepository,
   PortfolioRepository,
+  RiskAssessmentRepository,
   type IunoDatabase,
 } from "@iuno/db";
 import type { RequestHandler, Response } from "express";
@@ -12,6 +13,10 @@ import {
   FinancialBaselineService,
   type FinancialBaselineOperations,
 } from "../profile/financial-baselines.js";
+import {
+  RiskAssessmentService,
+  type RiskAssessmentOperations,
+} from "../profile/risk-assessments.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
 import { getSignedInUser } from "./session.js";
@@ -20,6 +25,7 @@ import { getSignedInUser } from "./session.js";
 export type UserServices = {
   portfolio: PortfolioOperations;
   financialBaselines: FinancialBaselineOperations;
+  riskAssessments: RiskAssessmentOperations;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -30,6 +36,10 @@ export const createUserServices =
   (userId) => ({
     portfolio: new PortfolioService(new PortfolioRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
+    riskAssessments: new RiskAssessmentService(
+      new RiskAssessmentRepository(db, userId),
+      new FinancialProfileRepository(db, userId),
+    ),
     idempotencyStore: new IdempotencyRepository(db, userId),
   });
 

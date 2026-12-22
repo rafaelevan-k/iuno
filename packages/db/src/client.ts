@@ -23,7 +23,8 @@ export function createDatabaseClient(options: DatabaseClientOptions = {}) {
 
   return {
     db: drizzle({ client: queryClient }),
-    close: () => queryClient.end(),
+    // Without a limit this waits forever for a database that stopped answering.
+    close: () => queryClient.end({ timeout: 5 }),
   };
 }
 

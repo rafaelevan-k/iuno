@@ -124,6 +124,10 @@ export const riskAssessments = pgTable(
     lossToleranceScore: smallint("loss_tolerance_score").notNull(),
     horizonScore: smallint("horizon_score").notNull(),
     riskLimitScore: smallint("risk_limit_score").notNull(),
+    /** Highest instrument risk level that the limit allowed when it was set. */
+    maxInstrumentRiskLevel: smallint("max_instrument_risk_level")
+      .notNull()
+      .default(1),
     answers: jsonb("answers").$type<Record<string, unknown>>().notNull(),
     effectiveFrom: instant("effective_from").notNull(),
     effectiveTo: instant("effective_to"),
@@ -137,6 +141,14 @@ export const riskAssessments = pgTable(
     index("risk_assessments_user_effective_idx").on(
       table.userId,
       table.effectiveFrom,
+    ),
+    // One open version per user; the others are closed by their successor.
+    uniqueIndex("risk_assessments_user_open_uidx")
+      .on(table.userId)
+      .where(sql`${table.effectiveTo} is null`),
+    check(
+      "risk_assessments_max_level_check",
+      sql`${table.maxInstrumentRiskLevel} between 1 and 7`,
     ),
     check("risk_assessments_version_check", sql`${table.version} > 0`),
     check(

@@ -1,8 +1,8 @@
-import { and, desc, eq, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, lte } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { financialProfiles } from "../schema/core.js";
-import { withLockedUserTransaction } from "../transaction.js";
+import { readDatabaseClock, withLockedUserTransaction } from "../transaction.js";
 
 export type FinancialProfileRow = typeof financialProfiles.$inferSelect;
 
@@ -34,12 +34,8 @@ export class FinancialProfileRepository {
     );
   }
 
-  /** The database's own clock, so that API processes agree on the order. */
-  async readClock(): Promise<Date> {
-    const [row] = await this.db
-      .select({ now: sql<string>`floor(extract(epoch from clock_timestamp()) * 1000)::bigint` })
-      .from(sql`(select 1) as one`);
-    return new Date(Number(row?.now));
+  readClock(): Promise<Date> {
+    return readDatabaseClock(this.db);
   }
 
   async getLatest(): Promise<FinancialProfileRow | undefined> {
@@ -52,6 +48,16 @@ export class FinancialProfileRepository {
       ))
       .limit(1);
     return latest;
+  }
+
+  async getFirst(): Promise<FinancialProfileRow | undefined> {
+    const [first] = await this.db
+      .select()
+      .from(financialProfiles)
+      .where(eq(financialProfiles.userId, this.ownerUserId))
+      .orderBy(asc(financialProfiles.version))
+      .limit(1);
+    return first;
   }
 
   /**

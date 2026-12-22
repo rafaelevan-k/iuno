@@ -20,6 +20,11 @@
       "env": ["TEST_REDIS_URL"],
       "outputs": []
     },
+    "@iuno/domain#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/risk-profile.md"],
+      "outputs": []
+    },
     "@iuno/web#typecheck": {
       "dependsOn": ["^build", "^typecheck", "build"],
       "outputs": []
