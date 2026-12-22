@@ -44,7 +44,7 @@ PRD bagian 27 masih punya pertanyaan terbuka. Agar pekerjaan tidak tertahan, nil
 | Login | Better Auth: email + password dan passkey. Google opsional. |
 | Format CSV | Template Iuno dengan pemetaan kolom. Format khusus aplikasi investasimu dibuat setelah ada contoh berkas. |
 | Cakupan obligasi | Rekomendasi hanya SBN ritel dan reksa dana obligasi. Obligasi lain dapat dicatat, tetapi tidak direkomendasikan. |
-| Kecepatan data | Harga penutupan harian (EOD), diisi manual atau CSV. Provider berlisensi menyusul. |
+| Kecepatan data | Saham BEI: EODHD paket gratis (BE50), tertunda 15–20 menit dan dibatasi 20 panggilan per hari. Reksa dana dan obligasi: NAB/harga penutupan yang diisi manual atau CSV. Manual/CSV juga menjadi cadangan untuk saham. |
 | Dana darurat | Target 3 × pengeluaran bulanan. Di bawah 1 bulan: rekomendasi beli diblokir. Antara 1 dan 3 bulan: hanya pasar uang. |
 | Provider AI | OpenAI lebih dulu (BE31–BE34), lalu Anthropic, Google Gemini, dan API kompatibel-OpenAI (BE49). Ini memperluas PRD, yang hanya menyebut OpenAI. API key disimpan di `.env` server, bukan diisi lewat halaman web. |
 | Budget AI | Rp75.000 per bulan untuk gabungan semua provider, berhenti otomatis saat habis. Data pasar berbayar: Rp0. |
@@ -63,6 +63,7 @@ Hanya ini yang tidak dapat dikerjakan agen. Isi di `.env`, jangan kirim lewat ch
 | Akun Upstash (QStash dan Redis) | BE19 | Saat rilis; lokal tidak butuh |
 | `OPENAI_API_KEY` | BE33 | Ya, untuk penjelasan AI, atau key provider lain setelah BE49. Tanpa key, sistem memakai penjelasan template. |
 | API key provider AI lain: Anthropic, Gemini, atau yang kompatibel-OpenAI | BE49 | Tidak; isi hanya yang ingin kamu pakai |
+| `EODHD_API_KEY` dari akun gratis [EODHD](https://eodhd.com/register) | BE50 | Tidak, tetapi tanpa ini harga saham harus diisi manual atau CSV |
 | Kredensial Google OAuth | BE07 | Tidak |
 | DSN Sentry | BE43 | Tidak |
 | Akun Vercel dan persetujuan deploy | BE47 | Ya, untuk rilis |
@@ -80,7 +81,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 
 ## Daftar task
 
-91 task: 49 backend dan 42 frontend. **Must** wajib untuk MVP; **Should** boleh ditunda.
+92 task: 50 backend dan 42 frontend. **Must** wajib untuk MVP; **Should** boleh ditunda.
 
 ### Fase 1 — Fondasi
 
@@ -132,6 +133,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 | `[ ]` | [BE18](#be18) | Aksi korporasi | Must | BE17 |
 | `[ ]` | [BE19](#be19) | Infrastruktur job | Must | BE08 |
 | `[ ]` | [BE20](#be20) | Penjadwalan refresh dan sumber resmi | Must | BE19, BE17 |
+| `[ ]` | [BE50](#be50) | Harga saham BEI otomatis dari EODHD | Must | BE20 |
 | `[ ]` | [BE21](#be21) | Snapshot portofolio dan deret waktu kinerja | Must | BE18, BE19 |
 | `[ ]` | [FE17](#fe17) | Grafik kinerja dan pergeseran alokasi | Must | FE12, BE21 |
 | `[ ]` | [BE22](#be22) | API watchlist dan alert | Must | BE19, BE17 |
@@ -1039,6 +1041,33 @@ Kerjakan:
 
 Selesai jika:
 - Test: provider down, respons rusak, dan data terlambat tidak menimpa snapshot valid.
+```
+
+<a id="be50"></a>
+
+## BE50 — Harga saham BEI otomatis dari EODHD
+
+**Butuh:** BE20 · **PRD:** FR-008, §13, §20
+
+```text
+Kerjakan BE50 (Harga saham BEI otomatis dari EODHD) di TASK.md. Baca dan ikuti bagian Aturan Kerja.
+
+Tujuan: Harga saham yang kamu miliki atau pantau diperbarui sendiri tanpa biaya.
+
+Kerjakan:
+- Baca dulu dokumentasi dan ketentuan EODHD terkini. Saat task ini ditulis (22 Desember 2026), paket gratis memberi 20 panggilan per hari yang direset tengah malam GMT, satu panggilan per saham, data live tertunda 15–20 menit, dan riwayat harian 1 tahun. Bila sudah berubah, ikuti yang terbaru dan perbarui `docs/data-sources.md`.
+- Tambahkan adapter EODHD di `packages/data-adapters` memakai interface BE17. Hanya untuk kelas aset saham, dengan kode bursa `.JK`. Reksa dana dan obligasi tetap manual/CSV.
+- `EODHD_API_KEY` hanya dibaca dari environment server. Tanpa key, provider tidak aktif dan aplikasi tetap menyala. EODHD menerima key lewat query string, jadi hapus key dari log, pesan error, dan arsip respons mentah.
+- Jaga kuota: simpan jumlah panggilan per hari di database agar tetap benar setelah restart, dan batasnya dapat diatur. Dahulukan saham yang dimiliki, lalu watchlist. Saat kuota habis, berhenti sampai reset dan pakai harga terakhir beserta tanggalnya.
+- Ambil harga pada jam bursa sesuai sisa kuota, lalu sekali setelah penutupan. Lewati akhir pekan dan hari libur bursa bila dapat diketahui.
+- Simpan `as_of` dari EODHD, bukan waktu pengambilan. Tampilkan harga sebagai data tertunda, jangan disebut real-time. Nilai kosong seperti "NA" berarti tidak ada data, bukan 0.
+- Harga otomatis tidak menimpa koreksi manual untuk waktu yang sama.
+- Ketentuan EODHD membolehkan penyimpanan untuk pemakaian pribadi nonkomersial, bukan pembagian ulang. Catat ini di `docs/data-sources.md` sebagai penghalang bila Iuno dipakai orang lain.
+
+Selesai jika:
+- Contract test BE17 lulus untuk adapter ini memakai respons yang direkam, tanpa API key.
+- Test: kuota habis, restart di tengah hari, kode saham tidak dikenal, nilai "NA", key salah, provider down, dan key tidak pernah muncul di log atau arsip.
+- Bila `EODHD_API_KEY` tersedia, ambil harga satu saham sungguhan dan laporkan harga, waktu data, serta jeda nyatanya. Bila tidak, tandai `[~]`.
 ```
 
 <a id="be21"></a>
@@ -2266,7 +2295,7 @@ Setiap persyaratan fungsional PRD punya minimal satu task.
 | FR-005 CSV import | BE14, BE15, FE14 |
 | FR-006 Holdings engine | BE01, BE03, BE13, FE12, BE21 |
 | FR-007 Instrument catalog | BE16, FE15 |
-| FR-008 Market snapshot | BE17, FE16 |
+| FR-008 Market snapshot | BE17, BE50, FE16 |
 | FR-009 Watchlist | FE16, BE22, FE18 |
 | FR-010 Recommendation request | BE12, BE28, FE20 |
 | FR-011 Eligibility engine | BE24 |
