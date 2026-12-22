@@ -50,6 +50,7 @@ const problemCodeValues = [
   "IDEMPOTENCY_IN_PROGRESS",
   "PRECONDITION_FAILED",
   "PORTFOLIO_CONFLICT",
+  "CONFIRMATION_REQUIRED",
   "SERVICE_UNAVAILABLE",
   "INTERNAL_SERVER_ERROR",
 ] as const;
@@ -73,6 +74,7 @@ export const PROBLEM_CODES = {
   idempotencyInProgress: "IDEMPOTENCY_IN_PROGRESS",
   preconditionFailed: "PRECONDITION_FAILED",
   portfolioConflict: "PORTFOLIO_CONFLICT",
+  confirmationRequired: "CONFIRMATION_REQUIRED",
   serviceUnavailable: "SERVICE_UNAVAILABLE",
   internalServerError: "INTERNAL_SERVER_ERROR",
 } as const satisfies Record<string, ProblemCode>;

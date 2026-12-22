@@ -46,13 +46,15 @@ export type InstrumentListOptions = {
   status?: string | undefined;
   metadataStatus?: string | undefined;
   priceQuality?: string | undefined;
+  /** Per asset class the moment before which a price is stale. */
+  staleBefore: Readonly<Record<string, Date>>;
   sort: InstrumentSort;
   after?: InstrumentPosition | undefined;
   limit: number;
 };
 
 /** A price of a duplicate that was merged belongs to the instrument that remains. */
-const pricedInstrumentId = sql<string>`(select coalesce(priced.merged_into_id, priced.id) from ${instruments} as priced where priced.id = ${marketSnapshots.instrumentId})`;
+export const pricedInstrumentId = sql<string>`(select coalesce(priced.merged_into_id, priced.id) from ${instruments} as priced where priced.id = ${marketSnapshots.instrumentId})`;
 
 /** Matches the text itself, also when it has a wildcard in it. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
@@ -79,6 +81,12 @@ export class InstrumentRepository {
   async list(options: InstrumentListOptions): Promise<(CatalogInstrumentRow & { position: InstrumentPosition })[]> {
     const { search, issuer, after } = options;
     const { price, minimumPurchase, select } = this.catalog();
+    const limits = Object.entries(options.staleBefore).map(([assetClass, moment]) => sql`when ${assetClass} then ${moment.toISOString()}::timestamptz`);
+    const priceQuality = sql`case
+      when ${price.asOf} is null then 'unavailable'
+      when ${price.qualityStatus} = 'stale' or ${price.asOf} < (case ${instruments.assetClass} ${sql.join(limits, sql` `)} end) then 'stale'
+      else ${price.qualityStatus}
+    end`;
     // Unknown values sort behind every known one.
     const key = {
       name: sql<string>`0::numeric`,
@@ -101,8 +109,7 @@ export class InstrumentRepository {
         options.maxRiskLevel === undefined ? undefined : sql`${this.verified(instruments.riskLevel)} <= ${options.maxRiskLevel}`,
         options.horizonMonths === undefined ? undefined : sql`${this.verified(instruments.horizonMonthsMinimum)} <= ${options.horizonMonths}`,
         options.metadataStatus === undefined ? undefined : eq(instruments.metadataStatus, options.metadataStatus),
-        options.priceQuality === undefined ? undefined
-          : options.priceQuality === "unavailable" ? isNull(price.asOf) : eq(price.qualityStatus, options.priceQuality),
+        options.priceQuality === undefined ? undefined : sql`${priceQuality} = ${options.priceQuality}`,
         after === undefined ? undefined : sql`(${key}, ${name}, ${instruments.id}) > (${after.key}::numeric, ${after.name}, ${after.id}::uuid)`,
       ))
       .orderBy(asc(key), asc(name), asc(instruments.id))
@@ -176,7 +183,7 @@ export class InstrumentRepository {
       })
       .from(marketSnapshots)
       .where(and(sql`${pricedInstrumentId} = ${instruments.id}`, ne(marketSnapshots.qualityStatus, "invalid"), isNotNull(marketSnapshots.unitPrice)))
-      .orderBy(desc(marketSnapshots.asOf), desc(marketSnapshots.receivedAt), desc(marketSnapshots.id))
+      .orderBy(desc(marketSnapshots.asOf), desc(marketSnapshots.receivedAt), desc(marketSnapshots.version), desc(marketSnapshots.id))
       .limit(1)
       .as("latest_price");
     const minimumOrder = this.verified(instruments.minimumOrder);
@@ -229,5 +236,5 @@ export async function findLatestPrices(db: IunoDatabase, instrumentIds: string[]
       isNotNull(marketSnapshots.unitPrice),
       until && lte(marketSnapshots.asOf, until),
     ))
-    .orderBy(pricedInstrumentId, desc(marketSnapshots.asOf), desc(marketSnapshots.receivedAt), desc(marketSnapshots.id));
+    .orderBy(pricedInstrumentId, desc(marketSnapshots.asOf), desc(marketSnapshots.receivedAt), desc(marketSnapshots.version), desc(marketSnapshots.id));
 }

@@ -36,7 +36,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays }),
   checkReadiness: () => pingDatabase(database.db),
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
 }).listen(config.port);

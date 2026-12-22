@@ -11,7 +11,6 @@ export {
 } from "./plan.js";
 export {
   createProblemFile,
-  MAX_IMPORT_ROWS,
   readImportFile,
   readImportHeader,
   type ImportFormat,
@@ -19,4 +18,5 @@ export {
   type ImportRow,
   type ImportTransaction,
 } from "./rows.js";
-export { DATE_FORMATS, NUMBER_FORMATS, type DateFormat, type NumberFormat } from "./values.js";
+export { findExtraCells, locateColumns, MAX_IMPORT_ROWS, readCsvTable, type CsvTable } from "./table.js";
+export { DATE_FORMATS, jakartaDayOf, NUMBER_FORMATS, readDate, readNumber, type DateFormat, type NumberFormat } from "./values.js";

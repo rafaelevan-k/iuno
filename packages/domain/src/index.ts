@@ -5,4 +5,5 @@ export * from "./goals/index.js";
 export * from "./imports/index.js";
 export * from "./instruments/index.js";
 export * from "./portfolio/index.js";
+export * from "./prices/index.js";
 export * from "./profile/index.js";

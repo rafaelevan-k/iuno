@@ -8,12 +8,15 @@ import {
   InstrumentRepository,
   OnboardingRepository,
   PortfolioRepository,
+  PriceRepository,
   RiskAssessmentRepository,
   UserSettingsRepository,
   type IunoDatabase,
 } from "@iuno/db";
+import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
 import type { RequestHandler, Response } from "express";
 
+import { PriceService, type PriceOperations } from "../prices/service.js";
 import { PortfolioService, type PortfolioOperations } from "../portfolio/service.js";
 import {
   FinancialBaselineService,
@@ -38,6 +41,7 @@ export type UserServices = {
   portfolio: PortfolioOperations;
   imports: ImportOperations;
   instruments: InstrumentOperations;
+  prices: PriceOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
@@ -49,12 +53,18 @@ export type UserServices = {
 
 export type CreateUserServices = (userId: string) => UserServices;
 
-export const createUserServices =
-  (db: IunoDatabase): CreateUserServices =>
-  (userId) => ({
-    portfolio: new PortfolioService(new PortfolioRepository(db, userId)),
+export type UserServiceOptions = {
+  /** Days after which a price is stale; what is left out keeps its default. */
+  priceMaxAgeDays?: Partial<PriceMaxAge> | undefined;
+};
+
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays }: UserServiceOptions = {}): CreateUserServices {
+  const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
+  return (userId) => ({
+    portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
-    instruments: new InstrumentService(new InstrumentRepository(db, userId)),
+    instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
+    prices: new PriceService(new PriceRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     riskAssessments: new RiskAssessmentService(
       new RiskAssessmentRepository(db, userId),
@@ -76,6 +86,7 @@ export const createUserServices =
     }),
     idempotencyStore: new IdempotencyRepository(db, userId),
   });
+}
 
 /** Routes get their services here, so none can choose another user. */
 export function provideUserServices(create?: CreateUserServices): RequestHandler {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  AssetClassSchema,
   FeeScheduleSchema,
   InstrumentFactSchema,
   LiquidityTermsSchema,
@@ -17,6 +18,7 @@ import {
 import type { CatalogInstrumentRow, InstrumentFactsRecord, InstrumentPosition, InstrumentRepository, InstrumentSort } from "@iuno/db";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { factApplies, findMissingFacts } from "@iuno/domain/instruments";
+import { describePriceQuality, staleBefore, type PriceMaxAge } from "@iuno/domain/prices";
 import { MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS, wordsOf } from "@iuno/domain/portfolio";
 
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
@@ -56,7 +58,7 @@ function factsOf(row: CatalogInstrumentRow): InstrumentFacts {
   };
 }
 
-function toInstrument(row: CatalogInstrumentRow): Instrument {
+function toInstrument(row: CatalogInstrumentRow, maxAge?: PriceMaxAge): Instrument {
   const facts = factsOf(row);
   const assetClass = row.assetClass as AssetClass;
   return {
@@ -79,7 +81,7 @@ function toInstrument(row: CatalogInstrumentRow): Instrument {
       unitPrice: canonical(row.price.unitPrice, UNIT_PRICE_FRACTION_DIGITS),
       asOf: row.price.asOf.toISOString(),
       source: row.price.source,
-      quality: row.price.qualityStatus as NonNullable<Instrument["price"]>["quality"],
+      quality: describePriceQuality({ ...row.price, assetClass }, new Date(), maxAge),
     },
     minimumPurchase: rewrite(row.minimumPurchase, MONEY_FRACTION_DIGITS),
     version: row.version,
@@ -130,26 +132,31 @@ export interface InstrumentOperations {
 }
 
 export class InstrumentService implements InstrumentOperations {
-  constructor(private readonly catalog: InstrumentRepository) {}
+  constructor(
+    private readonly catalog: InstrumentRepository,
+    private readonly priceMaxAge?: PriceMaxAge,
+  ) {}
 
   async list({ cursor, limit, status, metadata, ...filter }: InstrumentListQuery) {
+    const now = new Date();
     const rows = await this.catalog.list({
       ...filter,
       status: status === "all" ? undefined : status,
       metadataStatus: metadata,
+      staleBefore: Object.fromEntries(AssetClassSchema.options.map((assetClass) => [assetClass, staleBefore(assetClass, now, this.priceMaxAge)])),
       after: cursor === undefined ? undefined : readCursor(cursor, filter.sort),
       limit: limit + 1,
     });
     const shown = rows.slice(0, limit);
     const last = rows.length > limit ? shown.at(-1) : undefined;
     return {
-      items: shown.map(toInstrument),
+      items: shown.map((row) => this.describe(row)),
       pageInfo: { nextCursor: last === undefined ? null : cursorOf(filter.sort, last.position), hasNextPage: last !== undefined },
     };
   }
 
   async get(id: string) {
-    return toInstrument(await this.find(id));
+    return this.describe(await this.find(id));
   }
 
   async create(input: CreateInstrument, context: MutationContext) {
@@ -162,7 +169,7 @@ export class InstrumentService implements InstrumentOperations {
         status: "active",
         ...toFactsRecord(assetClass, facts, { name: input.metadataSource ?? null, verifiedOn: input.metadataVerifiedOn ?? null }),
       });
-      return toInstrument(await this.find(id, catalog));
+      return this.describe(await this.find(id, catalog));
     });
   }
 
@@ -185,7 +192,7 @@ export class InstrumentService implements InstrumentOperations {
           verifiedOn: input.metadataVerifiedOn ?? current.metadataVerifiedOn,
         }),
       });
-      return toInstrument(await this.find(current.id, catalog));
+      return this.describe(await this.find(current.id, catalog));
     });
   }
 
@@ -196,7 +203,7 @@ export class InstrumentService implements InstrumentOperations {
       const target = await catalog.get(intoId);
       if (target === undefined || target.id !== intoId) throw invalidField("intoId", "Instrumen tujuan tidak ditemukan atau sudah digabungkan ke instrumen lain.");
       // Merged before: the same request again has nothing left to do.
-      if (source.id === target.id) return { instrument: toInstrument(target), movedTransactions: 0 };
+      if (source.id === target.id) return { instrument: this.describe(target), movedTransactions: 0 };
       if (source.id !== id) throw new ApiError(PROBLEM_CODES.portfolioConflict, `Instrumen ini sudah digabungkan ke ${source.name}.`);
       assertIfMatch(context.ifMatch, source);
       if (source.assetClass !== target.assetClass || source.currency !== target.currency) {
@@ -204,8 +211,12 @@ export class InstrumentService implements InstrumentOperations {
       }
       if (await catalog.isUsedByOthers(source.id)) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Instrumen ini juga dipakai akun lain, jadi tidak bisa digabungkan.");
       const movedTransactions = await catalog.merge(source.id, target.id);
-      return { instrument: toInstrument(await this.find(target.id, catalog)), movedTransactions };
+      return { instrument: this.describe(await this.find(target.id, catalog)), movedTransactions };
     });
+  }
+
+  private describe(row: CatalogInstrumentRow) {
+    return toInstrument(row, this.priceMaxAge);
   }
 
   private async find(id: string, catalog: InstrumentRepository = this.catalog) {

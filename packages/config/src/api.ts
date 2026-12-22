@@ -64,6 +64,23 @@ const OriginSchema = z.string().refine(
   { message: "Must be an absolute HTTP(S) origin without a path" },
 );
 
+const pricedAssetClasses = ["money_market_fund", "bond_fund", "equity_fund", "government_bond", "corporate_bond", "equity"] as const;
+type PricedAssetClass = (typeof pricedAssetClasses)[number];
+
+/** Such as `equity=3,corporate_bond=45`. What is left out keeps its default. */
+const PriceMaxAgeSchema = z.string().default("").transform((value, context) => {
+  const ages: Partial<Record<PricedAssetClass, number>> = {};
+  for (const entry of value.split(",").map((part) => part.trim()).filter(Boolean)) {
+    const [, assetClass, days] = /^([a-z_]+)\s*=\s*(\d{1,3})$/.exec(entry) ?? [];
+    if (assetClass === undefined || !pricedAssetClasses.some((known) => known === assetClass)) {
+      context.addIssue({ code: "custom", message: `Use asset_class=days, with one of: ${pricedAssetClasses.join(", ")}` });
+      return z.NEVER;
+    }
+    ages[assetClass as PricedAssetClass] = Number(days);
+  }
+  return ages;
+});
+
 const ApiEnvironmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: integerFromEnvironment(1, 65_535).default(3001),
@@ -80,6 +97,7 @@ const ApiEnvironmentSchema = z.object({
       message: "Must be a redis:// or rediss:// URL",
     }),
   ),
+  PRICE_MAX_AGE_DAYS: PriceMaxAgeSchema,
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -150,6 +168,8 @@ export type ApiConfig = {
   rateLimits: { read: number; mutation: number; auth: number; ai: number };
   /** Shares the rate limit counts between processes. */
   redisUrl?: string;
+  /** Days after which a price is stale, where it differs from the default. */
+  priceMaxAgeDays: Partial<Record<PricedAssetClass, number>>;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   requestLogging: boolean;
   trustProxy: false | "loopback" | 1;
@@ -194,6 +214,7 @@ export function readApiConfig(
       ai: result.data.RATE_LIMIT_AI_MAX,
     },
     ...(result.data.REDIS_URL ? { redisUrl: result.data.REDIS_URL } : {}),
+    priceMaxAgeDays: result.data.PRICE_MAX_AGE_DAYS,
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,
     trustProxy: result.data.TRUST_PROXY,

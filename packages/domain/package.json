@@ -36,6 +36,10 @@
       "types": "./dist/portfolio/index.d.ts",
       "import": "./dist/portfolio/index.js"
     },
+    "./prices": {
+      "types": "./dist/prices/index.d.ts",
+      "import": "./dist/prices/index.js"
+    },
     "./profile": {
       "types": "./dist/profile/index.d.ts",
       "import": "./dist/profile/index.js"

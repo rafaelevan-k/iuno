@@ -1,6 +1,7 @@
 import { MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "../portfolio/unit-price.js";
 import { detectDelimiter, formatCsv, isDelimiterHint, parseCsv, UnclosedQuoteError, type CsvDelimiter, type CsvRow } from "./csv.js";
 import { IMPORT_FIELD_LABELS, IMPORT_FIELDS, type ImportColumns, type ImportField } from "./fields.js";
+import { findExtraCells, locateColumns, readCsvTable } from "./table.js";
 import {
   readAssetClass,
   readDate,
@@ -13,7 +14,6 @@ import {
   type Read,
 } from "./values.js";
 
-export const MAX_IMPORT_ROWS = 5_000;
 const MAX_NOTES = 500;
 const MAX_NAME = 160;
 const MAX_SYMBOL = 32;
@@ -65,32 +65,23 @@ export type ImportFileResult =
 const refuse = (message: string, field: ImportField | null = null): ImportFileResult => ({ problems: [{ field, message }] });
 
 /** Where each field is found, or what is wrong with the chosen columns. */
-function locateColumns(headers: readonly string[], columns: ImportColumns): { problems: ImportIssue[]; places: Map<ImportField, number> } {
-  const problems: ImportIssue[] = [];
-  const places = new Map<ImportField, number>();
-  for (const field of IMPORT_FIELDS) {
-    const wanted = columns[field]?.trim();
-    if (wanted === undefined) continue;
-    const found = headers.flatMap((header, index) => header.toLowerCase() === wanted.toLowerCase() ? [index] : []);
-    if (found.length !== 1) problems.push({ field, message: found.length === 0 ? `Kolom "${wanted}" tidak ada di file.` : `File punya ${found.length} kolom bernama "${wanted}". Beri nama yang berbeda.` });
-    else if ([...places.values()].includes(found[0] as number)) problems.push({ field, message: `Kolom "${wanted}" dipakai untuk dua isian.` });
-    else places.set(field, found[0] as number);
-  }
+function locateFields(headers: readonly string[], columns: ImportColumns): { problems: ImportIssue[]; places: Map<ImportField, number> } {
+  const located = locateColumns(headers, columns, IMPORT_FIELDS);
+  const problems: ImportIssue[] = located.problems;
   for (const field of ["date", "type"] as const) {
     if (columns[field] === undefined) problems.push({ field, message: `Pilih kolom untuk ${IMPORT_FIELD_LABELS[field]}.` });
   }
   if (columns.grossAmount === undefined && (columns.quantity === undefined || columns.unitPrice === undefined)) {
     problems.push({ field: "grossAmount", message: "Pilih kolom untuk Nominal, atau untuk Unit dan Harga per unit." });
   }
-  return { problems, places };
+  return { problems, places: located.places };
 }
 
-function readRow({ rowNumber, cells }: CsvRow, places: ReadonlyMap<ImportField, number>, width: number, format: ImportFormat): ImportRow {
+function readRow(row: CsvRow, places: ReadonlyMap<ImportField, number>, width: number, format: ImportFormat): ImportRow {
+  const { rowNumber, cells } = row;
   const issues: ImportIssue[] = [];
-  // Usually a decimal comma in a file that also separates its columns with commas.
-  if (cells.slice(width).some((cell) => cell !== "")) {
-    return { rowNumber, transaction: null, issues: [{ field: null, message: `Baris ini punya ${cells.length} kolom, padahal judulnya ${width}. Periksa pemisah kolom dan tanda koma di dalam isian.` }] };
-  }
+  const extra = findExtraCells(row, width);
+  if (extra !== null) return { rowNumber, transaction: null, issues: [{ field: null, message: extra }] };
   const textOf = (field: ImportField) => cells[places.get(field) ?? -1] ?? "";
   function read<Value>(field: ImportField, reader: (text: string) => Read<Value>): Value | null {
     const text = textOf(field);
@@ -142,24 +133,13 @@ function readRow({ rowNumber, cells }: CsvRow, places: ReadonlyMap<ImportField, 
 
 /** Reads every row of a file. Whether the rows fit the ledger is up to `planImport`. */
 export function readImportFile(text: string, format: ImportFormat): ImportFileResult {
-  // Spreadsheets and PDFs are full of these; no CSV has them.
-  if (text.includes("\0") || text.startsWith("PK\u0003") || text.startsWith("%PDF")) return refuse("Ini bukan file CSV. Simpan dulu lembar kerjanya sebagai CSV.");
-  const delimiter = format.delimiter ?? detectDelimiter(text);
-  let content: CsvRow[];
-  try {
-    content = parseCsv(text, delimiter);
-  } catch (error) {
-    if (error instanceof UnclosedQuoteError) return refuse(`Tanda kutip yang dibuka di baris ${error.rowNumber} tidak pernah ditutup.`);
-    throw error;
-  }
-  if (content[0] !== undefined && isDelimiterHint(content[0])) content = content.slice(1);
-  const [header, ...rows] = content;
-  if (header === undefined) return refuse("File ini kosong.");
-  const { problems, places } = locateColumns(header.cells, format.columns);
+  const table = readCsvTable(text, format.delimiter);
+  if (table.problem !== undefined) return refuse(table.problem);
+  const { delimiter, headers, rows } = table;
+  const { problems, places } = locateFields(headers, format.columns);
   if (problems.length > 0) return { problems };
   if (rows.length === 0) return refuse("File ini hanya berisi judul kolom, belum ada transaksi.");
-  if (rows.length > MAX_IMPORT_ROWS) return refuse(`File ini punya ${rows.length} baris, paling banyak ${MAX_IMPORT_ROWS}. Pecah menjadi beberapa file.`);
-  return { delimiter, rows: rows.map((row) => readRow(row, places, header.cells.length, format)) };
+  return { delimiter, rows: rows.map((row) => readRow(row, places, headers.length, format)) };
 }
 
 /** The headers of a file and its first rows, to choose the columns with. */

@@ -52,6 +52,13 @@ export {
   type InstrumentPosition,
   type InstrumentSort,
 } from "./instruments.js";
+export {
+  PriceRepository,
+  type PriceHistoryOptions,
+  type PricePosition,
+  type PriceRecord,
+  type PriceRow,
+} from "./prices.js";
 export { ConsentRepository, type ConsentEntry, type ConsentRow } from "./consents.js";
 export { OnboardingRepository, type OnboardingProgressRow } from "./onboarding.js";
 export {

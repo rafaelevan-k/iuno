@@ -48,6 +48,7 @@ describe("API configuration", () => {
       corsAllowedOrigins: ["http://localhost:3000"],
       rateLimitWindowMs: 900_000,
       rateLimits: { read: 1_000, mutation: 200, auth: 30, ai: 20 },
+      priceMaxAgeDays: {},
       logLevel: "info",
       requestLogging: true,
       trustProxy: false,
@@ -85,6 +86,13 @@ describe("API configuration", () => {
       requestLogging: false,
       trustProxy: 1,
     });
+  });
+
+  it("reads the age limits that differ from the default", () => {
+    expect(readApiConfig({ PRICE_MAX_AGE_DAYS: "equity=3, corporate_bond = 45," }).priceMaxAgeDays).toEqual({ equity: 3, corporate_bond: 45 });
+    for (const value of ["cash=3", "equity", "equity=-1", "equity=1.5", "toString=3"]) {
+      expect(() => readApiConfig({ PRICE_MAX_AGE_DAYS: value })).toThrow("asset_class=days");
+    }
   });
 
   it("rejects invalid origins without echoing unrelated environment values", () => {

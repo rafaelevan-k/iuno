@@ -390,6 +390,8 @@ export const marketSnapshots = pgTable(
     source: text("source").notNull(),
     sourceRecordId: text("source_record_id"),
     asOf: instant("as_of").notNull(),
+    /** Rises when the source corrects the price of the same moment. */
+    version: integer("version").notNull().default(1),
     receivedAt: instant("received_at").notNull(),
     qualityStatus: text("quality_status").notNull(),
     qualityIssues: text("quality_issues").array().notNull(),
@@ -403,11 +405,13 @@ export const marketSnapshots = pgTable(
     createdAt: instant("created_at").notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("market_snapshots_instrument_source_as_of_uidx").on(
+    uniqueIndex("market_snapshots_version_uidx").on(
       table.instrumentId,
       table.source,
       table.asOf,
+      table.version,
     ),
+    index("market_snapshots_instrument_as_of_idx").on(table.instrumentId, table.asOf),
     index("market_snapshots_source_received_idx").on(
       table.source,
       table.receivedAt,

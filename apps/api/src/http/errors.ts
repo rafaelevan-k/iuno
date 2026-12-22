@@ -83,6 +83,11 @@ const problemDefinitions = {
     title: "Precondition failed",
     defaultDetail: "The resource changed since the version in If-Match.",
   },
+  [PROBLEM_CODES.confirmationRequired]: {
+    status: 409,
+    title: "Confirmation required",
+    defaultDetail: "Check the reported warnings and confirm them to continue.",
+  },
   [PROBLEM_CODES.portfolioConflict]: {
     status: 409,
     title: "Portfolio conflict",

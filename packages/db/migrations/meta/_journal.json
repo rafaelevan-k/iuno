@@ -78,6 +78,13 @@
       "when": 1797972200100,
       "tag": "0010_instrument_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797973185179,
+      "tag": "0011_price_versions",
+      "breakpoints": true
     }
   ]
 }

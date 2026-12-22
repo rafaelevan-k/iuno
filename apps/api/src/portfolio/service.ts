@@ -36,6 +36,8 @@ import {
   type PortfolioTransaction as CostBasisTransaction,
 } from "@iuno/domain/portfolio";
 
+import { describePriceQuality, type PriceMaxAge } from "@iuno/domain/prices";
+
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
@@ -318,7 +320,10 @@ export type PortfolioRepositoryPort = LedgerPort & {
 };
 
 export class PortfolioService implements PortfolioOperations {
-  constructor(private readonly repository: PortfolioRepositoryPort) {}
+  constructor(
+    private readonly repository: PortfolioRepositoryPort,
+    private readonly priceMaxAge?: PriceMaxAge,
+  ) {}
 
   async listTransactions({ cursor, limit, type, from, to, ...filter }: PortfolioTransactionQuery) {
     const rows = await this.repository.listTransactions({
@@ -574,7 +579,8 @@ export class PortfolioService implements PortfolioOperations {
       allocationPercent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
       priceAsOf,
       priceSource: priceSnapshot?.source ?? null,
-      priceQuality: priceSnapshot === undefined ? "unavailable" : priceSnapshot.qualityStatus as HoldingPriceQuality,
+      priceQuality: priceSnapshot === undefined ? "unavailable"
+        : describePriceQuality({ ...priceSnapshot, assetClass: instrument.assetClass }, until ?? new Date(), this.priceMaxAge),
     }));
 
     const allocationValues = new Map<AssetClass, bigint>();

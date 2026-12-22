@@ -396,7 +396,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
 - [x] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
 - [ ] Buat `packages/ai` untuk prompt, schema, validator, dan evals.
-- [ ] Buat `packages/data-adapters` untuk provider interfaces.
+- [x] Buat `packages/data-adapters` untuk provider interfaces.
 - [~] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation. Shared env validation selesai; konsolidasi preset TypeScript/ESLint belum dilakukan.
 
 ### D2. API dan Data Platform
@@ -433,11 +433,11 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [!] Putuskan provider data resmi/berlisensi untuk saham, obligasi, dan reksa dana.
 - [!] Putuskan batas biaya market data bulanan.
-- [ ] Buat provider adapter interface.
-- [ ] Implementasikan raw dan normalized market snapshots.
-- [ ] Validasi timestamp, completeness, outlier, dan corporate actions.
+- [x] Buat provider adapter interface. Input manual dan CSV memakainya; aturannya di `docs/prices.md`.
+- [x] Implementasikan raw dan normalized market snapshots.
+- [~] Validasi timestamp, completeness, outlier, dan corporate actions. Aksi korporasi menunggu BE18.
 - [ ] Integrasikan publikasi resmi BI/OJK/BPS.
-- [ ] Implementasikan source, as-of, received-at, dan quality status.
+- [x] Implementasikan source, as-of, received-at, dan quality status.
 - [ ] Buat provider failure/degraded-mode runbook.
 
 ### D5. AI Orchestrator

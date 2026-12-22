@@ -22,6 +22,7 @@ import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } fr
 import { createInstrumentRouter } from "./instruments.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
+import { createPriceRouter, PRICE_IMPORT_PATHS } from "./prices.js";
 import { createProfileRouter } from "./profile.js";
 
 const READINESS_TIMEOUT_MS = 2_000;
@@ -118,7 +119,7 @@ export function createV1Router({
     provideUserServices(createUserServices),
   );
   // The first one that reads a body wins.
-  v1Router.use(IMPORT_PREVIEW_PATH, json({ limit: IMPORT_PREVIEW_BODY_LIMIT }));
+  v1Router.use([IMPORT_PREVIEW_PATH, ...PRICE_IMPORT_PATHS], json({ limit: IMPORT_PREVIEW_BODY_LIMIT }));
   v1Router.use(json({ limit: "1mb" }));
 
   v1Router.get("/openapi.json", (_request, response) => {
@@ -129,6 +130,7 @@ export function createV1Router({
   });
 
   v1Router.use(createPortfolioRouter());
+  v1Router.use(createPriceRouter());
   v1Router.use(createImportRouter());
   v1Router.use(createInstrumentRouter());
   v1Router.use(createProfileRouter());

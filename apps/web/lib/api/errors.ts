@@ -20,6 +20,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   ROUTE_NOT_FOUND: "Fitur ini belum tersedia di server.",
   PRECONDITION_FAILED: "Data ini sudah diubah dari tempat lain. Tampilan sudah diperbarui; buka lagi lalu ulangi perubahanmu.",
   PORTFOLIO_CONFLICT: "Perubahan ini bertentangan dengan transaksi lain di ledger.",
+  CONFIRMATION_REQUIRED: "Ada yang perlu kamu periksa dan konfirmasi dulu sebelum ini disimpan.",
   IDEMPOTENCY_IN_PROGRESS: "Permintaan yang sama masih diproses. Coba lagi sebentar.",
   IDEMPOTENCY_CONFLICT: "Perubahan ini sudah pernah dikirim dengan isi berbeda. Tutup form lalu buka lagi.",
   SERVICE_UNAVAILABLE: SERVER_DOWN,

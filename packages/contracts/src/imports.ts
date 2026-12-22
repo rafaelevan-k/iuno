@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isWithinBytes } from "./internal/bytes.js";
 import {
   AssetClassSchema,
   createCursorPageSchema,
@@ -40,17 +41,6 @@ export const ImportFormatSchema = z.strictObject({
 });
 
 export type ImportFormat = z.infer<typeof ImportFormatSchema>;
-
-/** Without counting on a runtime API, because this also runs in the browser. */
-function isWithinBytes(text: string, maximum: number) {
-  if (text.length > maximum) return false;
-  let bytes = 0;
-  for (const character of text) {
-    const code = character.codePointAt(0) ?? 0;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes <= maximum;
-}
 
 export const PreviewImportSchema = z.strictObject({
   fileName: z.string().trim().min(1).max(200),

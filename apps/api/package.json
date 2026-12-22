@@ -17,6 +17,7 @@
     "@better-auth/passkey": "^1.7.31",
     "@iuno/config": "workspace:*",
     "@iuno/contracts": "workspace:*",
+    "@iuno/data-adapters": "workspace:*",
     "@iuno/db": "workspace:*",
     "@iuno/domain": "workspace:*",
     "better-auth": "^1.7.31",

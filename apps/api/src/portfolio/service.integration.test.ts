@@ -122,7 +122,7 @@ describe("portfolio API on PostgreSQL", () => {
       unitPrice: "1538.6911",
       occurredAt: "2026-08-04T03:00:00.000Z",
     })).expect(201);
-    await seedMarketSnapshot(database.db, instrumentId, { unitPrice: "1540.1234" });
+    const { asOf } = await seedMarketSnapshot(database.db, instrumentId, { unitPrice: "1540.1234", asOf: new Date() });
 
     // Cost follows the money paid: 400.000 minus half of the first lot.
     // Value is 196.3496 × 1540.1234 = 302402.6135...
@@ -133,7 +133,7 @@ describe("portfolio API on PostgreSQL", () => {
       latestUnitPrice: "1540.1234",
       currentValue: "302402.61",
       realizedPnl: "1000",
-      priceAsOf: "2026-08-03T10:00:00.000Z",
+      priceAsOf: asOf.toISOString(),
       priceSource: "test",
       priceQuality: "valid",
     });
@@ -310,7 +310,7 @@ describe("portfolio API on PostgreSQL", () => {
       idempotencyKey: randomUUID(),
     }).expect(201);
     await create(subscription("1.5", "1500", { feeAmount: "0.5" })).expect(201);
-    await seedMarketSnapshot(database.db, instrumentId, { unitPrice: "1100" });
+    await seedMarketSnapshot(database.db, instrumentId, { unitPrice: "1100", asOf: new Date() });
 
     expect(await summary()).toMatchObject({
       cashBalance: "8499.5",
