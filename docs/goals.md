@@ -31,3 +31,20 @@ Setiap kelas aset yang dipakai dibandingkan dengan sisa bulan dan batas risiko d
 | `corporate_bond` | 4 | 36 bulan |
 | `equity_fund` | 5 | 60 bulan |
 | `equity` | 6 | 60 bulan |
+
+## Saran alokasi
+
+Saat membuat tujuan, formulir mengisi target alokasi dengan saran berdasarkan sisa waktunya. Saran ini hanya titik awal yang bisa diubah, bukan rekomendasi untuk membeli.
+
+| Sisa waktu minimum | Reksa dana pasar uang | Reksa dana obligasi | Reksa dana saham |
+|---|---|---|---|
+| 120 bulan | 20% | 20% | 60% |
+| 60 bulan | 20% | 40% | 40% |
+| 24 bulan | 40% | 60% | 0% |
+| 12 bulan | 70% | 30% | 0% |
+| 0 bulan | 100% | 0% | 0% |
+
+- **Batas risiko.** Kelas yang melebihi batas diganti dengan kelas yang lebih aman: reksa dana saham menjadi reksa dana obligasi, lalu obligasi negara, lalu pasar uang. Kelas pengganti juga harus cocok dengan sisa waktunya.
+- **Kebutuhan likuiditas.** Porsi pasar uang dinaikkan sampai menutup kebutuhan itu, diambil dari kelas yang paling berisiko lebih dulu.
+- **Saham dan obligasi korporasi tidak disarankan**, karena satu penerbit saja bisa merugikan seluruh tujuan. Keduanya tetap bisa diisi sendiri.
+- Tanpa profil risiko, tidak ada saran.

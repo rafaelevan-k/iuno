@@ -143,7 +143,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
 - [~] Dashboard lengkap secara visual; nilai/kas/kepemilikan sudah memakai portfolio summary API dengan fallback preview, sedangkan goal, recommendation, contribution rhythm, dan chart masih mock.
 - [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
-- [~] Onboarding tersimpan di server dan dapat dilanjutkan; persetujuan (FE07), kondisi keuangan (FE08), dan profil risiko (FE09) sudah nyata. Formulir langkah lain di FE10.
+- [x] Onboarding tersimpan di server, dapat dilanjutkan, dan dapat diselesaikan; semua langkahnya memakai data nyata (FE07–FE10).
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
 - [~] CSV import belum ada. Dropzone contoh di onboarding dihapus (FE07); belum ada preview, mapping, validation, deduplication, atau commit.
@@ -216,10 +216,10 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan risk questionnaire lengkap (BE10, FE09).
 - [x] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
-- [~] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API selesai (BE11); form di FE10.
-- [ ] Implementasikan pilihan manual entry atau CSV import.
+- [x] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API (BE11) dan form di onboarding (FE10) selesai.
+- [~] Implementasikan pilihan manual entry atau CSV import. Manual entry selesai (FE10); CSV di FE14.
 - [x] Simpan progress onboarding dan resume state (BE12, FE07).
-- [ ] Buat confirmation summary sebelum onboarding selesai.
+- [x] Buat confirmation summary sebelum onboarding selesai (FE10).
 
 ### C5. Portfolio Core — P0
 
@@ -243,7 +243,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Implementasikan target nominal, date, priority, liquidity need, dan target allocation. API selesai (BE11).
 - [x] Hitung required monthly contribution.
 - [ ] Tampilkan progress versus plan.
-- [~] Tampilkan goal risk mismatch. API selesai (BE11); tampilan di FE11.
+- [~] Tampilkan goal risk mismatch. API (BE11) dan tampilan di onboarding (FE10) selesai; halaman Tujuan di FE11.
 - [~] Tampilkan dampak perubahan kontribusi atau target date. API simulasi selesai (BE11); tampilan di FE11.
 - [ ] Hubungkan goal ke recommendation request.
 

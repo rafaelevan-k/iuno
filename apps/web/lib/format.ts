@@ -66,6 +66,9 @@ export function toJakartaInput(date: Date) {
   return new Date(date.getTime() + JAKARTA_OFFSET_MS).toISOString().slice(0, 16);
 }
 
+/** The date in Jakarta, for `<input type="date">`. */
+export const todayInJakarta = () => toJakartaInput(new Date()).slice(0, 10);
+
 export function fromJakartaInput(value: string) {
   return new Date(`${value}${JAKARTA_OFFSET}`).toISOString();
 }

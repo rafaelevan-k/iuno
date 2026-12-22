@@ -164,7 +164,7 @@ describe("moving between steps", () => {
     const announcer = screen.getByText("Langkah 4 dari 6");
     expect(announcer).toHaveAttribute("role", "status");
 
-    await user.click(screen.getByRole("button", { name: "Lanjutkan" }));
+    await user.click(await screen.findByRole("button", { name: "Lanjutkan" }));
     await isOnStep(5);
     expect(screen.getByRole("heading", { level: 1, name: "Catat investasi yang sudah ada." })).toHaveFocus();
     expect(announcer).toHaveTextContent("Langkah 5 dari 6");
@@ -181,7 +181,7 @@ describe("moving between steps", () => {
     const { user } = open({ consents: [...AGREED], profile: COMPLETE_PROFILE, step: "goals" });
     await isOnStep(4);
     server.use(http.patch("*/v1/onboarding", () => HttpResponse.error()));
-    await user.click(screen.getByRole("button", { name: "Lanjutkan" }));
+    await user.click(await screen.findByRole("button", { name: "Lanjutkan" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
     expect(screen.getByText("Langkah 4 dari 6")).toBeInTheDocument();
   });
@@ -198,14 +198,6 @@ describe("moving between steps", () => {
     state.consents = [];
     await queryClient.invalidateQueries();
     await isOnStep(1);
-  });
-
-  it("shows no form for the steps that do not have one yet", async () => {
-    const { container } = open({ consents: [...AGREED], profile: { financial_baseline: true, risk_assessment: true }, step: "goals" });
-    expect(await screen.findByRole("heading", { name: "Formulir langkah ini belum tersedia" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buka Dashboard" })).toHaveAttribute("href", "/dashboard");
-    expect(container.querySelector("input, select, textarea")).toBeNull();
-    await expectNoAxeViolations(container);
   });
 });
 

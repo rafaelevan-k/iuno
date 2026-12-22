@@ -27,6 +27,17 @@ export function useGoToStep() {
   });
 }
 
+/** Confirms the answers. The API refuses while something required is missing. */
+export function useCompleteOnboarding() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => updateOnboarding({ completed: true }),
+    onSuccess: (saved) => queryClient.setQueryData(onboardingKeys.progress, saved),
+    // Shows the step that has to be done first.
+    onError: () => void queryClient.invalidateQueries({ queryKey: onboardingKeys.progress }),
+  });
+}
+
 /** Records the consents one by one, then returns where the user continues. */
 export function useSaveConsents() {
   const queryClient = useQueryClient();

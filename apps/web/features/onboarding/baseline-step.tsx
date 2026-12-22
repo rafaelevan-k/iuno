@@ -8,6 +8,7 @@ import { budgetExceedsSurplus, DEFAULT_EMERGENCY_FUND_MONTHS, defaultEmergencyFu
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch, type Control, type Resolver } from "react-hook-form";
+import { Figure } from "@/components/data/figure";
 import { Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states/page-states";
@@ -19,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
-import { formatDate, fromJakartaInput, toJakartaInput } from "@/lib/format";
+import { formatDate, fromJakartaInput, todayInJakarta } from "@/lib/format";
 import { useFinancialBaseline, useSaveFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 
@@ -66,8 +67,6 @@ const toForm = (saved: FinancialBaseline | null): FinancialBaselineForm => saved
   ...(saved.emergencyFundTargetIsDefault ? { emergencyFundTarget: "" } : {}),
 };
 
-const today = () => toJakartaInput(new Date()).slice(0, 10);
-
 function toRequest({ effectiveFrom, ...amounts }: FormOutput): CreateFinancialBaseline {
   const canonical = Object.fromEntries(Object.entries(amounts).flatMap(([name, value]) => value === undefined ? [] : [[name, fromMinor(toMinor(value))]]));
   return {
@@ -75,7 +74,7 @@ function toRequest({ effectiveFrom, ...amounts }: FormOutput): CreateFinancialBa
     currency: "IDR",
     liquidityNeed: canonical.liquidityNeed ?? "0",
     // Midnight today can be before the version that was saved this morning, so let the API use the time it is now.
-    ...(effectiveFrom === undefined || effectiveFrom === today() ? {} : { effectiveFrom: fromJakartaInput(`${effectiveFrom}T00:00`) }),
+    ...(effectiveFrom === undefined || effectiveFrom === todayInJakarta() ? {} : { effectiveFrom: fromJakartaInput(`${effectiveFrom}T00:00`) }),
   };
 }
 
@@ -174,7 +173,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, curre
               error={errors.effectiveFrom?.message}
               className={FIELD_LAYOUT}
             >
-              {(props) => <Input {...props} type="date" max={today()} readOnly={busy} {...register("effectiveFrom")} />}
+              {(props) => <Input {...props} type="date" max={todayInJakarta()} readOnly={busy} {...register("effectiveFrom")} />}
             </Field>
           )}
         </fieldset>
@@ -234,15 +233,5 @@ function Summary({ control }: { control: Control<FinancialBaselineForm, unknown,
         )}
       </div>
     </section>
-  );
-}
-
-function Figure({ term, note, children }: { term: string; note: string; children: React.ReactNode }) {
-  return (
-    <div className="grid min-w-0 content-start gap-1">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="m-0 text-lg font-strong wrap-anywhere">{children}</dd>
-      <dd className="m-0 text-xs text-muted-foreground">{note}</dd>
-    </div>
   );
 }

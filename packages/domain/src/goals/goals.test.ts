@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { DEFAULT_SETTINGS } from "../profile/settings.js";
+
 import {
   addMonths,
   ASSET_CLASS_PROFILES,
@@ -12,6 +14,8 @@ import {
   monthsToTarget,
   projectedGoalAmount,
   requiredMonthlyContribution,
+  SUGGESTED_ALLOCATIONS,
+  suggestTargetAllocation,
   wholeMonthsUntil,
   type GoalTransaction,
 } from "./index.js";
@@ -162,6 +166,53 @@ describe("findAllocationMismatches", () => {
     const document = readFileSync(new URL("../../../../docs/goals.md", import.meta.url), "utf8");
     for (const [assetClass, { riskLevel, minimumMonths }] of Object.entries(ASSET_CLASS_PROFILES)) {
       expect(document).toContain(`| \`${assetClass}\` | ${riskLevel} | ${minimumMonths} bulan |`);
+    }
+  });
+});
+
+describe("suggestTargetAllocation", () => {
+  it.each([
+    ["everything in the money market for less than a year", { monthsRemaining: 11, maxInstrumentRiskLevel: 7 }, { money_market_fund: 100 }],
+    ["some bonds after a year", { monthsRemaining: 12, maxInstrumentRiskLevel: 7 }, { money_market_fund: 70, bond_fund: 30 }],
+    ["stocks after five years", { monthsRemaining: 60, maxInstrumentRiskLevel: 5 }, { money_market_fund: 20, bond_fund: 40, equity_fund: 40 }],
+    ["more stocks after ten", { monthsRemaining: 120, maxInstrumentRiskLevel: 7 }, { money_market_fund: 20, bond_fund: 20, equity_fund: 60 }],
+    ["bonds in place of stocks above the limit", { monthsRemaining: 120, maxInstrumentRiskLevel: 4 }, { money_market_fund: 20, bond_fund: 80 }],
+    ["government bonds in place of bond funds above the limit", { monthsRemaining: 24, maxInstrumentRiskLevel: 2 }, { money_market_fund: 40, government_bond: 60 }],
+    ["no government bonds that take longer than the goal", { monthsRemaining: 23, maxInstrumentRiskLevel: 2 }, { money_market_fund: 100 }],
+    ["only the money market at the lowest limit", { monthsRemaining: 600, maxInstrumentRiskLevel: 1 }, { money_market_fund: 100 }],
+    ["fewer stocks first to keep half of it liquid", { monthsRemaining: 120, maxInstrumentRiskLevel: 7, liquidity: { needMinor: 50n, targetMinor: 100n } }, { money_market_fund: 50, bond_fund: 20, equity_fund: 30 }],
+    ["the liquid part rounded up", { monthsRemaining: 120, maxInstrumentRiskLevel: 7, liquidity: { needMinor: 701n, targetMinor: 1_000n } }, { money_market_fund: 71, bond_fund: 20, equity_fund: 9 }],
+    ["no more than everything", { monthsRemaining: 120, maxInstrumentRiskLevel: 7, liquidity: { needMinor: 200n, targetMinor: 100n } }, { money_market_fund: 100 }],
+  ])("suggests %s", (_name, input, expected) => {
+    expect(suggestTargetAllocation(input)).toEqual(expected);
+  });
+
+  it("always adds up, suits the goal, and stays within the default limits", () => {
+    for (let monthsRemaining = 0; monthsRemaining <= 130; monthsRemaining += 1) {
+      for (let maxInstrumentRiskLevel = 1; maxInstrumentRiskLevel <= 7; maxInstrumentRiskLevel += 1) {
+        for (const needMinor of [0n, 33n, 100n]) {
+          const label = `${monthsRemaining} months, level ${maxInstrumentRiskLevel}, liquid ${needMinor}`;
+          const shares = suggestTargetAllocation({ monthsRemaining, maxInstrumentRiskLevel, liquidity: { needMinor, targetMinor: 100n } });
+          const assetClasses = Object.keys(shares) as (keyof typeof ASSET_CLASS_PROFILES)[];
+          expect(Object.values(shares).reduce((sum, share) => sum + share, 0), label).toBe(100);
+          expect(findAllocationMismatches({ assetClasses, monthsRemaining, maxInstrumentRiskLevel }), label).toEqual([]);
+          expect(BigInt(shares.money_market_fund ?? 0) >= needMinor, label).toBe(true);
+          for (const [assetClass, limit] of Object.entries(DEFAULT_SETTINGS.maxAssetClassExposure)) {
+            expect(shares[assetClass as keyof typeof shares] ?? 0, label).toBeLessThanOrEqual(Number(limit));
+          }
+        }
+      }
+    }
+  });
+
+  it("refuses a negative horizon", () => {
+    expect(() => suggestTargetAllocation({ monthsRemaining: -1, maxInstrumentRiskLevel: 1 })).toThrow(RangeError);
+  });
+
+  it("is documented exactly as it is applied", () => {
+    const document = readFileSync(new URL("../../../../docs/goals.md", import.meta.url), "utf8");
+    for (const { minimumMonths, shares } of SUGGESTED_ALLOCATIONS) {
+      expect(document).toContain(`| ${minimumMonths} bulan | ${shares.money_market_fund}% | ${shares.bond_fund}% | ${shares.equity_fund}% |`);
     }
   });
 });

@@ -18,9 +18,11 @@ import type { LegalDocuments } from "@/lib/legal-documents";
 import { isOnboardingFinished, useGoToStep, useOnboarding } from "@/lib/queries/onboarding";
 import { cn } from "@/lib/utils";
 import { BaselineStep } from "./baseline-step";
+import { ConfirmationStep } from "./confirmation-step";
 import { ConsentStep } from "./consent-step";
+import { GoalsStep, type OpenGoalForm } from "./goals-step";
+import { PortfolioStep } from "./portfolio-step";
 import { STEP_TEXT } from "./steps";
-import { UpcomingStep } from "./upcoming-step";
 
 export function Onboarding({ documents }: { documents: LegalDocuments }) {
   const router = useRouter();
@@ -55,6 +57,7 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
   const [chosen, setChosen] = useState(onboarding.currentStep);
   const [baselineDraft, setBaselineDraft] = useState<FinancialBaselineForm>();
   const [riskAnswers, setRiskAnswers] = useState<RiskAnswers>();
+  const [goalForm, setGoalForm] = useState<OpenGoalForm>();
   const statusOf = (step: OnboardingStep) => onboarding.steps.find(({ id }) => id === step)?.status ?? "locked";
   const current = statusOf(chosen) === "locked" ? onboarding.currentStep : chosen;
 
@@ -77,7 +80,6 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
     pending: goToStep.isPending,
     error: goToStep.error === null ? null : describeApiError(goToStep.error),
     onBack: previous && (() => goTo(previous)),
-    onNext: next && statusOf(next) !== "locked" ? () => goTo(next) : undefined,
   };
   // After saving, the next step is open while `onboarding` may not know it yet; the API checks it.
   const goToNext = () => { if (next) goTo(next); };
@@ -98,7 +100,11 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
             ? <BaselineStep {...navigation} draft={baselineDraft} onLeave={setBaselineDraft} onSaved={goToNext} />
             : current === "risk_profile"
               ? <RiskProfile {...navigation} answers={riskAnswers} onAnswersChange={setRiskAnswers} onContinue={goToNext} secondaryAction={<Button asChild variant="ghost"><Link href={HOME}>Lanjut nanti</Link></Button>} />
-              : <UpcomingStep key={current} {...navigation} />}
+              : current === "goals"
+                ? <GoalsStep {...navigation} opened={goalForm} onOpenedChange={setGoalForm} onContinue={goToNext} />
+                : current === "portfolio"
+                  ? <PortfolioStep {...navigation} onContinue={goToNext} />
+                  : <ConfirmationStep {...navigation} onEdit={goTo} />}
       </section>
     </>
   );

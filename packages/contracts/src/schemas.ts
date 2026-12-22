@@ -564,6 +564,24 @@ export const ReplaceGoalSchema = GoalFieldsSchema.extend({
 
 export type ReplaceGoal = z.infer<typeof ReplaceGoalSchema>;
 
+const ShareInputSchema = z.string()
+  .transform((text) => text.trim().replace(",", "."))
+  .refine((text) => text === "" || PercentSchema.safeParse(text).success, "Isi persentase seperti 12,5.");
+
+/** The form for the requests above. A share that was left empty is not part of the allocation. */
+export const GoalFormSchema = z.strictObject({
+  name: z.string().trim().min(1, "Beri nama untuk tujuan ini.").max(80, "Paling panjang 80 karakter."),
+  targetAmount: z.string().min(1, "Isi nominal targetnya.").pipe(GoalFieldsSchema.shape.targetAmount),
+  targetDate: z.string().min(1, "Isi tanggal targetnya.").pipe(z.iso.date()),
+  priority: GoalFieldsSchema.shape.priority,
+  liquidityNeed: leftEmpty.or(MoneyAmountSchema),
+  targetAllocation: z.record(AssetClassSchema, ShareInputSchema)
+    .transform((shares) => Object.fromEntries(Object.entries(shares).filter(([, share]) => share !== "")))
+    .pipe(TargetAllocationSchema),
+});
+
+export type GoalForm = z.input<typeof GoalFormSchema>;
+
 export const GoalParamsSchema = z.strictObject({ goalId: z.uuid() });
 
 export const GoalListQuerySchema = CursorPaginationQuerySchema.extend({

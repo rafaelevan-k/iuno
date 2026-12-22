@@ -4,10 +4,12 @@ import {
   ApiMetadataSchema,
   ConsentFormSchema,
   CreateFinancialBaselineSchema,
+  CreateGoalSchema,
   CreatePortfolioTransactionSchema,
   CursorPaginationQuerySchema,
   CursorTokenSchema,
   FinancialBaselineFormSchema,
+  GoalFormSchema,
   HealthResponseSchema,
   ProblemDetailsSchema,
   ReplacePortfolioTransactionSchema,
@@ -58,6 +60,29 @@ describe("shared API contracts", () => {
       expect(error?.issues.map(({ path, message }) => [path, message])).toEqual([[[name], "Isi nominalnya, atau 0 kalau tidak ada."]]);
     }
     expect(FinancialBaselineFormSchema.safeParse({ ...required, ...optional, effectiveFrom: "2026-02-30" }).success).toBe(false);
+  });
+
+  it("turns the goal form into a request and says what is missing", () => {
+    const filled = {
+      name: " Dana darurat ", targetAmount: "12000000", targetDate: "2027-12-22", priority: 1, liquidityNeed: "",
+      targetAllocation: { cash: "", money_market_fund: "87,5", bond_fund: " 12.5 ", government_bond: "", corporate_bond: "", equity_fund: "", equity: "" },
+    };
+    const form = GoalFormSchema.parse(filled);
+    expect(CreateGoalSchema.parse(form)).toEqual({
+      name: "Dana darurat", targetAmount: "12000000", targetDate: "2027-12-22", priority: 1, liquidityNeed: "0",
+      targetAllocation: { money_market_fund: "87.5", bond_fund: "12.5" },
+    });
+
+    const issues = (change: object) => GoalFormSchema.safeParse({ ...filled, ...change }).error?.issues.map(({ path, message }) => [path.join("."), message]);
+    const shares = (change: object) => issues({ targetAllocation: { ...filled.targetAllocation, ...change } });
+    expect(issues({ name: " ", targetAmount: "", targetDate: "" })).toEqual([
+      ["name", "Beri nama untuk tujuan ini."],
+      ["targetAmount", "Isi nominal targetnya."],
+      ["targetDate", "Isi tanggal targetnya."],
+    ]);
+    expect(issues({ targetAmount: "0" })).toEqual([["targetAmount", "Target harus lebih dari 0."]]);
+    expect(shares({ bond_fund: "sepuluh" })).toEqual([["targetAllocation.bond_fund", "Isi persentase seperti 12,5."]]);
+    expect(shares({ bond_fund: "12,4" })).toEqual([["targetAllocation", expect.stringMatching(/harus 100%, sekarang 99,9%/)]]);
   });
 
   it("rejects an unsupported problem code", () => {

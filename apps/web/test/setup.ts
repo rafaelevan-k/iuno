@@ -9,12 +9,23 @@ vi.mock("next/navigation", () => import("./navigation"));
 // The first page of a file can take longer than the default second on a busy CI runner.
 configure({ asyncUtilTimeout: 5_000 });
 
-// jsdom has no modal dialogs. This covers opening and closing only; Escape and
-// the focus trap need a real browser.
-HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
-HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
+// jsdom has no modal dialogs. This covers opening, closing, and returning the
+// focus; Escape and the focus trap need a real browser.
+const openedFrom = new WeakMap<HTMLDialogElement, Element | null>();
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+  openedFrom.set(this, document.activeElement);
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+  if (!this.open) return;
+  this.open = false;
+  const opener = openedFrom.get(this);
+  if (opener instanceof HTMLElement) opener.focus();
+};
 // The checkbox measures itself; nothing has a size in jsdom.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+// The select asks which pointer it holds; jsdom has no pointer capture.
+Element.prototype.hasPointerCapture ??= () => false;
 // Nothing scrolls in jsdom either.
 Element.prototype.scrollIntoView ??= () => {};
 // axe asks for a canvas to measure text, which jsdom does not draw.
