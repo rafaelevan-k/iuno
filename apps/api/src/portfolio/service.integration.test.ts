@@ -7,6 +7,7 @@ import {
   PROBLEM_CODES,
 } from "@iuno/contracts";
 import { createPortfolioRepository } from "@iuno/db";
+import { auditEvents, instruments, transactions } from "@iuno/db/schema";
 import {
   createTestDatabase,
   seedInstrument,
@@ -25,6 +26,7 @@ describe("portfolio API on PostgreSQL", () => {
   let database: TestDatabase;
   let app: ReturnType<typeof createApp>;
   let instrumentId: string;
+  let ownerUserId: string;
 
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -35,6 +37,7 @@ describe("portfolio API on PostgreSQL", () => {
       provider: "test",
       subject: "owner",
     });
+    ownerUserId = repository.ownerUserId;
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       portfolioOperations: new PortfolioService(repository),
@@ -151,6 +154,52 @@ describe("portfolio API on PostgreSQL", () => {
     });
     expect((await summary()).holdings[0]).toMatchObject(unavailable);
   });
+
+  it("audits every change with the user and the request id", async () => {
+    const traceIds = [randomUUID(), randomUUID(), randomUUID()] as const;
+    const created = await create(subscription("1.5", "1500")).set("X-Request-Id", traceIds[0]).expect(201);
+    expect(created.headers["x-request-id"]).toBe(traceIds[0]);
+    const { idempotencyKey: _key, ...correction } = subscription("2", "2000");
+    void _key;
+    await request(app).put(`${LEDGER}/${created.body.id}`).set("X-Request-Id", traceIds[1]).send(correction).expect(200);
+    await request(app).delete(`${LEDGER}/${created.body.id}`).set("X-Request-Id", traceIds[2]).expect(204);
+    // Without a supplied id, the generated one is used.
+    const generated = await create(subscription("1", "1000")).expect(201);
+
+    const events = (await database.db.select().from(auditEvents).orderBy(auditEvents.occurredAt))
+      .filter(({ entityType }) => entityType === "transactions");
+    expect(events.map(({ actorType, actorId, action, traceId }) => ({ actorType, actorId, action, traceId }))).toEqual(
+      [["insert", traceIds[0]], ["update", traceIds[1]], ["update", traceIds[2]], ["insert", generated.headers["x-request-id"]]]
+        .map(([action, traceId]) => ({ actorType: "user", actorId: ownerUserId, action, traceId })),
+    );
+  });
+
+  it("keeps nothing from a rejected entry, including its new instrument", async () => {
+    await create({
+      ...subscription("1", "1000", { type: "redemption" }),
+      instrumentId: undefined,
+      instrument: { externalId: "manual:orphan", assetClass: "equity", name: "Orphan", issuerOrManager: "Dicatat manual" },
+    }).expect(409);
+
+    const stored = await database.db.select().from(instruments);
+    expect(stored.map(({ id }) => id)).toEqual([instrumentId]);
+  });
+
+  it("calculates from the whole ledger, however long it is", async () => {
+    const deposits = Array.from({ length: 10_001 }, () => ({
+      userId: ownerUserId,
+      type: "cash_deposit",
+      grossAmount: "1",
+      cashAmount: "1",
+      occurredAt: new Date("2026-08-01T03:00:00.000Z"),
+      idempotencyKey: randomUUID(),
+      metadata: {},
+    }));
+    for (let start = 0; start < deposits.length; start += 2_000) {
+      await database.db.insert(transactions).values(deposits.slice(start, start + 2_000));
+    }
+    expect(await summary()).toMatchObject({ transactionCount: 10_001, cashBalance: "10001" });
+  }, 20_000);
 
   it("rejects overselling and protects lots that later sales use", async () => {
     const bought = await create(subscription("1.5", "1500")).expect(201);

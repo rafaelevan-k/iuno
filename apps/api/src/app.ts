@@ -5,11 +5,12 @@ import { errorHandler, notFoundHandler } from "./http/errors.js";
 import { createRequestLogger } from "./http/request-logging.js";
 import { configureSecurityMiddleware } from "./http/security.js";
 import type { PortfolioOperations } from "./portfolio/service.js";
-import { createV1Router } from "./routes/v1/index.js";
+import { createV1Router, type ReadinessCheck } from "./routes/v1/index.js";
 
 export type CreateAppOptions = {
   config?: ApiConfig;
   portfolioOperations?: PortfolioOperations;
+  checkReadiness?: ReadinessCheck;
 };
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -22,7 +23,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   configureSecurityMiddleware(app, config);
   app.use(express.json({ limit: "1mb" }));
 
-  app.use("/v1", createV1Router(options.portfolioOperations));
+  app.use("/v1", createV1Router(options.portfolioOperations, options.checkReadiness));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

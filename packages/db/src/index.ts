@@ -1,5 +1,6 @@
 export {
   createDatabaseClient,
+  pingDatabase,
   type DatabaseClient,
   type DatabaseClientOptions,
   type IunoDatabase,
@@ -14,3 +15,7 @@ export {
   type RepositoryContext,
   type TransactionWriteRecord,
 } from "./repositories/index.js";
+export {
+  withUserTransaction,
+  type UserTransactionContext,
+} from "./transaction.js";

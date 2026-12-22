@@ -66,6 +66,17 @@ timestamp `1785759308924`. Supabase migration history separately records
 `iuno_core_schema` and `register_drizzle_baseline`; both histories were verified
 after deployment so `pnpm db:migrate` will not recreate the initial tables.
 
+## Changing user data
+
+Run every change to user-owned data in `withUserTransaction`. It makes the change
+atomic and stamps its audit events with the actor and trace ID. Use only the
+handle it passes in: the runtime pool has one connection, so a query on the outer
+client would wait for the transaction forever.
+
+Ledger changes go through `PortfolioRepository.withLedgerTransaction`, which also
+takes a per-user advisory lock so that a check and its write cannot interleave
+with another change.
+
 ## Integration tests
 
 `@iuno/db/testing` starts an in-process PostgreSQL (PGlite), creates the objects
@@ -80,8 +91,9 @@ await database.close();
 
 PGlite is pinned to 0.4.x because that line ships PostgreSQL 17, the same major
 version as the Supabase project; newer releases ship 18 or 19. A test fails if
-the major version changes. PGlite has a single connection, so it cannot prove
-behavior under truly concurrent connections.
+the major version changes. PGlite has a single connection. For behavior that
+needs several, `createTestDatabaseServer` from `@iuno/db/testing/server` starts a
+real temporary PostgreSQL 17 server; it takes about ten seconds.
 
 ## Maintenance
 

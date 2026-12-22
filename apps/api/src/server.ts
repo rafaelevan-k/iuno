@@ -2,7 +2,11 @@ import {
   loadEnvironmentFileIfPresent,
   readApiConfig,
 } from "@iuno/config";
-import { createDatabaseClient, createPortfolioRepository } from "@iuno/db";
+import {
+  createDatabaseClient,
+  createPortfolioRepository,
+  pingDatabase,
+} from "@iuno/db";
 
 import { createApp } from "./app.js";
 import { PortfolioService } from "./portfolio/service.js";
@@ -16,7 +20,11 @@ const repository = await createPortfolioRepository(database.db, {
   subject: config.ownerSubject,
 });
 const portfolioOperations = new PortfolioService(repository);
-const server = createApp({ config, portfolioOperations }).listen(config.port);
+const server = createApp({
+  config,
+  portfolioOperations,
+  checkReadiness: () => pingDatabase(database.db),
+}).listen(config.port);
 
 let shuttingDown = false;
 async function shutdown() {

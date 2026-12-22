@@ -17,7 +17,7 @@ export const migrationsFolder = fileURLToPath(
  * default privileges mirror Supabase, so a migration that forgets to revoke
  * browser-role access leaves a table exposed here as well.
  */
-const SUPABASE_PREREQUISITES = `
+export const SUPABASE_PREREQUISITES = `
   CREATE SCHEMA IF NOT EXISTS extensions;
   CREATE ROLE anon NOLOGIN;
   CREATE ROLE authenticated NOLOGIN;

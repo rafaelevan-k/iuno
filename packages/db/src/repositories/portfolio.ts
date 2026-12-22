@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -7,6 +7,7 @@ import {
   transactions,
   users,
 } from "../schema/core.js";
+import { withUserTransaction } from "../transaction.js";
 
 export type ManualInstrumentRecord = {
   externalId: string;
@@ -66,6 +67,30 @@ export class PortfolioRepository {
     readonly ownerUserId: string,
   ) {}
 
+  /**
+   * Runs a check-then-write on the ledger as one atomic step. The advisory lock
+   * lets only one such step per user run at a time, so a decision based on the
+   * ledger is still true when it is written. It is released on commit or
+   * rollback, which also suits the transaction pooler.
+   */
+  async withLedgerTransaction<Result>(
+    context: { traceId: string },
+    work: (ledger: PortfolioRepository) => Promise<Result>,
+  ): Promise<Result> {
+    return withUserTransaction(
+      this.db,
+      { userId: this.ownerUserId, actorType: "user", traceId: context.traceId },
+      async (transaction) => {
+        // A separate statement: queries that follow must see what the previous
+        // lock holder committed.
+        await transaction.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`iuno:ledger:${this.ownerUserId}`}, 0))`,
+        );
+        return work(new PortfolioRepository(transaction, this.ownerUserId));
+      },
+    );
+  }
+
   async listInstruments() {
     return this.db
       .select()
@@ -114,10 +139,7 @@ export class PortfolioRepository {
       limit: 100,
     },
   ): Promise<PortfolioTransactionRow[]> {
-    const rows = await this.db
-      .select({ transaction: transactions, instrument: instruments })
-      .from(transactions)
-      .leftJoin(instruments, eq(transactions.instrumentId, instruments.id))
+    const rows = await this.selectTransactions()
       .where(
         options.includeVoided
           ? eq(transactions.userId, this.ownerUserId)
@@ -133,6 +155,30 @@ export class PortfolioRepository {
       ...transaction,
       instrument,
     }));
+  }
+
+  /** The complete active ledger. Calculations must never use a limited list. */
+  async listActiveLedger(): Promise<PortfolioTransactionRow[]> {
+    const rows = await this.selectTransactions()
+      .where(
+        and(
+          eq(transactions.userId, this.ownerUserId),
+          isNull(transactions.voidedAt),
+        ),
+      )
+      .orderBy(desc(transactions.occurredAt), desc(transactions.createdAt));
+
+    return rows.map(({ transaction, instrument }) => ({
+      ...transaction,
+      instrument,
+    }));
+  }
+
+  private selectTransactions() {
+    return this.db
+      .select({ transaction: transactions, instrument: instruments })
+      .from(transactions)
+      .leftJoin(instruments, eq(transactions.instrumentId, instruments.id));
   }
 
   async getTransaction(id: string): Promise<PortfolioTransactionRow | null> {

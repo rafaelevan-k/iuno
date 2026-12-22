@@ -7,7 +7,7 @@ import {
   type CreatePortfolioTransaction,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
-import { Router, type RequestHandler } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 
 import { ApiError } from "../../http/errors.js";
 import {
@@ -27,6 +27,9 @@ function requireOperations(
     throw new ApiError(PROBLEM_CODES.serviceUnavailable);
   }
 }
+
+/** The request logger assigns this id and returns it as `X-Request-Id`. */
+const mutationContext = (request: Request) => ({ traceId: String(request.id) });
 
 export function createPortfolioRouter(operations?: PortfolioOperations) {
   const router = Router();
@@ -66,12 +69,12 @@ export function createPortfolioRouter(operations?: PortfolioOperations) {
     "/portfolio/transactions",
     available,
     validateRequest({ body: CreatePortfolioTransactionSchema }),
-    async (_request, response) => {
+    async (request, response) => {
       requireOperations(operations);
       const { body } = getValidatedRequest<
         ValidatedBody<CreatePortfolioTransaction>
       >(response);
-      const result = await operations.createTransaction(body);
+      const result = await operations.createTransaction(body, mutationContext(request));
       response
         .status(result.replayed ? 200 : 201)
         .set("Cache-Control", "no-store")
@@ -88,7 +91,7 @@ export function createPortfolioRouter(operations?: PortfolioOperations) {
       params: PortfolioTransactionParamsSchema,
       body: ReplacePortfolioTransactionSchema,
     }),
-    async (_request, response) => {
+    async (request, response) => {
       requireOperations(operations);
       const { params, body } = getValidatedRequest<
         ValidatedParams & ValidatedBody<ReplacePortfolioTransaction>
@@ -96,7 +99,7 @@ export function createPortfolioRouter(operations?: PortfolioOperations) {
       response
         .status(200)
         .set("Cache-Control", "no-store")
-        .json(await operations.replaceTransaction(params.transactionId, body));
+        .json(await operations.replaceTransaction(params.transactionId, body, mutationContext(request)));
     },
   );
 
@@ -104,10 +107,10 @@ export function createPortfolioRouter(operations?: PortfolioOperations) {
     "/portfolio/transactions/:transactionId",
     available,
     validateRequest({ params: PortfolioTransactionParamsSchema }),
-    async (_request, response) => {
+    async (request, response) => {
       requireOperations(operations);
       const { params } = getValidatedRequest<ValidatedParams>(response);
-      await operations.voidTransaction(params.transactionId);
+      await operations.voidTransaction(params.transactionId, mutationContext(request));
       response.status(204).end();
     },
   );

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -24,6 +25,11 @@ export function createDatabaseClient(options: DatabaseClientOptions = {}) {
     db: drizzle({ client: queryClient }),
     close: () => queryClient.end(),
   };
+}
+
+/** Rejects when the database cannot answer a trivial query. */
+export async function pingDatabase(db: IunoDatabase): Promise<void> {
+  await db.execute(sql`select 1`);
 }
 
 export type DatabaseClient = ReturnType<typeof createDatabaseClient>;

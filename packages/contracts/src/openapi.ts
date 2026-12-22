@@ -8,6 +8,7 @@ import {
   PortfolioTransactionListSchema,
   PortfolioTransactionSchema,
   ProblemDetailsSchema,
+  ReadinessResponseSchema,
   ReplacePortfolioTransactionSchema,
 } from "./schemas.js";
 
@@ -66,6 +67,24 @@ export function createOpenApiDocument() {
                 },
               },
             },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/ready": {
+        get: {
+          operationId: "getReadiness",
+          summary: "Check whether the API can reach its database",
+          responses: {
+            "200": {
+              description: "The API can serve requests that need the database",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/ReadinessResponse" },
+                },
+              },
+            },
+            "503": { $ref: "#/components/responses/Problem" },
             default: { $ref: "#/components/responses/Problem" },
           },
         },
@@ -170,6 +189,7 @@ export function createOpenApiDocument() {
       schemas: {
         ApiMetadata: toOpenApiSchema(ApiMetadataSchema),
         HealthResponse: toOpenApiSchema(HealthResponseSchema),
+        ReadinessResponse: toOpenApiSchema(ReadinessResponseSchema),
         ProblemDetails: toOpenApiSchema(ProblemDetailsSchema),
         CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),

@@ -102,8 +102,18 @@ describe("Iuno API v1", () => {
       openapi: "3.1.0",
       paths: {
         "/v1/health": expect.any(Object),
+        "/v1/ready": expect.any(Object),
       },
     });
+  });
+
+  it("reports 503 when the database check fails or hangs", async () => {
+    const checks = [undefined, async () => { throw new Error("no"); }, () => new Promise<void>(() => {})];
+    await Promise.all(checks.map(async (checkReadiness) => {
+      const target = createApp({ config: baseTestConfig, ...(checkReadiness && { checkReadiness }) });
+      const response = await request(target).get("/v1/ready").expect(503);
+      expect(ProblemDetailsSchema.parse(response.body).code).toBe(PROBLEM_CODES.serviceUnavailable);
+    }));
   });
 
   it("returns a contract-valid problem for an unknown route", async () => {

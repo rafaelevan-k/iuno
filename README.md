@@ -50,6 +50,7 @@ Endpoint awal yang tersedia:
 
 - `GET /v1` — metadata versi API
 - `GET /v1/health` — health check proses API
+- `GET /v1/ready` — cek koneksi database; 503 bila database tidak bisa dihubungi
 - `GET /v1/openapi.json` — dokumen OpenAPI 3.1
 
 ## Menyiapkan database Supabase

@@ -195,20 +195,24 @@ function snapshotUnitPrice(values: Record<string, unknown>): bigint | null {
   return null;
 }
 
+/** Identifies the request behind a change in the audit trail. */
+export type MutationContext = { traceId: string };
+
 export interface PortfolioOperations {
   listInstruments(): Promise<PortfolioInstrument[]>;
   listTransactions(options: { includeVoided: boolean; limit: number }): Promise<PortfolioTransaction[]>;
   getSummary(): Promise<PortfolioSummary>;
-  createTransaction(input: CreatePortfolioTransaction): Promise<{ transaction: PortfolioTransaction; replayed: boolean }>;
-  replaceTransaction(id: string, input: ReplacePortfolioTransaction): Promise<PortfolioTransaction>;
-  voidTransaction(id: string): Promise<void>;
+  createTransaction(input: CreatePortfolioTransaction, context: MutationContext): Promise<{ transaction: PortfolioTransaction; replayed: boolean }>;
+  replaceTransaction(id: string, input: ReplacePortfolioTransaction, context: MutationContext): Promise<PortfolioTransaction>;
+  voidTransaction(id: string, context: MutationContext): Promise<void>;
 }
 
-type PortfolioRepositoryPort = Pick<
+type LedgerPort = Pick<
   PortfolioRepository,
   | "listInstruments"
   | "ensureManualInstrument"
   | "listTransactions"
+  | "listActiveLedger"
   | "getTransaction"
   | "findByIdempotencyKey"
   | "createTransaction"
@@ -216,6 +220,13 @@ type PortfolioRepositoryPort = Pick<
   | "voidTransaction"
   | "getLatestMarketSnapshots"
 >;
+
+export type PortfolioRepositoryPort = LedgerPort & {
+  withLedgerTransaction<Result>(
+    context: MutationContext,
+    work: (ledger: LedgerPort) => Promise<Result>,
+  ): Promise<Result>;
+};
 
 export class PortfolioService implements PortfolioOperations {
   constructor(private readonly repository: PortfolioRepositoryPort) {}
@@ -228,10 +239,10 @@ export class PortfolioService implements PortfolioOperations {
     return (await this.repository.listTransactions(options)).map(mapTransaction);
   }
 
-  private async resolveInstrument(input: CreatePortfolioTransaction | ReplacePortfolioTransaction) {
+  private async resolveInstrument(ledger: LedgerPort, input: CreatePortfolioTransaction | ReplacePortfolioTransaction) {
     if (input.instrumentId !== undefined) return input.instrumentId;
     if (input.instrument === undefined) return null;
-    const instrument = await this.repository.ensureManualInstrument({
+    const instrument = await ledger.ensureManualInstrument({
       externalId: input.instrument.externalId,
       assetClass: input.instrument.assetClass,
       ...(input.instrument.symbol === undefined ? {} : { symbol: input.instrument.symbol }),
@@ -242,6 +253,7 @@ export class PortfolioService implements PortfolioOperations {
   }
 
   private async toWrite(
+    ledger: LedgerPort,
     input: CreatePortfolioTransaction | ReplacePortfolioTransaction,
     idempotencyKey: string,
   ): Promise<TransactionWriteRecord> {
@@ -266,7 +278,7 @@ export class PortfolioService implements PortfolioOperations {
 
     return {
       type: input.type,
-      instrumentId: await this.resolveInstrument(input),
+      instrumentId: await this.resolveInstrument(ledger, input),
       goalId: input.goalId ?? null,
       currency: input.currency,
       quantity: input.quantity ?? null,
@@ -281,8 +293,8 @@ export class PortfolioService implements PortfolioOperations {
     };
   }
 
-  private async assertLedgerValid(candidate: TransactionWriteRecord, replacingId?: string) {
-    const rows = await this.repository.listTransactions({ includeVoided: false, limit: 10_000 });
+  private async assertLedgerValid(ledger: LedgerPort, candidate: TransactionWriteRecord, replacingId?: string) {
+    const rows = await ledger.listActiveLedger();
     const costBasisTransactions = rows
       .filter((row) => row.id !== replacingId)
       .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
@@ -321,59 +333,65 @@ export class PortfolioService implements PortfolioOperations {
     }
   }
 
-  async createTransaction(input: CreatePortfolioTransaction) {
-    const write = await this.toWrite(input, input.idempotencyKey);
-    const existing = await this.repository.findByIdempotencyKey(input.idempotencyKey);
-    if (existing !== null) {
-      if (!sameWrite(existing, write)) {
-        throw new ApiError(
-          PROBLEM_CODES.idempotencyConflict,
-          "Idempotency key sudah digunakan untuk payload transaksi yang berbeda.",
-        );
+  async createTransaction(input: CreatePortfolioTransaction, context: MutationContext) {
+    return this.repository.withLedgerTransaction(context, async (ledger) => {
+      const write = await this.toWrite(ledger, input, input.idempotencyKey);
+      const existing = await ledger.findByIdempotencyKey(input.idempotencyKey);
+      if (existing !== null) {
+        if (!sameWrite(existing, write)) {
+          throw new ApiError(
+            PROBLEM_CODES.idempotencyConflict,
+            "Idempotency key sudah digunakan untuk payload transaksi yang berbeda.",
+          );
+        }
+        return { transaction: mapTransaction(existing), replayed: true };
       }
-      return { transaction: mapTransaction(existing), replayed: true };
-    }
 
-    await this.assertLedgerValid(write);
-    const id = await this.repository.createTransaction(write);
-    const stored = id === null
-      ? await this.repository.findByIdempotencyKey(input.idempotencyKey)
-      : await this.repository.getTransaction(id);
+      await this.assertLedgerValid(ledger, write);
+      const id = await ledger.createTransaction(write);
+      const stored = id === null
+        ? await ledger.findByIdempotencyKey(input.idempotencyKey)
+        : await ledger.getTransaction(id);
 
-    if (stored === null || !sameWrite(stored, write)) {
-      throw new ApiError(PROBLEM_CODES.idempotencyConflict);
-    }
-    return { transaction: mapTransaction(stored), replayed: id === null };
+      if (stored === null || !sameWrite(stored, write)) {
+        throw new ApiError(PROBLEM_CODES.idempotencyConflict);
+      }
+      return { transaction: mapTransaction(stored), replayed: id === null };
+    });
   }
 
-  async replaceTransaction(id: string, input: ReplacePortfolioTransaction) {
-    const existing = await this.repository.getTransaction(id);
-    if (existing === null || existing.voidedAt !== null) {
-      throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan atau sudah dibatalkan.");
-    }
-    const write = await this.toWrite(input, existing.idempotencyKey);
-    await this.assertLedgerValid(write, id);
-    if (!(await this.repository.replaceTransaction(id, write))) {
-      throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang disunting. Muat ulang lalu coba lagi.");
-    }
-    const stored = await this.repository.getTransaction(id);
-    if (stored === null) throw new ApiError(PROBLEM_CODES.resourceNotFound);
-    return mapTransaction(stored);
+  async replaceTransaction(id: string, input: ReplacePortfolioTransaction, context: MutationContext) {
+    return this.repository.withLedgerTransaction(context, async (ledger) => {
+      const existing = await ledger.getTransaction(id);
+      if (existing === null || existing.voidedAt !== null) {
+        throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan atau sudah dibatalkan.");
+      }
+      const write = await this.toWrite(ledger, input, existing.idempotencyKey);
+      await this.assertLedgerValid(ledger, write, id);
+      if (!(await ledger.replaceTransaction(id, write))) {
+        throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang disunting. Muat ulang lalu coba lagi.");
+      }
+      const stored = await ledger.getTransaction(id);
+      if (stored === null) throw new ApiError(PROBLEM_CODES.resourceNotFound);
+      return mapTransaction(stored);
+    });
   }
 
-  async voidTransaction(id: string) {
-    const existing = await this.repository.getTransaction(id);
-    if (existing === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
-    if (existing.voidedAt !== null) return;
-    const rows = await this.repository.listTransactions({ includeVoided: false, limit: 10_000 });
-    this.assertRowsLedgerValid(rows, id);
-    if (!(await this.repository.voidTransaction(id))) {
-      throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang dibatalkan. Muat ulang lalu coba lagi.");
-    }
+  async voidTransaction(id: string, context: MutationContext) {
+    return this.repository.withLedgerTransaction(context, async (ledger) => {
+      const existing = await ledger.getTransaction(id);
+      if (existing === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
+      if (existing.voidedAt !== null) return;
+      const rows = await ledger.listActiveLedger();
+      this.assertRowsLedgerValid(rows, id);
+      if (!(await ledger.voidTransaction(id))) {
+        throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang dibatalkan. Muat ulang lalu coba lagi.");
+      }
+    });
   }
 
   async getSummary(): Promise<PortfolioSummary> {
-    const rows = await this.repository.listTransactions({ includeVoided: false, limit: 10_000 });
+    const rows = await this.repository.listActiveLedger();
     const investmentRows = rows
       .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
       .filter((row): row is CostBasisTransaction => row !== null);

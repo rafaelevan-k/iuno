@@ -17,6 +17,12 @@ export const HealthResponseSchema = z.strictObject({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+export const ReadinessResponseSchema = HealthResponseSchema.extend({
+  status: z.literal("ready"),
+});
+
+export type ReadinessResponse = z.infer<typeof ReadinessResponseSchema>;
+
 const problemCodeValues = [
   "ROUTE_NOT_FOUND",
   "MALFORMED_JSON",

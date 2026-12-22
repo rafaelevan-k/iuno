@@ -74,6 +74,8 @@ function row(
   };
 }
 
+const context = { traceId: "f8c4a1f0-5b1f-4c0e-8a7e-2f4f2f8f7f11" };
+
 class MemoryPortfolioRepository {
   rows: PortfolioTransactionRow[] = [];
 
@@ -82,6 +84,11 @@ class MemoryPortfolioRepository {
   async listTransactions(options: { includeVoided: boolean; limit: number }) {
     return this.rows.filter((item) => options.includeVoided || item.voidedAt === null).slice(0, options.limit);
   }
+  async listActiveLedger() { return this.rows.filter((item) => item.voidedAt === null); }
+  async withLedgerTransaction<Result>(
+    _context: { traceId: string },
+    work: (ledger: this) => Promise<Result>,
+  ) { return work(this); }
   async getTransaction(id: string) { return this.rows.find((item) => item.id === id) ?? null; }
   async findByIdempotencyKey(key: string) { return this.rows.find((item) => item.idempotencyKey === key) ?? null; }
   async createTransaction(input: TransactionWriteRecord) {
@@ -118,8 +125,8 @@ describe("PortfolioService", () => {
       idempotencyKey: "911f196a-3413-4cfe-a467-b6ea63bc0a1a",
     };
 
-    const created = await service.createTransaction(input);
-    const replayed = await service.createTransaction(input);
+    const created = await service.createTransaction(input, context);
+    const replayed = await service.createTransaction(input, context);
 
     expect(created.replayed).toBe(false);
     expect(created.transaction.cashAmount).toBe("250000");
@@ -158,7 +165,7 @@ describe("PortfolioService", () => {
       taxAmount: "0",
       occurredAt: "2026-08-03T10:00:00.000Z",
       idempotencyKey: "1335a08a-e996-430b-9498-17a007f073b7",
-    })).rejects.toMatchObject({ code: PROBLEM_CODES.portfolioConflict });
+    }, context)).rejects.toMatchObject({ code: PROBLEM_CODES.portfolioConflict });
   });
 
   it("does not void a lot that a later sale depends on", async () => {
@@ -181,7 +188,7 @@ describe("PortfolioService", () => {
       row("sell", { ...base, type: "sell", cashAmount: "1000", occurredAt: new Date("2026-08-02T10:00:00.000Z"), idempotencyKey: "sell-key" }),
     );
 
-    await expect(service.voidTransaction("buy")).rejects.toMatchObject({
+    await expect(service.voidTransaction("buy", context)).rejects.toMatchObject({
       code: PROBLEM_CODES.portfolioConflict,
     });
   });
@@ -212,7 +219,7 @@ describe("PortfolioService", () => {
     ])("records and summarizes a buy of $quantity units", async ({ quantity, unitPrice, gross }) => {
       const service = new PortfolioService(new MemoryPortfolioRepository());
 
-      const created = await service.createTransaction(buy(quantity, unitPrice, gross));
+      const created = await service.createTransaction(buy(quantity, unitPrice, gross), context);
       const summary = await service.getSummary();
 
       expect(created.replayed).toBe(false);
@@ -248,13 +255,13 @@ describe("PortfolioService", () => {
       const service = new PortfolioService(repository);
       const input = buy("1.5", "1000", "1500");
 
-      const created = await service.createTransaction(input);
+      const created = await service.createTransaction(input, context);
       const replayed = await service.createTransaction({
         ...input,
         quantity: "1.50",
         unitPrice: "1000.00",
         grossAmount: "1500.0",
-      });
+      }, context);
 
       expect(replayed.replayed).toBe(true);
       expect(replayed.transaction.id).toBe(created.transaction.id);
@@ -265,17 +272,17 @@ describe("PortfolioService", () => {
       const repository = new MemoryPortfolioRepository();
       const service = new PortfolioService(repository);
       const input = buy("1.5", "1000", "1500");
-      await service.createTransaction(input);
+      await service.createTransaction(input, context);
 
       await expect(
-        service.createTransaction({ ...input, quantity: "1.6", grossAmount: "1600" }),
+        service.createTransaction({ ...input, quantity: "1.6", grossAmount: "1600" }, context),
       ).rejects.toMatchObject({ code: PROBLEM_CODES.idempotencyConflict });
       expect(repository.rows).toHaveLength(1);
     });
 
     it("returns a stored fractional transaction that can be submitted again as a correction", async () => {
       const service = new PortfolioService(new MemoryPortfolioRepository());
-      const { transaction } = await service.createTransaction(buy("1.5", "1000", "1500"));
+      const { transaction } = await service.createTransaction(buy("1.5", "1000", "1500"), context);
 
       const correction = ReplacePortfolioTransactionSchema.parse({
         type: transaction.type,
@@ -288,7 +295,7 @@ describe("PortfolioService", () => {
         taxAmount: transaction.taxAmount,
         occurredAt: transaction.occurredAt,
       });
-      const replaced = await service.replaceTransaction(transaction.id, correction);
+      const replaced = await service.replaceTransaction(transaction.id, correction, context);
       const summary = await service.getSummary();
 
       expect(replaced).toMatchObject({ quantity: "1.5", unitPrice: "1200", cashAmount: "-1800" });
@@ -297,14 +304,14 @@ describe("PortfolioService", () => {
 
     it("rejects selling more than a fractional holding", async () => {
       const service = new PortfolioService(new MemoryPortfolioRepository());
-      await service.createTransaction(buy("1.5", "1000", "1500"));
+      await service.createTransaction(buy("1.5", "1000", "1500"), context);
 
       await expect(
         service.createTransaction({
           ...buy("1.6", "1000", "1600"),
           type: "sell",
           occurredAt: "2026-08-04T10:00:00.000Z",
-        }),
+        }, context),
       ).rejects.toMatchObject({ code: PROBLEM_CODES.portfolioConflict });
     });
 
@@ -316,9 +323,9 @@ describe("PortfolioService", () => {
         taxAmount: "0",
         occurredAt: "2026-08-03T10:00:00.000Z",
       };
-      await service.createTransaction({ ...cash, type: "cash_deposit", grossAmount: "1000", idempotencyKey: randomUUID() });
-      await service.createTransaction({ ...cash, type: "fee", grossAmount: "0.5", idempotencyKey: randomUUID() });
-      await service.createTransaction({ ...cash, type: "tax", grossAmount: "10.25", idempotencyKey: randomUUID() });
+      await service.createTransaction({ ...cash, type: "cash_deposit", grossAmount: "1000", idempotencyKey: randomUUID() }, context);
+      await service.createTransaction({ ...cash, type: "fee", grossAmount: "0.5", idempotencyKey: randomUUID() }, context);
+      await service.createTransaction({ ...cash, type: "tax", grossAmount: "10.25", idempotencyKey: randomUUID() }, context);
 
       expect((await service.getSummary()).cashBalance).toBe("989.25");
     });
