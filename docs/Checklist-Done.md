@@ -143,9 +143,9 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
 - [~] Dashboard lengkap secara visual; nilai/kas/kepemilikan sudah memakai portfolio summary API dengan fallback preview, sedangkan goal, recommendation, contribution rhythm, dan chart masih mock.
 - [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
-- [~] Onboarding tersimpan di server dan dapat dilanjutkan; persetujuan (FE07) dan kondisi keuangan (FE08) sudah nyata. Formulir langkah lain di FE09–FE10.
+- [~] Onboarding tersimpan di server dan dapat dilanjutkan; persetujuan (FE07), kondisi keuangan (FE08), dan profil risiko (FE09) sudah nyata. Formulir langkah lain di FE10.
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
-- [~] Risk profile di onboarding belum punya form. Perhitungannya sudah ada di API (BE10); form di FE09.
+- [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
 - [~] CSV import belum ada. Dropzone contoh di onboarding dihapus (FE07); belum ada preview, mapping, validation, deduplication, atau commit.
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
@@ -213,7 +213,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
 - [x] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need (BE09, FE08).
 - [~] Tampilkan effective date dan histori perubahan baseline. Tanggal berlaku ada di onboarding (FE08); histori di FE35.
-- [~] Implementasikan risk questionnaire lengkap. API selesai (BE10); form di FE09.
+- [x] Implementasikan risk questionnaire lengkap (BE10, FE09).
 - [x] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
 - [~] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API selesai (BE11); form di FE10.

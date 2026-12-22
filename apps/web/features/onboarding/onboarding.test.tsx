@@ -201,7 +201,7 @@ describe("moving between steps", () => {
   });
 
   it("shows no form for the steps that do not have one yet", async () => {
-    const { container } = open({ consents: [...AGREED], profile: { financial_baseline: true }, step: "risk_profile" });
+    const { container } = open({ consents: [...AGREED], profile: { financial_baseline: true, risk_assessment: true }, step: "goals" });
     expect(await screen.findByRole("heading", { name: "Formulir langkah ini belum tersedia" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Buka Dashboard" })).toHaveAttribute("href", "/dashboard");
     expect(container.querySelector("input, select, textarea")).toBeNull();
@@ -242,5 +242,38 @@ describe("the page", () => {
     await user.click(await screen.findByRole("button", { name: "Keluar" }));
     await waitFor(() => expect(leaveFor).toHaveBeenCalledWith("/login"));
     expect(auth.state.signedIn).toBe(false);
+  });
+});
+
+describe("the risk profile step", () => {
+  const atRiskProfile = { consents: [...AGREED], profile: { financial_baseline: true }, step: "risk_profile" } as const;
+
+  it("shows the result first, then opens the goals", async () => {
+    const { user, state } = open({ ...atRiskProfile, consents: [...AGREED] });
+    const answer = async () => { for (const group of await screen.findAllByRole("radiogroup")) await user.click(within(group).getAllByRole("radio")[1] ?? group); };
+    for (let section = 1; section < 5; section += 1) {
+      await answer();
+      await user.click(screen.getByRole("button", { name: "Berikutnya" }));
+    }
+    await answer();
+    await user.click(screen.getByRole("button", { name: "Lihat hasil" }));
+    await screen.findByRole("heading", { name: "Batas risikomu" });
+    expect(screen.getByText("Langkah 3 dari 6")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Lanjutkan" }));
+    await isOnStep(4);
+    expect(state.step).toBe("goals");
+    expect(state.risk.assessments).toHaveLength(1);
+  });
+
+  it("keeps the answers while looking at another step", async () => {
+    const { user, state } = open({ ...atRiskProfile, consents: [...AGREED] });
+    await user.click(await screen.findByRole("radio", { name: "Stabil setiap bulan" }));
+    await user.click(screen.getByRole("button", { name: "Kembali" }));
+    await isOnStep(2);
+    await user.click(stepButton(/Risiko/));
+    await isOnStep(3);
+    expect(await screen.findByRole("radio", { name: "Stabil setiap bulan" })).toBeChecked();
+    expect(state.risk.assessments).toEqual([]);
   });
 });

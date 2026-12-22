@@ -8,6 +8,8 @@ import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RiskProfile } from "@/features/risk-profile/risk-profile";
+import type { RiskAnswers } from "@/features/risk-profile/risk-questionnaire";
 import type { OnboardingStep } from "@/lib/api/onboarding";
 import { describeApiError } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
@@ -52,6 +54,7 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
   // Kept here, so a change from another tab does not take away a half-filled form.
   const [chosen, setChosen] = useState(onboarding.currentStep);
   const [baselineDraft, setBaselineDraft] = useState<FinancialBaselineForm>();
+  const [riskAnswers, setRiskAnswers] = useState<RiskAnswers>();
   const statusOf = (step: OnboardingStep) => onboarding.steps.find(({ id }) => id === step)?.status ?? "locked";
   const current = statusOf(chosen) === "locked" ? onboarding.currentStep : chosen;
 
@@ -76,6 +79,8 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
     onBack: previous && (() => goTo(previous)),
     onNext: next && statusOf(next) !== "locked" ? () => goTo(next) : undefined,
   };
+  // After saving, the next step is open while `onboarding` may not know it yet; the API checks it.
+  const goToNext = () => { if (next) goTo(next); };
 
   return (
     <>
@@ -90,9 +95,10 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
         {current === "consent"
           ? <ConsentStep documents={documents} onSaved={(saved) => setChosen(saved.currentStep)} />
           : current === "baseline"
-            // Saving opens the next step, which `onboarding` may not know yet; the API checks it.
-            ? <BaselineStep {...navigation} draft={baselineDraft} onLeave={setBaselineDraft} onSaved={() => { if (next) goTo(next); }} />
-            : <UpcomingStep key={current} {...navigation} />}
+            ? <BaselineStep {...navigation} draft={baselineDraft} onLeave={setBaselineDraft} onSaved={goToNext} />
+            : current === "risk_profile"
+              ? <RiskProfile {...navigation} answers={riskAnswers} onAnswersChange={setRiskAnswers} onContinue={goToNext} secondaryAction={<Button asChild variant="ghost"><Link href={HOME}>Lanjut nanti</Link></Button>} />
+              : <UpcomingStep key={current} {...navigation} />}
       </section>
     </>
   );

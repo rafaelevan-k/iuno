@@ -6,7 +6,7 @@ import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { budgetExceedsSurplus, DEFAULT_EMERGENCY_FUND_MONTHS, defaultEmergencyFundTarget, emergencyFundCoverageTenths, monthlySurplus } from "@iuno/domain/profile";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch, type Control, type Resolver } from "react-hook-form";
 import { Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
@@ -16,12 +16,12 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { IunoApiError } from "@/lib/api/client";
-import { describeApiError, fieldErrorsOf } from "@/lib/api/errors";
+import { StepActions } from "@/components/ui/step-actions";
+import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
 import { formatDate, fromJakartaInput, toJakartaInput } from "@/lib/format";
 import { useFinancialBaseline, useSaveFinancialBaseline } from "@/lib/queries/financial-baseline";
-import { StepActions } from "./step-actions";
+import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 
 type AmountName = Exclude<keyof FinancialBaselineForm, "effectiveFrom">;
 type FormOutput = ReturnType<typeof FinancialBaselineFormSchema.parse>;
@@ -120,7 +120,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, curre
   // The version that this form started from. A newer one from elsewhere must not be replaced unnoticed.
   const [basis, setBasis] = useState(current);
   const { control, register, handleSubmit, getValues, setError, reset, formState: { errors } } = useForm<FinancialBaselineForm, unknown, FormOutput>({ defaultValues: draft ?? toForm(current), resolver });
-  const sent = useRef({ change: "", idempotencyKey: "" });
+  const keyFor = useIdempotencyKey();
 
   useEffect(() => () => {
     const typed = getValues();
@@ -133,10 +133,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, curre
     if (isOnRecord(input, basis)) return onSaved();
 
     const version = basis?.version ?? 0;
-    // The same change keeps its key, so sending it again after a lost answer does not add a second version.
-    const change = JSON.stringify([version, input]);
-    if (sent.current.change !== change) sent.current = { change, idempotencyKey: crypto.randomUUID() };
-    save.mutate({ input, version, idempotencyKey: sent.current.idempotencyKey }, {
+    save.mutate({ input, version, idempotencyKey: keyFor([version, input]) }, {
       onSuccess: (saved) => {
         setBasis(saved);
         reset(toForm(saved));
@@ -193,7 +190,6 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, curre
 
 const FIELD_LAYOUT = "sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:gap-8";
 
-const isOutdated = (error: unknown) => error instanceof IunoApiError && error.code === "PRECONDITION_FAILED";
 const describeSaveError = (error: unknown) => isOutdated(error)
   ? "Kondisi keuanganmu sudah diubah dari tempat lain, jadi isian ini belum disimpan. Periksa lagi, lalu simpan kalau isian ini yang benar."
   : describeApiError(error);

@@ -30,6 +30,9 @@ function waitTime(seconds: number) {
   return seconds < 60 ? `${Math.max(1, Math.ceil(seconds))} detik` : `${Math.ceil(seconds / 60)} menit`;
 }
 
+/** Someone changed the data after this page loaded it. */
+export const isOutdated = (error: unknown) => error instanceof IunoApiError && error.code === "PRECONDITION_FAILED";
+
 /** The fields that the API rejected, for the forms that show an error next to its field. */
 export function fieldErrorsOf<Name extends string>(error: unknown, names: readonly Name[]): { name: Name; message: string }[] {
   const issues = error instanceof IunoApiError ? error.problem?.errors ?? [] : [];

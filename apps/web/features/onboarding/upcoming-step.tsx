@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
+import { StepActions } from "@/components/ui/step-actions";
 import { HOME } from "@/lib/auth/redirect";
-import { StepActions } from "./step-actions";
 
 type UpcomingStepProps = {
   pending: boolean;

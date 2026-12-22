@@ -1,17 +1,10 @@
-import { FinancialBaselineSchema, type CreateFinancialBaseline, type FinancialBaseline } from "@iuno/contracts";
-import { apiRequest, IunoApiError, mutationHeaders } from "./client";
+import { FinancialBaselineSchema, type CreateFinancialBaseline } from "@iuno/contracts";
+import { apiRequest, mutationHeaders, nullWhenMissing } from "./client";
 
 const BASELINES = "/v1/profile/financial-baselines";
 
 /** `null` until the first one is recorded. */
-export async function getFinancialBaseline(): Promise<FinancialBaseline | null> {
-  try {
-    return await apiRequest(`${BASELINES}/current`, FinancialBaselineSchema);
-  } catch (error) {
-    if (error instanceof IunoApiError && error.code === "RESOURCE_NOT_FOUND") return null;
-    throw error;
-  }
-}
+export const getFinancialBaseline = () => nullWhenMissing(apiRequest(`${BASELINES}/current`, FinancialBaselineSchema));
 
 /** Adds a version after `version`, which is 0 for the first one. */
 export const createFinancialBaseline = (input: CreateFinancialBaseline, version: number, idempotencyKey: string) =>

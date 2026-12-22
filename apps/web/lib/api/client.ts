@@ -70,6 +70,16 @@ export async function apiRequest<Output>(path: string, schema: ResponseSchema<Ou
   }
 }
 
+/** For what the user has not recorded yet: a 404 is an answer, not a failure. */
+export async function nullWhenMissing<Output>(request: Promise<Output>): Promise<Output | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof IunoApiError && error.code === "RESOURCE_NOT_FOUND") return null;
+    throw error;
+  }
+}
+
 /**
  * `idempotencyKey` identifies one intended change. Reuse it when the same
  * change is sent again, for example after the connection dropped. `version` is

@@ -11,6 +11,7 @@ import {
   type FinancialBaseline,
   type Onboarding,
   type RecordConsent,
+  type RiskAssessment,
 } from "@iuno/contracts";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
@@ -31,6 +32,7 @@ import {
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { baseline as savedBaseline, fixture } from "./fixtures";
 import { invalid, problem, readMutation } from "./problems";
+import { answerAll, assess, riskProfileHandlers } from "./risk-profile-handlers";
 
 type Profile = Record<"financial_baseline" | "risk_assessment" | "active_goal", boolean>;
 
@@ -43,6 +45,8 @@ type InitialState = {
   profile?: Partial<Profile>;
   /** The baseline on record, when it matters what is in it. */
   baseline?: FinancialBaseline;
+  /** The risk assessment on record, when it matters what is in it. */
+  assessment?: RiskAssessment;
   /** The saved step; leave it out for someone who never started. */
   step?: OnboardingStep;
   completed?: boolean;
@@ -52,10 +56,12 @@ const recordedAt = "2026-12-21T20:00:00.000Z";
 const record = (type: ConsentType, documentVersion: string): ConsentRecord => ({ type, provider: isAiConsent(type) ? "openai" : null, granted: true, documentVersion });
 
 /** The onboarding as the API runs it, with the same rules from `@iuno/domain`. `state` shows what the page did. */
-export function onboardingHandlers({ consents = [], outdated = [], profile = {}, baseline, step, completed = false }: InitialState = {}) {
+export function onboardingHandlers({ consents = [], outdated = [], profile = {}, baseline, assessment, step, completed = false }: InitialState = {}) {
+  const risk = riskProfileHandlers(assessment ?? (profile.risk_assessment ? assess(answerAll(1)) : null));
   const state = {
     consents: [...consents.map((type) => record(type, CONSENT_DOCUMENT_VERSIONS[type])), ...outdated.map((type) => record(type, "0"))],
-    profile: { risk_assessment: false, active_goal: false, ...profile },
+    profile: { active_goal: false, ...profile },
+    risk: risk.state,
     baseline: baseline ?? (profile.financial_baseline ? savedBaseline : null),
     /** Every baseline that was added, in order. */
     baselines: [] as CreateFinancialBaseline[],
@@ -67,7 +73,7 @@ export function onboardingHandlers({ consents = [], outdated = [], profile = {},
   };
 
   const isGranted = (type: ConsentType) => consentStatusOf(findConsent(state.consents, type, null)) === "granted";
-  const missing = () => findMissingProfileFields({ ...state.profile, financial_baseline: state.baseline !== null, privacy_notice: isGranted("privacy_notice"), disclaimer: isGranted("disclaimer") });
+  const missing = () => findMissingProfileFields({ ...state.profile, financial_baseline: state.baseline !== null, risk_assessment: risk.state.assessment !== null, privacy_notice: isGranted("privacy_notice"), disclaimer: isGranted("disclaimer") });
 
   function consentList(): ConsentList {
     const toItem = (type: ConsentType, entry: ConsentRecord | undefined) =>
@@ -96,6 +102,7 @@ export function onboardingHandlers({ consents = [], outdated = [], profile = {},
   }
 
   const handlers: HttpHandler[] = [
+    ...risk.handlers,
     http.get("*/v1/consents", () => HttpResponse.json(consentList())),
     http.post("*/v1/consents", async ({ request }) => {
       const input = await readMutation(request, RecordConsentSchema);

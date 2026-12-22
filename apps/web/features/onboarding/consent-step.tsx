@@ -9,12 +9,12 @@ import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StepActions } from "@/components/ui/step-actions";
 import { AI_PROVIDER } from "@/lib/ai-provider";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import type { LegalDocument, LegalDocuments, LegalDocumentType } from "@/lib/legal-documents";
 import { useConsents, useSaveConsents } from "@/lib/queries/onboarding";
-import { StepActions } from "./step-actions";
 
 const REQUIRED: { type: LegalDocumentType; title: string; agreement: string }[] = [
   { type: "privacy_notice", title: "Pemberitahuan privasi", agreement: "Saya sudah membaca pemberitahuan privasi dan menyetujui pemrosesan data saya." },
