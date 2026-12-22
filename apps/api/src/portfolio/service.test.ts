@@ -68,6 +68,8 @@ function row(
     cashAmount: pgMoney(input.cashAmount),
     occurredAt: input.occurredAt,
     idempotencyKey: input.idempotencyKey,
+    externalReference: null,
+    importBatchId: null,
     metadata: input.notes === null ? {} : { notes: input.notes },
     version: 1,
     createdAt: now,

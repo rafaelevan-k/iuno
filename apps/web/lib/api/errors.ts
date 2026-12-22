@@ -14,6 +14,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   RATE_LIMIT_EXCEEDED: "Terlalu banyak permintaan.",
   VALIDATION_ERROR: "Ada isian yang belum sesuai. Periksa lagi lalu kirim ulang.",
   MALFORMED_JSON: "Ada isian yang belum sesuai. Periksa lagi lalu kirim ulang.",
+  PAYLOAD_TOO_LARGE: "File atau isian ini terlalu besar.",
   INVALID_CURSOR: "Daftar ini sudah berubah. Muat ulang dari awal.",
   RESOURCE_NOT_FOUND: "Data ini tidak ditemukan atau sudah dibatalkan.",
   ROUTE_NOT_FOUND: "Fitur ini belum tersedia di server.",

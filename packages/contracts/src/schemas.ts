@@ -37,6 +37,7 @@ export type SignInOptions = z.infer<typeof SignInOptionsSchema>;
 const problemCodeValues = [
   "ROUTE_NOT_FOUND",
   "MALFORMED_JSON",
+  "PAYLOAD_TOO_LARGE",
   "VALIDATION_ERROR",
   "INVALID_CURSOR",
   "CORS_ORIGIN_DENIED",
@@ -59,6 +60,7 @@ export type ProblemCode = z.infer<typeof ProblemCodeSchema>;
 export const PROBLEM_CODES = {
   routeNotFound: "ROUTE_NOT_FOUND",
   malformedJson: "MALFORMED_JSON",
+  payloadTooLarge: "PAYLOAD_TOO_LARGE",
   validationError: "VALIDATION_ERROR",
   invalidCursor: "INVALID_CURSOR",
   corsOriginDenied: "CORS_ORIGIN_DENIED",

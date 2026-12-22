@@ -23,6 +23,15 @@ const PRODUCT_SCALE =
       MONEY_FRACTION_DIGITS,
   );
 
+/** How precisely a figure that nobody recorded is worth calculating: funds publish four decimals. */
+export const calculatedFigureDigits = (isFund: boolean) =>
+  isFund
+    ? { quantity: 4, unitPrice: 4 }
+    : {
+        quantity: QUANTITY_FRACTION_DIGITS,
+        unitPrice: UNIT_PRICE_FRACTION_DIGITS,
+      };
+
 /** Divides, rounding half up to `fractionDigits` of a result with `scale` decimals. */
 function divideTo(
   numerator: bigint,

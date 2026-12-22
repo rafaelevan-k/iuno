@@ -25,6 +25,9 @@ ties their archived status to the time of archiving.
 Migration `0008_consents_settings_onboarding` adds the append-only `consents`
 log, one row of `user_settings`, and one row of `onboarding_progress` per user.
 
+Migration `0009_transaction_imports` adds the tables for CSV imports and
+`transactions.import_batch_id`. Existing transactions keep an empty value.
+
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using
 the migration connection configured through `DATABASE_MIGRATION_URL`.

@@ -23,6 +23,11 @@ const problemDefinitions = {
     title: "Malformed JSON",
     defaultDetail: "The request body contains malformed JSON.",
   },
+  [PROBLEM_CODES.payloadTooLarge]: {
+    status: 413,
+    title: "Payload too large",
+    defaultDetail: "The request body is larger than this route accepts.",
+  },
   [PROBLEM_CODES.validationError]: {
     status: 400,
     title: "Request validation failed",
@@ -119,6 +124,9 @@ function isMalformedJsonError(error: unknown): boolean {
   );
 }
 
+const isTooLargeError = (error: unknown): boolean =>
+  error instanceof Error && "type" in error && error.type === "entity.too.large";
+
 function getApiError(error: unknown): ApiError {
   if (error instanceof ApiError) {
     return error;
@@ -126,6 +134,10 @@ function getApiError(error: unknown): ApiError {
 
   if (isMalformedJsonError(error)) {
     return new ApiError(PROBLEM_CODES.malformedJson);
+  }
+
+  if (isTooLargeError(error)) {
+    return new ApiError(PROBLEM_CODES.payloadTooLarge);
   }
 
   return new ApiError(PROBLEM_CODES.internalServerError);

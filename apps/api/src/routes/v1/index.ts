@@ -18,6 +18,7 @@ import {
 } from "../../http/session.js";
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
 import { createGoalRouter } from "./goals.js";
+import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } from "./imports.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
 import { createProfileRouter } from "./profile.js";
@@ -114,8 +115,10 @@ export function createV1Router({
     requireSession,
     requireTrustedOrigin(trustedOrigins),
     provideUserServices(createUserServices),
-    json({ limit: "1mb" }),
   );
+  // The first one that reads a body wins.
+  v1Router.use(IMPORT_PREVIEW_PATH, json({ limit: IMPORT_PREVIEW_BODY_LIMIT }));
+  v1Router.use(json({ limit: "1mb" }));
 
   v1Router.get("/openapi.json", (_request, response) => {
     response
@@ -125,6 +128,7 @@ export function createV1Router({
   });
 
   v1Router.use(createPortfolioRouter());
+  v1Router.use(createImportRouter());
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
   v1Router.use(createPreferencesRouter());

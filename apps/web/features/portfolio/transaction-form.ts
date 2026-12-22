@@ -9,7 +9,7 @@ import {
   type PortfolioTransaction,
 } from "@iuno/contracts";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
-import { calculateTradeFigure, checkGrossAmount, MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS, type TradeFigures } from "@iuno/domain/portfolio";
+import { calculatedFigureDigits, calculateTradeFigure, checkGrossAmount, MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS, type TradeFigures } from "@iuno/domain/portfolio";
 import { z } from "zod";
 import { formatMoney, fromJakartaInput, signOf, toJakartaInput } from "@/lib/format";
 import { assetClassesOf, isFundType, type TransactionType } from "./transaction-types";
@@ -70,15 +70,11 @@ export function expectedGross({ type, quantity, unitPrice, grossAmount }: Pick<T
   return matches ? null : formatDecimal(expectedGrossMinor, MONEY_FRACTION_DIGITS);
 }
 
-/** Funds publish units and NAV with four decimals. */
-const FUND_DIGITS = { quantity: 4, unitPrice: 4 };
-const FULL_DIGITS = { quantity: QUANTITY_FRACTION_DIGITS, unitPrice: UNIT_PRICE_FRACTION_DIGITS };
-
 /** "" while the other two do not tell it. */
 export function calculate(missing: TradeField, figures: Pick<TransactionForm, "type" | TradeField>): string {
   const others = TRADE_FIELDS.filter((field) => field !== missing);
   if (others.some((field) => signOf(figures[field]) === 0)) return "";
-  return calculateTradeFigure(missing, figures, isFundType(figures.type) ? FUND_DIGITS : FULL_DIGITS) ?? "";
+  return calculateTradeFigure(missing, figures, calculatedFigureDigits(isFundType(figures.type))) ?? "";
 }
 
 const canonical = (value: string | null, fractionDigits: number) => value === null ? "" : formatDecimal(parseDecimal(value, fractionDigits), fractionDigits);

@@ -146,7 +146,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Onboarding tersimpan di server, dapat dilanjutkan, dan dapat diselesaikan; semua langkahnya memakai data nyata (FE07–FE10).
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
-- [~] CSV import belum ada. Dropzone contoh di onboarding dihapus (FE07); belum ada preview, mapping, validation, deduplication, atau commit.
+- [~] CSV import: preview, mapping, validation, dan deduplication tersedia di API (BE14); commit di BE15 dan halamannya di FE14.
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
 - [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
@@ -225,10 +225,10 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Implementasikan transaction ledger.
 - [x] Buat tambah/edit/void transaksi buy, sell, subscription, redemption, dividend, coupon, fee, tax, dan cash.
-- [ ] Buat CSV upload dan preview.
-- [ ] Buat column mapping.
+- [~] Preview CSV tersedia di API (BE14); halaman unggahnya di FE14.
+- [~] Pemetaan kolom dan penyimpanannya per sumber tersedia di API (BE14); halamannya di FE14.
 - [ ] Buat validation error table.
-- [ ] Buat deduplication preview.
+- [~] Dugaan duplikat terhadap ledger dan di dalam file tersedia di API (BE14); halamannya di FE14.
 - [ ] Buat commit/rollback import flow.
 - [x] Holdings table memakai data ledger production dan empty/error state, dengan sorting, filter kelas aset, serta detail instrumen (FE12). Semua kepemilikan tampil sekaligus, tanpa pagination.
 - [x] Quantity, cost basis, average cost, value, realized/unrealized P&L, serta income, fee, dan tax terpisah tersedia di API (BE13) dan UI (FE12).

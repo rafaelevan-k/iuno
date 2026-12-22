@@ -5,6 +5,7 @@ import {
 import {
   createDatabaseClient,
   deleteExpiredIdempotencyRecords,
+  deleteExpiredImportPreviews,
   pingDatabase,
 } from "@iuno/db";
 
@@ -40,11 +41,14 @@ const server = createApp({
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
 }).listen(config.port);
 
-// Stored responses contain financial data, so they must not outlive their use.
+// These contain financial data, so they must not outlive their use.
 const HOUR_MS = 3_600_000;
 const deleteExpiredRecords = () =>
-  deleteExpiredIdempotencyRecords(database.db).catch(() => {
-    console.error("Expired idempotency records were not deleted; retrying in an hour");
+  Promise.all([
+    deleteExpiredIdempotencyRecords(database.db),
+    deleteExpiredImportPreviews(database.db),
+  ]).catch(() => {
+    console.error("Expired stored responses or import previews were not deleted; retrying in an hour");
   });
 void deleteExpiredRecords();
 const cleanup = setInterval(deleteExpiredRecords, HOUR_MS);

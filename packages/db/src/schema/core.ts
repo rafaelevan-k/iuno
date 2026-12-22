@@ -397,6 +397,84 @@ export const marketSnapshots = pgTable(
   ],
 ).enableRLS();
 
+/** One file of transactions, from its preview until it is taken back. */
+export const importBatches = pgTable(
+  "import_batches",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    status: text("status").notNull().default("previewed"),
+    format: jsonb("format").$type<Record<string, unknown>>().notNull(),
+    totalCount: integer("total_count").notNull(),
+    validCount: integer("valid_count").notNull(),
+    duplicateCount: integer("duplicate_count").notNull(),
+    errorCount: integer("error_count").notNull(),
+    importedCount: integer("imported_count"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    /** An unused preview is deleted from then on. */
+    expiresAt: instant("expires_at"),
+    committedAt: instant("committed_at"),
+    rolledBackAt: instant("rolled_back_at"),
+  },
+  (table) => [
+    index("import_batches_user_created_idx").on(table.userId, table.createdAt),
+    index("import_batches_expires_idx").on(table.expiresAt),
+    check(
+      "import_batches_status_check",
+      sql`(${table.status} = 'previewed' and ${table.expiresAt} is not null and ${table.committedAt} is null and ${table.importedCount} is null and ${table.rolledBackAt} is null) or (${table.status} = 'committed' and ${table.expiresAt} is null and ${table.committedAt} is not null and ${table.importedCount} is not null and ${table.rolledBackAt} is null) or (${table.status} = 'rolled_back' and ${table.expiresAt} is null and ${table.committedAt} is not null and ${table.importedCount} is not null and ${table.rolledBackAt} is not null)`,
+    ),
+    check(
+      "import_batches_counts_check",
+      sql`${table.validCount} >= 0 and ${table.duplicateCount} >= 0 and ${table.errorCount} >= 0 and ${table.totalCount} = ${table.validCount} + ${table.duplicateCount} + ${table.errorCount} and (${table.importedCount} is null or ${table.importedCount} between 1 and ${table.totalCount})`,
+    ),
+  ],
+).enableRLS();
+
+/** How each row of a preview was understood. Deleted once the batch is used. */
+export const importRows = pgTable(
+  "import_rows",
+  {
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => importBatches.id, { onDelete: "cascade" }),
+    rowNumber: integer("row_number").notNull(),
+    status: text("status").notNull(),
+    issues: jsonb("issues").$type<unknown[]>().notNull(),
+    duplicateOf: jsonb("duplicate_of").$type<Record<string, unknown>>(),
+    transaction: jsonb("transaction").$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.batchId, table.rowNumber] }),
+    check("import_rows_row_number_check", sql`${table.rowNumber} > 0`),
+    check(
+      "import_rows_status_check",
+      sql`${table.status} in ('valid', 'duplicate', 'error') and (${table.status} = 'error' or ${table.transaction} is not null)`,
+    ),
+  ],
+).enableRLS();
+
+/** The format of files from one source, such as a broker. */
+export const importMappings = pgTable(
+  "import_mappings",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    format: jsonb("format").$type<Record<string, unknown>>().notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("import_mappings_user_source_uidx").on(table.userId, table.source),
+  ],
+).enableRLS();
+
 export const transactions = pgTable(
   "transactions",
   {
@@ -420,6 +498,8 @@ export const transactions = pgTable(
     idempotencyKey: text("idempotency_key").notNull(),
     source: text("source").notNull().default("manual"),
     externalReference: text("external_reference"),
+    /** The file that this entry came from. */
+    importBatchId: uuid("import_batch_id").references(() => importBatches.id),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull(),
     /** Increases with every change; clients send it back to detect conflicts. */
     version: integer("version").notNull().default(1),
@@ -434,6 +514,7 @@ export const transactions = pgTable(
     ),
     index("transactions_user_occurred_idx").on(table.userId, table.occurredAt),
     index("transactions_goal_idx").on(table.goalId),
+    index("transactions_import_batch_idx").on(table.importBatchId),
     index("transactions_instrument_occurred_idx").on(
       table.instrumentId,
       table.occurredAt,
@@ -1021,6 +1102,9 @@ export const coreTables = [
   goals,
   instruments,
   marketSnapshots,
+  importBatches,
+  importRows,
+  importMappings,
   transactions,
   idempotencyRecords,
   holdingSnapshots,

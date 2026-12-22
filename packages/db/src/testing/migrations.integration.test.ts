@@ -128,7 +128,7 @@ describe("upgrading a database that already has transactions", () => {
       await database.migrate();
 
       expect((await read()).rows).toEqual([
-        { ...before, unit_price: "1523.46000000", version: 1 },
+        { ...before, unit_price: "1523.46000000", version: 1, import_batch_id: null },
       ]);
       const precise = await seedTransaction(db, user.id, { ...entry, unitPrice: "1523.45670001" });
       expect(precise.unitPrice).toBe("1523.45670001");

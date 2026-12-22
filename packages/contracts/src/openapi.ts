@@ -1,5 +1,6 @@
 import { z, type ZodType } from "zod";
 
+import { importPaths, importSchemas } from "./openapi-imports.js";
 import {
   ApiMetadataSchema,
   CreateFinancialBaselineSchema,
@@ -568,6 +569,7 @@ export function createOpenApiDocument() {
           },
         },
       },
+      ...importPaths,
     },
     components: {
       securitySchemes: {
@@ -670,6 +672,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionDetail: toOpenApiSchema(PortfolioTransactionDetailSchema),
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
+        ...Object.fromEntries(Object.entries(importSchemas).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

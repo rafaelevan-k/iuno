@@ -48,6 +48,9 @@ export type PortfolioTransactionRow = {
   cashAmount: string;
   occurredAt: Date;
   idempotencyKey: string;
+  externalReference: string | null;
+  /** The import that added the entry. */
+  importBatchId: string | null;
   metadata: Record<string, unknown>;
   version: number;
   createdAt: Date;
