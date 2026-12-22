@@ -1,16 +1,22 @@
 import {
   ConsentListSchema,
+  CreateFinancialBaselineSchema,
+  FinancialBaselineSchema,
   OnboardingSchema,
   PROBLEM_CODES,
   RecordConsentSchema,
   UpdateOnboardingSchema,
   type ConsentList,
+  type CreateFinancialBaseline,
+  type FinancialBaseline,
   type Onboarding,
   type RecordConsent,
 } from "@iuno/contracts";
+import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
   CONSENT_DOCUMENT_VERSIONS,
   consentStatusOf,
+  defaultEmergencyFundTarget,
   findConsent,
   findMissingProfileFields,
   isAiConsent,
@@ -23,7 +29,7 @@ import {
   type OnboardingStep,
 } from "@iuno/domain/profile";
 import { http, HttpResponse, type HttpHandler } from "msw";
-import { fixture } from "./fixtures";
+import { baseline as savedBaseline, fixture } from "./fixtures";
 import { invalid, problem, readMutation } from "./problems";
 
 type Profile = Record<"financial_baseline" | "risk_assessment" | "active_goal", boolean>;
@@ -35,6 +41,8 @@ type InitialState = {
   /** Consents to a text that no longer applies. */
   outdated?: ConsentType[];
   profile?: Partial<Profile>;
+  /** The baseline on record, when it matters what is in it. */
+  baseline?: FinancialBaseline;
   /** The saved step; leave it out for someone who never started. */
   step?: OnboardingStep;
   completed?: boolean;
@@ -44,10 +52,13 @@ const recordedAt = "2026-12-21T20:00:00.000Z";
 const record = (type: ConsentType, documentVersion: string): ConsentRecord => ({ type, provider: isAiConsent(type) ? "openai" : null, granted: true, documentVersion });
 
 /** The onboarding as the API runs it, with the same rules from `@iuno/domain`. `state` shows what the page did. */
-export function onboardingHandlers({ consents = [], outdated = [], profile = {}, step, completed = false }: InitialState = {}) {
+export function onboardingHandlers({ consents = [], outdated = [], profile = {}, baseline, step, completed = false }: InitialState = {}) {
   const state = {
     consents: [...consents.map((type) => record(type, CONSENT_DOCUMENT_VERSIONS[type])), ...outdated.map((type) => record(type, "0"))],
-    profile: { financial_baseline: false, risk_assessment: false, active_goal: false, ...profile },
+    profile: { risk_assessment: false, active_goal: false, ...profile },
+    baseline: baseline ?? (profile.financial_baseline ? savedBaseline : null),
+    /** Every baseline that was added, in order. */
+    baselines: [] as CreateFinancialBaseline[],
     step,
     version: step === undefined ? 0 : 1,
     completed,
@@ -56,7 +67,7 @@ export function onboardingHandlers({ consents = [], outdated = [], profile = {},
   };
 
   const isGranted = (type: ConsentType) => consentStatusOf(findConsent(state.consents, type, null)) === "granted";
-  const missing = () => findMissingProfileFields({ ...state.profile, privacy_notice: isGranted("privacy_notice"), disclaimer: isGranted("disclaimer") });
+  const missing = () => findMissingProfileFields({ ...state.profile, financial_baseline: state.baseline !== null, privacy_notice: isGranted("privacy_notice"), disclaimer: isGranted("disclaimer") });
 
   function consentList(): ConsentList {
     const toItem = (type: ConsentType, entry: ConsentRecord | undefined) =>
@@ -97,6 +108,26 @@ export function onboardingHandlers({ consents = [], outdated = [], profile = {},
       state.consents = state.consents.filter((entry) => entry.type !== input.type || entry.provider !== provider);
       state.consents.push({ type: input.type, provider, granted: input.granted, documentVersion: input.granted ? input.documentVersion : CONSENT_DOCUMENT_VERSIONS[input.type] });
       return HttpResponse.json(consentList());
+    }),
+    http.get("*/v1/profile/financial-baselines/current", ({ request }) => state.baseline === null
+      ? problem(request, 404, PROBLEM_CODES.resourceNotFound, "Kondisi keuangan belum diisi.")
+      : HttpResponse.json(state.baseline)),
+    // Stores what the page sends. The rules about dates are the API's and are tested there.
+    http.post("*/v1/profile/financial-baselines", async ({ request }) => {
+      const input = await readMutation(request, CreateFinancialBaselineSchema);
+      if (input instanceof Response) return input;
+      const version = state.baseline?.version ?? 0;
+      if (request.headers.get("If-Match") !== `"${version}"`) return problem(request, 412, PROBLEM_CODES.preconditionFailed, "Data ini sudah diubah dari tempat lain.");
+      state.baselines.push(input);
+      state.baseline = fixture(FinancialBaselineSchema, {
+        ...savedBaseline,
+        ...input,
+        version: version + 1,
+        emergencyFundTarget: input.emergencyFundTarget ?? formatDecimal(defaultEmergencyFundTarget(parseDecimal(input.monthlyExpenses, 2)), 2),
+        emergencyFundTargetIsDefault: input.emergencyFundTarget === undefined,
+        effectiveFrom: input.effectiveFrom ?? recordedAt,
+      });
+      return HttpResponse.json(state.baseline, { status: 201 });
     }),
     http.get("*/v1/onboarding", () => HttpResponse.json(onboarding())),
     http.patch("*/v1/onboarding", async ({ request }) => {

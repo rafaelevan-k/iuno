@@ -1,7 +1,9 @@
 import {
+  FinancialBaselineSchema,
   PortfolioInstrumentSchema,
   PortfolioSummarySchema,
   PortfolioTransactionSchema,
+  type FinancialBaseline,
   type PortfolioInstrument,
   type PortfolioSummary,
   type PortfolioTransaction,
@@ -100,4 +102,22 @@ export const emptySummary: PortfolioSummary = fixture(PortfolioSummarySchema, {
   transactionCount: 0,
   holdings: [],
   allocation: [],
+});
+
+export const baseline: FinancialBaseline = fixture(FinancialBaselineSchema, {
+  id: "00000000-0000-4000-8000-000000000021",
+  version: 2,
+  currency: "IDR",
+  monthlyIncome: "2200000",
+  monthlyExpenses: "1500000",
+  totalDebt: "0",
+  emergencyFundCurrent: "1000000.5",
+  emergencyFundTarget: "4500000",
+  emergencyFundTargetIsDefault: true,
+  investableBudget: "200000",
+  liquidityNeed: "0",
+  effectiveFrom: timestamp,
+  effectiveTo: null,
+  recordedAt: timestamp,
+  warnings: [],
 });

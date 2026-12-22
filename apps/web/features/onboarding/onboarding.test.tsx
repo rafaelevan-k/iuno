@@ -201,7 +201,7 @@ describe("moving between steps", () => {
   });
 
   it("shows no form for the steps that do not have one yet", async () => {
-    const { container } = open({ consents: [...AGREED], step: "baseline" });
+    const { container } = open({ consents: [...AGREED], profile: { financial_baseline: true }, step: "risk_profile" });
     expect(await screen.findByRole("heading", { name: "Formulir langkah ini belum tersedia" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Buka Dashboard" })).toHaveAttribute("href", "/dashboard");
     expect(container.querySelector("input, select, textarea")).toBeNull();

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Onboarding as OnboardingProgress } from "@iuno/contracts";
+import type { FinancialBaselineForm, Onboarding as OnboardingProgress } from "@iuno/contracts";
 import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { useSignOut } from "@/lib/auth/use-sign-out";
 import type { LegalDocuments } from "@/lib/legal-documents";
 import { isOnboardingFinished, useGoToStep, useOnboarding } from "@/lib/queries/onboarding";
 import { cn } from "@/lib/utils";
+import { BaselineStep } from "./baseline-step";
 import { ConsentStep } from "./consent-step";
 import { STEP_TEXT } from "./steps";
 import { UpcomingStep } from "./upcoming-step";
@@ -50,6 +51,7 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
   const goToStep = useGoToStep();
   // Kept here, so a change from another tab does not take away a half-filled form.
   const [chosen, setChosen] = useState(onboarding.currentStep);
+  const [baselineDraft, setBaselineDraft] = useState<FinancialBaselineForm>();
   const statusOf = (step: OnboardingStep) => onboarding.steps.find(({ id }) => id === step)?.status ?? "locked";
   const current = statusOf(chosen) === "locked" ? onboarding.currentStep : chosen;
 
@@ -87,7 +89,10 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
         </div>
         {current === "consent"
           ? <ConsentStep documents={documents} onSaved={(saved) => setChosen(saved.currentStep)} />
-          : <UpcomingStep key={current} {...navigation} />}
+          : current === "baseline"
+            // Saving opens the next step, which `onboarding` may not know yet; the API checks it.
+            ? <BaselineStep {...navigation} draft={baselineDraft} onLeave={setBaselineDraft} onSaved={() => { if (next) goTo(next); }} />
+            : <UpcomingStep key={current} {...navigation} />}
       </section>
     </>
   );

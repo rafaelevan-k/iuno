@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   ApiMetadataSchema,
+  ConsentFormSchema,
+  CreateFinancialBaselineSchema,
   CreatePortfolioTransactionSchema,
   CursorPaginationQuerySchema,
   CursorTokenSchema,
+  FinancialBaselineFormSchema,
   HealthResponseSchema,
   ProblemDetailsSchema,
   ReplacePortfolioTransactionSchema,
@@ -31,6 +34,30 @@ describe("shared API contracts", () => {
         timestamp: "2026-08-03T00:00:00.000Z",
       }).success,
     ).toBe(true);
+  });
+
+  it("requires both texts in the consent form, and leaves AI free", () => {
+    const agreed = { privacy_notice: true, disclaimer: true, ai_processing: false };
+    expect(ConsentFormSchema.safeParse(agreed).success).toBe(true);
+    for (const type of ["privacy_notice", "disclaimer"]) {
+      const { error } = ConsentFormSchema.safeParse({ ...agreed, [type]: false });
+      expect(error?.issues.map(({ path }) => path)).toEqual([[type]]);
+    }
+  });
+
+  it("asks for an explicit zero in the financial baseline form", () => {
+    const required = { monthlyIncome: "0", monthlyExpenses: "0", totalDebt: "0", emergencyFundCurrent: "0", investableBudget: "0" };
+    const optional = { emergencyFundTarget: "", liquidityNeed: "", effectiveFrom: "" };
+
+    const form = FinancialBaselineFormSchema.parse({ ...required, ...optional });
+    expect(form.emergencyFundTarget).toBeUndefined();
+    expect(CreateFinancialBaselineSchema.parse(form)).toEqual({ currency: "IDR", ...required, liquidityNeed: "0" });
+
+    for (const name of Object.keys(required)) {
+      const { error } = FinancialBaselineFormSchema.safeParse({ ...required, ...optional, [name]: "" });
+      expect(error?.issues.map(({ path, message }) => [path, message])).toEqual([[[name], "Isi nominalnya, atau 0 kalau tidak ada."]]);
+    }
+    expect(FinancialBaselineFormSchema.safeParse({ ...required, ...optional, effectiveFrom: "2026-02-30" }).success).toBe(false);
   });
 
   it("rejects an unsupported problem code", () => {

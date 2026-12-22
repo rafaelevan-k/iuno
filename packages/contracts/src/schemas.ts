@@ -387,12 +387,31 @@ export const CreateFinancialBaselineSchema = z.strictObject({
   emergencyFundTarget: MoneyAmountSchema.optional(),
   /** What can be invested each month. */
   investableBudget: MoneyAmountSchema,
+  /** For expenses that are coming up, on top of the emergency fund. */
   liquidityNeed: MoneyAmountSchema.default("0"),
   /** After the previous version's and not in the future. Leave it out for now. */
   effectiveFrom: z.iso.datetime({ offset: true }).optional(),
 });
 
 export type CreateFinancialBaseline = z.infer<typeof CreateFinancialBaselineSchema>;
+
+const leftEmpty = z.literal("").transform(() => undefined);
+const FilledMoneySchema = z.string().min(1, "Isi nominalnya, atau 0 kalau tidak ada.").pipe(MoneyAmountSchema);
+
+/** The form for the request above. A field that was left empty is not the same as 0. */
+export const FinancialBaselineFormSchema = z.strictObject({
+  monthlyIncome: FilledMoneySchema,
+  monthlyExpenses: FilledMoneySchema,
+  totalDebt: FilledMoneySchema,
+  emergencyFundCurrent: FilledMoneySchema,
+  emergencyFundTarget: leftEmpty.or(MoneyAmountSchema),
+  investableBudget: FilledMoneySchema,
+  liquidityNeed: leftEmpty.or(MoneyAmountSchema),
+  /** A day in Jakarta. */
+  effectiveFrom: leftEmpty.or(z.iso.date()),
+});
+
+export type FinancialBaselineForm = z.input<typeof FinancialBaselineFormSchema>;
 
 /** Something to reconsider. Unlike a validation error, it does not stop anything. */
 export const FinancialBaselineWarningSchema = z.strictObject({
