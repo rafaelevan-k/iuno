@@ -9,6 +9,8 @@ type Tone = React.ComponentProps<typeof Badge>["variant"];
 const STATUSES = {
   fresh: { label: "Terkini", icon: "check", tone: "positive" },
   stale: { label: "Kedaluwarsa", icon: "clock", tone: "warning" },
+  unusual: { label: "Perlu dicek", icon: "alert", tone: "warning" },
+  "no-price": { label: "Belum ada harga pasar", icon: "info", tone: "neutral" },
   offline: { label: "Offline", icon: "offline", tone: "neutral" },
   "pending-sync": { label: "Menunggu sinkron", icon: "sync", tone: "default" },
   conflict: { label: "Konflik", icon: "alert", tone: "warning" },

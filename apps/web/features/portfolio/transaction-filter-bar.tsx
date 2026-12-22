@@ -1,17 +1,17 @@
 import type { PortfolioInstrument, PortfolioTransactionType } from "@iuno/contracts";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
 import { useGoals } from "@/lib/queries/goals";
+import { useTypedFilter } from "@/lib/use-typed-filter";
 import { cn } from "@/lib/utils";
 import { countFilters, NO_FILTERS, type TransactionFilters } from "./transaction-filters";
 import { TYPE_GROUPS, TYPE_LABELS } from "./transaction-types";
 
 const ANY = "any";
-/** Long enough to finish a word. */
-const TYPING_PAUSE_MS = 350;
 
 const STATUSES: Record<TransactionFilters["status"], string> = { active: "Yang dihitung", voided: "Yang dibatalkan", all: "Semua" };
 
@@ -20,16 +20,6 @@ type FilterBarProps = {
   instruments: readonly PortfolioInstrument[] | undefined;
   onChange: (changes: Partial<TransactionFilters>) => void;
 };
-
-function Choice({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: React.ReactNode }) {
-  const id = useId();
-  return (
-    <div className="grid min-w-0 gap-1.5">
-      <label htmlFor={id} className="text-xs text-muted-foreground">{label}</label>
-      <Select value={value} onValueChange={onChange}><SelectTrigger id={id}><SelectValue /></SelectTrigger><SelectContent>{children}</SelectContent></Select>
-    </div>
-  );
-}
 
 function Day({ label, value, min, max, onChange }: { label: string; value: string | undefined; min?: string | undefined; max?: string | undefined; onChange: (value: string | undefined) => void }) {
   const id = useId();
@@ -42,24 +32,12 @@ export function TransactionFilterBar({ filters, instruments, onChange }: FilterB
   // Without the search field, which is always in view.
   const hidden = count - (filters.search === undefined ? 0 : 1);
   const [open, setOpen] = useState(hidden > 0);
-  const [text, setText] = useState(filters.search ?? "");
-  const [applied, setApplied] = useState(filters.search);
+  const { text, setText, applyNow } = useTypedFilter(filters.search, (search) => onChange({ search }));
   const panel = useId();
-  // The address can change in another way, such as "Hapus filter".
-  if (applied !== filters.search) {
-    setApplied(filters.search);
-    if ((filters.search ?? "") !== text.trim()) setText(filters.search ?? "");
-  }
-  const wanted = text.trim() || undefined;
-  useEffect(() => {
-    if (wanted === filters.search) return;
-    const timer = setTimeout(() => onChange({ search: wanted }), TYPING_PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [wanted, filters.search, onChange]);
 
   const known = (id: string | undefined, items: readonly { id: string }[] | undefined) => id === undefined || items?.some((item) => item.id === id);
   return (
-    <form role="search" aria-label="Saring transaksi" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (wanted !== filters.search) onChange({ search: wanted }); }}>
+    <form role="search" aria-label="Saring transaksi" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); applyNow(); }}>
       <div className="flex flex-wrap gap-3">
         <div className="relative min-w-0 flex-1 basis-52">
           <Icon name="search" className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground" />

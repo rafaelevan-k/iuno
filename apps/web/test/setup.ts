@@ -24,6 +24,8 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
 };
 // The checkbox measures itself; nothing has a size in jsdom.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+// A wide screen, unless a test says otherwise.
+window.matchMedia ??= (media) => Object.assign(new EventTarget(), { media, matches: true, onchange: null, addListener() {}, removeListener() {} });
 // The select asks which pointer it holds; jsdom has no pointer capture.
 Element.prototype.hasPointerCapture ??= () => false;
 // Nothing scrolls in jsdom either.

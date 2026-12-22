@@ -1,8 +1,8 @@
 import type { IncomeAndCosts, PortfolioHolding } from "@iuno/contracts";
 import { useId } from "react";
 import { Figure } from "@/components/data/figure";
+import { PriceQualityBadge } from "@/components/data/price-quality";
 import { DateTime, Money, Percent, Quantity } from "@/components/data/values";
-import { Badge } from "@/components/ui/badge";
 import { DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatAge } from "@/lib/format";
@@ -14,13 +14,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const Figures = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5">{children}</dl>;
 const Note = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-sm leading-relaxed text-muted-foreground">{children}</p>;
-
-const PRICE_BADGES = {
-  valid: null,
-  warning: <Badge variant="warning">Perlu dicek</Badge>,
-  stale: <Badge variant="warning">Kedaluwarsa</Badge>,
-  unavailable: <Badge variant="neutral">Belum ada harga pasar</Badge>,
-} as const;
 
 /** Every figure of one holding, with where it comes from. */
 export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioHolding; incomeAndCosts: IncomeAndCosts }) {
@@ -44,7 +37,7 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
         <Note>Nilai adalah unit dikali harga per unit. Modal sudah termasuk biaya dan pajak pembelian.</Note>
       </Section>
       <Section title="Sumber harga">
-        {PRICE_BADGES[holding.priceQuality]}
+        <PriceQualityBadge quality={holding.priceQuality} />
         <Note>
           {holding.priceQuality === "unavailable" ? "Memakai harga dari transaksi terakhir, " : "Harga pasar per "}
           <DateTime value={holding.priceAsOf} />{age !== null && ` (${age})`}.

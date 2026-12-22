@@ -1,8 +1,44 @@
-import { useQuery } from "@tanstack/react-query";
-import { getInstruments } from "@/lib/api/instruments";
+import type { CreateInstrument, Instrument, UpdateInstrument } from "@iuno/contracts";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { toQuery, type CatalogFilters } from "@/features/explore/catalog-filters";
+import { createInstrument, getInstrumentPage, getInstruments, updateInstrument } from "@/lib/api/instruments";
+import { portfolioKeys } from "./portfolio";
 
 export const instrumentKeys = {
   all: ["instruments"] as const,
+  active: () => [...instrumentKeys.all, "active"] as const,
+  catalog: (filters: CatalogFilters) => [...instrumentKeys.all, "catalog", filters] as const,
 };
 
-export const useInstruments = () => useQuery({ queryKey: instrumentKeys.all, queryFn: getInstruments });
+/** Every active instrument, for pickers. */
+export const useInstruments = () => useQuery({ queryKey: instrumentKeys.active(), queryFn: getInstruments });
+
+const PAGE_SIZE = 25;
+
+export const useCatalog = (filters: CatalogFilters) =>
+  useInfiniteQuery({
+    queryKey: instrumentKeys.catalog(filters),
+    queryFn: ({ pageParam }) => getInstrumentPage({ ...toQuery(filters), limit: PAGE_SIZE, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: ({ pageInfo }) => pageInfo.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+
+/** The portfolio shows names, asset classes, and prices from the catalog. */
+function refreshCatalog(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: instrumentKeys.all });
+  void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
+}
+
+/** `change` is for an instrument that exists; `create` for a new one. */
+export type InstrumentChange = { create: CreateInstrument } | { instrument: Instrument; change: UpdateInstrument };
+
+export function useSaveInstrument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ idempotencyKey, ...input }: InstrumentChange & { idempotencyKey: string }) =>
+      "create" in input ? createInstrument(input.create, idempotencyKey) : updateInstrument(input.instrument, input.change, idempotencyKey),
+    // After a failure too: the version on screen may be outdated.
+    onSettled: () => refreshCatalog(queryClient),
+  });
+}

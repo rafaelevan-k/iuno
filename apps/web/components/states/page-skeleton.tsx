@@ -39,7 +39,8 @@ export function ContentSkeleton({ shape }: { shape: SkeletonShape }) {
 export function PageSkeleton({ shape }: { shape: SkeletonShape }) {
   return (
     <div className="grid gap-8">
-      <div className="grid gap-3"><Skeleton className="h-3 w-32" /><Skeleton className="h-11 w-64 max-w-full" /><Skeleton className="h-4 w-[480px] max-w-full" /></div>
+      {/* The column must not grow to the widest line: a phone would zoom to fit it, and stay zoomed. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3"><Skeleton className="h-3 w-32" /><Skeleton className="h-11 w-64 max-w-full" /><Skeleton className="h-4 w-[480px] max-w-full" /></div>
       <ContentSkeleton shape={shape} />
     </div>
   );

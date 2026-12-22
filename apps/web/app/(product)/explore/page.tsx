@@ -1,2 +1,11 @@
-import { ModulePage } from "@/components/module-page/module-page";
-export default function ExplorePage() { return <ModulePage eyebrow="Instrument catalog" title="Jelajahi instrumen" description="Bandingkan reksa dana, obligasi, dan saham dengan konteks kategori, sumber, minimum pembelian, dan umur data." icon="compass" primaryAction="Buat perbandingan" stats={[{label:"Instrumen terpantau",value:"128",note:"3 kelas aset"},{label:"Data valid",value:"96,8%",note:"4 instrumen perlu refresh"},{label:"Watchlist",value:"7",note:"2 mendekati target"}]} sectionTitle="Watchlist prioritas" items={[{title:"ORI027",description:"SBN ritel · kupon tetap",meta:"Minimum Rp1 juta · jatuh tempo 2028",status:"Pantau"},{title:"IDX30 ETF",description:"Saham · indeks large cap",meta:"Minimum 1 lot · data EOD",status:"Gap Rp240rb"},{title:"RD Pendapatan Tetap A",description:"Obligasi · duration menengah",meta:"Minimum Rp100 ribu · NAB valid",status:"Layak dibandingkan"}]} asideTitle="Bandingkan yang memang sepadan." asideCopy="Return tinggi tidak berdiri sendiri. Iuno menyandingkan horizon, drawdown, biaya, likuiditas, dan kualitas data." />; }
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/states/page-skeleton";
+import Explore from "@/features/explore/explore";
+
+export const metadata: Metadata = { title: "Jelajahi" };
+
+export default function ExplorePage() {
+  // Reading the address needs the browser; until then the page is a skeleton.
+  return <Suspense fallback={<PageSkeleton shape="rows" />}><Explore /></Suspense>;
+}

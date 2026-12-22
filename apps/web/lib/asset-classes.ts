@@ -1,8 +1,7 @@
 import type { AssetClass } from "@iuno/contracts";
 
-/** The names that the API uses in its messages too. */
-export const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
-  cash: "Kas",
+/** What can be bought, so without cash. The API uses these names in its messages too. */
+export const INSTRUMENT_CLASS_LABELS: Record<Exclude<AssetClass, "cash">, string> = {
   money_market_fund: "Reksa dana pasar uang",
   bond_fund: "Reksa dana obligasi",
   equity_fund: "Reksa dana saham",
@@ -10,3 +9,5 @@ export const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
   corporate_bond: "Obligasi korporasi",
   equity: "Saham",
 };
+
+export const ASSET_CLASS_LABELS: Record<AssetClass, string> = { cash: "Kas", ...INSTRUMENT_CLASS_LABELS };

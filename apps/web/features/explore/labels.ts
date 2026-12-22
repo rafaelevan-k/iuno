@@ -1,0 +1,40 @@
+import type { Instrument, InstrumentFact, LiquidityTerms, MetadataStatus, PriceQuality } from "@iuno/contracts";
+
+export const INSTRUMENT_STATUSES: Record<Instrument["status"], string> = {
+  active: "Aktif",
+  suspended: "Perdagangan dihentikan",
+  matured: "Sudah jatuh tempo",
+  delisted: "Tidak lagi tercatat",
+  unavailable: "Tidak lagi dijual",
+};
+
+export const METADATA_STATUSES: Record<MetadataStatus, string> = { complete: "Lengkap", partial: "Belum lengkap", unverified: "Belum diperiksa" };
+
+export const PRICE_QUALITIES: Record<PriceQuality, string> = { valid: "Terkini", warning: "Perlu dicek", stale: "Kedaluwarsa", unavailable: "Belum ada harga pasar" };
+
+export const LIQUIDITY_ACCESS: Record<LiquidityTerms["access"], string> = {
+  daily: "Setiap hari bursa",
+  periodic: "Hanya pada periode tertentu",
+  at_maturity: "Hanya saat jatuh tempo",
+};
+
+export const FACT_LABELS: Record<InstrumentFact, string> = {
+  minimumOrder: "minimum pembelian",
+  lotSize: "kelipatan unit",
+  fees: "biaya",
+  riskLevel: "tingkat risiko",
+  horizonMonthsMinimum: "jangka waktu",
+  liquidity: "likuiditas",
+  category: "kategori",
+  benchmark: "tolok ukur",
+  couponRate: "kupon",
+  maturityDate: "jatuh tempo",
+  rating: "rating",
+};
+
+const listFormat = new Intl.ListFormat("id-ID");
+/** "Kurang biaya, likuiditas, dan kategori", or null when nothing is missing. */
+export const describeMissing = (missing: readonly InstrumentFact[]) => missing.length === 0 ? null : `Kurang ${listFormat.format(missing.map((fact) => FACT_LABELS[fact]))}`;
+
+/** "1 tahun", "18 bulan". */
+export const describeMonths = (months: number) => months > 0 && months % 12 === 0 ? `${months / 12} tahun` : `${months} bulan`;

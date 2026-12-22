@@ -26,5 +26,4 @@ export type HoldingOrder = keyof typeof HOLDING_ORDERS;
 
 const PRICE_NOTES = { valid: "harga", warning: "harga perlu dicek,", stale: "harga kedaluwarsa,", unavailable: "harga transaksi" } as const;
 
-/** The API does not judge the age of a price yet, so a valid one gets its date, not "terkini". */
 export const priceNote = ({ priceQuality, priceAsOf }: PortfolioHolding) => `${PRICE_NOTES[priceQuality]} ${formatDate(priceAsOf) ?? "tanpa tanggal"}`;
