@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { detectDelimiter, formatCsv, parseCsv } from "./csv.js";
 import { createImportTemplate, IMPORT_FIELD_LABELS, IMPORT_FIELDS, suggestColumns } from "./fields.js";
-import { MAX_IMPORT_ROWS, readImportFile, readImportHeader, type ImportFormat } from "./rows.js";
+import { createProblemFile, MAX_IMPORT_ROWS, readImportFile, readImportHeader, type ImportFormat } from "./rows.js";
 
 const format: ImportFormat = { numberFormat: "id", dateFormat: "DD/MM/YYYY", columns: IMPORT_FIELD_LABELS };
 const HEADER = "Tanggal;Jenis;Nominal";
@@ -111,4 +111,15 @@ it("shows the header and first rows of a file, without the hint for Excel", () =
   expect(readImportHeader("")).toBeNull();
   // Google Sheets keeps the hint as a row of its own.
   expect(readImportHeader("sep=;,,\na,b,c", ",")?.headers).toEqual(["a", "b", "c"]);
+});
+
+describe("createProblemFile", () => {
+  it("keeps the chosen rows as they were and adds the reason", () => {
+    const text = 'sep=;\nTanggal;Jenis;Catatan\n01/01/2026;Setoran;a\n\n31/02/2026;?;"b; ""c"""\n';
+    expect(createProblemFile(text, ";", new Map([[5, "Tanggal salah."]]))).toBe('Tanggal;Jenis;Catatan;Alasan\r\n31/02/2026;?;"b; ""c""";Tanggal salah.\r\n');
+  });
+
+  it("keeps the reason in its own column when a row is too long", () => {
+    expect(createProblemFile("A,B\n1,2,3", ",", new Map([[2, "Tiga kolom"]]))).toBe("A,B,,Alasan\r\n1,2,3,Tiga kolom\r\n");
+  });
 });

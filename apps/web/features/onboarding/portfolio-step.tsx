@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
+import { ImportFlow } from "@/features/imports/import-flow";
 import { CashIncompleteNotice } from "@/features/portfolio/cash-incomplete-notice";
 import { TransactionDialog } from "@/features/portfolio/transaction-dialog";
 import { TYPE_LABELS } from "@/features/portfolio/transaction-types";
@@ -67,10 +68,9 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
         </div>
       </section>
 
-      {/* FE14 puts the import here. */}
-      <section aria-labelledby="import-transactions" className="grid gap-2 rounded-xl border border-border p-5 sm:p-6">
+      <section aria-labelledby="import-transactions" className="grid gap-5 rounded-xl border border-border bg-panel p-5 sm:p-6">
         <h2 id="import-transactions" className="m-0 font-display text-2xl font-normal tracking-title">Impor dari CSV</h2>
-        <p className="m-0 text-sm leading-relaxed text-muted-foreground">Belum tersedia. Kamu bisa menyelesaikan onboarding sekarang dan melengkapi riwayatnya nanti.</p>
+        <ImportFlow />
       </section>
 
       <StepActions pending={pending} error={error} onBack={onBack}>

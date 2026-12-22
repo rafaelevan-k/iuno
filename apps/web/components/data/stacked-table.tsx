@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  */
 export function StackedTable({ label, columns, children }: { label: string; columns: readonly string[]; children: React.ReactNode }) {
   return (
-    <div className="xl:overflow-hidden xl:rounded-xl xl:border xl:border-border xl:bg-panel">
+    <div className="xl:overflow-x-auto xl:rounded-xl xl:border xl:border-border xl:bg-panel">
       <table role="table" aria-label={label} className="relative block w-full border-separate border-spacing-0 text-sm xl:table">
         <thead role="rowgroup" className="sr-only xl:not-sr-only xl:table-header-group">
           <tr role="row">
@@ -32,7 +32,7 @@ export function StackedRowHeader({ className, ...props }: React.ComponentProps<"
 /** Repeats the column's name on a card, where the header is out of sight. */
 export function StackedCell({ label, className, children, ...props }: React.ComponentProps<"td"> & { label: string }) {
   return (
-    <td role="cell" className={cn(cell, "wrap-anywhere xl:text-right xl:last:pr-5", className)} {...props}>
+    <td role="cell" className={cn(cell, "wrap-anywhere xl:text-right xl:wrap-normal xl:last:pr-5", className)} {...props}>
       <span aria-hidden="true" className="mb-1 block text-xs text-muted-foreground xl:hidden">{label}</span>
       {children}
     </td>

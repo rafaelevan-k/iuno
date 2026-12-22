@@ -1,5 +1,5 @@
 import { MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "../portfolio/unit-price.js";
-import { detectDelimiter, isDelimiterHint, parseCsv, UnclosedQuoteError, type CsvDelimiter, type CsvRow } from "./csv.js";
+import { detectDelimiter, formatCsv, isDelimiterHint, parseCsv, UnclosedQuoteError, type CsvDelimiter, type CsvRow } from "./csv.js";
 import { IMPORT_FIELD_LABELS, IMPORT_FIELDS, type ImportColumns, type ImportField } from "./fields.js";
 import {
   readAssetClass,
@@ -174,4 +174,17 @@ export function readImportHeader(text: string, delimiter: CsvDelimiter = detectD
     if (error instanceof UnclosedQuoteError) return null;
     throw error;
   }
+}
+
+/** The given rows exactly as they were in the file, with the reason behind them, to correct and import again. */
+export function createProblemFile(text: string, delimiter: CsvDelimiter, reasons: ReadonlyMap<number, string>): string {
+  const content = parseCsv(text, delimiter);
+  const [header, ...rows] = content[0] !== undefined && isDelimiterHint(content[0]) ? content.slice(1) : content;
+  if (header === undefined) return "";
+  const width = Math.max(header.cells.length, ...rows.flatMap(({ rowNumber, cells }) => reasons.has(rowNumber) ? [cells.length] : []));
+  const padded = (cells: readonly string[]) => Array.from({ length: width }, (_, index) => cells[index] ?? "");
+  return formatCsv([
+    [...padded(header.cells), "Alasan"],
+    ...rows.flatMap(({ rowNumber, cells }) => reasons.has(rowNumber) ? [[...padded(cells), reasons.get(rowNumber) ?? ""]] : []),
+  ], delimiter);
 }

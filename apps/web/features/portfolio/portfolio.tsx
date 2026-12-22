@@ -1,6 +1,7 @@
 "use client";
 
 import type { PortfolioSummary, PortfolioTransaction } from "@iuno/contracts";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Figure } from "@/components/data/figure";
@@ -83,7 +84,10 @@ export default function Portfolio() {
           <h1 className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display">Portofolio</h1>
           <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Kepemilikan, kas, biaya, dan hasil dihitung dari transaksi yang kamu catat. Iuno tidak pernah bertransaksi sendiri.</p>
         </div>
-        <Button onClick={recordDeposit}><Icon name="plus" />Catat transaksi</Button>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild variant="secondary"><Link href="/portfolio/import"><Icon name="upload" />Impor CSV</Link></Button>
+          <Button onClick={recordDeposit}><Icon name="plus" />Catat transaksi</Button>
+        </div>
       </header>
       {failed[0] && <ErrorState title={summary ? "Data terbaru belum dapat dimuat" : "Data portofolio belum dapat dimuat"} description={describeApiError(failed[0].error)} retrying={loading} onRetry={() => failed.forEach((query) => void query.refetch())} />}
       {summary === undefined ? !summaryQuery.isError && <ContentSkeleton shape="list" /> : <>

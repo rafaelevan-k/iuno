@@ -146,7 +146,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Onboarding tersimpan di server, dapat dilanjutkan, dan dapat diselesaikan; semua langkahnya memakai data nyata (FE07–FE10).
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
-- [~] CSV import: preview, mapping, validation, dan deduplication tersedia di API (BE14), begitu juga commit dan rollback (BE15); halamannya di FE14.
+- [x] CSV import: preview, mapping, validation, deduplication, commit, dan rollback (BE14, BE15), beserta halamannya (FE14).
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
 - [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
@@ -217,7 +217,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
 - [x] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API (BE11) dan form di onboarding (FE10) selesai.
-- [~] Implementasikan pilihan manual entry atau CSV import. Manual entry selesai (FE10); CSV di FE14.
+- [x] Implementasikan pilihan manual entry (FE10) atau CSV import (FE14).
 - [x] Simpan progress onboarding dan resume state (BE12, FE07).
 - [x] Buat confirmation summary sebelum onboarding selesai (FE10).
 
@@ -225,11 +225,11 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Implementasikan transaction ledger.
 - [x] Buat tambah/edit/void transaksi buy, sell, subscription, redemption, dividend, coupon, fee, tax, dan cash.
-- [~] Preview CSV tersedia di API (BE14); halaman unggahnya di FE14.
-- [~] Pemetaan kolom dan penyimpanannya per sumber tersedia di API (BE14); halamannya di FE14.
-- [ ] Buat validation error table.
-- [~] Dugaan duplikat terhadap ledger dan di dalam file tersedia di API (BE14); halamannya di FE14.
-- [~] Commit dan rollback impor tersedia di API (BE15); halamannya di FE14.
+- [x] Preview CSV tersedia di API (BE14) dan halaman unggahnya (FE14).
+- [x] Pemetaan kolom dan penyimpanannya per sumber tersedia di API (BE14) dan halamannya (FE14).
+- [x] Buat validation error table: alasan per baris, bisa disaring dan diunduh (FE14).
+- [x] Dugaan duplikat terhadap ledger dan di dalam file tersedia di API (BE14) dan halamannya (FE14).
+- [x] Commit dan rollback impor tersedia di API (BE15) dan halamannya (FE14).
 - [x] Holdings table memakai data ledger production dan empty/error state, dengan sorting, filter kelas aset, serta detail instrumen (FE12). Semua kepemilikan tampil sekaligus, tanpa pagination.
 - [x] Quantity, cost basis, average cost, value, realized/unrealized P&L, serta income, fee, dan tax terpisah tersedia di API (BE13) dan UI (FE12).
 - [x] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift tersedia di API (BE13), Portofolio, dan orbit Ringkasan (FE12).

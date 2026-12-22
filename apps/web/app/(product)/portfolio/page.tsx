@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/states/page-skeleton";
 import Portfolio from "@/features/portfolio/portfolio";
 
-export const metadata: Metadata = { title: "Portofolio · Iuno" };
+export const metadata: Metadata = { title: "Portofolio" };
 
 export default function PortfolioPage() {
   // Reading the address needs the browser; until then the page is a skeleton.

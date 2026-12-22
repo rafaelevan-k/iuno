@@ -10,6 +10,7 @@ export {
   type PlannedTransaction,
 } from "./plan.js";
 export {
+  createProblemFile,
   MAX_IMPORT_ROWS,
   readImportFile,
   readImportHeader,

@@ -6,8 +6,10 @@ import { readLegalDocuments } from "@/lib/legal-documents";
 import { expectNoAxeViolations } from "@/test/axe";
 import { summary } from "@/test/fixtures";
 import { scenarios } from "@/test/handlers";
+import { importHandlers } from "@/test/import-handlers";
 import { COMPLETE_PROFILE, onboardingHandlers } from "@/test/onboarding-handlers";
 import { renderPage } from "@/test/render";
+import { choose } from "@/test/render-portfolio";
 import { server } from "@/test/server";
 import { Onboarding } from "./onboarding";
 
@@ -23,18 +25,32 @@ function open() {
 
 const isOnStep = (number: number) => waitFor(() => expect(screen.getByText(`Langkah ${number} dari 6`)).toBeInTheDocument());
 
-it("can be skipped, and offers no import that does not work yet", async () => {
+it("can be skipped, and offers an import from a file", async () => {
   server.use(...scenarios.empty());
   const { user, state, container } = open();
   expect(await screen.findByText("Belum ada transaksi yang tercatat.")).toBeInTheDocument();
   const importing = within(screen.getByRole("region", { name: "Impor dari CSV" }));
-  expect(importing.getByText(/^Belum tersedia\./)).toBeInTheDocument();
-  for (const role of ["button", "link"]) expect(importing.queryByRole(role)).toBeNull();
+  expect(importing.getByLabelText("Pilih file CSV")).toBeEnabled();
+  expect(importing.getByRole("link", { name: "Unduh template" })).toBeInTheDocument();
   await expectNoAxeViolations(container);
 
   await user.click(screen.getByRole("button", { name: "Lewati langkah ini" }));
   await isOnStep(6);
   expect(state.step).toBe("confirmation");
+});
+
+it("imports a file without leaving the onboarding", async () => {
+  const { user } = open();
+  server.use(...importHandlers().handlers);
+  const importing = within(await screen.findByRole("region", { name: "Impor dari CSV" }));
+  await user.upload(importing.getByLabelText("Pilih file CSV"), new File(["Tanggal;Jenis;Nominal\n2026-08-01;Setoran;750000"], "awal.csv"));
+  await choose(user, "Format tanggal", /^Tahun-bulan-hari/);
+  await user.click(importing.getByRole("button", { name: "Periksa file" }));
+  await user.click(await importing.findByRole("button", { name: "Simpan ke ledger" }));
+  expect(await importing.findByText("1 transaksi disimpan")).toBeInTheDocument();
+  expect(importing.queryByRole("link", { name: "Lihat transaksi" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Lanjutkan" }));
+  await isOnStep(6);
 });
 
 it("records a transaction with the dialog from the portfolio", async () => {

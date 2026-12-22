@@ -39,13 +39,13 @@ export const useTransactionList = (filters: TransactionFilters) =>
 export const useTransaction = (id: string) => useQuery({ queryKey: portfolioKeys.transaction(id), queryFn: () => getPortfolioTransaction(id) });
 
 /** The progress of a goal is calculated from the ledger. */
-function refreshLedger(queryClient: QueryClient) {
+export function refreshLedger(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
   void queryClient.invalidateQueries({ queryKey: goalKeys.all });
 }
 
 /** The ledger on screen is behind, or the change may have been saved after all. */
-function ledgerMayDiffer(error: unknown) {
+export function ledgerMayDiffer(error: unknown) {
   return error instanceof IunoApiError && ([404, 409, 412].includes(error.status) || error.code === "TIMEOUT" || error.code === "INVALID_RESPONSE");
 }
 
