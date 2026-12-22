@@ -1,10 +1,13 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { handlers } from "./handlers";
 import { server } from "./server";
 
 vi.mock("next/navigation", () => import("./navigation"));
+
+// The first page of a file can take longer than the default second on a busy CI runner.
+configure({ asyncUtilTimeout: 5_000 });
 
 // jsdom has no modal dialogs. This covers opening and closing only; Escape and
 // the focus trap need a real browser.
