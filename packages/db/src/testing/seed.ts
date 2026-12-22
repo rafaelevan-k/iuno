@@ -96,7 +96,8 @@ export async function seedMarketSnapshot(
         qualityStatus: "valid",
         qualityIssues: [],
         rawPayload: {},
-        normalizedValues: { price: "1000" },
+        unitPrice: "1000",
+        normalizedValues: {},
         normalizationVersion: "test-v1",
         ...overrides,
       })

@@ -19,7 +19,6 @@ import { coreTables } from "../schema/core.js";
 import {
   createTestDatabase,
   migrationsFolder,
-  seedInstrument,
   seedTransaction,
   type TestDatabase,
 } from "./index.js";
@@ -108,7 +107,11 @@ describe("upgrading a database that already has transactions", () => {
       // Raw SQL, because the table definitions describe the newest schema.
       const user = { id: "00000000-0000-4000-8000-000000000001" };
       await db.execute(sql`insert into users (id, identity_provider, identity_subject) values (${user.id}, 'iuno-local', 'local-owner')`);
-      const instrument = await seedInstrument(db);
+      const instrument = { id: "00000000-0000-4000-8000-000000000002" };
+      await db.execute(sql`
+        insert into instruments (id, external_id, asset_class, name, issuer_or_manager, minimum_order, lot_size, fee_schedule, liquidity_terms)
+        values (${instrument.id}, 'manual:old', 'money_market_fund', 'Reksa Dana Lama', 'Manajer', 0, 1, '{}', '{}')
+      `);
       const entry = {
         type: "subscription",
         instrumentId: instrument.id,
@@ -130,6 +133,8 @@ describe("upgrading a database that already has transactions", () => {
       expect((await read()).rows).toEqual([
         { ...before, unit_price: "1523.46000000", version: 1, import_batch_id: null },
       ]);
+      const [oldInstrument] = ((await db.execute(sql`select * from instruments`)) as unknown as { rows: object[] }).rows;
+      expect(oldInstrument).toMatchObject({ minimum_order: "0.00", metadata_status: "unverified", metadata_verified_on: null, merged_into_id: null, version: 1 });
       const precise = await seedTransaction(db, user.id, { ...entry, unitPrice: "1523.45670001" });
       expect(precise.unitPrice).toBe("1523.45670001");
     } finally {

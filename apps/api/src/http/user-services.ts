@@ -5,6 +5,7 @@ import {
   GoalRepository,
   IdempotencyRepository,
   ImportRepository,
+  InstrumentRepository,
   OnboardingRepository,
   PortfolioRepository,
   RiskAssessmentRepository,
@@ -27,6 +28,7 @@ import { OnboardingService, type OnboardingOperations } from "../profile/onboard
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
+import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
 import { getSignedInUser } from "./session.js";
@@ -35,6 +37,7 @@ import { getSignedInUser } from "./session.js";
 export type UserServices = {
   portfolio: PortfolioOperations;
   imports: ImportOperations;
+  instruments: InstrumentOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
@@ -51,6 +54,7 @@ export const createUserServices =
   (userId) => ({
     portfolio: new PortfolioService(new PortfolioRepository(db, userId)),
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
+    instruments: new InstrumentService(new InstrumentRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     riskAssessments: new RiskAssessmentService(
       new RiskAssessmentRepository(db, userId),

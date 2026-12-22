@@ -42,6 +42,16 @@ export {
   type ImportPreviewRecord,
   type ImportRowRecord,
 } from "./imports.js";
+export {
+  findLatestPrices,
+  InstrumentRepository,
+  type CatalogInstrumentRow,
+  type InstrumentFactsRecord,
+  type InstrumentIdentityRecord,
+  type InstrumentListOptions,
+  type InstrumentPosition,
+  type InstrumentSort,
+} from "./instruments.js";
 export { ConsentRepository, type ConsentEntry, type ConsentRow } from "./consents.js";
 export { OnboardingRepository, type OnboardingProgressRow } from "./onboarding.js";
 export {

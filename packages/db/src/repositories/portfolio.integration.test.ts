@@ -148,13 +148,13 @@ describe("PortfolioRepository", () => {
   it("returns only the newest snapshot of each instrument", async () => {
     const { repository } = await setup();
     const [first, second] = [await seedInstrument(database.db), await seedInstrument(database.db)];
-    await seedMarketSnapshot(database.db, first.id, { asOf: new Date("2026-08-01T10:00:00Z"), normalizedValues: { price: "900" } });
-    await seedMarketSnapshot(database.db, first.id, { asOf: new Date("2026-08-02T10:00:00Z"), normalizedValues: { price: "950" } });
+    await seedMarketSnapshot(database.db, first.id, { asOf: new Date("2026-08-01T10:00:00Z"), unitPrice: "900" });
+    await seedMarketSnapshot(database.db, first.id, { asOf: new Date("2026-08-02T10:00:00Z"), unitPrice: "950" });
     await seedMarketSnapshot(database.db, second.id);
 
     const snapshots = await repository.getLatestMarketSnapshots([first.id, second.id]);
     expect(snapshots).toHaveLength(2);
-    expect(snapshots.find(({ instrumentId }) => instrumentId === first.id)?.normalizedValues).toEqual({ price: "950" });
+    expect(snapshots.find(({ instrumentId }) => instrumentId === first.id)?.unitPrice).toBe("950.00000000");
   });
 
   it("skips invalid snapshots in favor of the newest usable one", async () => {

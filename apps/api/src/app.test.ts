@@ -209,7 +209,6 @@ describe("Iuno API v1", () => {
     });
     let voidedId: string | undefined;
     const operations: PortfolioOperations = {
-      listInstruments: async () => [],
       listTransactions: async () => ({ items: [transaction], pageInfo: { nextCursor: null, hasNextPage: false } }),
       getTransaction: async () => ({ ...transaction, history: [] }),
       getSummary: async () => summary,
@@ -247,7 +246,6 @@ describe("Iuno API v1", () => {
     await request(unavailable).get("/v1/portfolio/summary").expect(503);
 
     const operations: PortfolioOperations = {
-      listInstruments: async () => [],
       listTransactions: async () => { throw new Error("not called"); },
       getTransaction: async () => { throw new Error("not called"); },
       getSummary: async () => { throw new Error("not called"); },

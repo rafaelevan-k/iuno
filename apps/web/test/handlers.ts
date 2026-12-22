@@ -1,6 +1,6 @@
 import {
   CreatePortfolioTransactionSchema,
-  PortfolioInstrumentListSchema,
+  InstrumentPageSchema,
   PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
   PortfolioTransactionQuerySchema,
@@ -14,7 +14,7 @@ import {
   type ValidationIssue,
 } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
-import { deposit, emptySummary, fixture, moneyMarketFund, subscription, summary } from "./fixtures";
+import { catalogInstrument, deposit, emptySummary, fixture, moneyMarketFund, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
 import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
 
@@ -65,7 +65,7 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
   return [
     http.get("*/v1/ready", () => HttpResponse.json(fixture(ReadinessResponseSchema, { status: "ready", service: "iuno-api", apiVersion: "v1", timestamp: "2026-12-22T03:00:00.000Z" }))),
     http.get("*/v1/portfolio/summary", () => HttpResponse.json(ledger.summary)),
-    http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
+    http.get("*/v1/instruments", () => HttpResponse.json(fixture(InstrumentPageSchema, { items: ledger.instruments.map(catalogInstrument), pageInfo: { nextCursor: null, hasNextPage: false } }))),
     http.get(TRANSACTIONS, ({ request }) => {
       const { type, instrumentId, goalId, from, to, status, search, cursor, limit } = PortfolioTransactionQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
       const day = (item: PortfolioTransaction) => new Date(Date.parse(item.occurredAt) + 7 * 3_600_000).toISOString().slice(0, 10);

@@ -5,10 +5,10 @@ import {
   auditEvents,
   goals,
   instruments,
-  marketSnapshots,
   transactions,
 } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
+import { findLatestPrices } from "./instruments.js";
 
 export type ManualInstrumentRecord = {
   externalId: string;
@@ -89,7 +89,7 @@ export type LatestMarketSnapshotRow = {
   source: string;
   asOf: Date;
   qualityStatus: string;
-  normalizedValues: Record<string, unknown>;
+  unitPrice: string;
 };
 
 /** The driver allows 65,535 values in one statement. */
@@ -134,7 +134,7 @@ export class PortfolioRepository {
     return this.db
       .select()
       .from(instruments)
-      .where(eq(instruments.status, "active"))
+      .where(and(eq(instruments.status, "active"), isNull(instruments.mergedIntoId)))
       .orderBy(instruments.name);
   }
 
@@ -147,10 +147,6 @@ export class PortfolioRepository {
         symbol: input.symbol ?? null,
         name: input.name,
         issuerOrManager: input.issuerOrManager,
-        minimumOrder: "0",
-        lotSize: "1",
-        feeSchedule: {},
-        liquidityTerms: {},
         status: "active",
       })
       .onConflictDoNothing({ target: instruments.externalId })
@@ -162,7 +158,7 @@ export class PortfolioRepository {
     const existing = await this.db
       .select()
       .from(instruments)
-      .where(eq(instruments.externalId, input.externalId))
+      .where(sql`${instruments.id} = (select coalesce(known.merged_into_id, known.id) from ${instruments} as known where known.external_id = ${input.externalId})`)
       .limit(1);
 
     const record = existing[0];
@@ -170,6 +166,16 @@ export class PortfolioRepository {
       throw new Error("Instrument upsert completed without a readable record");
     }
     return record;
+  }
+
+  /** The instrument to record on: a merged duplicate gives the one that replaced it. */
+  async findInstrumentId(id: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ id: sql<string>`coalesce(${instruments.mergedIntoId}, ${instruments.id})` })
+      .from(instruments)
+      .where(eq(instruments.id, id))
+      .limit(1);
+    return row?.id ?? null;
   }
 
   /** One part of the ledger, the latest first. */
@@ -392,39 +398,8 @@ export class PortfolioRepository {
     return updated.length === 1;
   }
 
-  /**
-   * Newest usable snapshot per instrument, optionally as far as `until`;
-   * invalid data never sets a value.
-   */
-  async getLatestMarketSnapshots(
-    instrumentIds: string[],
-    until?: Date,
-  ): Promise<LatestMarketSnapshotRow[]> {
-    if (instrumentIds.length === 0) return [];
-
-    const rows = await this.db
-      .select({
-        instrumentId: marketSnapshots.instrumentId,
-        source: marketSnapshots.source,
-        asOf: marketSnapshots.asOf,
-        qualityStatus: marketSnapshots.qualityStatus,
-        normalizedValues: marketSnapshots.normalizedValues,
-      })
-      .from(marketSnapshots)
-      .where(
-        and(
-          inArray(marketSnapshots.instrumentId, instrumentIds),
-          ne(marketSnapshots.qualityStatus, "invalid"),
-          until && lte(marketSnapshots.asOf, until),
-        ),
-      )
-      .orderBy(desc(marketSnapshots.asOf));
-
-    const seen = new Set<string>();
-    return rows.filter((row) => {
-      if (seen.has(row.instrumentId)) return false;
-      seen.add(row.instrumentId);
-      return true;
-    });
+  /** See `findLatestPrices`. */
+  async getLatestMarketSnapshots(instrumentIds: string[], until?: Date): Promise<LatestMarketSnapshotRow[]> {
+    return findLatestPrices(this.db, instrumentIds, until);
   }
 }

@@ -194,25 +194,6 @@ const usableSnapshotQualities = new Set<string>([
   "stale",
 ] satisfies HoldingPriceQuality[]);
 
-/** Price in millionths of a minor unit, or null when it cannot be trusted. */
-function snapshotUnitPrice(values: Record<string, unknown>): bigint | null {
-  for (const key of ["unitPrice", "price", "nav", "close"]) {
-    const value = values[key];
-    const decimal =
-      typeof value === "number" && Number.isFinite(value)
-        ? value.toFixed(UNIT_PRICE_FRACTION_DIGITS)
-        : value;
-    if (typeof decimal !== "string") continue;
-    try {
-      const price = parseUnitPrice(decimal);
-      if (price >= 0n) return price;
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-    }
-  }
-  return null;
-}
-
 const cursorOf = ({ occurredAt, id }: PortfolioTransactionRow) => encodeCursor([occurredAt.toISOString(), id]);
 
 /** Every entry is written with whole milliseconds, so its time survives the cursor. */
@@ -304,7 +285,6 @@ function summarizeDrift(values: ReadonlyMap<AssetClass, bigint>, goals: GoalTarg
 }
 
 export interface PortfolioOperations {
-  listInstruments(): Promise<PortfolioInstrument[]>;
   listTransactions(query: PortfolioTransactionQuery): Promise<CursorPage<PortfolioTransaction>>;
   getTransaction(id: string): Promise<PortfolioTransactionDetail>;
   getSummary(query?: PortfolioSummaryQuery): Promise<PortfolioSummary>;
@@ -315,9 +295,9 @@ export interface PortfolioOperations {
 
 type LedgerPort = Pick<
   PortfolioRepository,
-  | "listInstruments"
   | "isLinkableGoal"
   | "ensureManualInstrument"
+  | "findInstrumentId"
   | "listTransactions"
   | "listActiveLedger"
   | "listActiveGoalTargets"
@@ -339,10 +319,6 @@ export type PortfolioRepositoryPort = LedgerPort & {
 
 export class PortfolioService implements PortfolioOperations {
   constructor(private readonly repository: PortfolioRepositoryPort) {}
-
-  async listInstruments() {
-    return (await this.repository.listInstruments()).map(mapInstrument);
-  }
 
   async listTransactions({ cursor, limit, type, from, to, ...filter }: PortfolioTransactionQuery) {
     const rows = await this.repository.listTransactions({
@@ -369,7 +345,12 @@ export class PortfolioService implements PortfolioOperations {
   }
 
   private async resolveInstrument(ledger: LedgerPort, input: CreatePortfolioTransaction | ReplacePortfolioTransaction) {
-    if (input.instrumentId !== undefined) return input.instrumentId;
+    if (input.instrumentId !== undefined) {
+      const id = await ledger.findInstrumentId(input.instrumentId);
+      if (id !== null) return id;
+      const message = "Instrumen ini tidak ditemukan di katalog.";
+      throw new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", "instrumentId"], code: "custom", message }]);
+    }
     if (input.instrument === undefined) return null;
     const instrument = await ledger.ensureManualInstrument({
       externalId: input.instrument.externalId,
@@ -558,7 +539,7 @@ export class PortfolioService implements PortfolioOperations {
         if (instrument === undefined) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Referensi instrumen portofolio tidak tersedia.");
         const snapshot = snapshotByInstrument.get(holding.instrumentId);
         const snapshotPrice = snapshot !== undefined && usableSnapshotQualities.has(snapshot.qualityStatus)
-          ? snapshotUnitPrice(snapshot.normalizedValues)
+          ? parseUnitPrice(snapshot.unitPrice)
           : null;
         // Without a usable market price the last recorded price is only a
         // placeholder, so it is reported as "unavailable".

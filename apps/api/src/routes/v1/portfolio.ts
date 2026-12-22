@@ -27,11 +27,6 @@ type ValidatedQuery<T> = { query: T };
 export function createPortfolioRouter() {
   const router = Router();
 
-  router.get("/instruments", async (_request, response) => {
-    const { portfolio } = getUserServices(response);
-    response.status(200).json({ items: await portfolio.listInstruments() });
-  });
-
   router.get(
     "/portfolio/summary",
     validateRequest({ query: PortfolioSummaryQuerySchema }),

@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { instruments, userSettings } from "../schema/core.js";
@@ -55,7 +55,7 @@ export class UserSettingsRepository {
 
   async findKnownInstruments(ids: string[]): Promise<string[]> {
     if (ids.length === 0) return [];
-    const rows = await this.db.select({ id: instruments.id }).from(instruments).where(inArray(instruments.id, ids));
+    const rows = await this.db.select({ id: instruments.id }).from(instruments).where(and(inArray(instruments.id, ids), isNull(instruments.mergedIntoId)));
     return rows.map(({ id }) => id);
   }
 }

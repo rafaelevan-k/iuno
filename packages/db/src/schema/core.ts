@@ -14,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 import { authUsers } from "./auth.js";
@@ -313,16 +314,32 @@ export const instruments = pgTable(
     name: text("name").notNull(),
     issuerOrManager: text("issuer_or_manager").notNull(),
     currency: text("currency").notNull().default("IDR"),
-    minimumOrder: money("minimum_order").notNull(),
-    lotSize: quantity("lot_size").notNull().default("1"),
-    feeSchedule: jsonb("fee_schedule")
-      .$type<Record<string, unknown>>()
-      .notNull(),
+    /**
+     * Facts count only once `metadataVerifiedOn` is set: rows from before it
+     * existed hold placeholders such as a minimum of 0.
+     */
+    minimumOrder: money("minimum_order"),
+    lotSize: quantity("lot_size"),
+    feeSchedule: jsonb("fee_schedule").$type<Record<string, unknown>>(),
     riskLevel: smallint("risk_level"),
     horizonMonthsMinimum: integer("horizon_months_minimum"),
-    liquidityTerms: jsonb("liquidity_terms")
-      .$type<Record<string, unknown>>()
-      .notNull(),
+    liquidityTerms: jsonb("liquidity_terms").$type<Record<string, unknown>>(),
+    category: text("category"),
+    benchmark: text("benchmark"),
+    /** Percent a year. */
+    couponRate: numeric("coupon_rate", { precision: 9, scale: 4 }),
+    maturityDate: date("maturity_date"),
+    rating: text("rating"),
+    /** Follows from the facts; stored so that the catalog can filter on it. */
+    metadataStatus: text("metadata_status").notNull().default("unverified"),
+    metadataSource: text("metadata_source"),
+    metadataVerifiedOn: date("metadata_verified_on"),
+    /**
+     * The instrument that took over this duplicate. The row stays, because
+     * snapshots and recommendations that refer to it can never change.
+     */
+    mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => instruments.id, { onDelete: "restrict" }),
+    version: integer("version").notNull().default(1),
     status: text("status").notNull().default("active"),
     createdAt: instant("created_at").notNull().defaultNow(),
     updatedAt: instant("updated_at").notNull().defaultNow(),
@@ -334,6 +351,13 @@ export const instruments = pgTable(
       table.status,
     ),
     index("instruments_symbol_idx").on(table.symbol),
+    index("instruments_merged_into_idx").on(table.mergedIntoId),
+    check("instruments_not_merged_into_itself_check", sql`${table.mergedIntoId} <> ${table.id}`),
+    check("instruments_coupon_rate_check", sql`${table.couponRate} >= 0`),
+    check(
+      "instruments_metadata_check",
+      sql`${table.metadataStatus} in ('complete', 'partial', 'unverified') and (${table.metadataStatus} = 'unverified') = (${table.metadataVerifiedOn} is null) and (${table.metadataVerifiedOn} is null) = (${table.metadataSource} is null)`,
+    ),
     check(
       "instruments_asset_class_check",
       sql`${table.assetClass} in ('cash', 'money_market_fund', 'bond_fund', 'equity_fund', 'government_bond', 'corporate_bond', 'equity')`,
@@ -369,6 +393,8 @@ export const marketSnapshots = pgTable(
     receivedAt: instant("received_at").notNull(),
     qualityStatus: text("quality_status").notNull(),
     qualityIssues: text("quality_issues").array().notNull(),
+    /** Price or NAV of one unit in the instrument's currency. */
+    unitPrice: unitPrice("unit_price"),
     rawPayload: jsonb("raw_payload").$type<Record<string, unknown>>().notNull(),
     normalizedValues: jsonb("normalized_values")
       .$type<Record<string, unknown>>()
@@ -389,6 +415,10 @@ export const marketSnapshots = pgTable(
     check(
       "market_snapshots_quality_status_check",
       sql`${table.qualityStatus} in ('valid', 'warning', 'stale', 'invalid')`,
+    ),
+    check(
+      "market_snapshots_unit_price_check",
+      sql`${table.unitPrice} > 0`,
     ),
     check(
       "market_snapshots_received_check",

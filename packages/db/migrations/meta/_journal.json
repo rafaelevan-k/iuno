@@ -71,6 +71,13 @@
       "when": 1797970094406,
       "tag": "0009_transaction_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797972200100,
+      "tag": "0010_instrument_catalog",
+      "breakpoints": true
     }
   ]
 }

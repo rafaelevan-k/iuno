@@ -122,7 +122,7 @@ describe("portfolio API on PostgreSQL", () => {
       unitPrice: "1538.6911",
       occurredAt: "2026-08-04T03:00:00.000Z",
     })).expect(201);
-    await seedMarketSnapshot(database.db, instrumentId, { normalizedValues: { nav: "1540.1234" } });
+    await seedMarketSnapshot(database.db, instrumentId, { unitPrice: "1540.1234" });
 
     // Cost follows the money paid: 400.000 minus half of the first lot.
     // Value is 196.3496 × 1540.1234 = 302402.6135...
@@ -147,13 +147,13 @@ describe("portfolio API on PostgreSQL", () => {
 
   it("never values a holding with an invalid or unreadable snapshot", async () => {
     await create(subscription("1.5", "1500")).expect(201);
-    await seedMarketSnapshot(database.db, instrumentId, { qualityStatus: "invalid", normalizedValues: { nav: "9999" } });
+    await seedMarketSnapshot(database.db, instrumentId, { qualityStatus: "invalid", unitPrice: "9999" });
     const unavailable = { latestUnitPrice: "1000", currentValue: "1500", priceAsOf: subscription("1.5", "1500").occurredAt, priceSource: null, priceQuality: "unavailable" };
     expect((await summary()).holdings[0]).toMatchObject(unavailable);
 
     await seedMarketSnapshot(database.db, instrumentId, {
       asOf: new Date("2026-08-04T10:00:00Z"),
-      normalizedValues: { nav: "n/a" },
+      unitPrice: null,
     });
     expect((await summary()).holdings[0]).toMatchObject(unavailable);
   });
@@ -310,7 +310,7 @@ describe("portfolio API on PostgreSQL", () => {
       idempotencyKey: randomUUID(),
     }).expect(201);
     await create(subscription("1.5", "1500", { feeAmount: "0.5" })).expect(201);
-    await seedMarketSnapshot(database.db, instrumentId, { normalizedValues: { nav: "1100" } });
+    await seedMarketSnapshot(database.db, instrumentId, { unitPrice: "1100" });
 
     expect(await summary()).toMatchObject({
       cashBalance: "8499.5",

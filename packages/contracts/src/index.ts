@@ -22,7 +22,6 @@ export {
   MoneyAmountSchema,
   PortfolioAllocationSchema,
   PortfolioHoldingSchema,
-  PortfolioInstrumentListSchema,
   PortfolioInstrumentSchema,
   PortfolioSummaryQuerySchema,
   PortfolioSummarySchema,
@@ -124,3 +123,4 @@ export {
   type IunoOpenApiDocument,
 } from "./openapi.js";
 export * from "./imports.js";
+export * from "./instruments.js";

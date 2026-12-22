@@ -28,6 +28,10 @@
       "types": "./dist/imports/index.d.ts",
       "import": "./dist/imports/index.js"
     },
+    "./instruments": {
+      "types": "./dist/instruments/index.d.ts",
+      "import": "./dist/instruments/index.js"
+    },
     "./portfolio": {
       "types": "./dist/portfolio/index.d.ts",
       "import": "./dist/portfolio/index.js"

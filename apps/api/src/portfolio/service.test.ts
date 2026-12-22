@@ -29,12 +29,22 @@ function instrument(id: string) {
     name: "Test Instrument",
     issuerOrManager: "Test",
     currency: "IDR",
-    minimumOrder: "0.00",
-    lotSize: "1.00000000",
-    feeSchedule: {},
+    minimumOrder: null,
+    lotSize: null,
+    feeSchedule: null,
     riskLevel: null,
     horizonMonthsMinimum: null,
-    liquidityTerms: {},
+    liquidityTerms: null,
+    category: null,
+    benchmark: null,
+    couponRate: null,
+    maturityDate: null,
+    rating: null,
+    metadataStatus: "unverified",
+    metadataSource: null,
+    metadataVerifiedOn: null,
+    mergedIntoId: null,
+    version: 1,
     status: "active",
     createdAt: now,
     updatedAt: now,
@@ -93,7 +103,7 @@ const createIn = (
 class MemoryPortfolioRepository {
   rows: PortfolioTransactionRow[] = [];
 
-  async listInstruments() { return []; }
+  async findInstrumentId(id: string) { return id; }
   async isLinkableGoal() { return true; }
   async ensureManualInstrument() { return instrument("b4eeb9a7-a843-4580-9be8-e20659188381"); }
   async listTransactions() { return []; }

@@ -93,10 +93,10 @@ describe("portfolio summary on PostgreSQL", () => {
   it("ignores entries and prices after `asOf`", async () => {
     await record("cash_deposit", "2026-08-01T01:00:00.000Z", "500000");
     await record("subscription", "2026-08-02T03:00:00.000Z", "100000", units("100", "1000"));
-    await seedMarketSnapshot(database.db, fundId, { asOf: new Date("2026-08-03T10:00:00.000Z"), normalizedValues: { nav: "1100" } });
+    await seedMarketSnapshot(database.db, fundId, { asOf: new Date("2026-08-03T10:00:00.000Z"), unitPrice: "1100" });
     await record("subscription", "2026-08-04T03:00:00.000Z", "120000", units("100", "1200"));
     await record("dividend", "2026-08-04T03:00:00.000Z", "3000", { instrumentId: fundId });
-    await seedMarketSnapshot(database.db, fundId, { asOf: new Date("2026-08-05T10:00:00.000Z"), normalizedValues: { nav: "1300" } });
+    await seedMarketSnapshot(database.db, fundId, { asOf: new Date("2026-08-05T10:00:00.000Z"), unitPrice: "1300" });
     await seedGoal("1000000", { money_market_fund: "100" });
 
     expect(await summary("2026-07-31T00:00:00.000Z")).toMatchObject({

@@ -1,6 +1,7 @@
 import { z, type ZodType } from "zod";
 
 import { importPaths, importSchemas } from "./openapi-imports.js";
+import { instrumentPaths, instrumentSchemas } from "./openapi-instruments.js";
 import {
   ApiMetadataSchema,
   CreateFinancialBaselineSchema,
@@ -14,7 +15,6 @@ import {
   HealthResponseSchema,
   IdempotencyKeySchema,
   MAX_PAGE_SIZE,
-  PortfolioInstrumentListSchema,
   PortfolioSummarySchema,
   PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
@@ -435,19 +435,7 @@ export function createOpenApiDocument() {
           },
         },
       },
-      "/v1/instruments": {
-        get: {
-          operationId: "listInstruments",
-          summary: "List the instruments that transactions can refer to",
-          responses: {
-            "200": {
-              description: "Instruments",
-              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioInstrumentList" } } },
-            },
-            default: { $ref: "#/components/responses/Problem" },
-          },
-        },
-      },
+      ...instrumentPaths,
       "/v1/portfolio/summary": {
         get: {
           operationId: "getPortfolioSummary",
@@ -667,12 +655,11 @@ export function createOpenApiDocument() {
         CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),
         PortfolioTransaction: toOpenApiSchema(PortfolioTransactionSchema),
-        PortfolioInstrumentList: toOpenApiSchema(PortfolioInstrumentListSchema),
         PortfolioTransactionType: toOpenApiSchema(PortfolioTransactionTypeSchema),
         PortfolioTransactionDetail: toOpenApiSchema(PortfolioTransactionDetailSchema),
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
-        ...Object.fromEntries(Object.entries(importSchemas).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

@@ -1,9 +1,11 @@
 import {
   FinancialBaselineSchema,
+  InstrumentSchema,
   PortfolioInstrumentSchema,
   PortfolioSummarySchema,
   PortfolioTransactionSchema,
   type FinancialBaseline,
+  type Instrument,
   type PortfolioInstrument,
   type PortfolioSummary,
   type PortfolioTransaction,
@@ -28,6 +30,27 @@ export const moneyMarketFund: PortfolioInstrument = fixture(PortfolioInstrumentS
   issuerOrManager: "Test Manager",
   currency: "IDR",
   status: "active",
+});
+
+/** As the catalog describes an instrument that nobody has verified yet. */
+export const catalogInstrument = (instrument: PortfolioInstrument): Instrument => fixture(InstrumentSchema, {
+  minimumOrder: null,
+  lotSize: null,
+  fees: null,
+  riskLevel: null,
+  horizonMonthsMinimum: null,
+  liquidity: null,
+  category: null,
+  benchmark: null,
+  couponRate: null,
+  maturityDate: null,
+  rating: null,
+  metadata: { status: "unverified", missing: ["minimumOrder", "lotSize", "fees", "riskLevel", "horizonMonthsMinimum", "liquidity"], source: null, verifiedOn: null },
+  price: null,
+  minimumPurchase: null,
+  version: 1,
+  updatedAt: timestamp,
+  ...instrument,
 });
 
 export const deposit: PortfolioTransaction = fixture(PortfolioTransactionSchema, {
