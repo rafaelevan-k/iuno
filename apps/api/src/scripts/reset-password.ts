@@ -53,7 +53,7 @@ async function main(): Promise<string> {
     // Driver errors can include connection details, so only the code is shown.
     const cause = error instanceof Error ? error.cause : undefined;
     if (typeof cause === "object" && cause !== null && "code" in cause) {
-      throw new Error(`Database menolak perubahan (${String(cause.code)}).`, { cause });
+      throw new Error(`Database menolak perubahan (${String(cause.code)}).`, { cause: error });
     }
     throw error;
   } finally {
