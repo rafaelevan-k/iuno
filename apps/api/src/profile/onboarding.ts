@@ -97,7 +97,7 @@ export class OnboardingService {
   }
 
   private async toOnboarding(progress: OnboardingProgressRow | undefined, missing: MissingProfileField[]): Promise<Onboarding> {
-    const hasTransactions = (await this.sources.portfolio.listTransactions({ includeVoided: false, limit: 1 })).length > 0;
+    const hasTransactions = (await this.sources.portfolio.listTransactions({ status: "active", limit: 1 })).length > 0;
     const completedAt = progress?.completedAt ?? null;
     const isDone = (step: OnboardingStep) => {
       if (step === "portfolio") return hasTransactions;

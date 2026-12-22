@@ -306,13 +306,24 @@ export const PortfolioTransactionParamsSchema = z.strictObject({
   transactionId: z.uuid(),
 });
 
-export const PortfolioTransactionQuerySchema = z.strictObject({
-  includeVoided: z
-    .preprocess((value) => value === "true" || value === true, z.boolean())
-    .default(false),
+export const PortfolioTransactionQuerySchema = CursorPaginationQuerySchema.extend({
+  /** One type, or the parameter repeated for several. */
+  type: z.preprocess(
+    (value) => typeof value === "string" ? [value] : value,
+    z.array(PortfolioTransactionTypeSchema).min(1).max(PortfolioTransactionTypeSchema.options.length),
+  ).optional(),
+  instrumentId: z.uuid().optional(),
   /** Only what is linked to this goal. */
   goalId: z.uuid().optional(),
-  limit: PageSizeSchema,
+  /** First and last day, both included, as dates in Jakarta. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  status: z.enum(["active", "voided", "all"]).default("active"),
+  /** Part of the notes, in any letter case. */
+  search: z.string().trim().min(1).max(100).optional(),
+}).refine(({ from, to }) => from === undefined || to === undefined || from <= to, {
+  path: ["to"],
+  message: "Tanggal akhir tidak boleh sebelum tanggal awal",
 });
 
 export type PortfolioTransactionQuery = z.infer<typeof PortfolioTransactionQuerySchema>;
@@ -340,9 +351,18 @@ export const PortfolioTransactionSchema = z.strictObject({
 
 export type PortfolioTransaction = z.infer<typeof PortfolioTransactionSchema>;
 
-export const PortfolioTransactionListSchema = z.strictObject({
-  items: z.array(PortfolioTransactionSchema),
+export const PortfolioTransactionPageSchema = createCursorPageSchema(PortfolioTransactionSchema);
+
+export const PortfolioTransactionDetailSchema = PortfolioTransactionSchema.extend({
+  /** What happened to the entry, oldest first. */
+  history: z.array(z.strictObject({
+    action: z.enum(["created", "corrected", "voided"]),
+    actor: z.enum(["user", "system", "worker", "provider"]),
+    occurredAt: z.iso.datetime({ offset: true }),
+  })),
 });
+
+export type PortfolioTransactionDetail = z.infer<typeof PortfolioTransactionDetailSchema>;
 
 export const PortfolioHoldingSchema = z.strictObject({
   instrument: PortfolioInstrumentSchema,
@@ -366,6 +386,23 @@ export const PortfolioAllocationSchema = z.strictObject({
   percent: z.string(),
 });
 
+export const PortfolioSummaryQuerySchema = z.strictObject({
+  /** A moment in the past; leave it out for the current state. */
+  asOf: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PortfolioSummaryQuery = z.infer<typeof PortfolioSummaryQuerySchema>;
+
+/** Income is before fees and taxes, which are totals of their own. */
+export const IncomeAndCostsSchema = z.strictObject({
+  dividends: z.string(),
+  coupons: z.string(),
+  fees: z.string(),
+  taxes: z.string(),
+});
+
+export type IncomeAndCosts = z.infer<typeof IncomeAndCostsSchema>;
+
 export const PortfolioSummarySchema = z.strictObject({
   currency: z.string().regex(/^[A-Z]{3}$/),
   asOf: z.iso.datetime({ offset: true }),
@@ -377,6 +414,37 @@ export const PortfolioSummarySchema = z.strictObject({
   transactionCount: z.number().int().nonnegative(),
   holdings: z.array(PortfolioHoldingSchema),
   allocation: z.array(PortfolioAllocationSchema),
+  incomeAndCosts: IncomeAndCostsSchema.extend({
+    /** Also instruments that were sold. Entries without one only count above. */
+    byInstrument: z.array(IncomeAndCostsSchema.extend({ instrument: PortfolioInstrumentSchema })),
+  }),
+  /**
+   * Set when more was spent than the ledger has deposits for, now or earlier.
+   * The cash balance and total value are then too low.
+   */
+  cashIncomplete: z.strictObject({
+    /** The least that is missing. */
+    missingAmount: z.string(),
+    /** First day it was missing, as a date in Jakarta. */
+    since: z.iso.date(),
+  }).nullable(),
+  /**
+   * Compares the allocation with the targets of the active goals. Null without
+   * such a goal, without a value to compare, and for a moment in the past.
+   */
+  allocationDrift: z.strictObject({
+    goalCount: z.number().int().positive(),
+    /** Largest difference in percentage points, in either direction. */
+    maxDriftPercent: z.string(),
+    /** Largest difference first. Positive means more than the target. */
+    items: z.array(z.strictObject({
+      assetClass: AssetClassSchema,
+      percent: z.string(),
+      targetPercent: z.string(),
+      driftPercent: z.string(),
+      driftAmount: z.string(),
+    })),
+  }).nullable(),
 });
 
 export type PortfolioSummary = z.infer<typeof PortfolioSummarySchema>;

@@ -1,9 +1,11 @@
 import {
   CreatePortfolioTransactionSchema,
+  PortfolioSummaryQuerySchema,
   PortfolioTransactionParamsSchema,
   PortfolioTransactionQuerySchema,
   ReplacePortfolioTransactionSchema,
   type CreatePortfolioTransaction,
+  type PortfolioSummaryQuery,
   type PortfolioTransactionQuery,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
@@ -19,7 +21,7 @@ import {
 
 type ValidatedBody<T> = { body: T };
 type ValidatedParams = { params: { transactionId: string } };
-type ValidatedQuery = { query: PortfolioTransactionQuery };
+type ValidatedQuery<T> = { query: T };
 
 /** Mount behind `requireSession` and `provideUserServices`. */
 export function createPortfolioRouter() {
@@ -30,20 +32,23 @@ export function createPortfolioRouter() {
     response.status(200).json({ items: await portfolio.listInstruments() });
   });
 
-  router.get("/portfolio/summary", async (_request, response) => {
-    const { portfolio } = getUserServices(response);
-    response.status(200).set("Cache-Control", "no-store").json(await portfolio.getSummary());
-  });
+  router.get(
+    "/portfolio/summary",
+    validateRequest({ query: PortfolioSummaryQuerySchema }),
+    async (_request, response) => {
+      const { portfolio } = getUserServices(response);
+      const { query } = getValidatedRequest<ValidatedQuery<PortfolioSummaryQuery>>(response);
+      response.status(200).set("Cache-Control", "no-store").json(await portfolio.getSummary(query));
+    },
+  );
 
   router.get(
     "/portfolio/transactions",
     validateRequest({ query: PortfolioTransactionQuerySchema }),
     async (_request, response) => {
       const { portfolio } = getUserServices(response);
-      const { query } = getValidatedRequest<ValidatedQuery>(response);
-      response.status(200).set("Cache-Control", "no-store").json({
-        items: await portfolio.listTransactions(query),
-      });
+      const { query } = getValidatedRequest<ValidatedQuery<PortfolioTransactionQuery>>(response);
+      response.status(200).set("Cache-Control", "no-store").json(await portfolio.listTransactions(query));
     },
   );
 

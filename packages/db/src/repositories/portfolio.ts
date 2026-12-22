@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
+  auditEvents,
   goals,
   instruments,
   marketSnapshots,
@@ -54,6 +55,31 @@ export type PortfolioTransactionRow = {
   voidedAt: Date | null;
   instrument: typeof instruments.$inferSelect | null;
 };
+
+/** Place of an entry in the list, which is ordered by these two values. */
+export type TransactionPosition = { occurredAt: Date; id: string };
+
+export type TransactionListOptions = {
+  status: "active" | "voided" | "all";
+  types?: string[] | undefined;
+  instrumentId?: string | undefined;
+  goalId?: string | undefined;
+  /** From this moment on. */
+  from?: Date | undefined;
+  /** Up to, but not including, this moment. */
+  before?: Date | undefined;
+  /** Part of the notes, in any letter case. */
+  search?: string | undefined;
+  after?: TransactionPosition | undefined;
+  limit: number;
+};
+
+export type TransactionAuditRow = Pick<
+  typeof auditEvents.$inferSelect,
+  "action" | "actorType" | "occurredAt"
+>;
+
+export type GoalTargetRow = Pick<typeof goals.$inferSelect, "targetAmount" | "targetAllocation">;
 
 export type LatestMarketSnapshotRow = {
   instrumentId: string;
@@ -139,21 +165,27 @@ export class PortfolioRepository {
     return record;
   }
 
-  async listTransactions(
-    options: { includeVoided: boolean; goalId?: string | undefined; limit: number } = {
-      includeVoided: false,
-      limit: 100,
-    },
-  ): Promise<PortfolioTransactionRow[]> {
+  /** One part of the ledger, the latest first. */
+  async listTransactions(options: TransactionListOptions): Promise<PortfolioTransactionRow[]> {
+    const { status, types, instrumentId, goalId, from, before, search, after } = options;
     const rows = await this.selectTransactions()
       .where(
         and(
           eq(transactions.userId, this.ownerUserId),
-          options.includeVoided ? undefined : isNull(transactions.voidedAt),
-          options.goalId === undefined ? undefined : eq(transactions.goalId, options.goalId),
+          status === "active" ? isNull(transactions.voidedAt) : undefined,
+          status === "voided" ? isNotNull(transactions.voidedAt) : undefined,
+          types && inArray(transactions.type, types),
+          instrumentId === undefined ? undefined : eq(transactions.instrumentId, instrumentId),
+          goalId === undefined ? undefined : eq(transactions.goalId, goalId),
+          from && gte(transactions.occurredAt, from),
+          before && lt(transactions.occurredAt, before),
+          search === undefined
+            ? undefined
+            : sql`${transactions.metadata} ->> 'notes' ilike ${`%${search.replace(/[\\%_]/g, "\\$&")}%`}`,
+          after && sql`(${transactions.occurredAt}, ${transactions.id}) < (${after.occurredAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
         ),
       )
-      .orderBy(desc(transactions.occurredAt), desc(transactions.createdAt))
+      .orderBy(desc(transactions.occurredAt), desc(transactions.id))
       .limit(options.limit);
 
     return rows.map(({ transaction, instrument }) => ({
@@ -162,16 +194,20 @@ export class PortfolioRepository {
     }));
   }
 
-  /** The complete active ledger. Calculations must never use a limited list. */
-  async listActiveLedger(): Promise<PortfolioTransactionRow[]> {
+  /**
+   * The complete active ledger, oldest first, optionally as far as `until`.
+   * Calculations must never use a limited list.
+   */
+  async listActiveLedger(until?: Date): Promise<PortfolioTransactionRow[]> {
     const rows = await this.selectTransactions()
       .where(
         and(
           eq(transactions.userId, this.ownerUserId),
           isNull(transactions.voidedAt),
+          until && lte(transactions.occurredAt, until),
         ),
       )
-      .orderBy(desc(transactions.occurredAt), desc(transactions.createdAt));
+      .orderBy(asc(transactions.occurredAt), asc(transactions.createdAt), asc(transactions.id));
 
     return rows.map(({ transaction, instrument }) => ({
       ...transaction,
@@ -201,6 +237,33 @@ export class PortfolioRepository {
 
     const row = rows[0];
     return row === undefined ? null : { ...row.transaction, instrument: row.instrument };
+  }
+
+  /** Every recorded change of one entry, oldest first. */
+  async listTransactionAudit(id: string): Promise<TransactionAuditRow[]> {
+    return this.db
+      .select({
+        action: auditEvents.action,
+        actorType: auditEvents.actorType,
+        occurredAt: auditEvents.occurredAt,
+      })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.entityType, "transactions"),
+          eq(auditEvents.entityId, id),
+          eq(auditEvents.userId, this.ownerUserId),
+        ),
+      )
+      .orderBy(asc(auditEvents.occurredAt), asc(auditEvents.id));
+  }
+
+  /** What the active goals want the portfolio to look like. */
+  async listActiveGoalTargets(): Promise<GoalTargetRow[]> {
+    return this.db
+      .select({ targetAmount: goals.targetAmount, targetAllocation: goals.targetAllocation })
+      .from(goals)
+      .where(and(eq(goals.userId, this.ownerUserId), eq(goals.status, "active")));
   }
 
   async findByIdempotencyKey(
@@ -294,9 +357,13 @@ export class PortfolioRepository {
     return updated.length === 1;
   }
 
-  /** Newest usable snapshot per instrument; invalid data never sets a value. */
+  /**
+   * Newest usable snapshot per instrument, optionally as far as `until`;
+   * invalid data never sets a value.
+   */
   async getLatestMarketSnapshots(
     instrumentIds: string[],
+    until?: Date,
   ): Promise<LatestMarketSnapshotRow[]> {
     if (instrumentIds.length === 0) return [];
 
@@ -312,6 +379,7 @@ export class PortfolioRepository {
         and(
           inArray(marketSnapshots.instrumentId, instrumentIds),
           ne(marketSnapshots.qualityStatus, "invalid"),
+          until && lte(marketSnapshots.asOf, until),
         ),
       )
       .orderBy(desc(marketSnapshots.asOf));

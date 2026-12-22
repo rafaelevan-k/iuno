@@ -47,7 +47,8 @@ describe("two users of one API process", () => {
       .send({ ...DEPOSIT, grossAmount: "1" }).expect(404);
     await as(userB).delete(path).set("Idempotency-Key", randomUUID()).expect(404);
 
-    expect((await as(userA).get(path).expect(200)).body).toEqual(entry);
+    expect((await as(userA).get(path).expect(200)).body)
+      .toEqual({ ...entry, history: [{ action: "created", actor: "user", occurredAt: entry.createdAt }] });
   });
 
   it("cannot get each other's stored responses through the same key", async () => {

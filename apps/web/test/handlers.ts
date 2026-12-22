@@ -1,7 +1,7 @@
 import {
   CreatePortfolioTransactionSchema,
   PortfolioInstrumentListSchema,
-  PortfolioTransactionListSchema,
+  PortfolioTransactionPageSchema,
   PortfolioTransactionSchema,
   PROBLEM_CODES,
   ReadinessResponseSchema,
@@ -66,7 +66,10 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
     http.get(TRANSACTIONS, ({ request }) => {
       const goalId = new URL(request.url).searchParams.get("goalId");
-      return HttpResponse.json(fixture(PortfolioTransactionListSchema, { items: ledger.transactions.filter((item) => goalId === null || item.goalId === goalId) }));
+      return HttpResponse.json(fixture(PortfolioTransactionPageSchema, {
+        items: ledger.transactions.filter((item) => goalId === null || item.goalId === goalId),
+        pageInfo: { nextCursor: null, hasNextPage: false },
+      }));
     }),
     http.post(TRANSACTIONS, async ({ request }) => {
       const input = await readMutation(request, CreatePortfolioTransactionSchema);

@@ -115,7 +115,11 @@ export function calculateHoldingsCostBasis(
         timestamp: parseInstant(transaction.occurredAt, "transaction.occurredAt"),
       };
     })
-    .sort((left, right) => left.timestamp - right.timestamp || left.index - right.index);
+    // Times are often only known to the minute or the day, so at the same moment
+    // units count as bought before they are sold.
+    .sort((left, right) => left.timestamp - right.timestamp
+      || Number(left.transaction.side === "sell") - Number(right.transaction.side === "sell")
+      || left.index - right.index);
 
   for (const { transaction } of orderedTransactions) {
     if (seenTransactionIds.has(transaction.id)) {

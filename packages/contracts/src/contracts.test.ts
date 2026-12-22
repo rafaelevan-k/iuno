@@ -8,9 +8,11 @@ import {
   CreatePortfolioTransactionSchema,
   CursorPaginationQuerySchema,
   CursorTokenSchema,
+  DEFAULT_PAGE_SIZE,
   FinancialBaselineFormSchema,
   GoalFormSchema,
   HealthResponseSchema,
+  PortfolioTransactionQuerySchema,
   ProblemDetailsSchema,
   ReplacePortfolioTransactionSchema,
   UnitPriceSchema,
@@ -167,6 +169,31 @@ describe("shared API contracts", () => {
     for (const price of ["1.123456789", "-1", "01", "1,5", "1e3", ""]) {
       expect(UnitPriceSchema.safeParse(price).success).toBe(false);
     }
+  });
+
+  it("reads transaction filters from an address", () => {
+    const read = (query: Record<string, unknown>) => PortfolioTransactionQuerySchema.safeParse(query);
+
+    expect(read({}).data).toEqual({ status: "active", limit: DEFAULT_PAGE_SIZE });
+    expect(read({ type: "buy", search: "  gaji " }).data).toMatchObject({ type: ["buy"], search: "gaji" });
+    expect(read({ type: ["dividend", "coupon"] }).data?.type).toEqual(["dividend", "coupon"]);
+    expect(read({ from: "2026-08-01", to: "2026-08-01" }).success).toBe(true);
+    for (const invalid of [
+      { type: "gift" }, { type: [] }, { from: "2026-02-30" }, { from: "2026-08-02", to: "2026-08-01" },
+      { status: "deleted" }, { search: " " }, { goalId: "1" }, { includeVoided: "true" },
+    ]) {
+      expect(read(invalid).success, JSON.stringify(invalid)).toBe(false);
+    }
+  });
+
+  it("only refers to parts that the OpenAPI document has", () => {
+    const document = createOpenApiDocument();
+    const references = [...JSON.stringify(document).matchAll(/"\$ref":"#\/components\/([^"]+)"/g)].map(([, path = ""]) => path);
+
+    expect(references).toContain("schemas/PortfolioTransactionPage");
+    expect(references.filter((path) =>
+      path.split("/").reduce<unknown>((part, key) => (part as Record<string, unknown> | undefined)?.[key], document.components) === undefined,
+    )).toEqual([]);
   });
 
   it("generates an OpenAPI 3.1 document from the schemas", () => {

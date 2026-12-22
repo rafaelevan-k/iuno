@@ -371,6 +371,25 @@ describe("links from other pages", () => {
   });
 });
 
+describe("a ledger that is not complete", () => {
+  it("warns next to the totals and opens the form for the missing deposit", async () => {
+    server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, cashIncomplete: { missingAmount: "100000.5", since: "2026-08-02" } })));
+    const { user } = await renderPortfolio();
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent(/Mulai 2 Agu 2026.*minimal Rp\s100\.000,50/);
+    await expectNoAxeViolations(note);
+    await user.click(within(note).getByRole("button", { name: "Catat setoran" }));
+    expect(dialog().getByLabelText("Jenis transaksi")).toHaveValue("cash_deposit");
+  });
+
+  it("does not call the newest entries everything there is", async () => {
+    server.use(http.get("*/v1/portfolio/transactions", () => HttpResponse.json({ items: [deposit], pageInfo: { nextCursor: "abc", hasNextPage: true } })));
+    await renderPortfolio();
+    expect(document.querySelector("#transactions small")).toHaveTextContent("1 entri terbaru");
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+});
+
 describe("the history of one goal", () => {
   const goal = makeGoal({ name: "Dana pendidikan" });
   const linked = { ...deposit, goalId: goal.id };

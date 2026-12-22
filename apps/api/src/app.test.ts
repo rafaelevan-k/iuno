@@ -203,12 +203,15 @@ describe("Iuno API v1", () => {
       transactionCount: 1,
       holdings: [],
       allocation: [{ assetClass: "cash", value: "250000.00", percent: "100.00" }],
+      incomeAndCosts: { dividends: "0", coupons: "0", fees: "0", taxes: "0", byInstrument: [] },
+      cashIncomplete: null,
+      allocationDrift: null,
     });
     let voidedId: string | undefined;
     const operations: PortfolioOperations = {
       listInstruments: async () => [],
-      listTransactions: async () => [transaction],
-      getTransaction: async () => transaction,
+      listTransactions: async () => ({ items: [transaction], pageInfo: { nextCursor: null, hasNextPage: false } }),
+      getTransaction: async () => ({ ...transaction, history: [] }),
       getSummary: async () => summary,
       createTransaction: async () => ({ transaction, replayed: false }),
       replaceTransaction: async () => transaction,
@@ -245,7 +248,7 @@ describe("Iuno API v1", () => {
 
     const operations: PortfolioOperations = {
       listInstruments: async () => [],
-      listTransactions: async () => [],
+      listTransactions: async () => { throw new Error("not called"); },
       getTransaction: async () => { throw new Error("not called"); },
       getSummary: async () => { throw new Error("not called"); },
       createTransaction: async () => { throw new Error("not called"); },

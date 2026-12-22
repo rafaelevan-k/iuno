@@ -8,6 +8,7 @@ import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { OnboardingReminder } from "@/features/onboarding/onboarding-reminder";
+import { CashIncompleteNotice } from "@/features/portfolio/cash-incomplete-notice";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDateTime, formatPercent, signOf } from "@/lib/format";
 import { dashboardSnapshot, recommendation } from "@/lib/mock-data";
@@ -64,6 +65,7 @@ export default function Dashboard() {
 
       <OnboardingReminder />
       {error && <ErrorState title={portfolioSummary ? "Data terbaru belum dapat dimuat" : "Nilai portofolio belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
+      {portfolioSummary && <CashIncompleteNotice gap={portfolioSummary.cashIncomplete} hideAmount={!balanceVisible} action={<Button asChild variant="secondary"><Link href="/portfolio?add=transaction">Catat setoran</Link></Button>} />}
       {portfolioSummary === undefined ? !error && <ContentSkeleton shape="overview" /> : <section className={styles.topGrid}>
         <article className={styles.portfolioCard}>
           <div className={styles.cardTop}>

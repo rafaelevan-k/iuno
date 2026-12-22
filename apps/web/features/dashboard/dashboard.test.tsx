@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { portfolioKeys } from "@/lib/queries/portfolio";
 import { expectNoAxeViolations } from "@/test/axe";
+import { summary } from "@/test/fixtures";
 import { scenarios } from "@/test/handlers";
 import { renderPage } from "@/test/render";
 import { server } from "@/test/server";
@@ -61,6 +62,17 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Data terbaru belum dapat dimuat");
     expect(screen.getByText("Belum diperbarui")).toBeInTheDocument();
     expect(screen.getByText(/^Rp\s512\.500$/)).toBeInTheDocument();
+  });
+
+  it("warns that a deposit is missing, without the amount while amounts are hidden", async () => {
+    server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, cashIncomplete: { missingAmount: "77000", since: "2026-08-02" } })));
+    renderPage(<Dashboard />);
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent(/minimal Rp\s77\.000/);
+    expect(within(note).getByRole("link", { name: "Catat setoran" })).toHaveAttribute("href", "/portfolio?add=transaction");
+    await userEvent.click(screen.getByRole("button", { name: "Sembunyikan nilai portofolio" }));
+    expect(note).toHaveTextContent("Catat setoran yang kurang");
+    expect(note).not.toHaveTextContent("77.000");
   });
 
   it("does not invent holdings for an empty ledger", async () => {

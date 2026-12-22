@@ -89,6 +89,9 @@ export const summary: PortfolioSummary = fixture(PortfolioSummarySchema, {
     { assetClass: "cash", value: "300000.00", percent: "58.54" },
     { assetClass: "money_market_fund", value: "212500.00", percent: "41.46" },
   ],
+  incomeAndCosts: { dividends: "0", coupons: "0", fees: "0", taxes: "0", byInstrument: [] },
+  cashIncomplete: null,
+  allocationDrift: null,
 });
 
 export const emptySummary: PortfolioSummary = fixture(PortfolioSummarySchema, {
@@ -102,6 +105,9 @@ export const emptySummary: PortfolioSummary = fixture(PortfolioSummarySchema, {
   transactionCount: 0,
   holdings: [],
   allocation: [],
+  incomeAndCosts: { dividends: "0", coupons: "0", fees: "0", taxes: "0", byInstrument: [] },
+  cashIncomplete: null,
+  allocationDrift: null,
 });
 
 export const baseline: FinancialBaseline = fixture(FinancialBaselineSchema, {

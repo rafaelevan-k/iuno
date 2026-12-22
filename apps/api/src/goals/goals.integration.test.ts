@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
-import { GoalPageSchema, GoalProjectionSchema, GoalSchema, PortfolioTransactionListSchema, PROBLEM_CODES, type Goal } from "@iuno/contracts";
+import { GoalPageSchema, GoalProjectionSchema, GoalSchema, PortfolioTransactionPageSchema, PROBLEM_CODES, type Goal } from "@iuno/contracts";
 import { GoalRepository, RiskAssessmentRepository } from "@iuno/db";
 import { createTestDatabase, seedInstrument, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { addMonths } from "@iuno/domain/goals";
@@ -274,10 +274,10 @@ describe("goals API", () => {
     await deposit(undefined, "30000");
 
     const amounts = async (query: string, from = app) =>
-      PortfolioTransactionListSchema.parse((await browser(from).get(`${LEDGER}?${query}`).expect(200)).body).items.map(({ grossAmount }) => Number(grossAmount));
+      PortfolioTransactionPageSchema.parse((await browser(from).get(`${LEDGER}?${query}`).expect(200)).body).items.map(({ grossAmount }) => Number(grossAmount));
     expect(await amounts(`goalId=${school.id}`)).toEqual([100000, 250000]);
     expect(await amounts(`goalId=${school.id}&limit=1`)).toEqual([100000]);
-    expect((await amounts(`goalId=${school.id}&includeVoided=true`)).sort()).toEqual([100000, 250000, 70000]);
+    expect((await amounts(`goalId=${school.id}&status=all`)).sort()).toEqual([100000, 250000, 70000]);
     expect(await amounts(`goalId=${randomUUID()}`)).toEqual([]);
     expect(await amounts("")).toHaveLength(4);
 

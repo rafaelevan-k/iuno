@@ -15,6 +15,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { useGoals } from "@/lib/queries/goals";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary, usePortfolioTransactions, useVoidTransaction } from "@/lib/queries/portfolio";
+import { CashIncompleteNotice } from "./cash-incomplete-notice";
 import styles from "./portfolio.module.css";
 import { TransactionDialog } from "./transaction-dialog";
 import { TYPE_LABELS, type TransactionType } from "./transaction-types";
@@ -77,7 +78,7 @@ export default function Portfolio() {
   const failed = queries.filter((query) => query.isError);
   const loading = queries.some((query) => query.isFetching);
   const summary = summaryQuery.data;
-  const transactions = transactionsQuery.data;
+  const transactions = transactionsQuery.data?.items;
   const [opened, setDialog] = useState<{ editing: PortfolioTransaction | null; type: TransactionType } | null>(null);
   // Links from other pages open the dialog with `?add=`.
   const requested = ["transaction", "contribution"].includes(address.get("add") ?? "");
@@ -132,6 +133,7 @@ export default function Portfolio() {
       <header className={styles.header}><div><span className={styles.eyebrow}><Icon name="portfolio" />Portfolio core · ledger nyata</span><h1>Portofolio</h1><p>Kepemilikan, kas, biaya, dan hasil dihitung dari transaksi yang dapat ditelusuri—tanpa eksekusi otomatis.</p></div><button type="button" onClick={() => setDialog({ editing: null, type: "cash_deposit" })}><Icon name="plus" />Catat transaksi</button></header>
       {failed[0] && <ErrorState title={summary && transactions ? "Data terbaru belum dapat dimuat" : "Data portofolio belum dapat dimuat"} description={describeApiError(failed[0].error)} retrying={loading} onRetry={() => failed.forEach((query) => void query.refetch())} />}
       {summary === undefined || transactions === undefined ? failed.length === 0 && <ContentSkeleton shape="list" /> : <>
+      <CashIncompleteNotice gap={summary.cashIncomplete} action={<Button variant="secondary" onClick={() => setDialog({ editing: null, type: "cash_deposit" })}>Catat setoran</Button>} />
       <section className={styles.stats} aria-busy={loading}>
         <article><span>Nilai portofolio</span><strong><Money value={summary.totalValue} /></strong><small>Per <DateTime value={summary.asOf} /></small></article>
         <article><span>Unrealized P/L</span><strong><Money signed value={summary.unrealizedPnl} /></strong><small>Harga terakhir atau harga transaksi</small></article>
@@ -142,7 +144,7 @@ export default function Portfolio() {
           <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Snapshot</span><h2>Kepemilikan aktif</h2></div><small>{summary.holdings.length} instrumen</small></div>
             <div className={styles.holdings}>{summary.holdings.length ? summary.holdings.map((holding) => <article key={holding.instrument.id} id={`instrument-${holding.instrument.id}`}><span className={styles.assetMark}>{holding.instrument.symbol?.slice(0, 2) ?? "IU"}</span><div><h3>{holding.instrument.name}</h3><p>{ASSET_CLASS_LABELS[holding.instrument.assetClass]} · <Quantity value={holding.quantity} /></p><small>{priceNote(holding)}</small></div><div className={styles.holdingValue}><strong><Money value={holding.currentValue} /></strong><span><Money signed value={holding.unrealizedPnl} /></span></div></article>) : <EmptyState title="Belum ada kepemilikan" description="Catat pembelian atau subscription pertama. Setoran kas tetap muncul di ringkasan kas." />}</div>
           </section>
-          <section className={styles.sectionBlock}><div id="transactions" className={styles.sectionHead}><div><span>Audit trail</span><h2 ref={listHeading} tabIndex={-1}>Transaksi terbaru</h2></div><small>{transactions.length} entri</small></div>
+          <section className={styles.sectionBlock}><div id="transactions" className={styles.sectionHead}><div><span>Audit trail</span><h2 ref={listHeading} tabIndex={-1}>Transaksi terbaru</h2></div><small>{transactions.length} entri{transactionsQuery.data?.pageInfo.hasNextPage && " terbaru"}</small></div>
             {goalId !== undefined && <GoalFilter goalId={goalId} onClear={showAllTransactions} />}
             <div className={styles.transactions} aria-busy={transactionsQuery.isPlaceholderData}>{transactions.length ? transactions.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p><DateTime value={transaction.occurredAt} />{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong><Money value={transaction.grossAmount} /></strong><small>Kas {formatMoney(transaction.cashAmount, { signed: true })}</small></div><div className={styles.rowActions}><button type="button" onClick={() => setDialog({ editing: transaction, type: transaction.type })}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : goalId !== undefined ? <EmptyState icon="target" title="Belum ada transaksi untuk tujuan ini" description="Memilih tujuan saat mencatat transaksi belum tersedia di web." /> : <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />}</div>
           </section>

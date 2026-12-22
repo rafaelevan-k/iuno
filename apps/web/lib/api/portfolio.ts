@@ -1,9 +1,10 @@
 import {
   MAX_PAGE_SIZE,
   PortfolioSummarySchema,
-  PortfolioTransactionListSchema,
+  PortfolioTransactionPageSchema,
   PortfolioTransactionSchema,
   type CreatePortfolioTransaction,
+  type CursorPage,
   type PortfolioTransaction,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
@@ -16,9 +17,9 @@ type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
 export const getPortfolioSummary = () => apiRequest("/v1/portfolio/summary", PortfolioSummarySchema);
 
 /** The latest ones; with a goal, only what is linked to it. */
-export async function getPortfolioTransactions(goalId?: string): Promise<PortfolioTransaction[]> {
+export function getPortfolioTransactions(goalId?: string): Promise<CursorPage<PortfolioTransaction>> {
   const query = new URLSearchParams({ limit: String(MAX_PAGE_SIZE), ...(goalId === undefined ? {} : { goalId }) });
-  return (await apiRequest(`${TRANSACTIONS}?${query}`, PortfolioTransactionListSchema)).items;
+  return apiRequest(`${TRANSACTIONS}?${query}`, PortfolioTransactionPageSchema);
 }
 
 export const createPortfolioTransaction = (input: CreatePortfolioTransaction, idempotencyKey: string) =>

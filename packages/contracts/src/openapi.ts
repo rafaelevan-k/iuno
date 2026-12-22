@@ -15,7 +15,9 @@ import {
   MAX_PAGE_SIZE,
   PortfolioInstrumentListSchema,
   PortfolioSummarySchema,
-  PortfolioTransactionListSchema,
+  PortfolioTransactionDetailSchema,
+  PortfolioTransactionPageSchema,
+  PortfolioTransactionTypeSchema,
   PortfolioTransactionSchema,
   ProblemDetailsSchema,
   ReadinessResponseSchema,
@@ -448,7 +450,11 @@ export function createOpenApiDocument() {
       "/v1/portfolio/summary": {
         get: {
           operationId: "getPortfolioSummary",
-          summary: "Get the owner portfolio summary",
+          summary: "Get the portfolio summary, now or at a moment in the past",
+          description: "Calculated from every active entry. With `asOf`, later entries and prices are left out, and `allocationDrift` is null because earlier targets are not kept.",
+          parameters: [
+            { name: "asOf", in: "query", description: "Not in the future.", schema: { type: "string", format: "date-time" } },
+          ],
           responses: {
             "200": {
               description: "Point-in-time portfolio summary",
@@ -463,14 +469,20 @@ export function createOpenApiDocument() {
           operationId: "listPortfolioTransactions",
           summary: "List portfolio ledger entries, the latest first",
           parameters: [
-            { name: "includeVoided", in: "query", schema: { type: "boolean", default: false } },
+            { name: "type", in: "query", description: "Repeat it for several types.", style: "form", explode: true, schema: { type: "array", items: { $ref: "#/components/schemas/PortfolioTransactionType" } } },
+            { name: "instrumentId", in: "query", schema: { type: "string", format: "uuid" } },
             { name: "goalId", in: "query", description: "Only entries linked to this goal.", schema: { type: "string", format: "uuid" } },
+            { name: "from", in: "query", description: "First day, as a date in Jakarta.", schema: { type: "string", format: "date" } },
+            { name: "to", in: "query", description: "Last day, as a date in Jakarta.", schema: { type: "string", format: "date" } },
+            { name: "status", in: "query", schema: { type: "string", enum: ["active", "voided", "all"], default: "active" } },
+            { name: "search", in: "query", description: "Part of the notes, in any letter case.", schema: { type: "string", minLength: 1, maxLength: 100 } },
+            { $ref: "#/components/parameters/Cursor" },
             { $ref: "#/components/parameters/Limit" },
           ],
           responses: {
             "200": {
               description: "Portfolio transactions",
-              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransactionList" } } },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransactionPage" } } },
             },
             default: { $ref: "#/components/responses/Problem" },
           },
@@ -501,13 +513,13 @@ export function createOpenApiDocument() {
       "/v1/portfolio/transactions/{transactionId}": {
         get: {
           operationId: "getPortfolioTransaction",
-          summary: "Get one portfolio ledger entry with its ETag",
+          summary: "Get one portfolio ledger entry with its history and ETag",
           parameters: [{ $ref: "#/components/parameters/TransactionId" }],
           responses: {
             "200": {
               description: "Portfolio transaction",
               headers: { ETag: { $ref: "#/components/headers/ETag" } },
-              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransaction" } } },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransactionDetail" } } },
             },
             default: { $ref: "#/components/responses/Problem" },
           },
@@ -654,7 +666,9 @@ export function createOpenApiDocument() {
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),
         PortfolioTransaction: toOpenApiSchema(PortfolioTransactionSchema),
         PortfolioInstrumentList: toOpenApiSchema(PortfolioInstrumentListSchema),
-        PortfolioTransactionList: toOpenApiSchema(PortfolioTransactionListSchema),
+        PortfolioTransactionType: toOpenApiSchema(PortfolioTransactionTypeSchema),
+        PortfolioTransactionDetail: toOpenApiSchema(PortfolioTransactionDetailSchema),
+        PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
       },
     },

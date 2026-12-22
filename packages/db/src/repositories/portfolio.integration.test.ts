@@ -53,6 +53,8 @@ function deposit(overrides: Partial<TransactionWriteRecord> = {}): TransactionWr
   };
 }
 
+const everything = { status: "all", limit: 100 } as const;
+
 /** Drizzle wraps driver errors, so the SQLSTATE lives on the cause. */
 async function sqlState(operation: PromiseLike<unknown>): Promise<unknown> {
   try {
@@ -101,7 +103,7 @@ describe("PortfolioRepository", () => {
     expect(await repository.createTransaction(deposit())).not.toBeNull();
     expect(await repository.createTransaction(deposit())).toBeNull();
     expect(await other.repository.createTransaction(deposit())).not.toBeNull();
-    expect(await repository.listTransactions()).toHaveLength(1);
+    expect(await repository.listTransactions(everything)).toHaveLength(1);
   });
 
   it("isolates reads and writes between users", async () => {
@@ -113,7 +115,8 @@ describe("PortfolioRepository", () => {
     expect(await stranger.findByIdempotencyKey(idempotencyKey)).toBeNull();
     expect(await stranger.replaceTransaction(id, deposit())).toBe(false);
     expect(await stranger.voidTransaction(id)).toBe(false);
-    expect(await stranger.listTransactions()).toEqual([]);
+    expect(await stranger.listTransactions(everything)).toEqual([]);
+    expect(await stranger.listTransactionAudit(id)).toEqual([]);
   });
 
   it("replaces active entries and keeps voided entries out of the ledger", async () => {
@@ -125,8 +128,9 @@ describe("PortfolioRepository", () => {
     expect(await repository.voidTransaction(id)).toBe(true);
     expect(await repository.voidTransaction(id)).toBe(false);
     expect(await repository.replaceTransaction(id, deposit())).toBe(false);
-    expect(await repository.listTransactions({ includeVoided: false, limit: 10 })).toEqual([]);
-    expect(await repository.listTransactions({ includeVoided: true, limit: 10 })).toHaveLength(1);
+    expect(await repository.listTransactions({ status: "active", limit: 10 })).toEqual([]);
+    expect(await repository.listTransactions({ status: "voided", limit: 10 })).toHaveLength(1);
+    expect(await repository.listTransactions(everything)).toHaveLength(1);
   });
 
   it("reuses a manual instrument with the same external id", async () => {

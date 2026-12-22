@@ -231,11 +231,11 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Buat deduplication preview.
 - [ ] Buat commit/rollback import flow.
 - [~] Holdings table memakai data ledger production dan empty/error state; sorting, filtering, pagination, serta detail instrumen belum ada.
-- [~] Quantity, cost basis, average cost, value, realized/unrealized P&L tersedia di API; UI belum merangkum income, fee, dan tax secara terpisah.
-- [~] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift detail belum ada.
+- [~] Quantity, cost basis, average cost, value, realized/unrealized P&L tersedia di API; income, fee, dan tax terpisah juga tersedia di API (BE13), UI-nya menyusul di FE12.
+- [~] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift tersedia di API (BE13), UI-nya menyusul di FE12.
 - [ ] Buat performance chart multi-periode.
 - [ ] Sediakan tabel alternatif untuk setiap chart.
-- [~] Dialog tambah/koreksi dan konfirmasi void tersedia; read-only transaction detail drawer belum ada.
+- [~] Dialog tambah/koreksi dan konfirmasi void tersedia; detail dan jejak audit tersedia di API (BE13), drawer read-only menyusul di FE13.
 
 ### C6. Goals — P0
 
@@ -404,7 +404,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Scaffold Express API dengan versioned `/v1` routes.
 - [x] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Rate limit per kelas dengan store Redis opsional (BE08).
 - [x] Implementasikan problem+json errors dan stable error codes.
-- [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia dan dipakai riwayat baseline (BE09); daftar transaksi menyusul di BE13.
+- [x] Implementasikan cursor pagination. Dipakai riwayat baseline (BE09) dan daftar transaksi (BE13).
 - [x] Implementasikan Idempotency-Key middleware.
 - [x] Provision PostgreSQL dan Drizzle migrations.
 - [x] Implementasikan seluruh core entities dari PRD.

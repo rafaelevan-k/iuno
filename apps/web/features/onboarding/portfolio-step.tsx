@@ -10,11 +10,11 @@ import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
+import { CashIncompleteNotice } from "@/features/portfolio/cash-incomplete-notice";
 import { TransactionDialog } from "@/features/portfolio/transaction-dialog";
 import { TYPE_LABELS } from "@/features/portfolio/transaction-types";
 import { describeApiError } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
-import { signOf } from "@/lib/format";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary, usePortfolioTransactions } from "@/lib/queries/portfolio";
 
@@ -51,14 +51,14 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
             : <>
               <PortfolioFigures summary={summary.data} />
               <ul aria-label="Transaksi terbaru" className="m-0 grid list-none gap-0 border-t border-border p-0">
-                {transactions.data.slice(0, SHOWN_TRANSACTIONS).map((transaction) => (
+                {transactions.data.items.slice(0, SHOWN_TRANSACTIONS).map((transaction) => (
                   <li key={transaction.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-3 text-sm">
                     <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{TYPE_LABELS[transaction.type]}{transaction.instrument && ` · ${transaction.instrument.name}`}</span><DateTime value={transaction.occurredAt} className="text-xs text-muted-foreground" /></span>
                     <Money value={transaction.grossAmount} />
                   </li>
                 ))}
               </ul>
-              <p className="m-0 text-xs leading-relaxed text-muted-foreground">{transactions.data.length > SHOWN_TRANSACTIONS && `Hanya ${SHOWN_TRANSACTIONS} transaksi terbaru yang tampil. `}Transaksi yang salah bisa dikoreksi atau dibatalkan di halaman Portofolio.</p>
+              <p className="m-0 text-xs leading-relaxed text-muted-foreground">{transactions.data.items.length > SHOWN_TRANSACTIONS && `Hanya ${SHOWN_TRANSACTIONS} transaksi terbaru yang tampil. `}Transaksi yang salah bisa dikoreksi atau dibatalkan di halaman Portofolio.</p>
             </>}
         <div className="grid justify-items-start gap-3">
           <Button variant="secondary" disabled={pending} onClick={() => { setSaved(""); setRecording(true); }}><Icon name="plus" />Catat transaksi</Button>
@@ -84,10 +84,13 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
 
 export function PortfolioFigures({ summary }: { summary: PortfolioSummary }) {
   return (
-    <dl className="m-0 grid gap-5 sm:grid-cols-3">
-      <Figure term="Transaksi">{summary.transactionCount}</Figure>
-      <Figure term="Nilai portofolio"><Money value={summary.totalValue} /></Figure>
-      <Figure term="Kas tercatat" {...(signOf(summary.cashBalance) < 0 ? { note: "Minus berarti ada setoran yang belum dicatat" } : {})}><Money value={summary.cashBalance} /></Figure>
-    </dl>
+    <div className="grid gap-5">
+      <dl className="m-0 grid gap-5 sm:grid-cols-3">
+        <Figure term="Transaksi">{summary.transactionCount}</Figure>
+        <Figure term="Nilai portofolio"><Money value={summary.totalValue} /></Figure>
+        <Figure term="Kas tercatat"><Money value={summary.cashBalance} /></Figure>
+      </dl>
+      <CashIncompleteNotice gap={summary.cashIncomplete} />
+    </div>
   );
 }

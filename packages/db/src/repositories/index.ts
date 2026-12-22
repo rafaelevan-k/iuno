@@ -25,9 +25,13 @@ export {
 } from "./idempotency.js";
 export {
   PortfolioRepository,
+  type GoalTargetRow,
   type LatestMarketSnapshotRow,
   type ManualInstrumentRecord,
   type PortfolioTransactionRow,
+  type TransactionAuditRow,
+  type TransactionListOptions,
+  type TransactionPosition,
   type TransactionWriteRecord,
 } from "./portfolio.js";
 export { ConsentRepository, type ConsentEntry, type ConsentRow } from "./consents.js";

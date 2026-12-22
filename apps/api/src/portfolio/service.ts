@@ -2,33 +2,47 @@ import {
   PROBLEM_CODES,
   type AssetClass,
   type CreatePortfolioTransaction,
+  type CursorPage,
+  type IncomeAndCosts,
   type PortfolioHolding,
   type PortfolioInstrument,
   type PortfolioSummary,
+  type PortfolioSummaryQuery,
   type PortfolioTransaction,
+  type PortfolioTransactionDetail,
   type PortfolioTransactionQuery,
   type PortfolioTransactionType,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
-import {
-  type PortfolioRepository,
-  type PortfolioTransactionRow,
-  type TransactionWriteRecord,
+import type {
+  GoalTargetRow,
+  PortfolioRepository,
+  PortfolioTransactionRow,
+  TransactionAuditRow,
+  TransactionPosition,
+  TransactionWriteRecord,
 } from "@iuno/db";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
+  calculateAllocationDrift,
   calculateHoldingsCostBasis,
+  calculateIncomeAndCosts,
   calculateUnitsValue,
   checkGrossAmount,
+  findCashShortfall,
   MONEY_FRACTION_DIGITS,
   QUANTITY_FRACTION_DIGITS,
   UNIT_PRICE_FRACTION_DIGITS,
   type PortfolioTransaction as CostBasisTransaction,
 } from "@iuno/domain/portfolio";
 
+import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { endOfJakartaDate, jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
+
+const PERCENT_FRACTION_DIGITS = 2;
 
 const moneyToMinor = (value: string) =>
   parseDecimal(value, MONEY_FRACTION_DIGITS);
@@ -199,11 +213,101 @@ function snapshotUnitPrice(values: Record<string, unknown>): bigint | null {
   return null;
 }
 
+const cursorOf = ({ occurredAt, id }: PortfolioTransactionRow) => encodeCursor([occurredAt.toISOString(), id]);
+
+/** Every entry is written with whole milliseconds, so its time survives the cursor. */
+function readCursor(cursor: string): TransactionPosition {
+  const [occurredAt = "", id = "", ...rest] = decodeCursor(cursor);
+  if (
+    rest.length > 0 || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(occurredAt)
+    || Number.isNaN(Date.parse(occurredAt)) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)
+  ) {
+    throw new ApiError(PROBLEM_CODES.invalidCursor);
+  }
+  return { occurredAt: new Date(occurredAt), id };
+}
+
+function mapHistory(events: TransactionAuditRow[], { voidedAt }: PortfolioTransactionRow): PortfolioTransactionDetail["history"] {
+  return events.map(({ action, actorType, occurredAt }, index) => ({
+    action: action === "insert" ? "created"
+      // A voided entry cannot change again, so its last change is the voiding.
+      : voidedAt !== null && index === events.length - 1 ? "voided" : "corrected",
+    actor: actorType as PortfolioTransactionDetail["history"][number]["actor"],
+    occurredAt: occurredAt.toISOString(),
+  }));
+}
+
+function sumIncomeAndCosts(rows: PortfolioTransactionRow[]): IncomeAndCosts {
+  const { dividendsMinor, couponsMinor, feesMinor, taxesMinor } = calculateIncomeAndCosts(rows.map((row) => ({
+    type: row.type as PortfolioTransactionType,
+    grossMinor: moneyToMinor(row.grossAmount),
+    feeMinor: moneyToMinor(row.feeAmount),
+    taxMinor: moneyToMinor(row.taxAmount),
+  })));
+  return {
+    dividends: moneyFromMinor(dividendsMinor),
+    coupons: moneyFromMinor(couponsMinor),
+    fees: moneyFromMinor(feesMinor),
+    taxes: moneyFromMinor(taxesMinor),
+  };
+}
+
+function summarizeIncomeAndCosts(rows: PortfolioTransactionRow[]): PortfolioSummary["incomeAndCosts"] {
+  const groups = new Map<string, { instrument: PortfolioInstrument; own: PortfolioTransactionRow[] }>();
+  for (const row of rows) {
+    if (row.instrument === null) continue;
+    const group = groups.get(row.instrument.id) ?? { instrument: mapInstrument(row.instrument), own: [] };
+    groups.set(row.instrument.id, group);
+    group.own.push(row);
+  }
+  return {
+    ...sumIncomeAndCosts(rows),
+    byInstrument: [...groups.values()]
+      .map(({ instrument, own }) => ({ instrument, ...sumIncomeAndCosts(own) }))
+      .filter(({ dividends, coupons, fees, taxes }) => [dividends, coupons, fees, taxes].some((amount) => amount !== "0"))
+      .sort((left, right) => left.instrument.name.localeCompare(right.instrument.name)),
+  };
+}
+
+function summarizeCashGap(rows: PortfolioTransactionRow[]): PortfolioSummary["cashIncomplete"] {
+  const shortfall = findCashShortfall(rows.map((row) => ({
+    date: jakartaDateOf(row.occurredAt),
+    cashMinor: moneyToMinor(row.cashAmount),
+  })));
+  return shortfall && { missingAmount: moneyFromMinor(shortfall.missingMinor), since: shortfall.since };
+}
+
+function summarizeDrift(values: ReadonlyMap<AssetClass, bigint>, goals: GoalTargetRow[]): PortfolioSummary["allocationDrift"] {
+  const drift = calculateAllocationDrift<AssetClass>({
+    // Cash below zero is a gap in the records, not something that is held.
+    valuesMinor: new Map([...values].filter(([, value]) => value > 0n)),
+    goals: goals.map(({ targetAmount, targetAllocation }) => ({
+      targetMinor: moneyToMinor(targetAmount),
+      sharesBps: new Map(Object.entries(targetAllocation as Record<AssetClass, string>)
+        .map(([assetClass, share]) => [assetClass as AssetClass, parseDecimal(share, PERCENT_FRACTION_DIGITS)])),
+    })),
+  });
+  const largest = drift[0]?.driftBps;
+  if (largest === undefined) return null;
+  const formatPercent = (bps: bigint) => formatDecimal(bps, PERCENT_FRACTION_DIGITS);
+  return {
+    goalCount: goals.length,
+    maxDriftPercent: formatPercent(largest < 0n ? -largest : largest),
+    items: drift.map(({ assetClass, currentBps, targetBps, driftBps, driftMinor }) => ({
+      assetClass,
+      percent: formatPercent(currentBps),
+      targetPercent: formatPercent(targetBps),
+      driftPercent: formatPercent(driftBps),
+      driftAmount: moneyFromMinor(driftMinor),
+    })),
+  };
+}
+
 export interface PortfolioOperations {
   listInstruments(): Promise<PortfolioInstrument[]>;
-  listTransactions(options: PortfolioTransactionQuery): Promise<PortfolioTransaction[]>;
-  getTransaction(id: string): Promise<PortfolioTransaction>;
-  getSummary(): Promise<PortfolioSummary>;
+  listTransactions(query: PortfolioTransactionQuery): Promise<CursorPage<PortfolioTransaction>>;
+  getTransaction(id: string): Promise<PortfolioTransactionDetail>;
+  getSummary(query?: PortfolioSummaryQuery): Promise<PortfolioSummary>;
   createTransaction(input: CreatePortfolioTransaction, context: MutationContext): Promise<{ transaction: PortfolioTransaction; replayed: boolean }>;
   replaceTransaction(id: string, input: ReplacePortfolioTransaction, context: MutationContext): Promise<PortfolioTransaction>;
   voidTransaction(id: string, context: MutationContext): Promise<void>;
@@ -216,7 +320,9 @@ type LedgerPort = Pick<
   | "ensureManualInstrument"
   | "listTransactions"
   | "listActiveLedger"
+  | "listActiveGoalTargets"
   | "getTransaction"
+  | "listTransactionAudit"
   | "findByIdempotencyKey"
   | "createTransaction"
   | "replaceTransaction"
@@ -238,14 +344,28 @@ export class PortfolioService implements PortfolioOperations {
     return (await this.repository.listInstruments()).map(mapInstrument);
   }
 
-  async listTransactions(options: PortfolioTransactionQuery) {
-    return (await this.repository.listTransactions(options)).map(mapTransaction);
+  async listTransactions({ cursor, limit, type, from, to, ...filter }: PortfolioTransactionQuery) {
+    const rows = await this.repository.listTransactions({
+      ...filter,
+      types: type,
+      from: from === undefined ? undefined : startOfJakartaDate(from),
+      before: to === undefined ? undefined : endOfJakartaDate(to),
+      after: cursor === undefined ? undefined : readCursor(cursor),
+      // One more than asked for tells whether another page follows.
+      limit: limit + 1,
+    });
+    const shown = rows.slice(0, limit);
+    const last = rows.length > limit ? shown.at(-1) : undefined;
+    return {
+      items: shown.map(mapTransaction),
+      pageInfo: { nextCursor: last === undefined ? null : cursorOf(last), hasNextPage: last !== undefined },
+    };
   }
 
   async getTransaction(id: string) {
     const row = await this.repository.getTransaction(id);
     if (row === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
-    return mapTransaction(row);
+    return { ...mapTransaction(row), history: mapHistory(await this.repository.listTransactionAudit(id), row) };
   }
 
   private async resolveInstrument(ledger: LedgerPort, input: CreatePortfolioTransaction | ReplacePortfolioTransaction) {
@@ -412,13 +532,20 @@ export class PortfolioService implements PortfolioOperations {
     });
   }
 
-  async getSummary(): Promise<PortfolioSummary> {
-    const rows = await this.repository.listActiveLedger();
+  async getSummary({ asOf }: PortfolioSummaryQuery = {}): Promise<PortfolioSummary> {
+    const until = asOf === undefined ? undefined : new Date(asOf);
+    if (until !== undefined && until.getTime() > Date.now()) {
+      const message = "Waktu ringkasan tidak boleh di masa depan.";
+      throw new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["query", "asOf"], code: "custom", message }]);
+    }
+    const rows = await this.repository.listActiveLedger(until);
     const investmentRows = rows
       .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
       .filter((row): row is CostBasisTransaction => row !== null);
     const costBases = calculateHoldingsCostBasis(investmentRows);
-    const snapshots = await this.repository.getLatestMarketSnapshots(costBases.map((holding) => holding.instrumentId));
+    const snapshots = await this.repository.getLatestMarketSnapshots(costBases.map((holding) => holding.instrumentId), until);
+    // Goals only keep their current target, which says nothing about the past.
+    const goals = until === undefined ? await this.repository.listActiveGoalTargets() : [];
     const snapshotByInstrument = new Map(snapshots.map((snapshot) => [snapshot.instrumentId, snapshot]));
     const instrumentById = new Map(
       rows.flatMap((row) => row.instrument === null ? [] : [[row.instrument.id, row.instrument] as const]),
@@ -436,7 +563,7 @@ export class PortfolioService implements PortfolioOperations {
         // Without a usable market price the last recorded price is only a
         // placeholder, so it is reported as "unavailable".
         const latestPrice = snapshotPrice ?? parseUnitPrice(
-          rows.find((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null)?.unitPrice ?? "0",
+          rows.findLast((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null)?.unitPrice ?? "0",
         );
         return {
           holding,
@@ -476,14 +603,13 @@ export class PortfolioService implements PortfolioOperations {
     if (cashBalance !== 0n) allocationValues.set("cash", cashBalance);
 
     const latestTimestamp = Math.max(
-      0,
-      ...rows.map((row) => row.occurredAt.getTime()),
+      rows.at(-1)?.occurredAt.getTime() ?? 0,
       ...holdingDrafts.flatMap(({ priceSnapshot }) => priceSnapshot === undefined ? [] : [priceSnapshot.asOf.getTime()]),
     );
 
     return {
       currency: "IDR",
-      asOf: new Date(latestTimestamp === 0 ? Date.now() : latestTimestamp).toISOString(),
+      asOf: (until ?? new Date(latestTimestamp === 0 ? Date.now() : latestTimestamp)).toISOString(),
       totalValue: moneyFromMinor(holdingsValue + cashBalance),
       investedAmount: moneyFromMinor(investedAmount),
       cashBalance: moneyFromMinor(cashBalance),
@@ -496,6 +622,9 @@ export class PortfolioService implements PortfolioOperations {
         value: moneyFromMinor(value),
         percent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(value * 10_000n, allocationBase), 2),
       })),
+      incomeAndCosts: summarizeIncomeAndCosts(rows),
+      cashIncomplete: summarizeCashGap(rows),
+      allocationDrift: summarizeDrift(allocationValues, goals),
     };
   }
 }

@@ -31,6 +31,7 @@ import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { jakartaDateOf } from "../jakarta-time.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
 const QUANTITY_FRACTION_DIGITS = 6;
@@ -48,9 +49,8 @@ const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
   equity: "Saham",
 };
 
-const jakartaDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
 /** Target dates are calendar dates in the user's country, not in UTC. */
-export const todayInJakarta = (now = new Date()) => jakartaDate.format(now);
+export const todayInJakarta = (now = new Date()) => jakartaDateOf(now);
 
 function invalidField(field: string, message: string): ApiError {
   return new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", field], code: "custom", message }]);

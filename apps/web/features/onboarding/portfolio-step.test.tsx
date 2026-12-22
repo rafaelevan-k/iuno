@@ -67,10 +67,10 @@ it("keeps the dialog open with the reason when a transaction is refused", async 
   expect(screen.getByRole("button", { name: "Catat transaksi" })).toHaveFocus();
 });
 
-it("explains cash below zero", async () => {
-  server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, cashBalance: "-200000" })));
+it("asks for the deposit that is missing", async () => {
+  server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, cashBalance: "-200000", cashIncomplete: { missingAmount: "200000", since: "2026-12-20" } })));
   open();
-  expect(await screen.findByText("Minus berarti ada setoran yang belum dicatat")).toBeInTheDocument();
+  expect(await screen.findByRole("note")).toHaveTextContent(/Mulai 20 Des 2026.*minimal Rp\s200\.000 dengan tanggal itu atau sebelumnya/);
 });
 
 it("does not need the ledger to continue", async () => {
