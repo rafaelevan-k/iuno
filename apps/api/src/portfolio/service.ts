@@ -26,6 +26,8 @@ import {
 } from "@iuno/domain/portfolio";
 
 import { ApiError } from "../http/errors.js";
+import { assertIfMatch } from "../http/etag.js";
+import type { MutationContext } from "../http/idempotency.js";
 
 const moneyToMinor = (value: string) =>
   parseDecimal(value, MONEY_FRACTION_DIGITS);
@@ -125,6 +127,7 @@ function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
     occurredAt: row.occurredAt.toISOString(),
     notes: notesFromMetadata(row.metadata),
     createdAt: row.createdAt.toISOString(),
+    version: row.version,
     updatedAt: row.updatedAt.toISOString(),
     voidedAt: row.voidedAt?.toISOString() ?? null,
   };
@@ -195,12 +198,10 @@ function snapshotUnitPrice(values: Record<string, unknown>): bigint | null {
   return null;
 }
 
-/** Identifies the request behind a change in the audit trail. */
-export type MutationContext = { traceId: string };
-
 export interface PortfolioOperations {
   listInstruments(): Promise<PortfolioInstrument[]>;
   listTransactions(options: { includeVoided: boolean; limit: number }): Promise<PortfolioTransaction[]>;
+  getTransaction(id: string): Promise<PortfolioTransaction>;
   getSummary(): Promise<PortfolioSummary>;
   createTransaction(input: CreatePortfolioTransaction, context: MutationContext): Promise<{ transaction: PortfolioTransaction; replayed: boolean }>;
   replaceTransaction(id: string, input: ReplacePortfolioTransaction, context: MutationContext): Promise<PortfolioTransaction>;
@@ -223,7 +224,7 @@ type LedgerPort = Pick<
 
 export type PortfolioRepositoryPort = LedgerPort & {
   withLedgerTransaction<Result>(
-    context: MutationContext,
+    context: { traceId: string },
     work: (ledger: LedgerPort) => Promise<Result>,
   ): Promise<Result>;
 };
@@ -237,6 +238,12 @@ export class PortfolioService implements PortfolioOperations {
 
   async listTransactions(options: { includeVoided: boolean; limit: number }) {
     return (await this.repository.listTransactions(options)).map(mapTransaction);
+  }
+
+  async getTransaction(id: string) {
+    const row = await this.repository.getTransaction(id);
+    if (row === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
+    return mapTransaction(row);
   }
 
   private async resolveInstrument(ledger: LedgerPort, input: CreatePortfolioTransaction | ReplacePortfolioTransaction) {
@@ -335,8 +342,8 @@ export class PortfolioService implements PortfolioOperations {
 
   async createTransaction(input: CreatePortfolioTransaction, context: MutationContext) {
     return this.repository.withLedgerTransaction(context, async (ledger) => {
-      const write = await this.toWrite(ledger, input, input.idempotencyKey);
-      const existing = await ledger.findByIdempotencyKey(input.idempotencyKey);
+      const write = await this.toWrite(ledger, input, context.idempotencyKey);
+      const existing = await ledger.findByIdempotencyKey(context.idempotencyKey);
       if (existing !== null) {
         if (!sameWrite(existing, write)) {
           throw new ApiError(
@@ -350,7 +357,7 @@ export class PortfolioService implements PortfolioOperations {
       await this.assertLedgerValid(ledger, write);
       const id = await ledger.createTransaction(write);
       const stored = id === null
-        ? await ledger.findByIdempotencyKey(input.idempotencyKey)
+        ? await ledger.findByIdempotencyKey(context.idempotencyKey)
         : await ledger.getTransaction(id);
 
       if (stored === null || !sameWrite(stored, write)) {
@@ -366,6 +373,7 @@ export class PortfolioService implements PortfolioOperations {
       if (existing === null || existing.voidedAt !== null) {
         throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan atau sudah dibatalkan.");
       }
+      assertIfMatch(context.ifMatch, existing);
       const write = await this.toWrite(ledger, input, existing.idempotencyKey);
       await this.assertLedgerValid(ledger, write, id);
       if (!(await ledger.replaceTransaction(id, write))) {
@@ -382,6 +390,7 @@ export class PortfolioService implements PortfolioOperations {
       const existing = await ledger.getTransaction(id);
       if (existing === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
       if (existing.voidedAt !== null) return;
+      assertIfMatch(context.ifMatch, existing);
       const rows = await ledger.listActiveLedger();
       this.assertRowsLedgerValid(rows, id);
       if (!(await ledger.voidTransaction(id))) {

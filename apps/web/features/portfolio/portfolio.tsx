@@ -75,9 +75,12 @@ function emptyForm(type: TransactionType = "cash_deposit"): FormState {
 }
 
 const amount = (value: string | null | undefined) => formatRupiah(Number(value ?? 0));
-const errorMessage = (error: unknown) => error instanceof IunoApiError
-  ? error.message
-  : "Terjadi kendala tak terduga. Coba lagi.";
+/** The entry changed after this page loaded it. */
+const isOutdated = (error: unknown) => error instanceof IunoApiError && error.status === 412;
+const errorMessage = (error: unknown) => {
+  if (isOutdated(error)) return "Transaksi ini sudah diubah dari tempat lain. Daftar sudah diperbarui; buka lagi transaksinya lalu ulangi perubahanmu.";
+  return error instanceof IunoApiError ? error.message : "Terjadi kendala tak terduga. Coba lagi.";
+};
 
 function assetClassLabel(value: string) {
   return ({
@@ -104,9 +107,11 @@ function TransactionDialog({
   initialType: TransactionType;
   onClose: () => void;
   onSaved: (message: string) => void;
-  onError: (message: string) => void;
+  onError: (message: string, outdated: boolean) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // Kept until the form changes, so submitting again cannot record it twice.
+  const submissionKey = useRef<string | null>(null);
   const [form, setForm] = useState<FormState>(() => editing === null ? emptyForm(initialType) : {
     ...emptyForm(editing.type),
     type: editing.type,
@@ -127,6 +132,7 @@ function TransactionDialog({
   useEffect(() => { dialogRef.current?.showModal(); }, []);
 
   function update<Key extends keyof FormState>(key: Key, value: FormState[Key]) {
+    submissionKey.current = null;
     setForm((current) => ({ ...current, [key]: value }));
     setFormError(null);
   }
@@ -142,6 +148,7 @@ function TransactionDialog({
       return;
     }
 
+    const idempotencyKey = submissionKey.current ??= crypto.randomUUID();
     const base = {
       type: form.type,
       currency: "IDR" as const,
@@ -154,7 +161,7 @@ function TransactionDialog({
       ...(requiresInstrument && form.instrumentMode === "existing" ? { instrumentId: form.instrumentId } : {}),
       ...(requiresInstrument && form.instrumentMode === "manual" ? {
         instrument: {
-          externalId: `manual:${(form.instrumentSymbol || form.instrumentName).toLowerCase().replace(/[^a-z0-9]+/g, "-")}:${crypto.randomUUID()}`,
+          externalId: `manual:${(form.instrumentSymbol || form.instrumentName).toLowerCase().replace(/[^a-z0-9]+/g, "-")}:${idempotencyKey}`,
           assetClass: form.assetClass,
           ...(form.instrumentSymbol.trim() ? { symbol: form.instrumentSymbol.trim().toUpperCase() } : {}),
           name: form.instrumentName.trim(),
@@ -167,16 +174,16 @@ function TransactionDialog({
     setFormError(null);
     try {
       if (editing === null) {
-        await createPortfolioTransaction({ ...base, idempotencyKey: crypto.randomUUID() });
+        await createPortfolioTransaction(base, idempotencyKey);
         onSaved("Transaksi ditambahkan ke ledger dan ringkasan sudah diperbarui.");
       } else {
-        await replacePortfolioTransaction(editing.id, base);
+        await replacePortfolioTransaction(editing, base, idempotencyKey);
         onSaved("Koreksi tersimpan dan tetap tercatat di audit trail.");
       }
     } catch (error) {
       const message = errorMessage(error);
       setFormError(message);
-      onError(message);
+      onError(message, isOutdated(error));
       setSaving(false);
     }
   }
@@ -297,13 +304,17 @@ export default function Portfolio() {
     if (voidTarget === null) return;
     setVoiding(true);
     try {
-      await voidPortfolioTransaction(voidTarget.id);
+      await voidPortfolioTransaction(voidTarget, crypto.randomUUID());
       setVoidTarget(null);
       setLoading(true);
       await load();
       notify("success", "Transaksi dibatalkan", "Entri tidak dihapus permanen; riwayat audit tetap tersedia.");
     } catch (error) {
       notify("error", "Pembatalan gagal", errorMessage(error));
+      if (isOutdated(error)) {
+        setVoidTarget(null);
+        await load();
+      }
     } finally {
       setVoiding(false);
     }
@@ -329,7 +340,7 @@ export default function Portfolio() {
         </main>
         <aside><Icon name="shield" /><span>Prinsip ledger</span><h2>Koreksi tanpa menghapus jejak.</h2><p>Edit tercatat sebagai perubahan audit. Pembatalan menandai entri tidak aktif, sehingga angka ringkasan pulih tanpa menghilangkan histori.</p><dl><div><dt>Modal tercatat</dt><dd>{summary ? amount(summary.investedAmount) : "—"}</dd></div><div><dt>Realized P/L</dt><dd>{summary ? amount(summary.realizedPnl) : "—"}</dd></div></dl></aside>
       </div>
-      {dialog && <TransactionDialog editing={dialog.editing} instruments={instruments} initialType={dialog.type} onClose={() => setDialog(null)} onSaved={(message) => void afterSaved(message)} onError={(message) => notify("error", "Penyimpanan gagal", message)} />}
+      {dialog && <TransactionDialog editing={dialog.editing} instruments={instruments} initialType={dialog.type} onClose={() => setDialog(null)} onSaved={(message) => void afterSaved(message)} onError={(message, outdated) => { notify("error", "Penyimpanan gagal", message); if (outdated) void load(); }} />}
       {voidTarget && <VoidDialog target={voidTarget} voiding={voiding} onClose={() => setVoidTarget(null)} onConfirm={() => void confirmVoid()} />}
       {notice && <div className={`${styles.toast} ${styles[notice.kind]}`} role={notice.kind === "error" ? "alert" : "status"} aria-live={notice.kind === "error" ? "assertive" : "polite"}><span>{notice.kind === "success" ? "✓" : "!"}</span><div><strong>{notice.title}</strong><p>{notice.message}</p></div><button type="button" aria-label="Tutup notifikasi" onClick={() => setNotice(null)}>×</button></div>}
     </div>

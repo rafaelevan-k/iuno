@@ -14,7 +14,7 @@ import { sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { coreTables, transactions } from "../schema/core.js";
+import { coreTables } from "../schema/core.js";
 import {
   createTestDatabase,
   migrationsFolder,
@@ -98,8 +98,8 @@ describe("migrations on a fresh PostgreSQL", () => {
   });
 });
 
-describe("0002_unit_price_precision", () => {
-  it("keeps recorded transactions unchanged while allowing NAV decimals", async () => {
+describe("upgrading a database that already has transactions", () => {
+  it("keeps recorded values while adding NAV decimals and versions", async () => {
     const folder = migrationsBefore("0002_unit_price_precision");
     let database: TestDatabase | undefined;
     try {
@@ -115,13 +115,19 @@ describe("0002_unit_price_precision", () => {
         grossAmount: "2285.19",
         cashAmount: "-2285.19",
       };
-      const before = await seedTransaction(db, user.id, entry);
-      expect(before.unitPrice).toBe("1523.46");
+      // Raw SQL, because the table definition describes the newest schema.
+      const read = async () => (await db.execute(sql`select * from transactions`)) as unknown as { rows: object[] };
+      await db.execute(sql`
+        insert into transactions (user_id, instrument_id, type, quantity, unit_price, gross_amount, cash_amount, occurred_at, idempotency_key, metadata)
+        values (${user.id}, ${instrument.id}, 'subscription', 1.5, 1523.46, 2285.19, -2285.19, now(), 'old', '{}')
+      `);
+      const [before] = (await read()).rows;
+      expect(before).toMatchObject({ unit_price: "1523.46" });
 
       await database.migrate();
 
-      expect(await db.select().from(transactions)).toEqual([
-        { ...before, unitPrice: "1523.46000000" },
+      expect((await read()).rows).toEqual([
+        { ...before, unit_price: "1523.46000000", version: 1 },
       ]);
       const precise = await seedTransaction(db, user.id, { ...entry, unitPrice: "1523.45670001" });
       expect(precise.unitPrice).toBe("1523.45670001");

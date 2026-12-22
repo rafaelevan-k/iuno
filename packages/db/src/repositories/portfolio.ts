@@ -48,6 +48,7 @@ export type PortfolioTransactionRow = {
   occurredAt: Date;
   idempotencyKey: string;
   metadata: Record<string, unknown>;
+  version: number;
   createdAt: Date;
   updatedAt: Date;
   voidedAt: Date | null;
@@ -260,6 +261,7 @@ export class PortfolioRepository {
         cashAmount: input.cashAmount,
         occurredAt: input.occurredAt,
         metadata: input.notes === null ? {} : { notes: input.notes },
+        version: sql`${transactions.version} + 1`,
       })
       .where(
         and(
@@ -276,7 +278,7 @@ export class PortfolioRepository {
   async voidTransaction(id: string) {
     const updated = await this.db
       .update(transactions)
-      .set({ voidedAt: new Date() })
+      .set({ voidedAt: new Date(), version: sql`${transactions.version} + 1` })
       .where(
         and(
           eq(transactions.id, id),

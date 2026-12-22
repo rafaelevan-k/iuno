@@ -291,6 +291,8 @@ export const transactions = pgTable(
     source: text("source").notNull().default("manual"),
     externalReference: text("external_reference"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull(),
+    /** Increases with every change; clients send it back to detect conflicts. */
+    version: integer("version").notNull().default(1),
     createdAt: instant("created_at").notNull().defaultNow(),
     updatedAt: instant("updated_at").notNull().defaultNow(),
     voidedAt: instant("voided_at"),
@@ -326,6 +328,42 @@ export const transactions = pgTable(
     check(
       "transactions_instrument_check",
       sql`(${table.type} in ('cash_deposit', 'cash_withdrawal', 'fee', 'tax')) or ${table.instrumentId} is not null`,
+    ),
+  ],
+).enableRLS();
+
+/**
+ * Outcome of recent mutations, so a retried request gets the first response
+ * instead of running twice. Responses contain financial data and are therefore
+ * deleted once they expire.
+ */
+export const idempotencyRecords = pgTable(
+  "idempotency_records",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    method: text("method").notNull(),
+    route: text("route").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+    status: text("status").notNull().default("in_progress"),
+    responseStatus: smallint("response_status"),
+    responseHeaders: jsonb("response_headers").$type<Record<string, string>>(),
+    responseBody: jsonb("response_body").$type<unknown>(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    expiresAt: instant("expires_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idempotency_records_user_key_uidx").on(
+      table.userId,
+      table.key,
+    ),
+    index("idempotency_records_expires_idx").on(table.expiresAt),
+    check(
+      "idempotency_records_status_check",
+      sql`(${table.status} = 'in_progress' and ${table.responseStatus} is null) or (${table.status} = 'completed' and ${table.responseStatus} is not null and ${table.responseStatus} between 200 and 299)`,
     ),
   ],
 ).enableRLS();
@@ -851,6 +889,7 @@ export const coreTables = [
   instruments,
   marketSnapshots,
   transactions,
+  idempotencyRecords,
   holdingSnapshots,
   holdingSnapshotPositions,
   calculatedFacts,

@@ -13,6 +13,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "./app.js";
+import { createMemoryIdempotencyStore } from "./testing/memory-idempotency-store.js";
 import { errorHandler } from "./http/errors.js";
 import type { PortfolioOperations } from "./portfolio/service.js";
 import {
@@ -197,6 +198,7 @@ describe("Iuno API v1", () => {
       cashAmount: "250000.00",
       occurredAt: "2026-08-03T10:00:00.000Z",
       notes: "Kontribusi Agustus",
+      version: 1,
       createdAt: "2026-08-03T10:01:00.000Z",
       updatedAt: "2026-08-03T10:01:00.000Z",
       voidedAt: null,
@@ -217,24 +219,25 @@ describe("Iuno API v1", () => {
     const operations: PortfolioOperations = {
       listInstruments: async () => [],
       listTransactions: async () => [transaction],
+      getTransaction: async () => transaction,
       getSummary: async () => summary,
       createTransaction: async () => ({ transaction, replayed: false }),
       replaceTransaction: async () => transaction,
       voidTransaction: async (id) => { voidedId = id; },
     };
-    const portfolioApp = createApp({ config: baseTestConfig, portfolioOperations: operations });
+    const portfolioApp = createApp({ config: baseTestConfig, portfolioOperations: operations, idempotencyStore: createMemoryIdempotencyStore() });
 
     const summaryResponse = await request(portfolioApp).get("/v1/portfolio/summary").expect(200);
     expect(PortfolioSummarySchema.parse(summaryResponse.body).cashBalance).toBe("250000.00");
 
     const createResponse = await request(portfolioApp)
       .post("/v1/portfolio/transactions")
+      .set("Idempotency-Key", "4c92a674-499e-4f48-9868-058626d2dc6f")
       .send({
         type: "cash_deposit",
         grossAmount: "250000.00",
         occurredAt: "2026-08-03T10:00:00.000Z",
         notes: "Kontribusi Agustus",
-        idempotencyKey: "4c92a674-499e-4f48-9868-058626d2dc6f",
       })
       .expect(201);
     expect(PortfolioTransactionSchema.parse(createResponse.body).id).toBe(transaction.id);
@@ -242,6 +245,7 @@ describe("Iuno API v1", () => {
 
     await request(portfolioApp)
       .delete(`/v1/portfolio/transactions/${transaction.id}`)
+      .set("Idempotency-Key", "0f0c6d3e-3f0b-4b55-a5a4-3b9f3f1f7c21")
       .expect(204);
     expect(voidedId).toBe(transaction.id);
   });
@@ -253,19 +257,20 @@ describe("Iuno API v1", () => {
     const operations: PortfolioOperations = {
       listInstruments: async () => [],
       listTransactions: async () => [],
+      getTransaction: async () => { throw new Error("not called"); },
       getSummary: async () => { throw new Error("not called"); },
       createTransaction: async () => { throw new Error("not called"); },
       replaceTransaction: async () => { throw new Error("not called"); },
       voidTransaction: async () => { throw new Error("not called"); },
     };
-    const validationApp = createApp({ config: baseTestConfig, portfolioOperations: operations });
+    const validationApp = createApp({ config: baseTestConfig, portfolioOperations: operations, idempotencyStore: createMemoryIdempotencyStore() });
     const response = await request(validationApp)
       .post("/v1/portfolio/transactions")
+      .set("Idempotency-Key", "a755e1d6-98b2-4678-b1d4-3f934dbe393e")
       .send({
         type: "buy",
         grossAmount: "100000",
         occurredAt: "2026-08-03T10:00:00.000Z",
-        idempotencyKey: "a755e1d6-98b2-4678-b1d4-3f934dbe393e",
       })
       .expect(400);
     expect(ProblemDetailsSchema.parse(response.body).code).toBe(PROBLEM_CODES.validationError);

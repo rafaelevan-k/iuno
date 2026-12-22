@@ -5,6 +5,7 @@ import { ReadinessResponseSchema, PROBLEM_CODES } from "@iuno/contracts";
 import {
   createDatabaseClient,
   createPortfolioRepository,
+  IdempotencyRepository,
   pingDatabase,
   type DatabaseClient,
 } from "@iuno/db";
@@ -38,6 +39,7 @@ describe("portfolio API under concurrent writes", () => {
       apps.push(createApp({
         config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MAX: "10000" }),
         portfolioOperations: new PortfolioService(repository),
+        idempotencyStore: new IdempotencyRepository(db, repository.ownerUserId),
         checkReadiness: () => pingDatabase(db),
       }));
     }
@@ -60,7 +62,8 @@ describe("portfolio API under concurrent writes", () => {
     occurredAt: `2026-08-${String(day).padStart(2, "0")}T03:00:00.000Z`,
     idempotencyKey: randomUUID(),
   });
-  const create = (app: number, body: object) => request(apps[app]!).post(LEDGER).send(body);
+  const create = (app: number, { idempotencyKey, ...body }: ReturnType<typeof entry>) =>
+    request(apps[app]!).post(LEDGER).set("Idempotency-Key", idempotencyKey).send(body);
   const openQuantity = async () => {
     const { body } = await request(apps[0]!).get("/v1/portfolio/summary").expect(200);
     return (body.holdings as { instrument: { id: string }; quantity: string }[])
@@ -83,7 +86,7 @@ describe("portfolio API under concurrent writes", () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const bought = await create(0, entry("subscription", 1)).expect(201);
       const [voided, sold] = await Promise.all([
-        request(apps[0]!).delete(`${LEDGER}/${bought.body.id}`),
+        request(apps[0]!).delete(`${LEDGER}/${bought.body.id}`).set("Idempotency-Key", randomUUID()),
         create(1, entry("redemption", 2)),
       ]);
 
@@ -96,9 +99,22 @@ describe("portfolio API under concurrent writes", () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const body = entry("subscription", 1);
       const responses = await Promise.all([0, 1].map((app) => create(app, body)));
+      const created = responses.find(({ headers }) => headers["idempotency-replayed"] === "false");
+      const other = responses.find((response) => response !== created);
 
-      expect(responses.map(({ status }) => status).sort()).toEqual([200, 201]);
-      expect(responses[0]!.body.id).toBe(responses[1]!.body.id);
+      expect(created?.status).toBe(201);
+      // The second request either waited long enough to replay or is told to retry.
+      if (other?.status === 409) {
+        expect(other.body.code).toBe(PROBLEM_CODES.idempotencyInProgress);
+        expect(other.headers["retry-after"]).toBe("1");
+      } else {
+        expect(other?.body.id).toBe(created?.body.id);
+      }
+      const retried = await create(1, body).expect(201);
+      expect(retried.body.id).toBe(created?.body.id);
+      expect(await openQuantity()).toBe("1.5");
+      await request(apps[0]!).delete(`${LEDGER}/${created?.body.id}`)
+        .set("Idempotency-Key", randomUUID()).expect(204);
     }
   }, 30_000);
 

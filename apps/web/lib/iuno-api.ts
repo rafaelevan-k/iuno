@@ -57,12 +57,31 @@ export async function getPortfolioTransactions() {
 export async function getPortfolioInstruments() {
   return (await apiRequest<{ items: PortfolioInstrument[] }>("/v1/instruments")).items;
 }
-export const createPortfolioTransaction = (input: CreatePortfolioTransaction) =>
-  apiRequest<PortfolioTransaction>("/v1/portfolio/transactions", { method: "POST", body: JSON.stringify(input) });
-export const replacePortfolioTransaction = (id: string, input: ReplacePortfolioTransaction) =>
-  apiRequest<PortfolioTransaction>(`/v1/portfolio/transactions/${id}`, { method: "PUT", body: JSON.stringify(input) });
-export const voidPortfolioTransaction = (id: string) =>
-  apiRequest<void>(`/v1/portfolio/transactions/${id}`, { method: "DELETE" });
+
+/** The version the user was looking at, so a newer change is not overwritten. */
+type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
+
+/**
+ * `idempotencyKey` identifies one intended change. Reuse it when the same
+ * change is sent again, for example after the connection dropped.
+ */
+export const createPortfolioTransaction = (input: CreatePortfolioTransaction, idempotencyKey: string) =>
+  apiRequest<PortfolioTransaction>("/v1/portfolio/transactions", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(input),
+  });
+export const replacePortfolioTransaction = (entry: VersionedEntry, input: ReplacePortfolioTransaction, idempotencyKey: string) =>
+  apiRequest<PortfolioTransaction>(`/v1/portfolio/transactions/${entry.id}`, {
+    method: "PUT",
+    headers: { "Idempotency-Key": idempotencyKey, "If-Match": `"${entry.version}"` },
+    body: JSON.stringify(input),
+  });
+export const voidPortfolioTransaction = (entry: VersionedEntry, idempotencyKey: string) =>
+  apiRequest<void>(`/v1/portfolio/transactions/${entry.id}`, {
+    method: "DELETE",
+    headers: { "Idempotency-Key": idempotencyKey, "If-Match": `"${entry.version}"` },
+  });
 
 export type {
   CreatePortfolioTransaction,

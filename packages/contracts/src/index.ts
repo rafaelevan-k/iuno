@@ -8,6 +8,7 @@ export {
   CursorTokenSchema,
   DEFAULT_PAGE_SIZE,
   HealthResponseSchema,
+  IdempotencyKeySchema,
   MAX_PAGE_SIZE,
   ManualInstrumentSchema,
   MoneyAmountSchema,

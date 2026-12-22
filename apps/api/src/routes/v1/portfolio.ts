@@ -7,9 +7,11 @@ import {
   type CreatePortfolioTransaction,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
-import { Router, type Request, type RequestHandler } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { ApiError } from "../../http/errors.js";
+import { etagOf } from "../../http/etag.js";
+import { idempotentMutation, type IdempotencyStore } from "../../http/idempotency.js";
 import {
   getValidatedRequest,
   validateRequest,
@@ -28,10 +30,10 @@ function requireOperations(
   }
 }
 
-/** The request logger assigns this id and returns it as `X-Request-Id`. */
-const mutationContext = (request: Request) => ({ traceId: String(request.id) });
-
-export function createPortfolioRouter(operations?: PortfolioOperations) {
+export function createPortfolioRouter(
+  operations?: PortfolioOperations,
+  idempotencyStore?: IdempotencyStore,
+) {
   const router = Router();
   const available: RequestHandler = (_request, _response, next) => {
     try {
@@ -65,23 +67,42 @@ export function createPortfolioRouter(operations?: PortfolioOperations) {
     },
   );
 
+  router.get(
+    "/portfolio/transactions/:transactionId",
+    available,
+    validateRequest({ params: PortfolioTransactionParamsSchema }),
+    async (_request, response) => {
+      requireOperations(operations);
+      const { params } = getValidatedRequest<ValidatedParams>(response);
+      const transaction = await operations.getTransaction(params.transactionId);
+      response
+        .status(200)
+        .set("Cache-Control", "no-store")
+        .set("ETag", etagOf(transaction))
+        .json(transaction);
+    },
+  );
+
   router.post(
     "/portfolio/transactions",
     available,
     validateRequest({ body: CreatePortfolioTransactionSchema }),
-    async (request, response) => {
+    idempotentMutation(idempotencyStore, async (_request, response, context) => {
       requireOperations(operations);
       const { body } = getValidatedRequest<
         ValidatedBody<CreatePortfolioTransaction>
       >(response);
-      const result = await operations.createTransaction(body, mutationContext(request));
-      response
-        .status(result.replayed ? 200 : 201)
-        .set("Cache-Control", "no-store")
-        .set("Location", `/v1/portfolio/transactions/${result.transaction.id}`)
-        .set("Idempotency-Replayed", String(result.replayed))
-        .json(result.transaction);
-    },
+      const { transaction, replayed } = await operations.createTransaction(body, context);
+      return {
+        status: replayed ? 200 : 201,
+        headers: {
+          ETag: etagOf(transaction),
+          Location: `/v1/portfolio/transactions/${transaction.id}`,
+        },
+        body: transaction,
+        replayed,
+      };
+    }),
   );
 
   router.put(
@@ -91,28 +112,26 @@ export function createPortfolioRouter(operations?: PortfolioOperations) {
       params: PortfolioTransactionParamsSchema,
       body: ReplacePortfolioTransactionSchema,
     }),
-    async (request, response) => {
+    idempotentMutation(idempotencyStore, async (_request, response, context) => {
       requireOperations(operations);
       const { params, body } = getValidatedRequest<
         ValidatedParams & ValidatedBody<ReplacePortfolioTransaction>
       >(response);
-      response
-        .status(200)
-        .set("Cache-Control", "no-store")
-        .json(await operations.replaceTransaction(params.transactionId, body, mutationContext(request)));
-    },
+      const transaction = await operations.replaceTransaction(params.transactionId, body, context);
+      return { status: 200, headers: { ETag: etagOf(transaction) }, body: transaction };
+    }),
   );
 
   router.delete(
     "/portfolio/transactions/:transactionId",
     available,
     validateRequest({ params: PortfolioTransactionParamsSchema }),
-    async (request, response) => {
+    idempotentMutation(idempotencyStore, async (_request, response, context) => {
       requireOperations(operations);
       const { params } = getValidatedRequest<ValidatedParams>(response);
-      await operations.voidTransaction(params.transactionId, mutationContext(request));
-      response.status(204).end();
-    },
+      await operations.voidTransaction(params.transactionId, context);
+      return { status: 204 };
+    }),
   );
 
   return router;

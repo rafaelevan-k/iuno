@@ -8,6 +8,7 @@ import {
 import { Router } from "express";
 
 import { ApiError } from "../../http/errors.js";
+import type { IdempotencyStore } from "../../http/idempotency.js";
 import type { PortfolioOperations } from "../../portfolio/service.js";
 import { createPortfolioRouter } from "./portfolio.js";
 
@@ -31,6 +32,7 @@ async function withTimeout(work: Promise<void>, milliseconds: number) {
 export function createV1Router(
   portfolioOperations?: PortfolioOperations,
   checkReadiness?: ReadinessCheck,
+  idempotencyStore?: IdempotencyStore,
 ) {
 const v1Router = Router();
 
@@ -83,7 +85,7 @@ v1Router.get("/openapi.json", (_request, response) => {
     .json(createOpenApiDocument());
 });
 
-v1Router.use(createPortfolioRouter(portfolioOperations));
+v1Router.use(createPortfolioRouter(portfolioOperations, idempotencyStore));
 
 return v1Router;
 }

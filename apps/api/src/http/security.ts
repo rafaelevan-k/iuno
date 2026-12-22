@@ -51,6 +51,7 @@ export function configureSecurityMiddleware(
       ],
       exposedHeaders: [
         "ETag",
+        "Idempotency-Replayed",
         "RateLimit",
         "RateLimit-Policy",
         "Retry-After",

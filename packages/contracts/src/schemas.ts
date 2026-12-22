@@ -32,6 +32,8 @@ const problemCodeValues = [
   "RATE_LIMIT_EXCEEDED",
   "RESOURCE_NOT_FOUND",
   "IDEMPOTENCY_CONFLICT",
+  "IDEMPOTENCY_IN_PROGRESS",
+  "PRECONDITION_FAILED",
   "PORTFOLIO_CONFLICT",
   "SERVICE_UNAVAILABLE",
   "INTERNAL_SERVER_ERROR",
@@ -49,6 +51,8 @@ export const PROBLEM_CODES = {
   rateLimitExceeded: "RATE_LIMIT_EXCEEDED",
   resourceNotFound: "RESOURCE_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
+  idempotencyInProgress: "IDEMPOTENCY_IN_PROGRESS",
+  preconditionFailed: "PRECONDITION_FAILED",
   portfolioConflict: "PORTFOLIO_CONFLICT",
   serviceUnavailable: "SERVICE_UNAVAILABLE",
   internalServerError: "INTERNAL_SERVER_ERROR",
@@ -258,9 +262,12 @@ function validateTransactionWrite(
   }
 }
 
-export const CreatePortfolioTransactionSchema = TransactionWriteFieldsSchema.extend({
-  idempotencyKey: z.uuid(),
-}).superRefine(validateTransactionWrite);
+/** Value of the `Idempotency-Key` header that every mutation requires. */
+export const IdempotencyKeySchema = z.uuid();
+
+export const CreatePortfolioTransactionSchema = TransactionWriteFieldsSchema.superRefine(
+  validateTransactionWrite,
+);
 
 export type CreatePortfolioTransaction = z.infer<
   typeof CreatePortfolioTransactionSchema
@@ -299,6 +306,8 @@ export const PortfolioTransactionSchema = z.strictObject({
   cashAmount: z.string(),
   occurredAt: z.iso.datetime({ offset: true }),
   notes: z.string().nullable(),
+  /** Matches the `ETag`; send it as `If-Match` to avoid overwriting a newer change. */
+  version: z.number().int().positive(),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   voidedAt: z.iso.datetime({ offset: true }).nullable(),

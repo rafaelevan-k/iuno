@@ -4,6 +4,7 @@ import {
   ApiMetadataSchema,
   CreatePortfolioTransactionSchema,
   HealthResponseSchema,
+  IdempotencyKeySchema,
   PortfolioSummarySchema,
   PortfolioTransactionListSchema,
   PortfolioTransactionSchema,
@@ -20,6 +21,17 @@ function toOpenApiSchema(schema: ZodType): Record<string, unknown> {
 
   void $schema;
   return componentSchema;
+}
+
+function problemResponse(description: string) {
+  return {
+    description,
+    content: {
+      "application/problem+json": {
+        schema: { $ref: "#/components/schemas/ProblemDetails" },
+      },
+    },
+  };
 }
 
 export function createOpenApiDocument() {
@@ -134,6 +146,7 @@ export function createOpenApiDocument() {
         post: {
           operationId: "createPortfolioTransaction",
           summary: "Append an idempotent portfolio transaction",
+          parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
           requestBody: {
             required: true,
             content: { "application/json": { schema: { $ref: "#/components/schemas/CreatePortfolioTransaction" } } },
@@ -141,17 +154,40 @@ export function createOpenApiDocument() {
           responses: {
             "201": {
               description: "Transaction created",
+              headers: {
+                ETag: { $ref: "#/components/headers/ETag" },
+                "Idempotency-Replayed": { $ref: "#/components/headers/IdempotencyReplayed" },
+              },
               content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransaction" } } },
             },
+            "400": { $ref: "#/components/responses/ValidationProblem" },
+            "409": { $ref: "#/components/responses/ConflictProblem" },
             default: { $ref: "#/components/responses/Problem" },
           },
         },
       },
       "/v1/portfolio/transactions/{transactionId}": {
+        get: {
+          operationId: "getPortfolioTransaction",
+          summary: "Get one portfolio ledger entry with its ETag",
+          parameters: [{ $ref: "#/components/parameters/TransactionId" }],
+          responses: {
+            "200": {
+              description: "Portfolio transaction",
+              headers: { ETag: { $ref: "#/components/headers/ETag" } },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransaction" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
         put: {
           operationId: "replacePortfolioTransaction",
           summary: "Correct an active portfolio transaction",
-          parameters: [{ name: "transactionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          parameters: [
+            { $ref: "#/components/parameters/TransactionId" },
+            { $ref: "#/components/parameters/IdempotencyKey" },
+            { $ref: "#/components/parameters/IfMatch" },
+          ],
           requestBody: {
             required: true,
             content: { "application/json": { schema: { $ref: "#/components/schemas/ReplacePortfolioTransaction" } } },
@@ -159,24 +195,73 @@ export function createOpenApiDocument() {
           responses: {
             "200": {
               description: "Transaction corrected",
+              headers: {
+                ETag: { $ref: "#/components/headers/ETag" },
+                "Idempotency-Replayed": { $ref: "#/components/headers/IdempotencyReplayed" },
+              },
               content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransaction" } } },
             },
+            "400": { $ref: "#/components/responses/ValidationProblem" },
+            "409": { $ref: "#/components/responses/ConflictProblem" },
+            "412": { $ref: "#/components/responses/PreconditionProblem" },
             default: { $ref: "#/components/responses/Problem" },
           },
         },
         delete: {
           operationId: "voidPortfolioTransaction",
           summary: "Void a portfolio transaction without erasing its audit history",
-          parameters: [{ name: "transactionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          parameters: [
+            { $ref: "#/components/parameters/TransactionId" },
+            { $ref: "#/components/parameters/IdempotencyKey" },
+            { $ref: "#/components/parameters/IfMatch" },
+          ],
           responses: {
             "204": { description: "Transaction voided" },
+            "400": { $ref: "#/components/responses/ValidationProblem" },
+            "409": { $ref: "#/components/responses/ConflictProblem" },
+            "412": { $ref: "#/components/responses/PreconditionProblem" },
             default: { $ref: "#/components/responses/Problem" },
           },
         },
       },
     },
     components: {
+      parameters: {
+        TransactionId: {
+          name: "transactionId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+        IdempotencyKey: {
+          name: "Idempotency-Key",
+          in: "header",
+          required: true,
+          description: "Unique per intended change. Repeating a request with the same key within 24 hours returns the first successful response.",
+          schema: toOpenApiSchema(IdempotencyKeySchema),
+        },
+        IfMatch: {
+          name: "If-Match",
+          in: "header",
+          required: false,
+          description: "ETag of the version being changed. The change is rejected when a newer version exists.",
+          schema: { type: "string" },
+        },
+      },
+      headers: {
+        ETag: {
+          description: "Version of the resource, equal to its quoted `version` field",
+          schema: { type: "string" },
+        },
+        IdempotencyReplayed: {
+          description: "`true` when this is the stored response of an earlier request",
+          schema: { type: "string", enum: ["true", "false"] },
+        },
+      },
       responses: {
+        ValidationProblem: problemResponse("VALIDATION_ERROR: a field or the Idempotency-Key header is missing or invalid"),
+        ConflictProblem: problemResponse("IDEMPOTENCY_CONFLICT: the key was used for a different request. IDEMPOTENCY_IN_PROGRESS: the first request is still running; retry after `Retry-After` seconds. PORTFOLIO_CONFLICT: the ledger does not allow the change"),
+        PreconditionProblem: problemResponse("PRECONDITION_FAILED: `If-Match` does not match the current version"),
         Problem: {
           description: "The request could not be completed",
           content: {

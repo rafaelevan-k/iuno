@@ -73,7 +73,6 @@ describe("shared API contracts", () => {
       type: "cash_deposit",
       grossAmount: "250000.00",
       occurredAt: "2026-08-03T10:00:00.000Z",
-      idempotencyKey: "43b7ad68-9ca0-4d89-9638-f44c48e11cc3",
     });
     expect(validCashDeposit).toMatchObject({
       currency: "IDR",
@@ -86,8 +85,15 @@ describe("shared API contracts", () => {
         type: "buy",
         grossAmount: "100000",
         occurredAt: "2026-08-03T10:00:00.000Z",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CreatePortfolioTransactionSchema.safeParse({
+        ...validCashDeposit,
         idempotencyKey: "43b7ad68-9ca0-4d89-9638-f44c48e11cc3",
       }).success,
+      "the key belongs in the Idempotency-Key header",
     ).toBe(false);
 
     expect(
@@ -122,5 +128,23 @@ describe("shared API contracts", () => {
     expect(document.components.responses.Problem.content).toHaveProperty(
       "application/problem+json",
     );
+  });
+
+  it("documents the headers and errors of every mutation", () => {
+    const { components, paths } = createOpenApiDocument();
+    const collection = paths["/v1/portfolio/transactions"];
+    const entry = paths["/v1/portfolio/transactions/{transactionId}"];
+    const key = { $ref: "#/components/parameters/IdempotencyKey" };
+    const ifMatch = { $ref: "#/components/parameters/IfMatch" };
+
+    expect(collection.post.parameters).toContainEqual(key);
+    for (const operation of [entry.put, entry.delete]) {
+      expect(operation.parameters).toEqual(expect.arrayContaining([key, ifMatch]));
+      expect(Object.keys(operation.responses)).toEqual(expect.arrayContaining(["400", "409", "412"]));
+    }
+    expect(components.parameters.IdempotencyKey).toMatchObject({ in: "header", required: true });
+    expect(components.schemas.ProblemDetails).toMatchObject({
+      properties: { code: { enum: expect.arrayContaining(["IDEMPOTENCY_IN_PROGRESS", "PRECONDITION_FAILED"]) } },
+    });
   });
 });

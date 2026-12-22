@@ -53,6 +53,10 @@ Endpoint awal yang tersedia:
 - `GET /v1/ready` — cek koneksi database; 503 bila database tidak bisa dihubungi
 - `GET /v1/openapi.json` — dokumen OpenAPI 3.1
 
+Setiap mutasi wajib mengirim header `Idempotency-Key` berisi UUID. Kirim ulang
+permintaan yang sama dengan kunci yang sama; kirim `If-Match` berisi `ETag`
+terakhir agar perubahan yang lebih baru tidak tertimpa.
+
 ## Menyiapkan database Supabase
 
 Salin `.env.example` menjadi `.env`, lalu isi connection string dari tombol

@@ -53,6 +53,16 @@ const problemDefinitions = {
     title: "Idempotency conflict",
     defaultDetail: "The idempotency key was already used for a different request.",
   },
+  [PROBLEM_CODES.idempotencyInProgress]: {
+    status: 409,
+    title: "Request still in progress",
+    defaultDetail: "The first request with this idempotency key is still running. Retry shortly.",
+  },
+  [PROBLEM_CODES.preconditionFailed]: {
+    status: 412,
+    title: "Precondition failed",
+    defaultDetail: "The resource changed since the version in If-Match.",
+  },
   [PROBLEM_CODES.portfolioConflict]: {
     status: 409,
     title: "Portfolio conflict",

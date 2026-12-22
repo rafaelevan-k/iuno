@@ -22,6 +22,7 @@ describe("core database schema", () => {
       "instruments",
       "market_snapshots",
       "transactions",
+      "idempotency_records",
       "holding_snapshots",
       "holding_snapshot_positions",
       "calculated_facts",

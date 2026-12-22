@@ -190,7 +190,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Buat adapter dari API DTO ke view model.
 - [ ] Implementasikan problem+json error mapping.
 - [ ] Implementasikan cursor pagination helper.
-- [ ] Implementasikan Idempotency-Key pada seluruh mutasi.
+- [x] Implementasikan Idempotency-Key pada seluruh mutasi.
 - [ ] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
 - [ ] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks.
 
@@ -405,7 +405,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Validation, Helmet, CORS allowlist, dan per-instance rate limit selesai; secure cookies, CSRF, dan shared Redis store menunggu auth/deployment design.
 - [x] Implementasikan problem+json errors dan stable error codes.
 - [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia; penerapan pada endpoint list menunggu endpoint domain.
-- [ ] Implementasikan Idempotency-Key middleware.
+- [x] Implementasikan Idempotency-Key middleware.
 - [x] Provision PostgreSQL dan Drizzle migrations.
 - [x] Implementasikan seluruh core entities dari PRD.
 - [x] Simpan uang sebagai decimal/NUMERIC, bukan floating point.

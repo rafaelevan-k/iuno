@@ -90,7 +90,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 | `[x]` | [BE02](#be02) | Integration test memakai database PostgreSQL lokal | Must | BE01 |
 | `[~]` | [BE03](#be03) | Dukung presisi NAB dan pembulatan unit reksa dana | Must | BE02 |
 | `[x]` | [BE04](#be04) | Transaksi database atomik dengan konteks audit | Must | BE02 |
-| `[ ]` | [BE05](#be05) | Idempotency-Key dan kontrol versi untuk semua mutasi | Must | BE04 |
+| `[~]` | [BE05](#be05) | Idempotency-Key dan kontrol versi untuk semua mutasi | Must | BE04 |
 | `[ ]` | [BE06](#be06) | CI GitHub Actions | Must | BE02 |
 | `[ ]` | [FE01](#fe01) | Design token dan komponen dasar | Must | — |
 | `[ ]` | [FE02](#fe02) | Fondasi test frontend dan mock API | Must | FE01 |
@@ -209,6 +209,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-22 | BE05 | Semua mutasi transaksi mewajibkan header `Idempotency-Key`; respons sukses diputar ulang selama 24 jam lalu dihapus otomatis saat start dan tiap jam. `ETag`/`If-Match` memakai kolom `version` dan menolak versi lama dengan 412. Web mengirim keduanya. Ditambah `GET /v1/portfolio/transactions/{id}`. | Migration `0003_idempotency_and_versions` belum diterapkan ke Supabase, dan API versi ini tidak bisa berjalan tanpanya. Setelah `pnpm db:migrate`, ubah status menjadi `[x]`. Permintaan yang gagal tidak disimpan, sehingga kuncinya bisa dipakai lagi. |
 | 2026-12-22 | BE04 | Setiap perubahan ledger berjalan dalam satu transaksi dengan lock per pengguna. Audit mencatat pelaku, ID pelaku, dan `X-Request-Id`. Perhitungan membaca seluruh ledger, dan `GET /v1/ready` memeriksa database. Penulisan bersamaan diuji pada server PostgreSQL 17 sungguhan. | Tidak ada migration baru. Temuan di luar cakupan: API berhenti saat start bila database mati, jadi `/v1/ready` hanya melaporkan 503 kalau database mati setelah API berjalan. |
 | 2026-12-22 | BE03 | Harga per unit 8 desimal, cost basis memakai nominal bruto yang dicatat, toleransi mengikuti pembulatan unit dan NAB, dan snapshot `invalid` tidak dipakai untuk valuasi. Data lama terbukti tetap sama saat migration dijalankan di PostgreSQL 17 lokal. | Migration `0002_unit_price_precision` belum diterapkan ke Supabase karena project tidak bisa dihubungi. Setelah aktif, jalankan `pnpm db:migrate`, lalu ubah status menjadi `[x]`. Temuan di luar cakupan: dialog transaksi muncul di pojok kiri atas pada layar lebar, bukan di tengah. |
 | 2026-12-22 | BE02 | Repository, service, API, migration, trigger, dan audit diuji pada PostgreSQL 17 dalam proses (`@iuno/db/testing`), tanpa `.env` dan jaringan. Perbaikan BE01 terbukti di sini. | PGlite hanya punya satu koneksi, jadi uji penjualan bersamaan di BE04 butuh pendekatan lain atau PostgreSQL terpisah. |
