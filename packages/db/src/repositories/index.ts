@@ -53,6 +53,11 @@ export {
   type InstrumentSort,
 } from "./instruments.js";
 export {
+  CorporateActionRepository,
+  type CorporateActionRecord,
+} from "./corporate-actions.js";
+export type { CorporateActionRow } from "./corporate-action-queries.js";
+export {
   PriceRepository,
   type PriceHistoryOptions,
   type PricePosition,

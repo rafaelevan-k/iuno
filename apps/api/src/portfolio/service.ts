@@ -15,7 +15,9 @@ import {
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
 import type {
+  CorporateActionRow,
   GoalTargetRow,
+  LatestMarketSnapshotRow,
   PortfolioRepository,
   PortfolioTransactionRow,
   TransactionAuditRow,
@@ -24,6 +26,7 @@ import type {
 } from "@iuno/db";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
+  adjustUnitPrice,
   calculateAllocationDrift,
   calculateHoldingsCostBasis,
   calculateIncomeAndCosts,
@@ -33,7 +36,6 @@ import {
   MONEY_FRACTION_DIGITS,
   QUANTITY_FRACTION_DIGITS,
   UNIT_PRICE_FRACTION_DIGITS,
-  type PortfolioTransaction as CostBasisTransaction,
 } from "@iuno/domain/portfolio";
 
 import { describePriceQuality, type PriceMaxAge } from "@iuno/domain/prices";
@@ -42,7 +44,9 @@ import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { toUnitActions } from "../instruments/corporate-actions.js";
 import { endOfJakartaDate, jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
+import { asCostBasisTransaction, assertSalesCovered } from "./sales-covered.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
 
@@ -167,27 +171,6 @@ function sameWrite(existing: PortfolioTransactionRow, write: TransactionWriteRec
   );
 }
 
-function asCostBasisTransaction(
-  row: PortfolioTransactionRow | TransactionWriteRecord,
-  id: string,
-): CostBasisTransaction | null {
-  const type = row.type as PortfolioTransactionType;
-  if (!["buy", "subscription", "sell", "redemption"].includes(type)) return null;
-  if (row.instrumentId === null || row.quantity === null) {
-    throw new ApiError(PROBLEM_CODES.portfolioConflict, "Data transaksi kepemilikan tidak lengkap.");
-  }
-  return {
-    id,
-    instrumentId: row.instrumentId,
-    side: type === "buy" || type === "subscription" ? "buy" : "sell",
-    quantityMicros: quantityToMicros(row.quantity),
-    grossMinor: moneyToMinor(row.grossAmount),
-    feeMinor: moneyToMinor(row.feeAmount),
-    taxMinor: moneyToMinor(row.taxAmount),
-    occurredAt: row.occurredAt.toISOString(),
-  };
-}
-
 type HoldingPriceQuality = PortfolioHolding["priceQuality"];
 
 const usableSnapshotQualities = new Set<string>([
@@ -286,6 +269,21 @@ function summarizeDrift(values: ReadonlyMap<AssetClass, bigint>, goals: GoalTarg
   };
 }
 
+type HoldingPrice = { unitPrice: string; asOf: Date } & ({ source: string; qualityStatus: string } | { source: null; qualityStatus: null });
+
+/** What a unit is worth: its principal once the bond was repaid, else the market price, else what was last paid. */
+function findPrice(
+  maturity: CorporateActionRow | undefined,
+  snapshot: LatestMarketSnapshotRow | undefined,
+  lastPriced: PortfolioTransactionRow | undefined,
+): HoldingPrice | null {
+  if (maturity !== undefined && maturity.principalPerUnit !== null) {
+    return { unitPrice: maturity.principalPerUnit, asOf: startOfJakartaDate(maturity.effectiveDate), source: maturity.source, qualityStatus: "valid" };
+  }
+  if (snapshot !== undefined && usableSnapshotQualities.has(snapshot.qualityStatus)) return snapshot;
+  return lastPriced?.unitPrice == null ? null : { unitPrice: lastPriced.unitPrice, asOf: lastPriced.occurredAt, source: null, qualityStatus: null };
+}
+
 export interface PortfolioOperations {
   listTransactions(query: PortfolioTransactionQuery): Promise<CursorPage<PortfolioTransaction>>;
   getTransaction(id: string): Promise<PortfolioTransactionDetail>;
@@ -310,6 +308,7 @@ type LedgerPort = Pick<
   | "replaceTransaction"
   | "voidTransaction"
   | "getLatestMarketSnapshots"
+  | "listCorporateActions"
 >;
 
 export type PortfolioRepositoryPort = LedgerPort & {
@@ -416,44 +415,14 @@ export class PortfolioService implements PortfolioOperations {
     };
   }
 
-  private async assertLedgerValid(ledger: LedgerPort, candidate: TransactionWriteRecord, replacingId?: string) {
+  private async assertLedgerValid(ledger: LedgerPort, write: TransactionWriteRecord, replacingId?: string) {
     const rows = await ledger.listActiveLedger();
-    const costBasisTransactions = rows
-      .filter((row) => row.id !== replacingId)
-      .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
-      .filter((row): row is CostBasisTransaction => row !== null);
-    const proposed = asCostBasisTransaction(candidate, replacingId ?? "pending-transaction");
-    if (proposed !== null) costBasisTransactions.push(proposed);
-
-    try {
-      calculateHoldingsCostBasis(costBasisTransactions);
-    } catch (error) {
-      if (error instanceof RangeError) {
-        throw new ApiError(
-          PROBLEM_CODES.portfolioConflict,
-          "Jumlah penjualan atau pencairan melebihi unit yang tercatat.",
-        );
-      }
-      throw error;
-    }
-  }
-
-  private assertRowsLedgerValid(rows: PortfolioTransactionRow[], excludingId: string) {
-    const costBasisTransactions = rows
-      .filter((row) => row.id !== excludingId && row.voidedAt === null)
-      .map((row) => asCostBasisTransaction(row, row.id))
-      .filter((row): row is CostBasisTransaction => row !== null);
-    try {
-      calculateHoldingsCostBasis(costBasisTransactions);
-    } catch (error) {
-      if (error instanceof RangeError) {
-        throw new ApiError(
-          PROBLEM_CODES.portfolioConflict,
-          "Transaksi ini masih menjadi dasar untuk penjualan atau pencairan setelahnya. Koreksi transaksi terkait terlebih dahulu.",
-        );
-      }
-      throw error;
-    }
+    assertSalesCovered(
+      rows.filter(({ id }) => id !== replacingId),
+      toUnitActions(await ledger.listCorporateActions()),
+      "Jumlah penjualan atau pencairan melebihi unit yang tercatat.",
+      { id: replacingId ?? "pending-transaction", write },
+    );
   }
 
   async createTransaction(input: CreatePortfolioTransaction, context: MutationContext) {
@@ -510,8 +479,11 @@ export class PortfolioService implements PortfolioOperations {
       if (existing === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
       if (existing.voidedAt !== null) return;
       assertIfMatch(context.ifMatch, existing);
-      const rows = await ledger.listActiveLedger();
-      this.assertRowsLedgerValid(rows, id);
+      assertSalesCovered(
+        (await ledger.listActiveLedger()).filter((row) => row.id !== id),
+        toUnitActions(await ledger.listCorporateActions()),
+        "Transaksi ini masih menjadi dasar untuk penjualan atau pencairan setelahnya. Koreksi transaksi terkait terlebih dahulu.",
+      );
       if (!(await ledger.voidTransaction(id))) {
         throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang dibatalkan. Muat ulang lalu coba lagi.");
       }
@@ -526,9 +498,14 @@ export class PortfolioService implements PortfolioOperations {
     }
     const rows = await this.repository.listActiveLedger(until);
     const investmentRows = rows
-      .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
-      .filter((row): row is CostBasisTransaction => row !== null);
-    const costBases = calculateHoldingsCostBasis(investmentRows);
+      .map((row) => asCostBasisTransaction(row, row.id))
+      .filter((row) => row !== null);
+    const valuedAt = until ?? new Date();
+    // An action that is announced but not in effect yet changes nothing so far.
+    const corporateActions = (await this.repository.listCorporateActions())
+      .filter(({ effectiveDate }) => startOfJakartaDate(effectiveDate) <= valuedAt);
+    const unitActions = toUnitActions(corporateActions);
+    const costBases = calculateHoldingsCostBasis(investmentRows, unitActions);
     const snapshots = await this.repository.getLatestMarketSnapshots(costBases.map((holding) => holding.instrumentId), until);
     // Goals only keep their current target, which says nothing about the past.
     const goals = until === undefined ? await this.repository.listActiveGoalTargets() : [];
@@ -543,19 +520,22 @@ export class PortfolioService implements PortfolioOperations {
         const instrument = instrumentById.get(holding.instrumentId);
         if (instrument === undefined) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Referensi instrumen portofolio tidak tersedia.");
         const snapshot = snapshotByInstrument.get(holding.instrumentId);
-        const snapshotPrice = snapshot !== undefined && usableSnapshotQualities.has(snapshot.qualityStatus)
-          ? parseUnitPrice(snapshot.unitPrice)
-          : null;
+        const maturity = corporateActions.find(({ instrumentId, type }) => instrumentId === holding.instrumentId && type === "bond_maturity");
         // Without a usable market price the last recorded price is only a
         // placeholder, so it is reported as "unavailable".
         const lastPriced = rows.findLast((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null);
-        const latestPrice = snapshotPrice ?? parseUnitPrice(lastPriced?.unitPrice ?? "0");
+        const priced = findPrice(maturity, snapshot, lastPriced);
+        const latestPrice = priced === null ? 0n : adjustUnitPrice(
+          parseUnitPrice(priced.unitPrice),
+          { pricedAt: priced.asOf, wantedAt: valuedAt },
+          unitActions.filter(({ instrumentId }) => instrumentId === holding.instrumentId),
+        );
         return {
           holding,
           instrument,
-          priceSnapshot: snapshotPrice === null ? undefined : snapshot,
           latestPrice,
-          priceAsOf: (snapshotPrice === null ? lastPriced?.occurredAt : snapshot?.asOf)?.toISOString() ?? null,
+          price: priced,
+          maturedOn: maturity?.effectiveDate ?? null,
           currentValue: calculateUnitsValue(holding.quantityMicros, latestPrice),
         };
       });
@@ -567,7 +547,7 @@ export class PortfolioService implements PortfolioOperations {
     const unrealizedPnl = holdingsValue - investedAmount;
     const realizedPnl = costBases.reduce((sum, item) => sum + item.realizedPnlMinor, 0n);
 
-    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, priceSnapshot, latestPrice, priceAsOf, currentValue }) => ({
+    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, price, maturedOn, latestPrice, currentValue }) => ({
       instrument: mapInstrument(instrument),
       quantity: quantityFromMicros(holding.quantityMicros),
       costBasis: moneyFromMinor(holding.costBasisMinor),
@@ -577,10 +557,13 @@ export class PortfolioService implements PortfolioOperations {
       unrealizedPnl: moneyFromMinor(currentValue - holding.costBasisMinor),
       realizedPnl: moneyFromMinor(holding.realizedPnlMinor),
       allocationPercent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
-      priceAsOf,
-      priceSource: priceSnapshot?.source ?? null,
-      priceQuality: priceSnapshot === undefined ? "unavailable"
-        : describePriceQuality({ ...priceSnapshot, assetClass: instrument.assetClass }, until ?? new Date(), this.priceMaxAge),
+      priceAsOf: price?.asOf.toISOString() ?? null,
+      priceSource: price?.source ?? null,
+      priceQuality: price === null || price.qualityStatus === null ? "unavailable"
+        // What the issuer repays does not become outdated.
+        : maturedOn !== null ? "valid"
+          : describePriceQuality({ asOf: price.asOf, qualityStatus: price.qualityStatus, assetClass: instrument.assetClass }, valuedAt, this.priceMaxAge),
+      maturedOn,
     }));
 
     const allocationValues = new Map<AssetClass, bigint>();
@@ -592,7 +575,7 @@ export class PortfolioService implements PortfolioOperations {
 
     const latestTimestamp = Math.max(
       rows.at(-1)?.occurredAt.getTime() ?? 0,
-      ...holdingDrafts.flatMap(({ priceSnapshot }) => priceSnapshot === undefined ? [] : [priceSnapshot.asOf.getTime()]),
+      ...holdingDrafts.flatMap(({ price }) => price === null || price.source === null ? [] : [price.asOf.getTime()]),
     );
 
     return {

@@ -108,6 +108,7 @@ export const summary: PortfolioSummary = fixture(PortfolioSummarySchema, {
     priceAsOf: timestamp,
     priceSource: "manual",
     priceQuality: "valid",
+    maturedOn: null,
   }],
   allocation: [
     { assetClass: "cash", value: "300000.00", percent: "58.54" },

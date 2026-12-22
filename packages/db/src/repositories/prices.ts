@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from
 import type { IunoDatabase } from "../client.js";
 import { instruments, marketSnapshots, transactions } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
+import { findActiveCorporateActions } from "./corporate-action-queries.js";
 import { pricedInstrumentId } from "./instruments.js";
 
 export type PriceRow = {
@@ -122,6 +123,11 @@ export class PriceRepository {
         sql`${transactions.unitPrice} > 0`,
       ))
       .orderBy(transactions.instrumentId, desc(transactions.occurredAt), desc(transactions.id));
+  }
+
+  /** Splits and the like of these instruments, or of every one. */
+  listCorporateActions(instrumentIds?: string[]) {
+    return findActiveCorporateActions(this.db, instrumentIds);
   }
 
   async add(records: PriceRecord[]): Promise<PriceRow[]> {

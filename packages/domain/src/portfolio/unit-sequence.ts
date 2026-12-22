@@ -1,4 +1,5 @@
 import { assertPositive, parseInstant } from "../internal/assertions.js";
+import { applyUnitAction, unitsNeededBefore, validateUnitAction, type UnitAction } from "./unit-actions.js";
 
 /** A change in how many units of an instrument are held. */
 export type UnitMovement = Readonly<{
@@ -24,8 +25,9 @@ export type UncoveredReason =
 export function findUncoveredSales(
   ledger: readonly UnitMovement[],
   added: readonly UnitMovement[],
+  actions: readonly UnitAction[] = [],
 ): ReadonlyMap<string, UncoveredReason> {
-  type Step = { movement: UnitMovement; isAdded: boolean; time: number };
+  type Step = { time: number } & ({ movement: UnitMovement; isAdded: boolean } | { action: UnitAction });
   const byInstrument = new Map<string, Step[]>();
   for (const [movements, isAdded] of [[ledger, false], [added, true]] as const) {
     for (const movement of movements) {
@@ -35,31 +37,37 @@ export function findUncoveredSales(
       steps.push({ movement, isAdded, time: parseInstant(movement.occurredAt, "movement.occurredAt") });
     }
   }
+  for (const action of actions) {
+    validateUnitAction(action);
+    byInstrument.get(action.instrumentId)?.push({ action, time: parseInstant(action.effectiveAt, "action.effectiveAt") });
+  }
+  const rank = (step: Step) => "action" in step ? 0 : step.movement.side === "buy" ? 1 : 2;
 
   const uncovered = new Map<string, UncoveredReason>();
   for (const steps of byInstrument.values()) {
-    steps.sort((left, right) => left.time - right.time
-      || Number(left.movement.side === "sell") - Number(right.movement.side === "sell"));
+    steps.sort((left, right) => left.time - right.time || rank(left) - rank(right));
 
-    // Units after each step without the added sales, and the fewest from there on.
-    let held = 0n;
-    const after = steps.map(({ movement: { side, quantityMicros }, isAdded }) => {
-      if (side === "buy") held += quantityMicros;
-      else if (!isAdded) held -= quantityMicros;
-      return held;
-    });
-    const fewest = [...after];
-    for (let index = fewest.length - 2; index >= 0; index -= 1) {
-      const next = fewest[index + 1] as bigint;
-      if (next < (fewest[index] as bigint)) fewest[index] = next;
+    // Units that must remain after each step for the recorded sales that follow.
+    const neededAfter = new Array<bigint>(steps.length).fill(0n);
+    for (let index = steps.length - 1; index > 0; index -= 1) {
+      const step = steps[index] as Step;
+      let needed = neededAfter[index] as bigint;
+      if ("action" in step) needed = unitsNeededBefore(needed, step.action);
+      else if (step.movement.side === "buy") needed = needed > step.movement.quantityMicros ? needed - step.movement.quantityMicros : 0n;
+      else if (!step.isAdded) needed += step.movement.quantityMicros;
+      neededAfter[index - 1] = needed;
     }
 
-    let sold = 0n;
-    for (const [index, { movement, isAdded }] of steps.entries()) {
-      if (!isAdded || movement.side !== "sell") continue;
-      const wanted = sold + movement.quantityMicros;
-      if ((fewest[index] as bigint) >= wanted) sold = wanted;
-      else uncovered.set(movement.id, (after[index] as bigint) >= wanted ? "needed_later" : "not_held");
+    let held = 0n;
+    for (const [index, step] of steps.entries()) {
+      if ("action" in step) {
+        held = applyUnitAction(held, step.action);
+        continue;
+      }
+      const { movement: { id, side, quantityMicros }, isAdded } = step;
+      if (side === "buy") held += quantityMicros;
+      else if (!isAdded || held - quantityMicros >= (neededAfter[index] as bigint)) held -= quantityMicros;
+      else uncovered.set(id, held >= quantityMicros ? "needed_later" : "not_held");
     }
   }
   return uncovered;

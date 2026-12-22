@@ -24,6 +24,7 @@ describe("core database schema", () => {
       "onboarding_progress",
       "goals",
       "instruments",
+      "corporate_actions",
       "market_snapshots",
       "import_batches",
       "import_rows",

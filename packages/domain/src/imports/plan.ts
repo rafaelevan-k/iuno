@@ -2,6 +2,7 @@ import { parseDecimal } from "../decimal/index.js";
 import { InstrumentIndex } from "../portfolio/instrument-identity.js";
 import { calculatedFigureDigits, calculateTradeFigure, type TradeFigures } from "../portfolio/trade-figures.js";
 import { checkGrossAmount, MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS } from "../portfolio/unit-price.js";
+import type { UnitAction } from "../portfolio/unit-actions.js";
 import { findUncoveredSales, type UnitMovement } from "../portfolio/unit-sequence.js";
 import type { ImportInstrument, ImportIssue, ImportRow, ImportTransaction } from "./rows.js";
 import { jakartaDayOf, type ImportAssetClass, type ImportTransactionType } from "./values.js";
@@ -100,10 +101,12 @@ function settleFigures(transaction: ImportTransaction, assetClass: string, issue
  * holds the suspected duplicates that the user wants to add anyway. Nothing is
  * remembered between calls, so running it again with a newer ledger is safe.
  */
-export function planImport({ rows, catalog, ledger, now, accepted = new Set() }: {
+export function planImport({ rows, catalog, ledger, actions = [], now, accepted = new Set() }: {
   rows: readonly ImportRow[];
   catalog: readonly CatalogInstrument[];
   ledger: readonly LedgerEntry[];
+  /** Splits and the like, which change how many units there are to sell. */
+  actions?: readonly UnitAction[];
   now: Date;
   accepted?: ReadonlySet<number>;
 }): PlannedRow[] {
@@ -182,6 +185,7 @@ export function planImport({ rows, catalog, ledger, now, accepted = new Set() }:
   const uncovered = findUncoveredSales(
     ledger.flatMap((entry) => movementsOf(entry.id, entry.instrumentId, entry)),
     planned.flatMap(({ rowNumber, status, transaction }) => status === "valid" && transaction.instrument ? movementsOf(String(rowNumber), known.keyOf(transaction.instrument), transaction) : []),
+    actions,
   );
   return planned.map((row) => {
     const reason = uncovered.get(String(row.rowNumber));

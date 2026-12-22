@@ -24,13 +24,14 @@ import {
 import type { PricePosition, PriceRecord, PriceRepository, PriceRow } from "@iuno/db";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { detectDelimiter } from "@iuno/domain/imports";
-import { InstrumentIndex, UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
+import { adjustUnitPrice, InstrumentIndex, UNIT_PRICE_FRACTION_DIGITS, type UnitAction } from "@iuno/domain/portfolio";
 import { assessPrices, type DatedPrice, type PriceAssessment } from "@iuno/domain/prices";
 import { z } from "zod";
 
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { toUnitActions } from "../instruments/corporate-actions.js";
 import { endOfJakartaDate, jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 
 type Trace = Pick<MutationContext, "traceId">;
@@ -56,19 +57,21 @@ function describePrice(price: string): string {
   return `Rp${whole.replace(/\B(?=(\d{3})+$)/g, ".")}${fraction === undefined ? "" : `,${fraction}`}`;
 }
 
-function describeWarning(warning: PriceWarning, { comparedWith, changeBps }: PriceAssessment): Issue {
+function describeWarning(warning: PriceWarning, { comparedWith, changeBps }: PriceAssessment, assetClass: string | undefined): Issue {
   if (warning === "weekend" || comparedWith === null || changeBps === null) {
     return { field: "date", message: "Tanggal ini Sabtu atau Minggu, saat bursa tutup. Periksa lagi tanggalnya." };
   }
   const percent = (Math.abs(changeBps) / 100).toLocaleString("id-ID", { maximumFractionDigits: 1 });
-  return { field: "unitPrice", message: `${changeBps > 0 ? "Naik" : "Turun"} ${percent}% dari ${describePrice(comparedWith.unitPrice)} pada ${describeDay(comparedWith.date)}. Periksa lagi angkanya.` };
+  return { field: "unitPrice", message: `${changeBps > 0 ? "Naik" : "Turun"} ${percent}% dari ${describePrice(comparedWith.unitPrice)} pada ${describeDay(comparedWith.date)}. Periksa lagi angkanya.${assetClass === "equity" ? " Kalau ini akibat stock split atau saham bonus, catat dulu aksi korporasinya." : ""}` };
 }
 
-const mapSnapshot = (row: PriceRow): PriceSnapshot => ({
+/** `actions` are those of the same instrument. */
+const mapSnapshot = (row: PriceRow, actions: readonly UnitAction[]): PriceSnapshot => ({
   id: row.id,
   instrumentId: row.instrumentId,
   date: jakartaDateOf(row.asOf),
   unitPrice: canonical(row.unitPrice),
+  adjustedUnitPrice: formatDecimal(adjustUnitPrice(inUnits(row.unitPrice), { pricedAt: row.asOf, wantedAt: new Date() }, actions), UNIT_PRICE_FRACTION_DIGITS),
   source: row.source,
   quality: row.qualityStatus === "valid" ? "valid" : "warning",
   // Written by this service, so every one of them is known.
@@ -96,6 +99,7 @@ export class PriceService implements PriceOperations {
       if (incoming === undefined) throw new Error("The manual provider gave no price");
       if (incoming.instrument === undefined) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Instrumen tidak ditemukan.");
       const [judged] = await this.judge([incoming], prices);
+      const actions = toUnitActions(await prices.listCorporateActions([incoming.instrument.id]));
       if (judged === undefined) throw new Error("The price was not judged");
       const problems = judged.issues.map(({ field, message }, index): ValidationIssue => ({
         path: ["body", ...(field === null ? [] : [field === "instrument" ? "instrumentId" : field])],
@@ -106,11 +110,11 @@ export class PriceService implements PriceOperations {
       if (judged.status === "warning" && !acceptWarnings) throw new ApiError(PROBLEM_CODES.confirmationRequired, "Harga ini terlihat tidak wajar. Periksa lagi sebelum menyimpannya.", problems);
       if (judged.status === "unchanged") {
         const stored = (await prices.listAll([incoming.instrument.id])).findLast(({ asOf }) => asOf.toISOString() === judged.normalized.asOf);
-        if (stored !== undefined) return { snapshot: mapSnapshot(stored), unchanged: true };
+        if (stored !== undefined) return { snapshot: mapSnapshot(stored, actions), unchanged: true };
       }
       const [added] = await prices.add([toRecord(judged, manualPriceProvider.normalizationVersion, new Date())]);
       if (added === undefined) throw new Error("The stored price was not returned");
-      return { snapshot: mapSnapshot(added), unchanged: false };
+      return { snapshot: mapSnapshot(added, actions), unchanged: false };
     });
   }
 
@@ -162,10 +166,11 @@ export class PriceService implements PriceOperations {
       // One more than asked for tells whether another page follows.
       limit: limit + 1,
     });
+    const actions = toUnitActions(await this.prices.listCorporateActions([instrument.id]));
     const shown = rows.slice(0, limit);
     const last = rows.length > limit ? shown.at(-1) : undefined;
     return {
-      items: shown.map(mapSnapshot),
+      items: shown.map((row) => mapSnapshot(row, actions)),
       pageInfo: {
         nextCursor: last === undefined ? null : encodeCursor([last.asOf.toISOString(), last.receivedAt.toISOString(), last.id]),
         hasNextPage: last !== undefined,
@@ -221,6 +226,7 @@ export class PriceService implements PriceOperations {
       if (history?.size === 0) history.set(date, { date, unitPrice });
     }
 
+    const actions = toUnitActions(await prices.listCorporateActions(ids));
     const today = jakartaDateOf(new Date());
     const inFile = new Map<string, Incoming>();
     const judged = incoming.map((item): Judged => {
@@ -248,13 +254,13 @@ export class PriceService implements PriceOperations {
       const own = judged.filter(({ instrument, status }) => instrument?.id === id && status === "valid");
       const assessments = assessPrices(own[0]?.instrument?.assetClass ?? "", [...known.get(id)?.values() ?? []], own.map(({ key, normalized }) => ({
         key, date: jakartaDateOf(new Date(normalized.asOf ?? 0)), unitPrice: normalized.unitPrice ?? "0",
-      })));
+      })), actions.filter(({ instrumentId }) => instrumentId === id));
       for (const row of own) {
         const assessment = assessments.get(row.key);
         if (assessment === undefined || assessment.warnings.length === 0) continue;
         row.status = "warning";
         row.warnings = assessment.warnings;
-        row.issues = assessment.warnings.map((warning) => describeWarning(warning, assessment));
+        row.issues = assessment.warnings.map((warning) => describeWarning(warning, assessment, row.instrument?.assetClass));
       }
     }
     return judged;

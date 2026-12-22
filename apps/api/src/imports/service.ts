@@ -38,6 +38,7 @@ import { z } from "zod";
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { toUnitActions } from "../instruments/corporate-actions.js";
 import { deriveCashAmount } from "../portfolio/service.js";
 
 type Trace = Pick<MutationContext, "traceId">;
@@ -104,7 +105,7 @@ export interface ImportOperations {
 export class ImportService implements ImportOperations {
   constructor(
     private readonly imports: ImportRepository,
-    private readonly ledger: Pick<PortfolioRepository, "listInstruments" | "listActiveLedger">,
+    private readonly ledger: Pick<PortfolioRepository, "listInstruments" | "listActiveLedger" | "listCorporateActions">,
   ) {}
 
   async preview({ fileName, content, format }: PreviewImport, context: Trace) {
@@ -120,6 +121,7 @@ export class ImportService implements ImportOperations {
       rows: file.rows,
       catalog: await this.ledger.listInstruments(),
       ledger: (await this.ledger.listActiveLedger()).map(asLedgerEntry),
+      actions: toUnitActions(await this.ledger.listCorporateActions()),
       now: new Date(),
     });
     const count = (status: PlannedRow["status"]) => rows.filter((row) => row.status === status).length;
@@ -180,6 +182,7 @@ export class ImportService implements ImportOperations {
         rows: selected.map(({ rowNumber, transaction }) => ({ rowNumber, issues: [], transaction }) as unknown as ReadableRow),
         catalog: await ledger.listInstruments(),
         ledger: (await ledger.listActiveLedger()).map(asLedgerEntry),
+        actions: toUnitActions(await ledger.listCorporateActions()),
         now: new Date(),
         accepted,
       });
@@ -232,7 +235,11 @@ export class ImportService implements ImportOperations {
       const ownIds = new Set(own.map((row) => row.id));
       const remaining = (await ledger.listActiveLedger()).filter((row) => !ownIds.has(row.id));
       const movements = remaining.flatMap(asMovement);
-      const uncovered = findUncoveredSales(movements.filter(({ side }) => side === "buy"), movements.filter(({ side }) => side === "sell"));
+      const uncovered = findUncoveredSales(
+        movements.filter(({ side }) => side === "buy"),
+        movements.filter(({ side }) => side === "sell"),
+        toUnitActions(await ledger.listCorporateActions()),
+      );
       const blockers = [
         ...own.filter(({ version }) => version > 1).map((row) => ({ row, code: "corrected", message: `${describe(row)}: sudah dikoreksi setelah diimpor.` })),
         ...remaining.filter((row) => uncovered.has(row.id)).map((row) => ({ row, code: "needed_later", message: `${describe(row)}: penjualan ini memakai unit dari impor.` })),

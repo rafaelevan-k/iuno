@@ -9,6 +9,6 @@ export const rangeStart = (range: PriceRange, today: string) => range === "all" 
 
 export type PricePoint = { time: number; price: number; snapshot: PriceSnapshot };
 
-/** From old to new, with numbers that only place the marks: what is read comes from the snapshot itself. */
+/** From old to new in the units of today, so a split is no drop, with numbers that only place the marks: what is read comes from the snapshot itself. */
 export const toPoints = (prices: readonly PriceSnapshot[]): PricePoint[] =>
-  prices.map((snapshot) => ({ time: Date.parse(`${snapshot.date}T00:00:00Z`), price: Number(snapshot.unitPrice), snapshot })).reverse();
+  prices.map((snapshot) => ({ time: Date.parse(`${snapshot.date}T00:00:00Z`), price: Number(snapshot.adjustedUnitPrice), snapshot })).reverse();

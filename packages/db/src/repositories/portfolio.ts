@@ -8,6 +8,7 @@ import {
   transactions,
 } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
+import { findActiveCorporateActions } from "./corporate-action-queries.js";
 import { findLatestPrices } from "./instruments.js";
 
 export type ManualInstrumentRecord = {
@@ -396,6 +397,11 @@ export class PortfolioRepository {
       )
       .returning({ id: transactions.id });
     return updated.length === 1;
+  }
+
+  /** Splits and the like of these instruments, or of every one. */
+  listCorporateActions(instrumentIds?: string[]) {
+    return findActiveCorporateActions(this.db, instrumentIds);
   }
 
   /** See `findLatestPrices`. */

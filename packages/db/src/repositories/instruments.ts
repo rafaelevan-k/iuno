@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, isNotNull, isNull, lte, ne, or, sql, type SQ
 import type { IunoDatabase } from "../client.js";
 import { instruments, marketSnapshots, transactions, userSettings } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
+import { findActiveCorporateActions, todaysUnitPrice } from "./corporate-action-queries.js";
 
 type InstrumentRow = typeof instruments.$inferSelect;
 
@@ -149,6 +150,11 @@ export class InstrumentRepository {
     return rows.length > 0;
   }
 
+  /** Splits and the like of these instruments, or of every one. */
+  listCorporateActions(instrumentIds?: string[]) {
+    return findActiveCorporateActions(this.db, instrumentIds);
+  }
+
   /** Call inside `withCatalogTransaction`. Returns how many transactions moved. */
   async merge(sourceId: string, targetId: string): Promise<number> {
     const moved = await this.db.update(transactions)
@@ -176,7 +182,8 @@ export class InstrumentRepository {
   private catalog() {
     const price = this.db
       .select({
-        unitPrice: marketSnapshots.unitPrice,
+        // The minimum for a lot has to be in the units that can be bought today.
+        unitPrice: todaysUnitPrice.as("todays_unit_price"),
         asOf: marketSnapshots.asOf,
         source: marketSnapshots.source,
         qualityStatus: marketSnapshots.qualityStatus,

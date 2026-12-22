@@ -85,6 +85,13 @@
       "when": 1797973185179,
       "tag": "0011_price_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797976038481,
+      "tag": "0012_corporate_actions",
+      "breakpoints": true
     }
   ]
 }

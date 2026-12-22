@@ -5,6 +5,7 @@ import {
   parseInstant,
   roundDivide,
 } from "../internal/assertions.js";
+import { applyUnitAction, validateUnitAction, type UnitAction } from "./unit-actions.js";
 
 export const QUANTITY_SCALE = 1_000_000n;
 const MICROS_PER_MINOR = 1_000_000n;
@@ -100,8 +101,33 @@ function consumeLots(
   return consumedCost;
 }
 
+/**
+ * Gives every lot its new units. The holding as a whole is rounded, not each
+ * lot, and the newest lots take the difference.
+ */
+function applyToLots(state: InstrumentState, action: UnitAction): void {
+  const before = state.lots.reduce((total, lot) => total + lot.quantityMicros, 0n);
+  const after = applyUnitAction(before, action);
+  let [seenBefore, seenAfter, homelessCost] = [0n, 0n, 0n];
+  for (const lot of state.lots) {
+    seenBefore += lot.quantityMicros;
+    const exact = (seenBefore * action.unitsAfter) / action.unitsBefore;
+    const reached = seenBefore === before || exact > after ? after : exact;
+    lot.quantityMicros = reached - seenAfter;
+    seenAfter = reached;
+    lot.costBasisMinor += homelessCost;
+    // A lot can be too small for any new unit; its cost moves to the next one.
+    homelessCost = lot.quantityMicros === 0n ? lot.costBasisMinor : 0n;
+  }
+  state.lots = state.lots.filter((lot) => lot.quantityMicros > 0n);
+  const last = state.lots.at(-1);
+  if (last !== undefined) last.costBasisMinor += homelessCost;
+}
+
+/** `actions` change the number of units and never what they cost together. */
 export function calculateHoldingsCostBasis(
   transactions: readonly PortfolioTransaction[],
+  actions: readonly UnitAction[] = [],
 ): readonly HoldingCostBasis[] {
   const seenTransactionIds = new Set<string>();
   const states = new Map<string, InstrumentState>();
@@ -121,7 +147,23 @@ export function calculateHoldingsCostBasis(
       || Number(left.transaction.side === "sell") - Number(right.transaction.side === "sell")
       || left.index - right.index);
 
-  for (const { transaction } of orderedTransactions) {
+  const pendingActions = actions
+    .map((action) => {
+      validateUnitAction(action);
+      return { action, timestamp: parseInstant(action.effectiveAt, "action.effectiveAt") };
+    })
+    .sort((left, right) => left.timestamp - right.timestamp);
+  /** An action comes before everything else at its moment. */
+  const applyActionsUntil = (timestamp: number) => {
+    while (pendingActions[0] !== undefined && pendingActions[0].timestamp <= timestamp) {
+      const { action } = pendingActions.shift() as (typeof pendingActions)[number];
+      const state = states.get(action.instrumentId);
+      if (state !== undefined && state.lots.length > 0) applyToLots(state, action);
+    }
+  };
+
+  for (const { transaction, timestamp } of orderedTransactions) {
+    applyActionsUntil(timestamp);
     if (seenTransactionIds.has(transaction.id)) {
       throw new RangeError(`duplicate transaction id: ${transaction.id}`);
     }
@@ -151,6 +193,8 @@ export function calculateHoldingsCostBasis(
     const netProceeds = grossMinor - feeMinor - taxMinor;
     state.realizedPnlMinor += netProceeds - consumedCost;
   }
+
+  applyActionsUntil(Infinity);
 
   return [...states.entries()]
     .sort(([left], [right]) => left.localeCompare(right))

@@ -81,7 +81,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 
 ## Daftar task
 
-92 task: 50 backend dan 42 frontend. **Must** wajib untuk MVP; **Should** boleh ditunda.
+93 task: 50 backend dan 43 frontend. **Must** wajib untuk MVP; **Should** boleh ditunda.
 
 ### Fase 1 — Fondasi
 
@@ -130,7 +130,8 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 | `[~]` | [BE17](#be17) | Package data-adapters dan pencatatan harga | Must | BE16 |
 | `[x]` | [FE15](#fe15) | Jelajahi: katalog instrumen | Must | FE06, BE17 |
 | `[x]` | [FE16](#fe16) | Detail instrumen dan input harga | Must | FE15 |
-| `[ ]` | [BE18](#be18) | Aksi korporasi | Must | BE17 |
+| `[~]` | [BE18](#be18) | Aksi korporasi | Must | BE17 |
+| `[ ]` | [FE43](#fe43) | Catat stock split dan jatuh tempo | Must | FE16, BE18 |
 | `[ ]` | [BE19](#be19) | Infrastruktur job | Must | BE08 |
 | `[ ]` | [BE20](#be20) | Penjadwalan refresh dan sumber resmi | Must | BE19, BE17 |
 | `[ ]` | [BE50](#be50) | Harga saham BEI otomatis dari EODHD | Must | BE20 |
@@ -211,6 +212,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-23 | BE18 | Tabel `corporate_actions` yang tidak bisa diubah: stock split, reverse split, saham bonus, pembagian unit reksa dana, dan jatuh tempo obligasi. API daftar, tambah, dan batal di `/v1/instruments/:id/corporate-actions`. Unit dan biaya rata-rata menyesuaikan rasio, total modal tidak pernah berubah, dan pecahan sisa mengikuti aturan yang dipilih. Harga lama dibandingkan dalam unit yang sama (`adjustedUnitPrice`), harga aslinya tetap. Berlaku juga di pemeriksaan penjualan, impor CSV dan pembatalannya, dana tujuan, katalog, dan grafik harga. Obligasi yang jatuh tempo dinilai sebesar pokoknya sampai pencairannya dicatat. Aturannya di `docs/corporate-actions.md`. Property test: modal tetap untuk 400 kombinasi acak, dan return di tanggal split sama dengan gerak harganya. 17 kerusakan yang disengaja tertangkap test. | `[~]` karena migration `0012_corporate_actions` belum diterapkan ke Supabase. Belum ada task untuk halaman pencatatannya, jadi FE43 ditambahkan. Tidak ada hasil turunan yang disimpan saat ini; BE21 harus menghitung ulang snapshot sejak tanggal efektif kalau aksi ditambah atau dibatalkan. Penggabungan instrumen ditolak kalau aksinya berbeda. Aturan pembulatan dan jatuh tempo belum ditinjau ahli keuangan. |
 | 2026-12-23 | FE16 | Halaman `/explore/[id]` menampilkan harga terakhir dengan sumber dan umurnya, grafik riwayat (Recharts) dengan tabel alternatif, posisi yang dimiliki, serta profil, pembelian, biaya, likuiditas, dan sumber data. Data obligasi hanya muncul untuk obligasi, biaya pengelolaan hanya untuk reksa dana. Form harga mewajibkan tanggal dan sumber; harga yang tidak wajar baru tersimpan setelah dikonfirmasi, dan nilai portofolio ikut berubah tanpa muat ulang. Impor CSV harga ada di `/explore/import` (banyak instrumen) atau dari halaman instrumen (satu instrumen), memakai komponen FE14. Pencarian dan panel Portofolio menuju halaman ini. Dicek di browser dengan API asli dan database sementara pada 1440 px dan 360 px; tujuh kerusakan yang disengaja tertangkap test. | Recharts ditambahkan dan dimuat hanya saat grafik tampil. Gambar grafiknya sendiri hanya dicek di browser karena jsdom tidak punya ukuran. Menu gabung instrumen (API BE16) belum punya tampilan. Impor harga tidak bisa dibatalkan sekaligus; koreksinya per tanggal. |
 | 2026-12-23 | FE15 | Halaman `/explore` memakai katalog asli: pencarian, filter (kelas aset, minimum, risiko, jangka waktu, harga, kelengkapan data, status), urutan, dan "Muat berikutnya". Filter tersimpan di URL dan terbuka sebagai panel bawah di HP. Tiap instrumen menampilkan minimum pembelian, harga terakhir, tanggal, sumber, dan statusnya; yang tidak diketahui ditulis "Belum diketahui". Minimum di atas budget bulanan ditandai beserta selisihnya. Form tambah dan lengkapi instrumen mewajibkan sumber dan tanggal pemeriksaan begitu ada data yang diisi, dan hanya mengirim yang berubah. Dicek di browser dengan API asli dan database sementara pada 1440 px dan 360 px; delapan kerusakan yang disengaja tertangkap test. | Kerangka "memuat" lama terlalu lebar dan membuat HP memperbesar halaman; sudah dibetulkan untuk semua halaman. Belum ada filter menurut biaya, likuiditas, dan penerbit: API hanya punya filter penerbit, dan pencarian sudah mencakup nama penerbit. |
 | 2026-12-23 | BE17 | Paket baru `packages/data-adapters` dengan antarmuka `PriceProvider`, penyedia manual dan CSV, serta satu test kontrak untuk keduanya. API mencatat harga (`POST /v1/market-snapshots`), mengimpor CSV harga (`/v1/imports/prices/preview` dan `/commit`), dan menampilkan riwayatnya (`GET /v1/instruments/:id/prices`). Koreksi menjadi versi baru; harga lama tidak berubah. Harga tidak wajar disimpan hanya setelah dikonfirmasi (kode `CONFIRMATION_REQUIRED`). Kedaluwarsa dihitung saat dibaca, per kelas aset, dan bisa diatur lewat `PRICE_MAX_AGE_DAYS`. Aturannya di `docs/prices.md`. | `[~]` karena migration `0011_price_versions` belum diterapkan ke Supabase. Harga berumur lebih dari batasnya sekarang tampil `stale` di Portofolio; sebelumnya selalu `valid`. Pratinjau CSV harga tidak disimpan di server, jadi commit mengirim file yang sama lagi. Impor harga tidak bisa ditarik sekaligus. Hari libur bursa belum dikenali. BE20 dan BE50: penyedia otomatis perlu jalur di `PriceService` untuk menyimpan harga mencurigakan tanpa konfirmasi (status `invalid` atau `warning`), karena tidak ada orang yang menekan tombol. BE18: split masih terbaca sebagai perubahan tidak wajar. Batas perubahan dan umur harga keputusan saya, belum ditinjau ahli keuangan. |
@@ -1015,6 +1017,28 @@ Kerjakan:
 
 Selesai jika:
 - Property test: total cost basis tidak berubah akibat split; return tidak melonjak pada tanggal split.
+```
+
+<a id="fe43"></a>
+
+## FE43 — Catat stock split dan jatuh tempo
+
+**Butuh:** FE16, BE18 · **PRD:** FR-006, §7
+
+```text
+Kerjakan FE43 (Catat stock split dan jatuh tempo) di TASK.md. Baca dan ikuti bagian Aturan Kerja.
+
+Tujuan: Aksi korporasi dari BE18 bisa dicatat dan dibatalkan dari halaman instrumen.
+
+Kerjakan:
+- Tambahkan bagian aksi korporasi di `/explore/[id]`: daftar aksi beserta rasio, tanggal efektif, sumber, dan yang sudah dibatalkan.
+- Buat form yang hanya menawarkan jenis yang cocok untuk kelas asetnya, dengan pilihan pecahan sisa yang dijelaskan.
+- Tampilkan pengaruhnya pada unit dan biaya rata-rata yang dimiliki sebelum disimpan, memakai perhitungan yang sama dengan API.
+- Sediakan pembatalan dengan konfirmasi. Tampilkan alasan API bila penjualan yang ada menghalanginya.
+
+Selesai jika:
+- Test: split, saham bonus, jatuh tempo, penolakan API, dan pembatalan.
+- Unit, biaya rata-rata, dan grafik harga berubah tanpa muat ulang manual.
 ```
 
 <a id="be19"></a>

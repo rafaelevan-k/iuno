@@ -381,6 +381,8 @@ export const PortfolioHoldingSchema = z.strictObject({
   /** Where the market price comes from. Null when the last transaction's price stands in for it. */
   priceSource: z.string().nullable(),
   priceQuality: z.enum(["valid", "warning", "stale", "unavailable"]),
+  /** Day on which the bond was repaid. It then counts at its principal until its redemption is recorded. */
+  maturedOn: z.iso.date().nullable(),
 });
 
 export type PortfolioHolding = z.infer<typeof PortfolioHoldingSchema>;

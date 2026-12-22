@@ -1,4 +1,5 @@
-import { parseDecimal } from "../decimal/index.js";
+import { formatDecimal, parseDecimal } from "../decimal/index.js";
+import { adjustUnitPrice, type UnitAction } from "../portfolio/unit-actions.js";
 import { UNIT_PRICE_FRACTION_DIGITS } from "../portfolio/unit-price.js";
 import type { PricedAssetClass } from "./freshness.js";
 
@@ -11,7 +12,7 @@ export type PriceCandidate = DatedPrice & Readonly<{ key: number }>;
 
 export type PriceAssessment = Readonly<{
   warnings: readonly PriceWarning[];
-  /** The price that it was compared with; null when there is none yet. */
+  /** The price that it was compared with, in the units of the candidate; null when there is none yet. */
   comparedWith: DatedPrice | null;
   /** Change from that price in hundredths of a percent. */
   changeBps: number | null;
@@ -36,9 +37,16 @@ const DAY_MS = 24 * 60 * 60 * 1_000;
 const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 const daysBetween = (left: string, right: string) => Math.abs(Date.parse(left) - Date.parse(right)) / DAY_MS;
 
-function changeOf(price: DatedPrice, reference: DatedPrice): number {
-  const [now, then] = [price, reference].map(({ unitPrice }) => parseDecimal(unitPrice, UNIT_PRICE_FRACTION_DIGITS)) as [bigint, bigint];
-  return Number(((now - then) * 10_000n) / then);
+const toUnits = (unitPrice: string) => parseDecimal(unitPrice, UNIT_PRICE_FRACTION_DIGITS);
+const startOf = (date: string) => `${date}T00:00:00+07:00`;
+
+/** A split in between is no change in price: both are counted in the same units. */
+function compare(candidate: DatedPrice, reference: DatedPrice, actions: readonly UnitAction[]): Pick<PriceAssessment, "comparedWith" | "changeBps"> {
+  const then = adjustUnitPrice(toUnits(reference.unitPrice), { pricedAt: startOf(reference.date), wantedAt: startOf(candidate.date) }, actions);
+  return {
+    comparedWith: { date: reference.date, unitPrice: formatDecimal(then, UNIT_PRICE_FRACTION_DIGITS) },
+    changeBps: then === 0n ? null : Number(((toUnits(candidate.unitPrice) - then) * 10_000n) / then),
+  };
 }
 
 /**
@@ -50,6 +58,8 @@ export function assessPrices(
   assetClass: string,
   known: readonly DatedPrice[],
   candidates: readonly PriceCandidate[],
+  /** Splits and the like of this instrument. */
+  actions: readonly UnitAction[] = [],
 ): Map<number, PriceAssessment> {
   const limit = NORMAL_CHANGE_BPS[assetClass as PricedAssetClass] ?? FALLBACK_CHANGE_BPS;
   const trusted = [...known].sort((left, right) => left.date.localeCompare(right.date));
@@ -58,14 +68,14 @@ export function assessPrices(
     // The price of the same day is what this one corrects, so it proves nothing.
     const later = trusted.findIndex(({ date }) => date > candidate.date);
     const earlier = trusted.findLast(({ date }) => date < candidate.date);
-    const comparedWith = earlier ?? (later === -1 ? undefined : trusted[later]) ?? null;
-    const changeBps = comparedWith === null ? null : changeOf(candidate, comparedWith);
-    const months = comparedWith === null ? 0 : Math.floor(daysBetween(candidate.date, comparedWith.date) / 30);
+    const reference = earlier ?? (later === -1 ? undefined : trusted[later]);
+    const { comparedWith, changeBps } = reference === undefined ? { comparedWith: null, changeBps: null } : compare(candidate, reference, actions);
+    const months = reference === undefined ? 0 : Math.floor(daysBetween(candidate.date, reference.date) / 30);
     const warnings: PriceWarning[] = [];
     if (changeBps !== null && Math.abs(changeBps) > limit * (months + 1)) warnings.push("unusual_change");
     if (assetClass === "equity" && isWeekend(candidate.date)) warnings.push("weekend");
     if (!warnings.includes("unusual_change")) trusted.splice(later === -1 ? trusted.length : later, 0, candidate);
-    result.set(candidate.key, { warnings, comparedWith: comparedWith && { date: comparedWith.date, unitPrice: comparedWith.unitPrice }, changeBps });
+    result.set(candidate.key, { warnings, comparedWith, changeBps });
   }
   return result;
 }

@@ -4,9 +4,10 @@ import { useId } from "react";
 import { Figure } from "@/components/data/figure";
 import { PriceQualityBadge } from "@/components/data/price-quality";
 import { DateTime, Money, Percent, Quantity } from "@/components/data/values";
+import { Badge } from "@/components/ui/badge";
 import { DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
-import { formatAge } from "@/lib/format";
+import { formatAge, formatDate } from "@/lib/format";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const id = useId();
@@ -38,9 +39,10 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
         <Note>Nilai adalah unit dikali harga per unit. Modal sudah termasuk biaya dan pajak pembelian.</Note>
       </Section>
       <Section title="Sumber harga">
-        <PriceQualityBadge quality={holding.priceQuality} />
+        {holding.maturedOn === null ? <PriceQualityBadge quality={holding.priceQuality} /> : <Badge variant="warning">Sudah jatuh tempo</Badge>}
+        {holding.maturedOn !== null && <Note>Obligasi ini jatuh tempo pada {formatDate(holding.maturedOn)}, jadi nilainya memakai nilai pokok. Setelah pokoknya kamu terima, catat pencairannya sebagai transaksi jual.</Note>}
         <Note>
-          {holding.priceQuality === "unavailable" ? "Memakai harga dari transaksi terakhir, " : "Harga pasar per "}
+          {holding.maturedOn !== null ? "Nilai pokok per " : holding.priceQuality === "unavailable" ? "Memakai harga dari transaksi terakhir, " : "Harga pasar per "}
           <DateTime value={holding.priceAsOf} />{age !== null && ` (${age})`}.
           {holding.priceSource !== null && ` Sumber: ${holding.priceSource}.`}
         </Note>

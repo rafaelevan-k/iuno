@@ -1,6 +1,7 @@
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
   ConsentRepository,
+  CorporateActionRepository,
   FinancialProfileRepository,
   GoalRepository,
   IdempotencyRepository,
@@ -31,6 +32,7 @@ import { OnboardingService, type OnboardingOperations } from "../profile/onboard
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
+import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
@@ -41,6 +43,7 @@ export type UserServices = {
   portfolio: PortfolioOperations;
   imports: ImportOperations;
   instruments: InstrumentOperations;
+  corporateActions: CorporateActionOperations;
   prices: PriceOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
@@ -64,6 +67,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays }: UserSe
     portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
+    corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
     prices: new PriceService(new PriceRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     riskAssessments: new RiskAssessmentService(

@@ -2,6 +2,7 @@ import { z, type ZodType } from "zod";
 
 import { importPaths, importSchemas } from "./openapi-imports.js";
 import { instrumentPaths, instrumentSchemas } from "./openapi-instruments.js";
+import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
 import { pricePaths, priceSchemas } from "./openapi-prices.js";
 import {
   ApiMetadataSchema,
@@ -438,6 +439,7 @@ export function createOpenApiDocument() {
       },
       ...instrumentPaths,
       ...pricePaths,
+      ...corporateActionPaths,
       "/v1/portfolio/summary": {
         get: {
           operationId: "getPortfolioSummary",
@@ -661,7 +663,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionDetail: toOpenApiSchema(PortfolioTransactionDetailSchema),
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

@@ -435,7 +435,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [!] Putuskan batas biaya market data bulanan.
 - [x] Buat provider adapter interface. Input manual dan CSV memakainya; aturannya di `docs/prices.md`.
 - [x] Implementasikan raw dan normalized market snapshots.
-- [~] Validasi timestamp, completeness, outlier, dan corporate actions. Aksi korporasi menunggu BE18.
+- [x] Validasi timestamp, completeness, outlier, dan corporate actions. Aturan aksi korporasi di `docs/corporate-actions.md`.
 - [ ] Integrasikan publikasi resmi BI/OJK/BPS.
 - [x] Implementasikan source, as-of, received-at, dan quality status.
 - [ ] Buat provider failure/degraded-mode runbook.

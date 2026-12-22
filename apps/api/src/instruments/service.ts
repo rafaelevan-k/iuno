@@ -26,6 +26,7 @@ import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
 import { jakartaDateOf } from "../jakarta-time.js";
+import { describeEffect } from "./corporate-actions.js";
 
 const PERCENT_FRACTION_DIGITS = 4;
 const FACTS = InstrumentFactSchema.options;
@@ -210,6 +211,12 @@ export class InstrumentService implements InstrumentOperations {
         throw new ApiError(PROBLEM_CODES.portfolioConflict, "Hanya instrumen dengan kelas aset dan mata uang yang sama yang bisa digabungkan. Betulkan dulu datanya.");
       }
       if (await catalog.isUsedByOthers(source.id)) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Instrumen ini juga dipakai akun lain, jadi tidak bisa digabungkan.");
+      // Afterwards only the actions of the target count, so they must do the same to the units.
+      const actions = await catalog.listCorporateActions([source.id, target.id]);
+      const effectsOn = (instrumentId: string) => actions.filter((action) => action.instrumentId === instrumentId).map(describeEffect).sort().join();
+      if (effectsOn(source.id) !== effectsOn(target.id)) {
+        throw new ApiError(PROBLEM_CODES.portfolioConflict, "Aksi korporasi kedua instrumen ini berbeda. Catat aksi yang sama di keduanya sebelum digabungkan.");
+      }
       const movedTransactions = await catalog.merge(source.id, target.id);
       return { instrument: this.describe(await this.find(target.id, catalog)), movedTransactions };
     });

@@ -66,7 +66,10 @@ export function PriceSection({ instrument, onRecord }: { instrument: Instrument;
                       {(all ? prices : prices.slice(0, ROWS)).map((item) => (
                         <tr key={item.id} className="border-t border-border">
                           <th scope="row" className="px-4 py-3 text-left font-normal whitespace-nowrap"><time dateTime={item.date}>{formatDate(item.date)}</time></th>
-                          <td className="px-4 py-3 text-right"><Money value={item.unitPrice} fractionDigits={8} /></td>
+                          <td className="px-4 py-3 text-right">
+                            <Money value={item.unitPrice} fractionDigits={8} />
+                            {item.adjustedUnitPrice !== item.unitPrice && <span className="block text-xs text-muted-foreground">setara <Money value={item.adjustedUnitPrice} fractionDigits={8} /> sekarang</span>}
+                          </td>
                           <td className="min-w-40 px-4 py-3 wrap-anywhere">{item.source}{item.quality === "warning" && <Badge variant="warning" className="ml-2">Perlu dicek</Badge>}</td>
                         </tr>
                       ))}

@@ -147,6 +147,16 @@ describe("the details of a holding", () => {
   };
   const figure = (panel: HTMLElement, term: string) => within(panel).getByText(term, { selector: "dt" }).parentElement;
 
+  it("explain why a repaid bond counts at its principal", async () => {
+    serve({ holdings: [{ ...held, latestUnitPrice: "1000000", priceAsOf: "2026-12-14T17:00:00.000Z", priceSource: "Kemenkeu", maturedOn: "2026-12-15" }] });
+    const { panel } = await open(moneyMarketFund.name);
+    expect(panel).toHaveTextContent("jatuh tempo pada 15 Des 2026");
+    expect(panel).toHaveTextContent("catat pencairannya sebagai transaksi jual");
+    expect(panel).toHaveTextContent(/Nilai pokok per 15 Des 2026.*Sumber: Kemenkeu/);
+    expect(panel).not.toHaveTextContent("Terkini");
+    await expectNoAxeViolations(panel);
+  });
+
   it("show every figure and where the price comes from", async () => {
     serve({
       holdings: [{ ...held, latestUnitPrice: "1618.6712345", averageUnitCost: "1523.33333333" }],

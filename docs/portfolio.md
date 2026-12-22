@@ -8,6 +8,8 @@ Dokumen ini menjelaskan cara angka di `/v1/portfolio/summary` dan daftar transak
 - Transaksi di waktu yang sama dianggap **beli dulu, baru jual**, karena jamnya sering hanya diketahui sampai menit atau hari.
 - Tanpa harga pasar yang bisa dipakai, harga dari transaksi terakhir dipakai dan ditandai `unavailable`. `priceAsOf` selalu waktu harga yang dipakai, dan `priceSource` kosong kalau harganya dari transaksi.
 
+- Stock split dan aksi sejenis mengubah jumlah unit tanpa mengubah modal; lihat [aksi korporasi](corporate-actions.md).
+
 ## Pendapatan, biaya, dan pajak
 
 - **Dividen dan kupon** dihitung sebelum biaya dan pajak. Biaya dan pajaknya masuk ke totalnya masing-masing.

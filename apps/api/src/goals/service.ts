@@ -25,12 +25,13 @@ import {
   wholeMonthsUntil,
   type GoalTransaction,
 } from "@iuno/domain/goals";
-import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
+import { MONEY_FRACTION_DIGITS, type UnitAction } from "@iuno/domain/portfolio";
 
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
+import { toUnitActions } from "../instruments/corporate-actions.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
@@ -206,7 +207,7 @@ export class GoalService {
     }
 
     const plan = {
-      fundedMinor: calculateGoalFunding((await this.goals.listLinkedTransactions([id])).map(toGoalTransaction)),
+      fundedMinor: calculateGoalFunding((await this.goals.listLinkedTransactions([id])).map(toGoalTransaction), toUnitActions(await this.goals.listCorporateActions())),
       targetMinor: toMinor(goal.targetAmount),
       months: wholeMonthsUntil(today, targetDate),
       annualReturnBps: parseDecimal(input.annualReturnPercent, PERCENT_FRACTION_DIGITS),
@@ -257,13 +258,14 @@ export class GoalService {
     if (rows.length === 0) return [];
     const situation = await this.readSituation();
     const linked = await this.goals.listLinkedTransactions(rows.map(({ id }) => id));
+    const actions = toUnitActions(await this.goals.listCorporateActions());
     return rows.map((row) =>
-      mapGoal(row, linked.filter(({ goalId }) => goalId === row.id).map(toGoalTransaction), situation));
+      mapGoal(row, linked.filter(({ goalId }) => goalId === row.id).map(toGoalTransaction), actions, situation));
   }
 }
 
-function mapGoal(row: GoalRow, linked: GoalTransaction[], situation: Situation): Goal {
-  const fundedMinor = calculateGoalFunding(linked);
+function mapGoal(row: GoalRow, linked: GoalTransaction[], actions: UnitAction[], situation: Situation): Goal {
+  const fundedMinor = calculateGoalFunding(linked, actions);
   const targetMinor = toMinor(row.targetAmount);
   const months = wholeMonthsUntil(situation.today, row.targetDate);
   const reached = fundedMinor >= targetMinor;

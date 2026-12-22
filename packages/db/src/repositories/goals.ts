@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { IunoDatabase } from "../client.js";
 import { goals, transactions } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
+import { findActiveCorporateActions } from "./corporate-action-queries.js";
 
 export type GoalRow = typeof goals.$inferSelect;
 export type GoalStatus = "active" | "paused" | "completed" | "archived";
@@ -115,6 +116,11 @@ export class GoalRepository {
       ))
       .orderBy(asc(transactions.occurredAt), asc(transactions.createdAt), asc(transactions.id));
     return rows.flatMap((row) => row.goalId === null ? [] : [{ ...row, goalId: row.goalId }]);
+  }
+
+  /** Splits and the like of these instruments, or of every one. */
+  listCorporateActions(instrumentIds?: string[]) {
+    return findActiveCorporateActions(this.db, instrumentIds);
   }
 
   private isOwn(id: string) {

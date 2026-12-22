@@ -124,6 +124,22 @@ describe("prices", () => {
   });
 });
 
+describe("prices around a split", () => {
+  const old = makePrice(fund.id, "2026-12-20", "5000", { adjustedUnitPrice: "1000" });
+
+  it("draws them in the same units", () => {
+    expect(toPoints([makePrice(fund.id, "2026-12-22", "1010"), old]).map(({ price }) => price)).toEqual([1000, 1010]);
+  });
+
+  it("keeps the original in the table and says what it equals", async () => {
+    const { user } = await open(fund, { history: [makePrice(fund.id, "2026-12-22", "1010"), old] });
+    await user.click(await screen.findByRole("button", { name: "Tampilkan sebagai tabel" }));
+    const [latest, earlier] = within(screen.getByRole("table", { name: "Riwayat harga" })).getAllByRole("row").slice(1);
+    expect(earlier).toHaveTextContent(/Rp\s5\.000\s*setara Rp\s1\.000 sekarang/);
+    expect(latest).not.toHaveTextContent("setara");
+  });
+});
+
 describe("recording a price", () => {
   it("changes the value of the holding without a reload", async () => {
     const { user, state } = await open(fund, { history: history([1, "1618.67"]) });

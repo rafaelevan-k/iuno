@@ -21,7 +21,7 @@ import { fixture } from "./fixtures";
 import { invalid, problem, readMutation } from "./problems";
 
 export function makePrice(instrumentId: string, date: string, unitPrice: string, overrides: Partial<PriceSnapshot> = {}): PriceSnapshot {
-  return fixture(PriceSnapshotSchema, { id: crypto.randomUUID(), instrumentId, date, unitPrice, source: "Situs manajer investasi", quality: "valid", warnings: [], version: 1, receivedAt: `${date}T11:00:00.000Z`, ...overrides });
+  return fixture(PriceSnapshotSchema, { id: crypto.randomUUID(), instrumentId, date, unitPrice, adjustedUnitPrice: unitPrice, source: "Situs manajer investasi", quality: "valid", warnings: [], version: 1, receivedAt: `${date}T11:00:00.000Z`, ...overrides });
 }
 
 type Options = {

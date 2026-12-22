@@ -35,7 +35,7 @@ Diberi peringatan, dan baru disimpan setelah dikonfirmasi:
 
 Batas perubahan bertambah sebesar nilai yang sama untuk setiap 30 hari jarak antara kedua tanggal. Pembandingnya harga tersimpan terdekat sebelum tanggal itu, lalu yang terdekat sesudahnya, lalu harga transaksimu sendiri. Di dalam satu file, harga yang mencurigakan tidak dipakai untuk menilai baris berikutnya.
 
-Belum ada pemeriksaan hari libur bursa. Aksi korporasi seperti stock split masih akan tampak sebagai perubahan tidak wajar.
+Kedua harga dibandingkan dalam unit yang sama, jadi stock split yang [sudah dicatat](corporate-actions.md) tidak dianggap perubahan. Belum ada pemeriksaan hari libur bursa.
 
 ## Kedaluwarsa dihitung saat dibaca
 

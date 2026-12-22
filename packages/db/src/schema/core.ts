@@ -380,6 +380,49 @@ export const instruments = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Splits and the like of an instrument. Rows never change: a mistake is
+ * cancelled by a row that repeats it and names it in `cancelsId`.
+ */
+export const corporateActions = pgTable(
+  "corporate_actions",
+  {
+    id: id(),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    type: text("type").notNull(),
+    /** First day in Jakarta that counts in the new units. */
+    effectiveDate: date("effective_date").notNull(),
+    unitsBefore: unitPrice("units_before"),
+    unitsAfter: unitPrice("units_after"),
+    fractionRule: text("fraction_rule"),
+    principalPerUnit: unitPrice("principal_per_unit"),
+    source: text("source").notNull(),
+    cancelsId: uuid("cancels_id").references((): AnyPgColumn => corporateActions.id, { onDelete: "restrict" }),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("corporate_actions_cancels_uidx").on(table.cancelsId),
+    index("corporate_actions_instrument_date_idx").on(table.instrumentId, table.effectiveDate),
+    check(
+      "corporate_actions_type_check",
+      sql`${table.type} in ('stock_split', 'reverse_split', 'bonus_shares', 'unit_distribution', 'bond_maturity')`,
+    ),
+    check(
+      "corporate_actions_fraction_rule_check",
+      sql`${table.fractionRule} in ('keep', 'down', 'up', 'nearest')`,
+    ),
+    check(
+      "corporate_actions_values_check",
+      sql`coalesce(case when ${table.type} = 'bond_maturity'
+        then ${table.principalPerUnit} > 0 and num_nonnulls(${table.unitsBefore}, ${table.unitsAfter}, ${table.fractionRule}) = 0
+        else ${table.unitsBefore} > 0 and ${table.unitsAfter} > 0 and ${table.fractionRule} is not null and ${table.principalPerUnit} is null
+      end, false)`,
+    ),
+  ],
+).enableRLS();
+
 export const marketSnapshots = pgTable(
   "market_snapshots",
   {
@@ -1135,6 +1178,7 @@ export const coreTables = [
   onboardingProgress,
   goals,
   instruments,
+  corporateActions,
   marketSnapshots,
   importBatches,
   importRows,

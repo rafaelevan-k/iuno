@@ -134,6 +134,7 @@ class MemoryPortfolioRepository {
     return true;
   }
   async getLatestMarketSnapshots() { return []; }
+  async listCorporateActions() { return []; }
 }
 
 describe("PortfolioService", () => {

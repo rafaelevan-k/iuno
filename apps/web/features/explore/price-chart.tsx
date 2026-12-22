@@ -21,7 +21,8 @@ function PriceTooltip({ active, payload }: { active?: boolean; payload?: readonl
   if (!active || !snapshot) return null;
   return (
     <div className="grid max-w-[190px] gap-1 rounded-md border border-border bg-popover px-3 py-2 text-xs shadow-toast">
-      <strong className="text-sm font-strong tabular-nums">{formatMoney(snapshot.unitPrice, { fractionDigits: 8 })}</strong>
+      <strong className="text-sm font-strong tabular-nums">{formatMoney(snapshot.adjustedUnitPrice, { fractionDigits: 8 })}</strong>
+      {snapshot.adjustedUnitPrice !== snapshot.unitPrice && <span className="whitespace-normal text-muted-foreground">Tercatat {formatMoney(snapshot.unitPrice, { fractionDigits: 8 })} sebelum jumlah unitnya berubah</span>}
       <span className="whitespace-normal text-muted-foreground wrap-anywhere">{formatDate(snapshot.date)} · {snapshot.source}</span>
       {snapshot.quality === "warning" && <span className="text-warning">Perlu dicek</span>}
     </div>

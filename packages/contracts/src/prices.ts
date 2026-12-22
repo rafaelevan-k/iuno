@@ -28,7 +28,10 @@ export const PriceSnapshotSchema = z.strictObject({
   id: z.uuid(),
   instrumentId: z.uuid(),
   date: z.iso.date(),
+  /** As it was recorded. */
   unitPrice: UnitPriceSchema,
+  /** The same price in the units of today, for comparing it with other days. Differs after a split. */
+  adjustedUnitPrice: UnitPriceSchema,
   source: z.string(),
   /** Age is not part of it: that depends on when somebody asks. */
   quality: z.enum(["valid", "warning"]),
