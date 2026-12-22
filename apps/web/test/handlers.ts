@@ -1,59 +1,25 @@
 import {
   CreatePortfolioTransactionSchema,
-  IdempotencyKeySchema,
   PortfolioInstrumentListSchema,
   PortfolioTransactionListSchema,
   PortfolioTransactionSchema,
   PROBLEM_CODES,
-  ProblemDetailsSchema,
   ReadinessResponseSchema,
   type CreatePortfolioTransaction,
   type PortfolioInstrument,
   type PortfolioSummary,
   type PortfolioTransaction,
-  type ProblemCode,
   type ValidationIssue,
 } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { deposit, emptySummary, fixture, moneyMarketFund, subscription, summary } from "./fixtures";
+import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
+import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
 
 type Ledger = { summary: PortfolioSummary; transactions: PortfolioTransaction[]; instruments: PortfolioInstrument[] };
 
 const TRANSACTIONS = "*/v1/portfolio/transactions";
 const TRANSACTION = `${TRANSACTIONS}/:id`;
-
-function problem(request: Request, status: number, code: ProblemCode, detail: string, options: { errors?: ValidationIssue[]; retryAfter?: number } = {}) {
-  const body = fixture(ProblemDetailsSchema, {
-    type: `urn:iuno:problem:${code.toLowerCase()}`,
-    title: code,
-    status,
-    detail,
-    instance: new URL(request.url).pathname,
-    code,
-    ...(options.errors ? { errors: options.errors } : {}),
-  });
-  return HttpResponse.json(body, {
-    status,
-    headers: { "Content-Type": "application/problem+json", ...(options.retryAfter ? { "Retry-After": String(options.retryAfter) } : {}) },
-  });
-}
-
-const invalid = (request: Request, errors: ValidationIssue[]) =>
-  problem(request, 400, PROBLEM_CODES.validationError, "One or more request fields are invalid.", { errors });
-
-function rejectMissingKey(request: Request): Response | null {
-  return IdempotencyKeySchema.safeParse(request.headers.get("Idempotency-Key")).success
-    ? null
-    : invalid(request, [{ path: ["headers", "idempotency-key"], code: "invalid_format", message: "A UUID is required" }]);
-}
-
-/** Rejects what the real API rejects: a missing key or a body outside the contract. */
-async function readMutation(request: Request): Promise<CreatePortfolioTransaction | Response> {
-  const rejected = rejectMissingKey(request);
-  if (rejected) return rejected;
-  const body = CreatePortfolioTransactionSchema.safeParse(await request.json());
-  return body.success ? body.data : invalid(request, body.error.issues.map(({ path, code, message }) => ({ path: ["body", ...path].map((key) => typeof key === "symbol" ? String(key) : key), code, message })));
-}
 
 /**
  * A working API with its own ledger. It stores what the page sends but does not
@@ -99,14 +65,14 @@ function ledgerHandlers(initial: Ledger): HttpHandler[] {
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
     http.get(TRANSACTIONS, () => HttpResponse.json(fixture(PortfolioTransactionListSchema, { items: ledger.transactions }))),
     http.post(TRANSACTIONS, async ({ request }) => {
-      const input = await readMutation(request);
+      const input = await readMutation(request, CreatePortfolioTransactionSchema);
       if (input instanceof Response) return input;
       const created = store(input, crypto.randomUUID(), 1);
       ledger.transactions.unshift(created);
       return HttpResponse.json(created, { status: 201, headers: { ETag: `"1"` } });
     }),
     http.put(TRANSACTION, async ({ request, params }) => {
-      const input = await readMutation(request);
+      const input = await readMutation(request, CreatePortfolioTransactionSchema);
       if (input instanceof Response) return input;
       const target = current(request, params.id);
       if (target instanceof Response) return target;
@@ -131,8 +97,11 @@ const mutations = (respond: (request: Request) => Response): HttpHandler[] => [
   http.delete(TRANSACTION, ({ request }) => respond(request)),
 ];
 
-/** The default for every test: a ledger with one fund and one deposit. */
-export const handlers = () => ledgerHandlers({ summary, transactions: [subscription, deposit], instruments: [moneyMarketFund] });
+/** The default for every test: a finished onboarding and a ledger with one fund and one deposit. */
+export const handlers = () => [
+  ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,
+  ...ledgerHandlers({ summary, transactions: [subscription, deposit], instruments: [moneyMarketFund] }),
+];
 
 /**
  * Situations a page has to handle. Use as `server.use(...scenarios.offline())`;

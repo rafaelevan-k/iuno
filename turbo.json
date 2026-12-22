@@ -25,6 +25,17 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/goals.md", "$TURBO_ROOT$/docs/legal/**", "$TURBO_ROOT$/docs/risk-profile.md", "$TURBO_ROOT$/docs/settings.md"],
       "outputs": []
     },
+    "@iuno/web#build": {
+      "dependsOn": ["^build"],
+      "env": ["IUNO_API_URL"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/legal/**"],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "@iuno/web#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/legal/**"],
+      "outputs": []
+    },
     "@iuno/web#typecheck": {
       "dependsOn": ["^build", "^typecheck", "build"],
       "outputs": []

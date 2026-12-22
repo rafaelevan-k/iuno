@@ -1,0 +1,113 @@
+import {
+  ConsentListSchema,
+  OnboardingSchema,
+  PROBLEM_CODES,
+  RecordConsentSchema,
+  UpdateOnboardingSchema,
+  type ConsentList,
+  type Onboarding,
+  type RecordConsent,
+} from "@iuno/contracts";
+import {
+  CONSENT_DOCUMENT_VERSIONS,
+  consentStatusOf,
+  findConsent,
+  findMissingProfileFields,
+  isAiConsent,
+  isOnboardingStepOpen,
+  missingPrerequisite,
+  ONBOARDING_STEPS,
+  resumeOnboardingAt,
+  type ConsentRecord,
+  type ConsentType,
+  type OnboardingStep,
+} from "@iuno/domain/profile";
+import { http, HttpResponse, type HttpHandler } from "msw";
+import { fixture } from "./fixtures";
+import { invalid, problem, readMutation } from "./problems";
+
+type Profile = Record<"financial_baseline" | "risk_assessment" | "active_goal", boolean>;
+
+export const COMPLETE_PROFILE: Profile = { financial_baseline: true, risk_assessment: true, active_goal: true };
+
+type InitialState = {
+  consents?: ConsentType[];
+  /** Consents to a text that no longer applies. */
+  outdated?: ConsentType[];
+  profile?: Partial<Profile>;
+  /** The saved step; leave it out for someone who never started. */
+  step?: OnboardingStep;
+  completed?: boolean;
+};
+
+const recordedAt = "2026-12-21T20:00:00.000Z";
+const record = (type: ConsentType, documentVersion: string): ConsentRecord => ({ type, provider: isAiConsent(type) ? "openai" : null, granted: true, documentVersion });
+
+/** The onboarding as the API runs it, with the same rules from `@iuno/domain`. `state` shows what the page did. */
+export function onboardingHandlers({ consents = [], outdated = [], profile = {}, step, completed = false }: InitialState = {}) {
+  const state = {
+    consents: [...consents.map((type) => record(type, CONSENT_DOCUMENT_VERSIONS[type])), ...outdated.map((type) => record(type, "0"))],
+    profile: { financial_baseline: false, risk_assessment: false, active_goal: false, ...profile },
+    step,
+    version: step === undefined ? 0 : 1,
+    completed,
+    /** Every consent that was sent, in order. */
+    recorded: [] as RecordConsent[],
+  };
+
+  const isGranted = (type: ConsentType) => consentStatusOf(findConsent(state.consents, type, null)) === "granted";
+  const missing = () => findMissingProfileFields({ ...state.profile, privacy_notice: isGranted("privacy_notice"), disclaimer: isGranted("disclaimer") });
+
+  function consentList(): ConsentList {
+    const toItem = (type: ConsentType, entry: ConsentRecord | undefined) =>
+      ({ type, provider: entry?.provider ?? null, status: consentStatusOf(entry), documentVersion: entry?.documentVersion ?? null, recordedAt: entry ? recordedAt : null });
+    return fixture(ConsentListSchema, {
+      documentVersions: CONSENT_DOCUMENT_VERSIONS,
+      items: [
+        toItem("privacy_notice", findConsent(state.consents, "privacy_notice", null)),
+        toItem("disclaimer", findConsent(state.consents, "disclaimer", null)),
+        ...state.consents.filter(({ type }) => isAiConsent(type)).map((entry) => toItem(entry.type, entry)),
+      ],
+    });
+  }
+
+  function onboarding(): Onboarding {
+    const fields = missing();
+    const isDone = (id: OnboardingStep) => id === "confirmation" ? state.completed : id !== "portfolio" && !fields.some((field) => field.step === id);
+    return fixture(OnboardingSchema, {
+      version: state.version,
+      status: state.completed ? "completed" : "in_progress",
+      currentStep: resumeOnboardingAt(state.step, fields),
+      steps: ONBOARDING_STEPS.map((id) => ({ id, optional: id === "portfolio", status: !isOnboardingStepOpen(id, fields) ? "locked" : isDone(id) ? "done" : "open" })),
+      missing: fields.map((field) => ({ ...field, message: `Belum ada: ${field.field}.` })),
+      completedAt: state.completed ? recordedAt : null,
+    });
+  }
+
+  const handlers: HttpHandler[] = [
+    http.get("*/v1/consents", () => HttpResponse.json(consentList())),
+    http.post("*/v1/consents", async ({ request }) => {
+      const input = await readMutation(request, RecordConsentSchema);
+      if (input instanceof Response) return input;
+      const provider = input.provider ?? null;
+      if (input.granted && (input.documentVersion !== CONSENT_DOCUMENT_VERSIONS[input.type] || missingPrerequisite(state.consents, input.type, provider))) {
+        return invalid(request, [{ path: ["body", "type"], code: "custom", message: "Setujui pemberitahuan privasi lebih dulu." }]);
+      }
+      state.recorded.push(input);
+      state.consents = state.consents.filter((entry) => entry.type !== input.type || entry.provider !== provider);
+      state.consents.push({ type: input.type, provider, granted: input.granted, documentVersion: input.granted ? input.documentVersion : CONSENT_DOCUMENT_VERSIONS[input.type] });
+      return HttpResponse.json(consentList());
+    }),
+    http.get("*/v1/onboarding", () => HttpResponse.json(onboarding())),
+    http.patch("*/v1/onboarding", async ({ request }) => {
+      const input = await readMutation(request, UpdateOnboardingSchema);
+      if (input instanceof Response) return input;
+      if (input.currentStep && !isOnboardingStepOpen(input.currentStep, missing())) return problem(request, 400, PROBLEM_CODES.validationError, "Selesaikan langkah sebelumnya lebih dulu.");
+      state.step = input.currentStep ?? state.step;
+      state.completed ||= input.completed === true;
+      state.version += 1;
+      return HttpResponse.json(onboarding());
+    }),
+  ];
+  return { state, handlers };
+}

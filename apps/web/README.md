@@ -33,6 +33,7 @@ components/
 features/
   dashboard/              # Dashboard-specific UI dan interaksi
   assistant/              # Assistant-specific UI dan interaksi
+  onboarding/             # Langkah onboarding dan persetujuan; teksnya dari docs/legal
 lib/
   mock-data.ts            # Adapter data sementara sebelum REST API
   navigation.ts           # Information architecture utama

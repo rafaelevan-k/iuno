@@ -143,10 +143,10 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
 - [~] Dashboard lengkap secara visual; nilai/kas/kepemilikan sudah memakai portfolio summary API dengan fallback preview, sedangkan goal, recommendation, contribution rhythm, dan chart masih mock.
 - [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
-- [~] Onboarding dapat berpindah langkah, tetapi jawaban belum divalidasi atau disimpan.
-- [~] Consent checkbox belum memblokir kelanjutan onboarding.
-- [~] Risk profile di onboarding masih pilihan visual. Perhitungannya sudah ada di API (BE10); form di FE09.
-- [~] CSV import baru berupa dropzone visual; belum ada preview, mapping, validation, deduplication, atau commit.
+- [~] Onboarding tersimpan di server dan dapat dilanjutkan; persetujuan sudah nyata (FE07). Formulir langkah lain di FE08–FE10.
+- [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
+- [~] Risk profile di onboarding belum punya form. Perhitungannya sudah ada di API (BE10); form di FE09.
+- [~] CSV import belum ada. Dropzone contoh di onboarding dihapus (FE07); belum ada preview, mapping, validation, deduplication, atau commit.
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
 - [~] Portfolio, Explore, Goals, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern.
@@ -207,9 +207,9 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C4. Onboarding Production Flow — P0
 
-- [ ] Buat state machine/form flow yang dapat dipulihkan.
+- [x] Buat state machine/form flow yang dapat dipulihkan (BE12, FE07).
 - [ ] Tambahkan validasi field dan error message spesifik.
-- [~] Wajibkan privacy notice dan disclaimer sebelum lanjut. API dan teks selesai (BE12); halaman di FE07.
+- [x] Wajibkan privacy notice dan disclaimer sebelum lanjut (BE12, FE07).
 - [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
 - [~] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need. API selesai (BE09); form di FE08.
 - [ ] Tampilkan effective date dan histori perubahan baseline.
@@ -218,7 +218,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
 - [~] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API selesai (BE11); form di FE10.
 - [ ] Implementasikan pilihan manual entry atau CSV import.
-- [~] Simpan progress onboarding dan resume state. API selesai (BE12); halaman di FE07.
+- [x] Simpan progress onboarding dan resume state (BE12, FE07).
 - [ ] Buat confirmation summary sebelum onboarding selesai.
 
 ### C5. Portfolio Core — P0

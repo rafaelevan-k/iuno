@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
+import { OnboardingReminder } from "@/features/onboarding/onboarding-reminder";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDateTime, formatPercent, signOf } from "@/lib/format";
 import { dashboardSnapshot, recommendation } from "@/lib/mock-data";
@@ -61,6 +62,7 @@ export default function Dashboard() {
         <div className={styles.freshness} data-connected={portfolioSummary !== undefined && !error}><i /><span><strong>{connection.title}</strong><small>{connection.detail}</small></span></div>
       </section>
 
+      <OnboardingReminder />
       {error && <ErrorState title={portfolioSummary ? "Data terbaru belum dapat dimuat" : "Nilai portofolio belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
       {portfolioSummary === undefined ? !error && <ContentSkeleton shape="overview" /> : <section className={styles.topGrid}>
         <article className={styles.portfolioCard}>

@@ -1,12 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { signOut } from "@/lib/auth/client";
-import { describeAuthError } from "@/lib/auth/errors";
-import { leaveFor } from "@/lib/auth/leave";
+import { useSignOut } from "@/lib/auth/use-sign-out";
 import { secondaryNavigation } from "@/lib/navigation";
 import { useAccount } from "@/lib/queries/session";
 import styles from "./app-shell.module.css";
@@ -18,21 +15,8 @@ export function initialsOf(name: string) {
 
 export function ProfileMenu({ pathname, onNavigate }: { pathname: string; onNavigate?: (() => void) | undefined }) {
   const { data: account, isPending } = useAccount();
-  const [leaving, setLeaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { leave, leaving, error } = useSignOut();
   const name = account?.name.trim() || account?.email;
-
-  async function leave() {
-    setLeaving(true);
-    setError(null);
-    try {
-      await signOut();
-      leaveFor("/login");
-    } catch (failure) {
-      setError(`Belum berhasil keluar. ${describeAuthError(failure)}`);
-      setLeaving(false);
-    }
-  }
 
   return (
     <>

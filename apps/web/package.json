@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.31",
+    "@hookform/resolvers": "^7.0.24",
     "@iuno/contracts": "workspace:*",
+    "@iuno/domain": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "better-auth": "^1.7.31",
     "class-variance-authority": "0.7.1",
@@ -22,6 +24,8 @@
     "radix-ui": "1.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-hook-form": "^7.94.0",
+    "react-markdown": "^10.1.0",
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.3",
     "tw-animate-css": "1.5.0"

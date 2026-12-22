@@ -687,6 +687,17 @@ export const RecordConsentSchema = z.discriminatedUnion("granted", [
 
 export type RecordConsent = z.infer<typeof RecordConsentSchema>;
 
+const mustAgree = (message: string) => z.boolean().refine((agreed) => agreed, message);
+
+/** The consent form: both texts are required, AI is a choice of its own. */
+export const ConsentFormSchema = z.strictObject({
+  privacy_notice: mustAgree("Setujui pemberitahuan privasi untuk melanjutkan."),
+  disclaimer: mustAgree("Setujui batasan Iuno untuk melanjutkan."),
+  ai_processing: z.boolean(),
+});
+
+export type ConsentForm = z.infer<typeof ConsentFormSchema>;
+
 const PortfolioShareSchema = PercentSchema
   .refine((percent) => hundredths(percent) <= 10_000, "Isi persentase dari 0 sampai 100.");
 
