@@ -209,7 +209,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [ ] Buat state machine/form flow yang dapat dipulihkan.
 - [ ] Tambahkan validasi field dan error message spesifik.
-- [ ] Wajibkan privacy notice dan disclaimer sebelum lanjut.
+- [~] Wajibkan privacy notice dan disclaimer sebelum lanjut. API dan teks selesai (BE12); halaman di FE07.
 - [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
 - [~] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need. API selesai (BE09); form di FE08.
 - [ ] Tampilkan effective date dan histori perubahan baseline.
@@ -218,7 +218,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
 - [~] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API selesai (BE11); form di FE10.
 - [ ] Implementasikan pilihan manual entry atau CSV import.
-- [ ] Simpan progress onboarding dan resume state.
+- [~] Simpan progress onboarding dan resume state. API selesai (BE12); halaman di FE07.
 - [ ] Buat confirmation summary sebelum onboarding selesai.
 
 ### C5. Portfolio Core — P0
@@ -312,7 +312,7 @@ Bagian ini tidak boleh dianggap production-ready.
 ### C12. Settings, Privacy, dan Account Control — P0/P1
 
 - [ ] Implementasikan profile settings dan histori versi.
-- [ ] Implementasikan privacy consent settings.
+- [~] Implementasikan privacy consent settings. API selesai (BE12); halaman di FE36.
 - [ ] Implementasikan data-source settings.
 - [ ] Implementasikan AI monthly budget dan usage limit UI.
 - [ ] Implementasikan notification preferences.

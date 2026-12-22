@@ -19,6 +19,7 @@ import {
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
 import { createGoalRouter } from "./goals.js";
 import { createPortfolioRouter } from "./portfolio.js";
+import { createPreferencesRouter } from "./preferences.js";
 import { createProfileRouter } from "./profile.js";
 
 const READINESS_TIMEOUT_MS = 2_000;
@@ -126,6 +127,7 @@ export function createV1Router({
   v1Router.use(createPortfolioRouter());
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
+  v1Router.use(createPreferencesRouter());
 
   return v1Router;
 }

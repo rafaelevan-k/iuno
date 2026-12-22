@@ -22,6 +22,9 @@ stores the highest instrument risk level that each assessment allows.
 Migration `0007_goal_versions` adds the version that goals are compared by and
 ties their archived status to the time of archiving.
 
+Migration `0008_consents_settings_onboarding` adds the append-only `consents`
+log, one row of `user_settings`, and one row of `onboarding_progress` per user.
+
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using
 the migration connection configured through `DATABASE_MIGRATION_URL`.

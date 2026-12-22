@@ -166,6 +166,103 @@ export const riskAssessments = pgTable(
   ],
 ).enableRLS();
 
+/** Append-only: withdrawing adds an entry, so the history stays complete. */
+export const consents = pgTable(
+  "consents",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Order of the entries of one user. */
+    version: integer("version").notNull(),
+    type: text("type").notNull(),
+    /** Who receives the data; only for the AI consents. */
+    provider: text("provider"),
+    granted: boolean("granted").notNull(),
+    documentVersion: text("document_version").notNull(),
+    recordedAt: instant("recorded_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("consents_user_version_uidx").on(table.userId, table.version),
+    index("consents_user_latest_idx").on(
+      table.userId,
+      table.type,
+      table.provider,
+      table.version.desc(),
+    ),
+    check("consents_version_check", sql`${table.version} > 0`),
+    check(
+      "consents_type_check",
+      sql`${table.type} in ('privacy_notice', 'disclaimer', 'ai_processing', 'ai_journal_processing')`,
+    ),
+    check(
+      "consents_provider_check",
+      sql`(${table.type} in ('ai_processing', 'ai_journal_processing')) = (${table.provider} is not null)`,
+    ),
+  ],
+).enableRLS();
+
+/** One row per user, written with the first change; see `DEFAULT_SETTINGS`. */
+export const userSettings = pgTable(
+  "user_settings",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Increases with every change; clients send it back to detect conflicts. */
+    version: integer("version").notNull().default(1),
+    maxAssetClassExposure: jsonb("max_asset_class_exposure")
+      .$type<Record<string, string>>()
+      .notNull(),
+    maxIssuerExposure: numeric("max_issuer_exposure", { precision: 5, scale: 2 }).notNull(),
+    excludedInstrumentIds: jsonb("excluded_instrument_ids").$type<string[]>().notNull(),
+    excludedIssuers: jsonb("excluded_issuers").$type<string[]>().notNull(),
+    cashBuffer: money("cash_buffer").notNull(),
+    monthlyAiBudget: money("monthly_ai_budget").notNull(),
+    retentionDays: jsonb("retention_days").$type<Record<string, number>>().notNull(),
+    behaviorSignals: jsonb("behavior_signals").$type<Record<string, boolean>>().notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("user_settings_user_uidx").on(table.userId),
+    check("user_settings_version_check", sql`${table.version} > 0`),
+    check(
+      "user_settings_issuer_exposure_check",
+      sql`${table.maxIssuerExposure} between 0 and 100`,
+    ),
+    check(
+      "user_settings_amounts_check",
+      sql`${table.cashBuffer} >= 0 and ${table.monthlyAiBudget} >= 0`,
+    ),
+  ],
+).enableRLS();
+
+export const onboardingProgress = pgTable(
+  "onboarding_progress",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    version: integer("version").notNull().default(1),
+    currentStep: text("current_step").notNull(),
+    completedAt: instant("completed_at"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("onboarding_progress_user_uidx").on(table.userId),
+    check("onboarding_progress_version_check", sql`${table.version} > 0`),
+    check(
+      "onboarding_progress_step_check",
+      sql`${table.currentStep} in ('consent', 'baseline', 'risk_profile', 'goals', 'portfolio', 'confirmation')`,
+    ),
+  ],
+).enableRLS();
+
 export const goals = pgTable(
   "goals",
   {
@@ -918,6 +1015,9 @@ export const coreTables = [
   users,
   financialProfiles,
   riskAssessments,
+  consents,
+  userSettings,
+  onboardingProgress,
   goals,
   instruments,
   marketSnapshots,

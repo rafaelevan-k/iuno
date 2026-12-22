@@ -42,6 +42,7 @@ const problemCodeValues = [
   "CORS_ORIGIN_DENIED",
   "AUTHENTICATION_REQUIRED",
   "REAUTHENTICATION_REQUIRED",
+  "CONSENT_REQUIRED",
   "RATE_LIMIT_EXCEEDED",
   "RESOURCE_NOT_FOUND",
   "IDEMPOTENCY_CONFLICT",
@@ -63,6 +64,7 @@ export const PROBLEM_CODES = {
   corsOriginDenied: "CORS_ORIGIN_DENIED",
   authenticationRequired: "AUTHENTICATION_REQUIRED",
   reauthenticationRequired: "REAUTHENTICATION_REQUIRED",
+  consentRequired: "CONSENT_REQUIRED",
   rateLimitExceeded: "RATE_LIMIT_EXCEEDED",
   resourceNotFound: "RESOURCE_NOT_FOUND",
   idempotencyConflict: "IDEMPOTENCY_CONFLICT",
@@ -629,3 +631,134 @@ export const GoalProjectionSchema = z.strictObject({
 });
 
 export type GoalProjection = z.infer<typeof GoalProjectionSchema>;
+
+export const ConsentTypeSchema = z.enum([
+  "privacy_notice",
+  "disclaimer",
+  "ai_processing",
+  "ai_journal_processing",
+]);
+
+export type ConsentType = z.infer<typeof ConsentTypeSchema>;
+
+export const ConsentSchema = z.strictObject({
+  type: ConsentTypeSchema,
+  /** Who receives the data; only for the AI consents. */
+  provider: z.string().nullable(),
+  /** Only `granted` counts. `outdated`: the text changed since. */
+  status: z.enum(["not_given", "granted", "outdated", "withdrawn"]),
+  documentVersion: z.string().nullable(),
+  recordedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type Consent = z.infer<typeof ConsentSchema>;
+
+export const ConsentListSchema = z.strictObject({
+  /** Version of the text that applies now; send it back when granting. */
+  documentVersions: z.record(ConsentTypeSchema, z.string()),
+  /** The two required consents, then every AI consent that was ever given. */
+  items: z.array(ConsentSchema),
+});
+
+export type ConsentList = z.infer<typeof ConsentListSchema>;
+
+const ConsentTargetSchema = z.strictObject({
+  type: ConsentTypeSchema,
+  /** Required for the AI consents, not allowed for the others. */
+  provider: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "Use a provider ID such as my-provider").optional(),
+});
+
+export const RecordConsentSchema = z.discriminatedUnion("granted", [
+  ConsentTargetSchema.extend({
+    granted: z.literal(true),
+    /** The version that the user has read. */
+    documentVersion: z.string().min(1).max(20),
+  }),
+  ConsentTargetSchema.extend({ granted: z.literal(false) }),
+]).superRefine(({ type, provider }, context) => {
+  const needsProvider = type === "ai_processing" || type === "ai_journal_processing";
+  if (needsProvider === (provider !== undefined)) return;
+  context.addIssue({
+    code: "custom",
+    path: ["provider"],
+    message: needsProvider ? "Pilih penyedia AI." : "Persetujuan ini tidak memakai penyedia AI.",
+  });
+});
+
+export type RecordConsent = z.infer<typeof RecordConsentSchema>;
+
+const PortfolioShareSchema = PercentSchema
+  .refine((percent) => hundredths(percent) <= 10_000, "Isi persentase dari 0 sampai 100.");
+
+const retentionDays = (minimum = 1) => z.number().int().min(minimum).max(3_650);
+
+/** What each setting does and its default: `docs/settings.md`. */
+export const ReplaceSettingsSchema = z.strictObject({
+  maxAssetClassExposure: z.record(AssetClassSchema.exclude(["cash"]), PortfolioShareSchema),
+  maxIssuerExposure: PortfolioShareSchema,
+  excludedInstrumentIds: z.array(z.uuid()).max(200),
+  excludedIssuers: z.array(z.string().trim().min(1).max(120)).max(200),
+  cashBuffer: MoneyAmountSchema,
+  monthlyAiBudget: MoneyAmountSchema
+    .refine((amount) => Number(amount) <= 1_000_000, "Budget AI paling tinggi Rp1.000.000 per bulan."),
+  retentionDays: z.strictObject({
+    assistantConversations: retentionDays(),
+    deletedJournals: retentionDays(),
+    /** The monthly budget is counted from these logs. */
+    aiUsageLogs: retentionDays(62),
+    exports: retentionDays(),
+    syncPayloads: retentionDays(),
+  }),
+  behaviorSignals: z.record(
+    z.enum(["fomo", "loss_aversion", "recency_bias", "risk_drift", "budget_drift"]),
+    z.boolean(),
+  ),
+});
+
+export type ReplaceSettings = z.infer<typeof ReplaceSettingsSchema>;
+
+export const SettingsSchema = ReplaceSettingsSchema.extend({
+  /** 0 while every setting still has its default. */
+  version: z.number().int().min(0),
+  updatedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type Settings = z.infer<typeof SettingsSchema>;
+
+export const OnboardingStepSchema = z.enum([
+  "consent",
+  "baseline",
+  "risk_profile",
+  "goals",
+  "portfolio",
+  "confirmation",
+]);
+
+export const OnboardingSchema = z.strictObject({
+  version: z.number().int().min(0),
+  status: z.enum(["in_progress", "completed"]),
+  /** Where to continue. */
+  currentStep: OnboardingStepSchema,
+  steps: z.array(z.strictObject({
+    id: OnboardingStepSchema,
+    optional: z.boolean(),
+    status: z.enum(["locked", "open", "done"]),
+  })),
+  /** What a recommendation with an amount still needs. */
+  missing: z.array(z.strictObject({
+    field: z.enum(["privacy_notice", "disclaimer", "financial_baseline", "risk_assessment", "active_goal"]),
+    step: OnboardingStepSchema,
+    message: z.string().min(1),
+  })),
+  completedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type Onboarding = z.infer<typeof OnboardingSchema>;
+
+export const UpdateOnboardingSchema = z.strictObject({
+  currentStep: OnboardingStepSchema.optional(),
+  /** Finishes the onboarding; nothing may be missing. */
+  completed: z.literal(true).optional(),
+}).refine((change) => Object.values(change).some((value) => value !== undefined), "Send currentStep, completed, or both");
+
+export type UpdateOnboarding = z.infer<typeof UpdateOnboardingSchema>;

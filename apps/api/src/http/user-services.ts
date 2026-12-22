@@ -1,10 +1,13 @@
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
+  ConsentRepository,
   FinancialProfileRepository,
   GoalRepository,
   IdempotencyRepository,
+  OnboardingRepository,
   PortfolioRepository,
   RiskAssessmentRepository,
+  UserSettingsRepository,
   type IunoDatabase,
 } from "@iuno/db";
 import type { RequestHandler, Response } from "express";
@@ -18,6 +21,9 @@ import {
   RiskAssessmentService,
   type RiskAssessmentOperations,
 } from "../profile/risk-assessments.js";
+import { ConsentService, type ConsentOperations } from "../profile/consents.js";
+import { OnboardingService, type OnboardingOperations } from "../profile/onboarding.js";
+import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
@@ -29,6 +35,9 @@ export type UserServices = {
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
+  consents: ConsentOperations;
+  settings: SettingsOperations;
+  onboarding: OnboardingOperations;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -47,6 +56,16 @@ export const createUserServices =
       new GoalRepository(db, userId),
       new RiskAssessmentRepository(db, userId),
     ),
+    consents: new ConsentService(new ConsentRepository(db, userId)),
+    settings: new SettingsService(new UserSettingsRepository(db, userId)),
+    onboarding: new OnboardingService({
+      onboarding: new OnboardingRepository(db, userId),
+      consents: new ConsentRepository(db, userId),
+      financialProfiles: new FinancialProfileRepository(db, userId),
+      riskAssessments: new RiskAssessmentRepository(db, userId),
+      goals: new GoalRepository(db, userId),
+      portfolio: new PortfolioRepository(db, userId),
+    }),
     idempotencyStore: new IdempotencyRepository(db, userId),
   });
 

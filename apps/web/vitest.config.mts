@@ -9,6 +9,8 @@ export default defineConfig({
   // Styles are not applied in jsdom; this skips the Next.js PostCSS setup.
   css: { postcss: { plugins: [] } },
   test: {
+    // Keyboard tests take many steps and slow down when every package is tested at once.
+    testTimeout: 20_000,
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
     include: ["**/*.test.{ts,tsx}"],

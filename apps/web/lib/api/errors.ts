@@ -9,6 +9,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   INVALID_RESPONSE: "Jawaban server tidak dikenali. Muat ulang halaman ini untuk memakai versi terbaru.",
   AUTHENTICATION_REQUIRED: "Kamu perlu masuk dulu untuk melihat data ini.",
   REAUTHENTICATION_REQUIRED: "Demi keamanan, masuk lagi dulu untuk melanjutkan tindakan ini.",
+  CONSENT_REQUIRED: "Fitur ini membutuhkan persetujuanmu lebih dulu.",
   CORS_ORIGIN_DENIED: "Alamat halaman ini tidak diizinkan mengakses API Iuno.",
   RATE_LIMIT_EXCEEDED: "Terlalu banyak permintaan.",
   VALIDATION_ERROR: "Ada isian yang belum sesuai. Periksa lagi lalu kirim ulang.",

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
-import type { FinancialBaseline, RiskQuestionnaire } from "@iuno/contracts";
+import type { ConsentList, FinancialBaseline, RiskQuestionnaire } from "@iuno/contracts";
 import { createDatabaseClient, type DatabaseClient } from "@iuno/db";
 import { seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
+import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
@@ -82,6 +83,31 @@ describe("profile versions under concurrent writes", () => {
     expect(statuses(await assessTwice({}))).toEqual([201, 201]);
     for (let round = 0; round < ROUNDS; round += 1) {
       expect(statuses(await assessTwice({ "If-Match": `"${2 + round}"` }))).toEqual([201, 412]);
+    }
+  }, 30_000);
+
+  it("never leaves an AI consent behind when the privacy notice is withdrawn", async () => {
+    const send = (app: (typeof apps)[number], body: object) =>
+      browser(app).post("/v1/consents").set("Idempotency-Key", randomUUID()).send(body);
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const privacy = { type: "privacy_notice", granted: true, documentVersion: "1" };
+      expect(statuses(await Promise.all(apps.map((app) => send(app, privacy))))).toEqual([200, 200]);
+      const [grant, withdrawal] = await Promise.all([
+        send(apps[0]!, { type: "ai_processing", provider: "alpha", granted: true, documentVersion: "1" }),
+        send(apps[1]!, { type: "privacy_notice", granted: false }),
+      ]);
+      // Either it was granted first and then ended, or it came too late.
+      expect([200, 400]).toContain(grant!.status);
+      expect(withdrawal!.status).toBe(200);
+      const { items } = (await browser(apps[0]!).get("/v1/consents").expect(200)).body as ConsentList;
+      expect(items.filter(({ status }) => status === "granted")).toEqual([]);
+    }
+  }, 30_000);
+
+  it("accepts one of two changes to the same settings", async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      expect(statuses(await Promise.all(apps.map((app) =>
+        browser(app).put("/v1/settings").set("Idempotency-Key", randomUUID()).set("If-Match", `"${round}"`).send(DEFAULT_SETTINGS))))).toEqual([200, 412]);
     }
   }, 30_000);
 });

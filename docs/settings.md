@@ -1,0 +1,50 @@
+# Preferensi dan nilai bawaannya
+
+Dokumen ini menjelaskan arti setiap preferensi di `/v1/settings` dan nilai yang berlaku sebelum kamu mengubahnya. Sumbernya ada di `packages/domain/src/profile/settings.ts`, dan test memastikan tabel di bawah sama dengan kodenya. Nilainya adalah keputusan produk Iuno, bukan standar regulator, dan belum ditinjau ahli keuangan.
+
+## Batas porsi per kelas aset
+
+Porsi terbesar dari seluruh portofolio yang boleh dicapai lewat pembelian baru. Batas ini tidak menyuruhmu menjual saat harga naik. Kas tidak dibatasi, karena uang yang belum diinvestasikan harus selalu boleh disimpan.
+
+| Kelas aset | Batas bawaan |
+|---|---|
+| `money_market_fund` | 100% |
+| `government_bond` | 80% |
+| `bond_fund` | 80% |
+| `equity_fund` | 60% |
+| `equity` | 30% |
+| `corporate_bond` | 20% |
+
+Batas risiko dari profil risiko tetap berlaku. Yang dipakai selalu yang lebih ketat.
+
+## Batas porsi per penerbit
+
+Bawaan: 10%. Batas ini ditujukan untuk saham dan obligasi korporasi, karena satu perusahaan bisa gagal. Untuk reksa dana dan surat berharga negara yang dipakai hanya batas kelas aset: aset reksa dana disimpan di bank kustodian, terpisah dari harta manajer investasinya.
+
+## Daftar larangan
+
+Instrumen dan penerbit yang tidak boleh direkomendasikan. Bawaannya kosong. Nama penerbit dicocokkan tanpa membedakan huruf besar dan kecil.
+
+## Cadangan kas
+
+Bawaan: Rp0. Jumlah kas yang tidak boleh dipakai untuk membeli, di luar dana darurat. Dana darurat sudah punya pengamannya sendiri, jadi Iuno tidak mengarang cadangan tambahan.
+
+## Budget AI per bulan
+
+Bawaan: Rp75.000 untuk gabungan semua penyedia, paling tinggi Rp1.000.000. Rp0 berarti AI tidak dipakai.
+
+## Masa simpan
+
+| Data | Bawaan | Paling singkat |
+|---|---|---|
+| `assistantConversations` | 90 hari | 1 hari |
+| `deletedJournals` | 30 hari | 1 hari |
+| `aiUsageLogs` | 365 hari | 62 hari |
+| `exports` | 7 hari | 1 hari |
+| `syncPayloads` | 30 hari | 1 hari |
+
+Semuanya paling lama 3.650 hari. Catatan pemakaian AI minimal 62 hari, karena budget bulanan dihitung dari catatan itu.
+
+## Sinyal perilaku
+
+Kelima sinyal aktif secara bawaan: `fomo`, `loss_aversion`, `recency_bias`, `risk_drift`, dan `budget_drift`. Deteksinya berjalan di server Iuno tanpa AI, dan tujuannya memberi jeda sebelum keputusan yang berisiko. Setiap sinyal bisa dimatikan sendiri-sendiri.

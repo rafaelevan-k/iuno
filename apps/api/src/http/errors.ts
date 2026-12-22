@@ -48,6 +48,11 @@ const problemDefinitions = {
     title: "Recent sign-in required",
     defaultDetail: "Sign in again to confirm this action.",
   },
+  [PROBLEM_CODES.consentRequired]: {
+    status: 403,
+    title: "Consent required",
+    defaultDetail: "This action needs a consent that is not in force.",
+  },
   [PROBLEM_CODES.rateLimitExceeded]: {
     status: 429,
     title: "Rate limit exceeded",

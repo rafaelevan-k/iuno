@@ -57,6 +57,13 @@
       "when": 1797951697486,
       "tag": "0007_goal_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797952508427,
+      "tag": "0008_consents_settings_onboarding",
+      "breakpoints": true
     }
   ]
 }

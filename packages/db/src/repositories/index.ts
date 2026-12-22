@@ -30,6 +30,13 @@ export {
   type PortfolioTransactionRow,
   type TransactionWriteRecord,
 } from "./portfolio.js";
+export { ConsentRepository, type ConsentEntry, type ConsentRow } from "./consents.js";
+export { OnboardingRepository, type OnboardingProgressRow } from "./onboarding.js";
+export {
+  UserSettingsRepository,
+  type UserSettingsRecord,
+  type UserSettingsRow,
+} from "./settings.js";
 export {
   GoalRepository,
   type GoalPosition,
