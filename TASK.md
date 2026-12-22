@@ -31,7 +31,7 @@ Berlaku untuk setiap task. Agen membaca bagian ini sebelum mulai.
 11. **Migration.** Uji di database lokal dulu (tersedia setelah BE02), lalu `pnpm db:check`. Migration yang hanya menambah boleh diterapkan ke Supabase dengan `pnpm db:migrate`. Migration yang menghapus atau mengubah data yang ada harus meminta persetujuan. Tabel baru wajib mengaktifkan RLS dan mencabut akses `anon` serta `authenticated`.
 12. **Uji sendiri.** Tulis test untuk perilaku baru, jalankan `pnpm check`, dan buktikan setiap butir "Selesai jika". Perubahan UI dibuka di browser. Test yang gagal diperbaiki, bukan dilewati atau dihapus.
 13. **Kredensial belum ada?** Selesaikan dengan implementasi palsu untuk test, tandai `[~]`, dan sebutkan kredensial yang kurang.
-14. **Tutup task.** Ubah statusnya di Daftar task, tambah satu baris di Catatan pengerjaan, centang butir terkait di `docs/Checklist-Done.md`, lalu buat satu commit lokal dengan ID task di pesannya, misalnya `fix(BE01): ...`. Jangan push atau deploy kecuali diminta.
+14. **Tutup task.** Ubah statusnya di Daftar task, tambah satu baris di Catatan pengerjaan, centang butir terkait di `docs/Checklist-Done.md`, lalu buat satu commit lokal. Pesannya mengikuti Conventional Commits dengan scope area kode, tanpa ID task di subjek maupun isi, misalnya `feat(web): add financial baseline form`; jelaskan alasannya di isi bila perlu. Jangan push atau deploy kecuali diminta.
 15. **Laporkan singkat.** Tulis apa yang berubah bagi pengguna, hasil uji, apa yang belum diuji, dan task berikutnya.
 
 ## Keputusan bawaan
