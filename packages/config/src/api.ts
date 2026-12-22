@@ -51,6 +51,19 @@ const CorsOriginsSchema = z
     return [...new Set(origins)];
   });
 
+/** An unfilled `NAME=` line in .env means the same as no line. */
+const optional = <Schema extends z.ZodType>(schema: Schema) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
+const OriginSchema = z.string().refine(
+  (value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return /^https?:$/.test(url.protocol) && url.origin === value;
+  },
+  { message: "Must be an absolute HTTP(S) origin without a path" },
+);
+
 const ApiEnvironmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: integerFromEnvironment(1, 65_535).default(3001),
@@ -76,7 +89,49 @@ const ApiEnvironmentSchema = z.object({
     }),
   IUNO_OWNER_IDENTITY_PROVIDER: z.string().min(1).max(64).default("iuno-local"),
   IUNO_OWNER_SUBJECT: z.string().min(1).max(160).default("local-owner"),
+  IUNO_OWNER_EMAIL: optional(z.string().trim().toLowerCase().pipe(z.email())),
+  BETTER_AUTH_SECRET: optional(
+    z.string().min(32, "Must have at least 32 characters"),
+  ),
+  BETTER_AUTH_URL: optional(OriginSchema),
+  GOOGLE_CLIENT_ID: optional(z.string()),
+  GOOGLE_CLIENT_SECRET: optional(z.string()),
+}).superRefine((environment, context) => {
+  const require = (name: keyof typeof environment, message: string) => {
+    if (environment[name] === undefined) {
+      context.addIssue({ code: "custom", path: [name], message });
+    }
+  };
+  if (environment.NODE_ENV === "production") {
+    const message = "Required in production";
+    require("IUNO_OWNER_EMAIL", message);
+    require("BETTER_AUTH_SECRET", message);
+    require("BETTER_AUTH_URL", message);
+    if (environment.BETTER_AUTH_URL?.startsWith("http:")) {
+      context.addIssue({
+        code: "custom",
+        path: ["BETTER_AUTH_URL"],
+        message: "Must use HTTPS in production",
+      });
+    }
+  } else if (environment.IUNO_OWNER_EMAIL !== undefined) {
+    require("BETTER_AUTH_SECRET", "Required when IUNO_OWNER_EMAIL is set");
+  }
+  if (environment.GOOGLE_CLIENT_ID !== undefined || environment.GOOGLE_CLIENT_SECRET !== undefined) {
+    const message = "Google sign-in needs both the client ID and the secret";
+    require("GOOGLE_CLIENT_ID", message);
+    require("GOOGLE_CLIENT_SECRET", message);
+  }
 });
+
+export type AuthConfig = {
+  /** The only email that may have an account. */
+  ownerEmail: string;
+  secret: string;
+  /** The origin where browsers reach `/api/auth`. */
+  url: string;
+  google?: { clientId: string; clientSecret: string };
+};
 
 export type ApiConfig = {
   nodeEnv: "development" | "test" | "production";
@@ -89,6 +144,8 @@ export type ApiConfig = {
   trustProxy: false | "loopback" | 1;
   ownerIdentityProvider: string;
   ownerSubject: string;
+  /** Absent until IUNO_OWNER_EMAIL is set; production requires it. */
+  auth?: AuthConfig;
 };
 
 export function readApiConfig(
@@ -103,6 +160,15 @@ export function readApiConfig(
     throw new Error(`Invalid API environment configuration: ${issues}`);
   }
 
+  const {
+    IUNO_OWNER_EMAIL: ownerEmail,
+    BETTER_AUTH_SECRET: secret,
+    BETTER_AUTH_URL: url = `http://localhost:${result.data.PORT}`,
+    GOOGLE_CLIENT_ID: clientId,
+    GOOGLE_CLIENT_SECRET: clientSecret,
+  } = result.data;
+  const google = clientId && clientSecret ? { google: { clientId, clientSecret } } : {};
+
   return {
     nodeEnv: result.data.NODE_ENV,
     port: result.data.PORT,
@@ -114,5 +180,6 @@ export function readApiConfig(
     trustProxy: result.data.TRUST_PROXY,
     ownerIdentityProvider: result.data.IUNO_OWNER_IDENTITY_PROVIDER,
     ownerSubject: result.data.IUNO_OWNER_SUBJECT,
+    ...(ownerEmail && secret ? { auth: { ownerEmail, secret, url, ...google } } : {}),
   };
 }

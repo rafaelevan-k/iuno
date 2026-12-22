@@ -196,10 +196,10 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C3. Authentication dan Session UI — P0
 
-- [ ] Pilih Better Auth/Auth.js/Clerk sesuai keputusan arsitektur.
+- [x] Pilih Better Auth/Auth.js/Clerk sesuai keputusan arsitektur. Better Auth.
 - [ ] Buat halaman masuk.
-- [ ] Buat passkey/OAuth flow.
-- [ ] Buat MFA optional flow.
+- [~] Buat passkey/OAuth flow. Backend selesai (BE07); halaman menunggu FE05.
+- [~] Buat MFA optional flow. Backend TOTP selesai (BE07); halaman menunggu FE05.
 - [ ] Buat loading dan expired-session state.
 - [ ] Lindungi seluruh route produk.
 - [ ] Buat session management UI.
@@ -402,7 +402,7 @@ Bagian ini tidak boleh dianggap production-ready.
 ### D2. API dan Data Platform
 
 - [x] Scaffold Express API dengan versioned `/v1` routes.
-- [~] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Validation, Helmet, CORS allowlist, dan per-instance rate limit selesai; secure cookies, CSRF, dan shared Redis store menunggu auth/deployment design.
+- [~] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Validation, Helmet, CORS allowlist, per-instance rate limit, dan secure cookies (BE07) selesai; CSRF dan shared Redis store menunggu BE08.
 - [x] Implementasikan problem+json errors dan stable error codes.
 - [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia; penerapan pada endpoint list menunggu endpoint domain.
 - [x] Implementasikan Idempotency-Key middleware.
@@ -483,7 +483,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [!] Berapa target dana darurat dan aturan hard block sebelum investasi?
 - [!] Berapa batas biaya OpenAI dan market data per bulan?
 - [!] Apakah behavior journal diproses AI secara default atau opt-in per analisis?
-- [!] Pilih auth provider.
+- [x] Pilih auth provider. Better Auth.
 - [!] Pilih market data provider berlisensi.
 - [x] Migrasi ke pnpm/Turborepo `apps/web` dilakukan pada fase foundation.
 

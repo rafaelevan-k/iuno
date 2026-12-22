@@ -11,6 +11,7 @@ import {
 } from "@iuno/db";
 
 import { createApp } from "./app.js";
+import { createAuth } from "./auth/auth.js";
 import { PortfolioService } from "./portfolio/service.js";
 
 loadEnvironmentFileIfPresent(new URL("../../../.env", import.meta.url));
@@ -22,8 +23,16 @@ const repository = await createPortfolioRepository(database.db, {
   subject: config.ownerSubject,
 });
 const portfolioOperations = new PortfolioService(repository);
+const auth =
+  config.auth === undefined
+    ? undefined
+    : createAuth({ config: { ...config, auth: config.auth }, db: database.db });
+if (auth === undefined) {
+  console.warn("Sign-in is disabled: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
+}
 const server = createApp({
   config,
+  ...(auth === undefined ? {} : { auth }),
   portfolioOperations,
   idempotencyStore: new IdempotencyRepository(database.db, repository.ownerUserId),
   checkReadiness: () => pingDatabase(database.db),

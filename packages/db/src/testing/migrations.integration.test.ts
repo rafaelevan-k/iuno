@@ -14,13 +14,13 @@ import { sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { authTables } from "../schema/auth.js";
 import { coreTables } from "../schema/core.js";
 import {
   createTestDatabase,
   migrationsFolder,
   seedInstrument,
   seedTransaction,
-  seedUser,
   type TestDatabase,
 } from "./index.js";
 
@@ -78,7 +78,7 @@ describe("migrations on a fresh PostgreSQL", () => {
       sql`select tablename as name from pg_tables where schemaname = 'public'`,
     );
     expect(tables.map(({ name }) => name).sort()).toEqual(
-      coreTables.map((table) => getTableConfig(table).name).sort(),
+      [...authTables, ...coreTables].map((table) => getTableConfig(table).name).sort(),
     );
   });
 
@@ -105,7 +105,9 @@ describe("upgrading a database that already has transactions", () => {
     try {
       database = await createTestDatabase(folder);
       const { db } = database;
-      const user = await seedUser(db);
+      // Raw SQL, because the table definitions describe the newest schema.
+      const user = { id: "00000000-0000-4000-8000-000000000001" };
+      await db.execute(sql`insert into users (id, identity_provider, identity_subject) values (${user.id}, 'iuno-local', 'local-owner')`);
       const instrument = await seedInstrument(db);
       const entry = {
         type: "subscription",
@@ -115,7 +117,6 @@ describe("upgrading a database that already has transactions", () => {
         grossAmount: "2285.19",
         cashAmount: "-2285.19",
       };
-      // Raw SQL, because the table definition describes the newest schema.
       const read = async () => (await db.execute(sql`select * from transactions`)) as unknown as { rows: object[] };
       await db.execute(sql`
         insert into transactions (user_id, instrument_id, type, quantity, unit_price, gross_amount, cash_amount, occurred_at, idempotency_key, metadata)

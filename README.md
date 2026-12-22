@@ -57,6 +57,22 @@ Setiap mutasi wajib mengirim header `Idempotency-Key` berisi UUID. Kirim ulang
 permintaan yang sama dengan kunci yang sama; kirim `If-Match` berisi `ETag`
 terakhir agar perubahan yang lebih baru tidak tertimpa.
 
+## Akun dan login
+
+Isi `IUNO_OWNER_EMAIL` dan `BETTER_AUTH_SECRET` di `.env`, lalu jalankan
+`pnpm db:migrate`. Login dilayani di `/api/auth`. Hanya email itu yang bisa punya
+akun, dan akunnya hanya bisa dibuat sekali. **Buat akunmu sebelum API dibuka ke
+internet**, karena pendaftaran pertama tidak memverifikasi kepemilikan email.
+
+Lupa password? Jalankan di terminal:
+
+```bash
+pnpm auth:reset-password
+```
+
+Semua perangkat akan dikeluarkan. Kalau perangkat TOTP atau passkey juga hilang,
+tambahkan `--remove-other-methods` untuk menghapus keduanya beserta tautan Google.
+
 ## Menyiapkan database Supabase
 
 Salin `.env.example` menjadi `.env`, lalu isi connection string dari tombol

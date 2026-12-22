@@ -1,3 +1,10 @@
+export {
+  connectAccountToOwner,
+  findUserIdByAccount,
+  resetAccountPassword,
+  type OwnerIdentity,
+  type PasswordReset,
+} from "./accounts.js";
 import type { IunoDatabase } from "../client.js";
 
 export type RepositoryContext = {

@@ -2,7 +2,42 @@ import { describe, expect, it } from "vitest";
 
 import { readApiConfig } from "./api.js";
 
+const authEnvironment = {
+  IUNO_OWNER_EMAIL: " Owner@Example.com ",
+  BETTER_AUTH_SECRET: "test-secret-with-at-least-32-characters",
+};
+
 describe("API configuration", () => {
+  it("enables sign-in once the owner email is set", () => {
+    expect(readApiConfig({ PORT: "4000", ...authEnvironment }).auth).toEqual({
+      ownerEmail: "owner@example.com",
+      secret: authEnvironment.BETTER_AUTH_SECRET,
+      url: "http://localhost:4000",
+    });
+    expect(
+      readApiConfig({ ...authEnvironment, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "google-secret" }).auth?.google,
+    ).toEqual({ clientId: "id", clientSecret: "google-secret" });
+  });
+
+  it("treats empty values as missing", () => {
+    expect(
+      readApiConfig({ IUNO_OWNER_EMAIL: "", BETTER_AUTH_SECRET: "", BETTER_AUTH_URL: "", GOOGLE_CLIENT_ID: "" }).auth,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["production without sign-in", { NODE_ENV: "production" }, "IUNO_OWNER_EMAIL: Required in production"],
+    ["production over plain HTTP", { NODE_ENV: "production", ...authEnvironment, BETTER_AUTH_URL: "http://iuno.example" }, "Must use HTTPS"],
+    ["an email without a secret", { IUNO_OWNER_EMAIL: "owner@example.com" }, "BETTER_AUTH_SECRET"],
+    ["a short secret", { ...authEnvironment, BETTER_AUTH_SECRET: "hunter2-short" }, "at least 32 characters"],
+    ["a URL with a path", { ...authEnvironment, BETTER_AUTH_URL: "http://localhost:3001/api" }, "without a path"],
+    ["half of the Google credentials", { ...authEnvironment, GOOGLE_CLIENT_SECRET: "google-secret" }, "GOOGLE_CLIENT_ID"],
+  ])("rejects %s without echoing values", (_name, environment, message) => {
+    const read = () => readApiConfig(environment);
+    expect(read).toThrow(message);
+    expect(read).not.toThrow(/hunter2|google-secret|test-secret/);
+  });
+
   it("provides safe local defaults", () => {
     expect(readApiConfig({ NODE_ENV: "test" })).toEqual({
       nodeEnv: "test",
@@ -30,6 +65,8 @@ describe("API configuration", () => {
         LOG_LEVEL: "warn",
         REQUEST_LOGGING: "false",
         TRUST_PROXY: "1",
+        ...authEnvironment,
+        BETTER_AUTH_URL: "https://iuno.example",
       }),
     ).toMatchObject({
       port: 8080,

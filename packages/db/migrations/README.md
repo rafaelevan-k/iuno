@@ -9,6 +9,9 @@ registers this file in Drizzle's own private migration history so later
 Migration `0001_audit_actor_fallback` makes the audit trigger safely default
 to the `system` actor when no request or worker actor context has been set.
 
+Migration `0004_auth_accounts` adds the sign-in tables (`auth_*`) and the
+`users.auth_user_id` column that connects an account to its financial data.
+
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using
 the migration connection configured through `DATABASE_MIGRATION_URL`.

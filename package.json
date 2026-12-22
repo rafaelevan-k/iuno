@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@iuno/web",
     "dev:api": "turbo run dev --filter=@iuno/api",
+    "auth:reset-password": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api auth:reset-password",
     "audit:prod": "pnpm audit --prod --audit-level high",
     "db:check": "pnpm --filter @iuno/db db:check",
     "db:find-duplicates": "pnpm --filter @iuno/db db:find-duplicates",

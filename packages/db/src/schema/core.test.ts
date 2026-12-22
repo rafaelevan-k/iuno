@@ -1,6 +1,7 @@
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 
+import { authTables } from "./auth.js";
 import {
   auditEvents,
   calculatedFacts,
@@ -40,7 +41,7 @@ describe("core database schema", () => {
   });
 
   it("enables RLS on every table in the exposed public schema", () => {
-    for (const table of coreTables) {
+    for (const table of [...authTables, ...coreTables]) {
       expect(getTableConfig(table).enableRLS).toBe(true);
     }
   });

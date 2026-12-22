@@ -16,6 +16,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { authUsers } from "./auth.js";
+
 const money = (name: string) => numeric(name, { precision: 20, scale: 2 });
 /** Prices per unit keep 8 decimals because fund NAVs exceed money precision. */
 const unitPrice = (name: string) =>
@@ -33,6 +35,10 @@ export const users = pgTable(
     id: id(),
     identityProvider: text("identity_provider").notNull(),
     identitySubject: text("identity_subject").notNull(),
+    /** The account that owns this data; empty until its first sign-in. */
+    authUserId: uuid("auth_user_id").references(() => authUsers.id, {
+      onDelete: "set null",
+    }),
     locale: text("locale").notNull().default("id-ID"),
     currency: text("currency").notNull().default("IDR"),
     timezone: text("timezone").notNull().default("Asia/Jakarta"),
@@ -45,6 +51,7 @@ export const users = pgTable(
       table.identityProvider,
       table.identitySubject,
     ),
+    uniqueIndex("users_auth_user_uidx").on(table.authUserId),
     check("users_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
   ],
 ).enableRLS();
