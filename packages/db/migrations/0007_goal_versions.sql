@@ -1,0 +1,2 @@
+ALTER TABLE "goals" ADD COLUMN "version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "goals" ADD CONSTRAINT "goals_archived_at_check" CHECK (("goals"."status" = 'archived') = ("goals"."archived_at" is not null));

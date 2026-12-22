@@ -92,6 +92,7 @@ class MemoryPortfolioRepository {
   rows: PortfolioTransactionRow[] = [];
 
   async listInstruments() { return []; }
+  async isLinkableGoal() { return true; }
   async ensureManualInstrument() { return instrument("b4eeb9a7-a843-4580-9be8-e20659188381"); }
   async listTransactions(options: { includeVoided: boolean; limit: number }) {
     return this.rows.filter((item) => options.includeVoided || item.voidedAt === null).slice(0, options.limit);

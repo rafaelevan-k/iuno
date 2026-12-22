@@ -4,6 +4,7 @@ import {
   ApiMetadataSchema,
   CreateFinancialBaselineSchema,
   CreatePortfolioTransactionSchema,
+  CreateGoalSchema,
   CreateRiskAssessmentSchema,
   CursorTokenSchema,
   DEFAULT_PAGE_SIZE,
@@ -19,6 +20,12 @@ import {
   ProblemDetailsSchema,
   ReadinessResponseSchema,
   ReplacePortfolioTransactionSchema,
+  GoalPageSchema,
+  GoalProjectionRequestSchema,
+  GoalProjectionSchema,
+  GoalSchema,
+  GoalStatusSchema,
+  ReplaceGoalSchema,
   RiskAssessmentPageSchema,
   RiskAssessmentSchema,
   RiskQuestionnaireSchema,
@@ -281,6 +288,74 @@ export function createOpenApiDocument() {
           },
         },
       },
+      "/v1/goals": {
+        get: {
+          operationId: "listGoals",
+          summary: "List goals with their progress, most important first",
+          description: "Archived goals are only listed with `status=archived`. Offer `status=active` for new recommendations.",
+          parameters: [
+            { name: "status", in: "query", schema: { $ref: "#/components/schemas/GoalStatus" } },
+            { $ref: "#/components/parameters/Cursor" },
+            { $ref: "#/components/parameters/Limit" },
+          ],
+          responses: {
+            "200": { description: "Goals", content: { "application/json": { schema: { $ref: "#/components/schemas/GoalPage" } } } },
+             default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        post: {
+          operationId: "createGoal",
+          summary: "Create a goal",
+          parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
+          requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CreateGoal" } } } },
+          responses: {
+            "201": { description: "Goal created", headers: { ETag: { $ref: "#/components/headers/ETag" }, "Idempotency-Replayed": { $ref: "#/components/headers/IdempotencyReplayed" } }, content: { "application/json": { schema: { $ref: "#/components/schemas/Goal" } } } },
+            "400": { $ref: "#/components/responses/ValidationProblem" }, "409": { $ref: "#/components/responses/ConflictProblem" }, default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/goals/{goalId}": {
+        parameters: [{ name: "goalId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: {
+          operationId: "getGoal",
+          summary: "Get a goal, also when it is archived",
+          responses: {
+            "200": { description: "Goal", headers: { ETag: { $ref: "#/components/headers/ETag" } }, content: { "application/json": { schema: { $ref: "#/components/schemas/Goal" } } } },
+            "404": { $ref: "#/components/responses/Problem" }, default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        put: {
+          operationId: "replaceGoal",
+          summary: "Replace a goal; an archived goal is restored",
+          parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }, { $ref: "#/components/parameters/IfMatch" }],
+          requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/ReplaceGoal" } } } },
+          responses: {
+            "200": { description: "Goal replaced", headers: { ETag: { $ref: "#/components/headers/ETag" }, "Idempotency-Replayed": { $ref: "#/components/headers/IdempotencyReplayed" } }, content: { "application/json": { schema: { $ref: "#/components/schemas/Goal" } } } },
+            "400": { $ref: "#/components/responses/ValidationProblem" }, "404": { $ref: "#/components/responses/Problem" }, "409": { $ref: "#/components/responses/ConflictProblem" }, "412": { $ref: "#/components/responses/PreconditionProblem" }, default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        delete: {
+          operationId: "archiveGoal",
+          summary: "Archive a goal; nothing is deleted and its transactions stay linked",
+          parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }, { $ref: "#/components/parameters/IfMatch" }],
+          responses: {
+            "204": { description: "Goal archived" },
+            "404": { $ref: "#/components/responses/Problem" }, "409": { $ref: "#/components/responses/ConflictProblem" }, "412": { $ref: "#/components/responses/PreconditionProblem" }, default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/goals/{goalId}/projection": {
+        parameters: [{ name: "goalId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: {
+          operationId: "projectGoal",
+          summary: "Calculate another contribution, date, or return without storing it",
+          requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/GoalProjectionRequest" } } } },
+          responses: {
+            "200": { description: "Projection", content: { "application/json": { schema: { $ref: "#/components/schemas/GoalProjection" } } } },
+            "400": { $ref: "#/components/responses/ValidationProblem" }, "404": { $ref: "#/components/responses/Problem" }, default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
       "/v1/instruments": {
         get: {
           operationId: "listInstruments",
@@ -477,6 +552,13 @@ export function createOpenApiDocument() {
         CreateFinancialBaseline: toOpenApiSchema(CreateFinancialBaselineSchema),
         FinancialBaseline: toOpenApiSchema(FinancialBaselineSchema),
         FinancialBaselinePage: toOpenApiSchema(FinancialBaselinePageSchema),
+        GoalStatus: toOpenApiSchema(GoalStatusSchema),
+        CreateGoal: toOpenApiSchema(CreateGoalSchema),
+        ReplaceGoal: toOpenApiSchema(ReplaceGoalSchema),
+        Goal: toOpenApiSchema(GoalSchema),
+        GoalPage: toOpenApiSchema(GoalPageSchema),
+        GoalProjectionRequest: toOpenApiSchema(GoalProjectionRequestSchema),
+        GoalProjection: toOpenApiSchema(GoalProjectionSchema),
         RiskQuestionnaire: toOpenApiSchema(RiskQuestionnaireSchema),
         CreateRiskAssessment: toOpenApiSchema(CreateRiskAssessmentSchema),
         RiskAssessment: toOpenApiSchema(RiskAssessmentSchema),

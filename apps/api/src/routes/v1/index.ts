@@ -17,6 +17,7 @@ import {
   type Authenticate,
 } from "../../http/session.js";
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
+import { createGoalRouter } from "./goals.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createProfileRouter } from "./profile.js";
 
@@ -124,6 +125,7 @@ export function createV1Router({
 
   v1Router.use(createPortfolioRouter());
   v1Router.use(createProfileRouter());
+  v1Router.use(createGoalRouter());
 
   return v1Router;
 }

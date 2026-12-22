@@ -1,6 +1,7 @@
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
   FinancialProfileRepository,
+  GoalRepository,
   IdempotencyRepository,
   PortfolioRepository,
   RiskAssessmentRepository,
@@ -17,6 +18,7 @@ import {
   RiskAssessmentService,
   type RiskAssessmentOperations,
 } from "../profile/risk-assessments.js";
+import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
 import { getSignedInUser } from "./session.js";
@@ -26,6 +28,7 @@ export type UserServices = {
   portfolio: PortfolioOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
+  goals: GoalOperations;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -39,6 +42,10 @@ export const createUserServices =
     riskAssessments: new RiskAssessmentService(
       new RiskAssessmentRepository(db, userId),
       new FinancialProfileRepository(db, userId),
+    ),
+    goals: new GoalService(
+      new GoalRepository(db, userId),
+      new RiskAssessmentRepository(db, userId),
     ),
     idempotencyStore: new IdempotencyRepository(db, userId),
   });

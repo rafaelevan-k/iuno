@@ -44,7 +44,7 @@ export function withUserTransaction<Result>(
 export function withLockedUserTransaction<Result>(
   db: IunoDatabase,
   context: UserTransactionContext,
-  scope: "ledger" | "financial-profile" | "risk-assessment",
+  scope: "ledger" | "financial-profile" | "risk-assessment" | "goals",
   work: (transaction: IunoDatabase) => Promise<Result>,
 ): Promise<Result> {
   return withUserTransaction(db, context, async (transaction) => {

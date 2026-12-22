@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
+  goals,
   instruments,
   marketSnapshots,
   transactions,
@@ -78,6 +79,22 @@ export class PortfolioRepository {
       "ledger",
       (transaction) => work(new PortfolioRepository(transaction, this.ownerUserId)),
     );
+  }
+
+  /** A transaction can belong to any own goal that is not archived. */
+  async isLinkableGoal(goalId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: goals.id })
+      .from(goals)
+      .where(
+        and(
+          eq(goals.id, goalId),
+          eq(goals.userId, this.ownerUserId),
+          ne(goals.status, "archived"),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async listInstruments() {

@@ -31,6 +31,14 @@ export {
   type TransactionWriteRecord,
 } from "./portfolio.js";
 export {
+  GoalRepository,
+  type GoalPosition,
+  type GoalRecord,
+  type GoalRow,
+  type GoalStatus,
+  type GoalTransactionRow,
+} from "./goals.js";
+export {
   RiskAssessmentRepository,
   type RiskAssessmentRecord,
   type RiskAssessmentRow,

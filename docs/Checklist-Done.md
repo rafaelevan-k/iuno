@@ -216,7 +216,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Implementasikan risk questionnaire lengkap. API selesai (BE10); form di FE09.
 - [x] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
-- [ ] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas.
+- [~] Implementasikan goal creation dengan target, tanggal, prioritas, dan likuiditas. API selesai (BE11); form di FE10.
 - [ ] Implementasikan pilihan manual entry atau CSV import.
 - [ ] Simpan progress onboarding dan resume state.
 - [ ] Buat confirmation summary sebelum onboarding selesai.
@@ -239,12 +239,12 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C6. Goals — P0
 
-- [ ] Implementasikan CRUD goal bucket.
-- [ ] Implementasikan target nominal, date, priority, liquidity need, dan target allocation.
-- [ ] Hitung required monthly contribution.
+- [~] Implementasikan CRUD goal bucket. API selesai (BE11); halaman di FE11.
+- [~] Implementasikan target nominal, date, priority, liquidity need, dan target allocation. API selesai (BE11).
+- [x] Hitung required monthly contribution.
 - [ ] Tampilkan progress versus plan.
-- [ ] Tampilkan goal risk mismatch.
-- [ ] Tampilkan dampak perubahan kontribusi atau target date.
+- [~] Tampilkan goal risk mismatch. API selesai (BE11); tampilan di FE11.
+- [~] Tampilkan dampak perubahan kontribusi atau target date. API simulasi selesai (BE11); tampilan di FE11.
 - [ ] Hubungkan goal ke recommendation request.
 
 ### C7. Explore dan Watchlist — P0/P1

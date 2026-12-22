@@ -183,6 +183,8 @@ export const goals = pgTable(
       .$type<Record<string, string>>()
       .notNull(),
     status: text("status").notNull().default("active"),
+    /** Increases with every change; clients send it back to detect conflicts. */
+    version: integer("version").notNull().default(1),
     createdAt: instant("created_at").notNull().defaultNow(),
     updatedAt: instant("updated_at").notNull().defaultNow(),
     archivedAt: instant("archived_at"),
@@ -196,6 +198,10 @@ export const goals = pgTable(
     check(
       "goals_status_check",
       sql`${table.status} in ('active', 'paused', 'completed', 'archived')`,
+    ),
+    check(
+      "goals_archived_at_check",
+      sql`(${table.status} = 'archived') = (${table.archivedAt} is not null)`,
     ),
   ],
 ).enableRLS();

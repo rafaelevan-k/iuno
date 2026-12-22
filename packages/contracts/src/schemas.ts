@@ -493,3 +493,139 @@ export const RiskAssessmentSchema = z.strictObject({
 export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
 
 export const RiskAssessmentPageSchema = createCursorPageSchema(RiskAssessmentSchema);
+
+/** Percentage with at most two decimals, such as "12.5". */
+const PercentSchema = z.string().regex(/^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/, "Use a percentage such as 12.5");
+
+function hundredths(percent: string): number {
+  const [whole = "0", fraction = ""] = percent.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+/** Share per asset class; together exactly 100%. */
+export const TargetAllocationSchema = z.partialRecord(AssetClassSchema, PercentSchema)
+  .superRefine((allocation, context) => {
+    const total = Object.values(allocation).reduce((sum, share) => sum + hundredths(share), 0);
+    if (total !== 10_000) {
+      context.addIssue({
+        code: "custom",
+        message: `Jumlah target alokasi harus 100%, sekarang ${String(total / 100).replace(".", ",")}%.`,
+      });
+    }
+  });
+
+export type TargetAllocation = z.infer<typeof TargetAllocationSchema>;
+
+export const GoalStatusSchema = z.enum(["active", "paused", "completed", "archived"]);
+
+export type GoalStatus = z.infer<typeof GoalStatusSchema>;
+
+const GoalFieldsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  targetAmount: MoneyAmountSchema.refine((amount) => /[1-9]/.test(amount), "Target harus lebih dari 0."),
+  /** Calendar date in Jakarta. A new date must be after today. */
+  targetDate: z.iso.date(),
+  /** 1 is the most important. */
+  priority: z.number().int().min(1).max(5),
+  /** Part of the target that must stay easy to withdraw. */
+  liquidityNeed: MoneyAmountSchema.default("0"),
+  targetAllocation: TargetAllocationSchema,
+});
+
+export const CreateGoalSchema = GoalFieldsSchema;
+
+export type CreateGoal = z.infer<typeof CreateGoalSchema>;
+
+/** Archiving is a separate request; replacing an archived goal restores it. */
+export const ReplaceGoalSchema = GoalFieldsSchema.extend({
+  status: GoalStatusSchema.exclude(["archived"]),
+});
+
+export type ReplaceGoal = z.infer<typeof ReplaceGoalSchema>;
+
+export const GoalParamsSchema = z.strictObject({ goalId: z.uuid() });
+
+export const GoalListQuerySchema = CursorPaginationQuerySchema.extend({
+  /** Without it, the list has every goal that is not archived. */
+  status: GoalStatusSchema.optional(),
+});
+
+export type GoalListQuery = z.infer<typeof GoalListQuerySchema>;
+
+export const GoalWarningSchema = z.strictObject({
+  code: z.enum(["HORIZON_TOO_SHORT", "RISK_ABOVE_LIMIT", "RISK_NOT_ASSESSED"]),
+  assetClass: AssetClassSchema.nullable(),
+  message: z.string().min(1),
+});
+
+export type GoalWarning = z.infer<typeof GoalWarningSchema>;
+
+/** Nominal yearly return, compounded monthly. An assumption, not a forecast. */
+const GoalAssumptionsSchema = z.strictObject({ annualReturnPercent: PercentSchema });
+
+export const GoalSchema = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  name: z.string(),
+  currency: z.literal("IDR"),
+  targetAmount: z.string(),
+  targetDate: z.iso.date(),
+  priority: z.number().int().min(1).max(5),
+  liquidityNeed: z.string(),
+  targetAllocation: z.partialRecord(AssetClassSchema, PercentSchema),
+  status: GoalStatusSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  archivedAt: z.iso.datetime({ offset: true }).nullable(),
+  progress: z.strictObject({
+    /** Cash of the goal plus what its units cost; unrealized gains are left out. */
+    fundedAmount: z.string(),
+    remainingAmount: z.string(),
+    /** Rounded down; can exceed 100. */
+    percent: z.string(),
+    reached: z.boolean(),
+  }),
+  plan: z.strictObject({
+    /** Full months from today; 0 when less than a month is left. */
+    monthsRemaining: z.number().int().min(0),
+    overdue: z.boolean(),
+    /** Null while the goal is overdue: it needs another date first. */
+    requiredMonthlyContribution: z.string().nullable(),
+    assumptions: GoalAssumptionsSchema,
+  }),
+  warnings: z.array(GoalWarningSchema),
+});
+
+export type Goal = z.infer<typeof GoalSchema>;
+
+export const GoalPageSchema = createCursorPageSchema(GoalSchema);
+
+/** What to change for the calculation; everything else is taken from the goal. */
+export const GoalProjectionRequestSchema = z.strictObject({
+  /** Defaults to the contribution that the target requires. */
+  monthlyContribution: MoneyAmountSchema.optional(),
+  targetDate: z.iso.date().optional(),
+  annualReturnPercent: PercentSchema
+    .refine((percent) => hundredths(percent) <= 2_000, "Asumsi hasil paling tinggi 20% per tahun.")
+    .default("0"),
+});
+
+export type GoalProjectionRequest = z.infer<typeof GoalProjectionRequestSchema>;
+
+export const GoalProjectionSchema = z.strictObject({
+  targetDate: z.iso.date(),
+  monthsRemaining: z.number().int().min(0),
+  monthlyContribution: z.string(),
+  assumptions: GoalAssumptionsSchema,
+  targetAmount: z.string(),
+  fundedAmount: z.string(),
+  requiredMonthlyContribution: z.string(),
+  projectedAmount: z.string(),
+  shortfallAmount: z.string(),
+  reachesTarget: z.boolean(),
+  /** With this contribution; null when it takes more than 100 years. */
+  estimatedCompletionDate: z.iso.date().nullable(),
+  warnings: z.array(GoalWarningSchema),
+});
+
+export type GoalProjection = z.infer<typeof GoalProjectionSchema>;

@@ -20,6 +20,10 @@
       "types": "./dist/gates/index.d.ts",
       "import": "./dist/gates/index.js"
     },
+    "./goals": {
+      "types": "./dist/goals/index.d.ts",
+      "import": "./dist/goals/index.js"
+    },
     "./portfolio": {
       "types": "./dist/portfolio/index.d.ts",
       "import": "./dist/portfolio/index.js"

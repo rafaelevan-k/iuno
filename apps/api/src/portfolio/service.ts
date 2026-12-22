@@ -211,6 +211,7 @@ export interface PortfolioOperations {
 type LedgerPort = Pick<
   PortfolioRepository,
   | "listInstruments"
+  | "isLinkableGoal"
   | "ensureManualInstrument"
   | "listTransactions"
   | "listActiveLedger"
@@ -257,6 +258,14 @@ export class PortfolioService implements PortfolioOperations {
       issuerOrManager: input.instrument.issuerOrManager,
     });
     return instrument.id;
+  }
+
+  private async assertLinkable(ledger: LedgerPort, goalId: string | null) {
+    if (goalId === null || await ledger.isLinkableGoal(goalId)) return;
+    const message = "Tujuan ini tidak ditemukan atau sudah diarsipkan.";
+    throw new ApiError(PROBLEM_CODES.validationError, message, [
+      { path: ["body", "goalId"], code: "custom", message },
+    ]);
   }
 
   private async toWrite(
@@ -354,6 +363,7 @@ export class PortfolioService implements PortfolioOperations {
         return { transaction: mapTransaction(existing), replayed: true };
       }
 
+      await this.assertLinkable(ledger, write.goalId);
       await this.assertLedgerValid(ledger, write);
       const id = await ledger.createTransaction(write);
       const stored = id === null
@@ -375,6 +385,8 @@ export class PortfolioService implements PortfolioOperations {
       }
       assertIfMatch(context.ifMatch, existing);
       const write = await this.toWrite(ledger, input, existing.idempotencyKey);
+      // A correction may keep the link to a goal that was archived since.
+      if (write.goalId !== existing.goalId) await this.assertLinkable(ledger, write.goalId);
       await this.assertLedgerValid(ledger, write, id);
       if (!(await ledger.replaceTransaction(id, write))) {
         throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang disunting. Muat ulang lalu coba lagi.");

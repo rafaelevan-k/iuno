@@ -19,6 +19,9 @@ Migration `0006_risk_assessment_versions` applies the same rule to risk
 assessments, through the shared trigger function `iuno_allow_only_closing`, and
 stores the highest instrument risk level that each assessment allows.
 
+Migration `0007_goal_versions` adds the version that goals are compared by and
+ties their archived status to the time of archiving.
+
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using
 the migration connection configured through `DATABASE_MIGRATION_URL`.
