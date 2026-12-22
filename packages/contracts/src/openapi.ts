@@ -2,8 +2,13 @@ import { z, type ZodType } from "zod";
 
 import {
   ApiMetadataSchema,
+  CreatePortfolioTransactionSchema,
   HealthResponseSchema,
+  PortfolioSummarySchema,
+  PortfolioTransactionListSchema,
+  PortfolioTransactionSchema,
   ProblemDetailsSchema,
+  ReplacePortfolioTransactionSchema,
 } from "./schemas.js";
 
 function toOpenApiSchema(schema: ZodType): Record<string, unknown> {
@@ -82,6 +87,74 @@ export function createOpenApiDocument() {
           },
         },
       },
+      "/v1/portfolio/summary": {
+        get: {
+          operationId: "getPortfolioSummary",
+          summary: "Get the owner portfolio summary",
+          responses: {
+            "200": {
+              description: "Point-in-time portfolio summary",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioSummary" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/portfolio/transactions": {
+        get: {
+          operationId: "listPortfolioTransactions",
+          summary: "List portfolio ledger entries",
+          responses: {
+            "200": {
+              description: "Portfolio transactions",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransactionList" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        post: {
+          operationId: "createPortfolioTransaction",
+          summary: "Append an idempotent portfolio transaction",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/CreatePortfolioTransaction" } } },
+          },
+          responses: {
+            "201": {
+              description: "Transaction created",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransaction" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/portfolio/transactions/{transactionId}": {
+        put: {
+          operationId: "replacePortfolioTransaction",
+          summary: "Correct an active portfolio transaction",
+          parameters: [{ name: "transactionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ReplacePortfolioTransaction" } } },
+          },
+          responses: {
+            "200": {
+              description: "Transaction corrected",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioTransaction" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        delete: {
+          operationId: "voidPortfolioTransaction",
+          summary: "Void a portfolio transaction without erasing its audit history",
+          parameters: [{ name: "transactionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          responses: {
+            "204": { description: "Transaction voided" },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
     },
     components: {
       responses: {
@@ -98,6 +171,11 @@ export function createOpenApiDocument() {
         ApiMetadata: toOpenApiSchema(ApiMetadataSchema),
         HealthResponse: toOpenApiSchema(HealthResponseSchema),
         ProblemDetails: toOpenApiSchema(ProblemDetailsSchema),
+        CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
+        ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),
+        PortfolioTransaction: toOpenApiSchema(PortfolioTransactionSchema),
+        PortfolioTransactionList: toOpenApiSchema(PortfolioTransactionListSchema),
+        PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
       },
     },
   } as const;

@@ -1,0 +1,24 @@
+# @iuno/domain
+
+Pure, deterministic financial rules for Iuno. The package has no database,
+network, framework, or environment dependencies.
+
+## Numeric conventions
+
+- Money is an integer `bigint` in the currency's configured minor unit. For
+  IDR, one unit can represent one rupiah.
+- Quantities use fixed-point micro-units (`1_000_000n` = one instrument unit).
+- Rates and analytics outputs are decimal ratios (`0.1` = 10%) and are not
+  money values.
+- Timestamps must contain an explicit UTC offset and are compared as instants.
+
+## Modules
+
+- `portfolio`: chronological FIFO lots, open cost basis, and realized P/L.
+- `analytics`: cash-flow-adjusted time-weighted return, CAGR, annualized
+  volatility, max drawdown, allocation, and concentration.
+- `gates`: stale snapshot and emergency-fund/cash-buffer hard constraints.
+
+Each public function validates its input and never reads the system clock.
+Callers must provide the evaluation timestamp explicitly so results can be
+reconstructed from a point-in-time snapshot.

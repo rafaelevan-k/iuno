@@ -74,6 +74,8 @@ const ApiEnvironmentSchema = z.object({
       if (value === "loopback") return "loopback" as const;
       return false as const;
     }),
+  IUNO_OWNER_IDENTITY_PROVIDER: z.string().min(1).max(64).default("iuno-local"),
+  IUNO_OWNER_SUBJECT: z.string().min(1).max(160).default("local-owner"),
 });
 
 export type ApiConfig = {
@@ -85,6 +87,8 @@ export type ApiConfig = {
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   requestLogging: boolean;
   trustProxy: false | "loopback" | 1;
+  ownerIdentityProvider: string;
+  ownerSubject: string;
 };
 
 export function readApiConfig(
@@ -108,5 +112,7 @@ export function readApiConfig(
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,
     trustProxy: result.data.TRUST_PROXY,
+    ownerIdentityProvider: result.data.IUNO_OWNER_IDENTITY_PROVIDER,
+    ownerSubject: result.data.IUNO_OWNER_SUBJECT,
   };
 }

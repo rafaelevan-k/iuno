@@ -5,4 +5,12 @@ export {
   type IunoDatabase,
 } from "./client.js";
 export { readDatabaseUrl, type DatabaseUrlName } from "./env.js";
-export type { RepositoryContext } from "./repositories/index.js";
+export {
+  PortfolioRepository,
+  createPortfolioRepository,
+  type LatestMarketSnapshotRow,
+  type ManualInstrumentRecord,
+  type PortfolioTransactionRow,
+  type RepositoryContext,
+  type TransactionWriteRecord,
+} from "./repositories/index.js";

@@ -1,0 +1,436 @@
+import {
+  PROBLEM_CODES,
+  type AssetClass,
+  type CreatePortfolioTransaction,
+  type PortfolioHolding,
+  type PortfolioInstrument,
+  type PortfolioSummary,
+  type PortfolioTransaction,
+  type PortfolioTransactionType,
+  type ReplacePortfolioTransaction,
+} from "@iuno/contracts";
+import {
+  type PortfolioRepository,
+  type PortfolioTransactionRow,
+  type TransactionWriteRecord,
+} from "@iuno/db";
+import {
+  calculateHoldingsCostBasis,
+  type PortfolioTransaction as CostBasisTransaction,
+} from "@iuno/domain/portfolio";
+
+import { ApiError } from "../http/errors.js";
+
+const QUANTITY_SCALE = 1_000_000n;
+
+function decimalToScaled(value: string, fractionDigits: number): bigint {
+  const [whole = "0", fraction = ""] = value.split(".");
+  return BigInt(whole) * 10n ** BigInt(fractionDigits) +
+    BigInt(fraction.padEnd(fractionDigits, "0"));
+}
+
+function moneyToMinor(value: string): bigint {
+  return decimalToScaled(value, 2);
+}
+
+function quantityToMicros(value: string): bigint {
+  return decimalToScaled(value, 6);
+}
+
+function scaledToDecimal(value: bigint, fractionDigits: number): string {
+  const sign = value < 0n ? "-" : "";
+  const absolute = value < 0n ? -value : value;
+  const scale = 10n ** BigInt(fractionDigits);
+  const fraction = (absolute % scale)
+    .toString()
+    .padStart(fractionDigits, "0")
+    .replace(/0+$/, "");
+  return `${sign}${absolute / scale}${fraction.length === 0 ? "" : `.${fraction}`}`;
+}
+
+function moneyFromMinor(value: bigint): string {
+  return scaledToDecimal(value, 2);
+}
+
+function roundDivide(numerator: bigint, denominator: bigint): bigint {
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  if (remainder === 0n) return quotient;
+  return quotient + (remainder * 2n >= denominator ? 1n : 0n);
+}
+
+function deriveCashAmount(input: {
+  type: PortfolioTransactionType;
+  grossAmount: string;
+  feeAmount: string;
+  taxAmount: string;
+}) {
+  const gross = moneyToMinor(input.grossAmount);
+  const fee = moneyToMinor(input.feeAmount);
+  const tax = moneyToMinor(input.taxAmount);
+
+  switch (input.type) {
+    case "sell":
+    case "redemption":
+    case "dividend":
+    case "coupon":
+      return moneyFromMinor(gross - fee - tax);
+    case "cash_deposit":
+      return moneyFromMinor(gross);
+    case "buy":
+    case "subscription":
+      return moneyFromMinor(-(gross + fee + tax));
+    case "cash_withdrawal":
+    case "fee":
+    case "tax":
+      return moneyFromMinor(-gross);
+  }
+}
+
+function mapInstrument(
+  row: NonNullable<PortfolioTransactionRow["instrument"]>,
+): PortfolioInstrument {
+  return {
+    id: row.id,
+    externalId: row.externalId,
+    assetClass: row.assetClass as AssetClass,
+    symbol: row.symbol,
+    name: row.name,
+    issuerOrManager: row.issuerOrManager,
+    currency: row.currency,
+    status: row.status as PortfolioInstrument["status"],
+  };
+}
+
+function notesFromMetadata(metadata: Record<string, unknown>) {
+  return typeof metadata.notes === "string" ? metadata.notes : null;
+}
+
+function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
+  return {
+    id: row.id,
+    type: row.type as PortfolioTransactionType,
+    instrument: row.instrument === null ? null : mapInstrument(row.instrument),
+    goalId: row.goalId,
+    currency: row.currency,
+    quantity: row.quantity,
+    unitPrice: row.unitPrice,
+    grossAmount: row.grossAmount,
+    feeAmount: row.feeAmount,
+    taxAmount: row.taxAmount,
+    cashAmount: row.cashAmount,
+    occurredAt: row.occurredAt.toISOString(),
+    notes: notesFromMetadata(row.metadata),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    voidedAt: row.voidedAt?.toISOString() ?? null,
+  };
+}
+
+function sameWrite(existing: PortfolioTransactionRow, write: TransactionWriteRecord) {
+  return (
+    existing.type === write.type &&
+    existing.instrument?.id === (write.instrumentId ?? undefined) &&
+    existing.goalId === write.goalId &&
+    existing.currency === write.currency &&
+    existing.quantity === write.quantity &&
+    existing.unitPrice === write.unitPrice &&
+    existing.grossAmount === write.grossAmount &&
+    existing.feeAmount === write.feeAmount &&
+    existing.taxAmount === write.taxAmount &&
+    existing.cashAmount === write.cashAmount &&
+    existing.occurredAt.getTime() === write.occurredAt.getTime() &&
+    notesFromMetadata(existing.metadata) === write.notes
+  );
+}
+
+function asCostBasisTransaction(
+  row: PortfolioTransactionRow | TransactionWriteRecord,
+  id: string,
+): CostBasisTransaction | null {
+  const type = row.type as PortfolioTransactionType;
+  if (!["buy", "subscription", "sell", "redemption"].includes(type)) return null;
+  if (row.instrumentId === null || row.quantity === null || row.unitPrice === null) {
+    throw new ApiError(PROBLEM_CODES.portfolioConflict, "Data transaksi kepemilikan tidak lengkap.");
+  }
+  return {
+    id,
+    instrumentId: row.instrumentId,
+    side: type === "buy" || type === "subscription" ? "buy" : "sell",
+    quantityMicros: quantityToMicros(row.quantity),
+    unitPriceMinor: moneyToMinor(row.unitPrice),
+    feeMinor: moneyToMinor(row.feeAmount),
+    taxMinor: moneyToMinor(row.taxAmount),
+    occurredAt: row.occurredAt.toISOString(),
+  };
+}
+
+function normalizedPrice(values: Record<string, unknown>): string | null {
+  for (const key of ["unitPrice", "price", "nav", "close"]) {
+    const value = values[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+      return value.toFixed(2);
+    }
+    if (typeof value === "string" && /^\d+(\.\d{1,2})?$/.test(value)) {
+      return value;
+    }
+  }
+  return null;
+}
+
+export interface PortfolioOperations {
+  listInstruments(): Promise<PortfolioInstrument[]>;
+  listTransactions(options: { includeVoided: boolean; limit: number }): Promise<PortfolioTransaction[]>;
+  getSummary(): Promise<PortfolioSummary>;
+  createTransaction(input: CreatePortfolioTransaction): Promise<{ transaction: PortfolioTransaction; replayed: boolean }>;
+  replaceTransaction(id: string, input: ReplacePortfolioTransaction): Promise<PortfolioTransaction>;
+  voidTransaction(id: string): Promise<void>;
+}
+
+type PortfolioRepositoryPort = Pick<
+  PortfolioRepository,
+  | "listInstruments"
+  | "ensureManualInstrument"
+  | "listTransactions"
+  | "getTransaction"
+  | "findByIdempotencyKey"
+  | "createTransaction"
+  | "replaceTransaction"
+  | "voidTransaction"
+  | "getLatestMarketSnapshots"
+>;
+
+export class PortfolioService implements PortfolioOperations {
+  constructor(private readonly repository: PortfolioRepositoryPort) {}
+
+  async listInstruments() {
+    return (await this.repository.listInstruments()).map(mapInstrument);
+  }
+
+  async listTransactions(options: { includeVoided: boolean; limit: number }) {
+    return (await this.repository.listTransactions(options)).map(mapTransaction);
+  }
+
+  private async resolveInstrument(input: CreatePortfolioTransaction | ReplacePortfolioTransaction) {
+    if (input.instrumentId !== undefined) return input.instrumentId;
+    if (input.instrument === undefined) return null;
+    const instrument = await this.repository.ensureManualInstrument({
+      externalId: input.instrument.externalId,
+      assetClass: input.instrument.assetClass,
+      ...(input.instrument.symbol === undefined ? {} : { symbol: input.instrument.symbol }),
+      name: input.instrument.name,
+      issuerOrManager: input.instrument.issuerOrManager,
+    });
+    return instrument.id;
+  }
+
+  private async toWrite(
+    input: CreatePortfolioTransaction | ReplacePortfolioTransaction,
+    idempotencyKey: string,
+  ): Promise<TransactionWriteRecord> {
+    if (input.quantity !== undefined && input.unitPrice !== undefined) {
+      const expectedGross = roundDivide(
+        quantityToMicros(input.quantity) * moneyToMinor(input.unitPrice),
+        QUANTITY_SCALE,
+      );
+      const suppliedGross = moneyToMinor(input.grossAmount);
+      const difference = expectedGross > suppliedGross
+        ? expectedGross - suppliedGross
+        : suppliedGross - expectedGross;
+      if (difference > 1n) {
+        throw new ApiError(
+          PROBLEM_CODES.validationError,
+          "Nominal bruto harus sesuai dengan jumlah unit × harga per unit.",
+          [{
+            path: ["body", "grossAmount"],
+            code: "custom",
+            message: `Gunakan ${moneyFromMinor(expectedGross)} untuk unit dan harga tersebut`,
+          }],
+        );
+      }
+    }
+
+    return {
+      type: input.type,
+      instrumentId: await this.resolveInstrument(input),
+      goalId: input.goalId ?? null,
+      currency: input.currency,
+      quantity: input.quantity ?? null,
+      unitPrice: input.unitPrice ?? null,
+      grossAmount: input.grossAmount,
+      feeAmount: input.feeAmount,
+      taxAmount: input.taxAmount,
+      cashAmount: deriveCashAmount(input),
+      occurredAt: new Date(input.occurredAt),
+      idempotencyKey,
+      notes: input.notes ?? null,
+    };
+  }
+
+  private async assertLedgerValid(candidate: TransactionWriteRecord, replacingId?: string) {
+    const rows = await this.repository.listTransactions({ includeVoided: false, limit: 10_000 });
+    const costBasisTransactions = rows
+      .filter((row) => row.id !== replacingId)
+      .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
+      .filter((row): row is CostBasisTransaction => row !== null);
+    const proposed = asCostBasisTransaction(candidate, replacingId ?? "pending-transaction");
+    if (proposed !== null) costBasisTransactions.push(proposed);
+
+    try {
+      calculateHoldingsCostBasis(costBasisTransactions);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw new ApiError(
+          PROBLEM_CODES.portfolioConflict,
+          "Jumlah penjualan atau pencairan melebihi unit yang tercatat.",
+        );
+      }
+      throw error;
+    }
+  }
+
+  private assertRowsLedgerValid(rows: PortfolioTransactionRow[], excludingId: string) {
+    const costBasisTransactions = rows
+      .filter((row) => row.id !== excludingId && row.voidedAt === null)
+      .map((row) => asCostBasisTransaction(row, row.id))
+      .filter((row): row is CostBasisTransaction => row !== null);
+    try {
+      calculateHoldingsCostBasis(costBasisTransactions);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw new ApiError(
+          PROBLEM_CODES.portfolioConflict,
+          "Transaksi ini masih menjadi dasar untuk penjualan atau pencairan setelahnya. Koreksi transaksi terkait terlebih dahulu.",
+        );
+      }
+      throw error;
+    }
+  }
+
+  async createTransaction(input: CreatePortfolioTransaction) {
+    const write = await this.toWrite(input, input.idempotencyKey);
+    const existing = await this.repository.findByIdempotencyKey(input.idempotencyKey);
+    if (existing !== null) {
+      if (!sameWrite(existing, write)) {
+        throw new ApiError(
+          PROBLEM_CODES.idempotencyConflict,
+          "Idempotency key sudah digunakan untuk payload transaksi yang berbeda.",
+        );
+      }
+      return { transaction: mapTransaction(existing), replayed: true };
+    }
+
+    await this.assertLedgerValid(write);
+    const id = await this.repository.createTransaction(write);
+    const stored = id === null
+      ? await this.repository.findByIdempotencyKey(input.idempotencyKey)
+      : await this.repository.getTransaction(id);
+
+    if (stored === null || !sameWrite(stored, write)) {
+      throw new ApiError(PROBLEM_CODES.idempotencyConflict);
+    }
+    return { transaction: mapTransaction(stored), replayed: id === null };
+  }
+
+  async replaceTransaction(id: string, input: ReplacePortfolioTransaction) {
+    const existing = await this.repository.getTransaction(id);
+    if (existing === null || existing.voidedAt !== null) {
+      throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan atau sudah dibatalkan.");
+    }
+    const write = await this.toWrite(input, existing.idempotencyKey);
+    await this.assertLedgerValid(write, id);
+    if (!(await this.repository.replaceTransaction(id, write))) {
+      throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang disunting. Muat ulang lalu coba lagi.");
+    }
+    const stored = await this.repository.getTransaction(id);
+    if (stored === null) throw new ApiError(PROBLEM_CODES.resourceNotFound);
+    return mapTransaction(stored);
+  }
+
+  async voidTransaction(id: string) {
+    const existing = await this.repository.getTransaction(id);
+    if (existing === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
+    if (existing.voidedAt !== null) return;
+    const rows = await this.repository.listTransactions({ includeVoided: false, limit: 10_000 });
+    this.assertRowsLedgerValid(rows, id);
+    if (!(await this.repository.voidTransaction(id))) {
+      throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang dibatalkan. Muat ulang lalu coba lagi.");
+    }
+  }
+
+  async getSummary(): Promise<PortfolioSummary> {
+    const rows = await this.repository.listTransactions({ includeVoided: false, limit: 10_000 });
+    const investmentRows = rows
+      .map((row) => asCostBasisTransaction({ ...row, instrumentId: row.instrument?.id ?? null }, row.id))
+      .filter((row): row is CostBasisTransaction => row !== null);
+    const costBases = calculateHoldingsCostBasis(investmentRows);
+    const snapshots = await this.repository.getLatestMarketSnapshots(costBases.map((holding) => holding.instrumentId));
+    const snapshotByInstrument = new Map(snapshots.map((snapshot) => [snapshot.instrumentId, snapshot]));
+    const instrumentById = new Map(
+      rows.flatMap((row) => row.instrument === null ? [] : [[row.instrument.id, row.instrument] as const]),
+    );
+
+    const holdingDrafts = costBases
+      .filter((holding) => holding.quantityMicros > 0n)
+      .map((holding) => {
+        const instrument = instrumentById.get(holding.instrumentId);
+        if (instrument === undefined) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Referensi instrumen portofolio tidak tersedia.");
+        const snapshot = snapshotByInstrument.get(holding.instrumentId);
+        const fallbackPrice = rows.find((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null)?.unitPrice ?? "0";
+        const latestPrice = snapshot === undefined ? fallbackPrice : normalizedPrice(snapshot.normalizedValues) ?? fallbackPrice;
+        const currentValue = roundDivide(holding.quantityMicros * moneyToMinor(latestPrice), QUANTITY_SCALE);
+        return { holding, instrument, snapshot, latestPrice, currentValue };
+      });
+
+    const holdingsValue = holdingDrafts.reduce((sum, item) => sum + item.currentValue, 0n);
+    const cashBalance = rows.reduce((sum, row) => sum + moneyToMinor(row.cashAmount), 0n);
+    const allocationBase = holdingsValue + (cashBalance > 0n ? cashBalance : 0n);
+    const investedAmount = holdingDrafts.reduce((sum, item) => sum + item.holding.costBasisMinor, 0n);
+    const unrealizedPnl = holdingsValue - investedAmount;
+    const realizedPnl = costBases.reduce((sum, item) => sum + item.realizedPnlMinor, 0n);
+
+    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, snapshot, latestPrice, currentValue }) => ({
+      instrument: mapInstrument(instrument),
+      quantity: scaledToDecimal(holding.quantityMicros, 6),
+      costBasis: moneyFromMinor(holding.costBasisMinor),
+      averageUnitCost: holding.averageUnitCostMinor === null ? null : moneyFromMinor(holding.averageUnitCostMinor),
+      latestUnitPrice: latestPrice,
+      currentValue: moneyFromMinor(currentValue),
+      unrealizedPnl: moneyFromMinor(currentValue - holding.costBasisMinor),
+      realizedPnl: moneyFromMinor(holding.realizedPnlMinor),
+      allocationPercent: allocationBase <= 0n ? "0" : scaledToDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
+      priceAsOf: snapshot?.asOf.toISOString() ?? null,
+      priceQuality: snapshot === undefined ? "unavailable" : snapshot.qualityStatus as PortfolioHolding["priceQuality"],
+    }));
+
+    const allocationValues = new Map<AssetClass, bigint>();
+    for (const item of holdingDrafts) {
+      const assetClass = item.instrument.assetClass as AssetClass;
+      allocationValues.set(assetClass, (allocationValues.get(assetClass) ?? 0n) + item.currentValue);
+    }
+    if (cashBalance !== 0n) allocationValues.set("cash", cashBalance);
+
+    const latestTimestamp = Math.max(
+      0,
+      ...rows.map((row) => row.occurredAt.getTime()),
+      ...snapshots.map((snapshot) => snapshot.asOf.getTime()),
+    );
+
+    return {
+      currency: "IDR",
+      asOf: new Date(latestTimestamp === 0 ? Date.now() : latestTimestamp).toISOString(),
+      totalValue: moneyFromMinor(holdingsValue + cashBalance),
+      investedAmount: moneyFromMinor(investedAmount),
+      cashBalance: moneyFromMinor(cashBalance),
+      unrealizedPnl: moneyFromMinor(unrealizedPnl),
+      realizedPnl: moneyFromMinor(realizedPnl),
+      transactionCount: rows.length,
+      holdings,
+      allocation: [...allocationValues.entries()].map(([assetClass, value]) => ({
+        assetClass,
+        value: moneyFromMinor(value),
+        percent: allocationBase <= 0n ? "0" : scaledToDecimal(roundDivide(value * 10_000n, allocationBase), 2),
+      })),
+    };
+  }
+}

@@ -1,0 +1,70 @@
+import { getTableConfig } from "drizzle-orm/pg-core";
+import { describe, expect, it } from "vitest";
+
+import {
+  auditEvents,
+  calculatedFacts,
+  coreTables,
+  financialProfiles,
+  holdingSnapshots,
+  marketSnapshots,
+  recommendations,
+  transactions,
+} from "./core.js";
+
+describe("core database schema", () => {
+  it("defines every PRD core entity plus normalized supporting tables", () => {
+    expect(coreTables.map((table) => getTableConfig(table).name)).toEqual([
+      "users",
+      "financial_profiles",
+      "risk_assessments",
+      "goals",
+      "instruments",
+      "market_snapshots",
+      "transactions",
+      "holding_snapshots",
+      "holding_snapshot_positions",
+      "calculated_facts",
+      "recommendation_requests",
+      "recommendation_candidates",
+      "recommendations",
+      "recommendation_allocations",
+      "recommendation_fact_links",
+      "decision_logs",
+      "behavior_signals",
+      "journal_entries",
+      "sync_operations",
+      "audit_events",
+    ]);
+  });
+
+  it("enables RLS on every table in the exposed public schema", () => {
+    for (const table of coreTables) {
+      expect(getTableConfig(table).enableRLS).toBe(true);
+    }
+  });
+
+  it("uses exact numeric columns for every representative monetary value", () => {
+    for (const column of [
+      financialProfiles.monthlyIncome,
+      transactions.grossAmount,
+      holdingSnapshots.totalValue,
+      recommendations.investableCash,
+    ]) {
+      expect(column.getSQLType()).toBe("numeric(20, 2)");
+      expect(column.dataType).toBe("string");
+    }
+  });
+
+  it("uses timezone-aware timestamps for point-in-time and audit data", () => {
+    for (const column of [
+      marketSnapshots.asOf,
+      marketSnapshots.receivedAt,
+      calculatedFacts.asOf,
+      holdingSnapshots.asOf,
+      auditEvents.occurredAt,
+    ]) {
+      expect(column.getSQLType()).toBe("timestamp with time zone");
+    }
+  });
+});

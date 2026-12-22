@@ -43,6 +43,26 @@ const problemDefinitions = {
     title: "Rate limit exceeded",
     defaultDetail: "Too many requests were sent in the current time window.",
   },
+  [PROBLEM_CODES.resourceNotFound]: {
+    status: 404,
+    title: "Resource not found",
+    defaultDetail: "The requested resource does not exist.",
+  },
+  [PROBLEM_CODES.idempotencyConflict]: {
+    status: 409,
+    title: "Idempotency conflict",
+    defaultDetail: "The idempotency key was already used for a different request.",
+  },
+  [PROBLEM_CODES.portfolioConflict]: {
+    status: 409,
+    title: "Portfolio conflict",
+    defaultDetail: "The portfolio change conflicts with the current ledger.",
+  },
+  [PROBLEM_CODES.serviceUnavailable]: {
+    status: 503,
+    title: "Service unavailable",
+    defaultDetail: "The portfolio service is not configured for this process.",
+  },
   [PROBLEM_CODES.internalServerError]: {
     status: 500,
     title: "Internal server error",

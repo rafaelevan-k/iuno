@@ -1,2 +1,8 @@
-import { ModulePage } from "@/components/module-page/module-page";
-export default function PortfolioPage() { return <ModulePage eyebrow="Portfolio core" title="Portofolio" description="Semua kepemilikan, transaksi, hasil, biaya, dan drift alokasi dalam satu snapshot yang dapat ditelusuri." icon="portfolio" primaryAction="Catat transaksi" stats={[{label:"Nilai kini",value:"Rp2.847.500",note:"+1,37% bulan ini"},{label:"Unrealized P/L",value:"+Rp227.500",note:"Sejak awal pencatatan"},{label:"Allocation drift",value:"3,2%",note:"Dalam batas 5%"}]} sectionTitle="Kepemilikan aktif" items={[{title:"Sucorinvest Money Market Fund",description:"Pasar uang · 54% portofolio",meta:"NAB 03 Agu 2026 · sumber valid",status:"+0,42%"},{title:"ABF Indonesia Bond Index Fund",description:"Obligasi · 29% portofolio",meta:"Harga EOD · durasi 6,2 tahun",status:"−0,18%"},{title:"Kas tujuan",description:"Likuid · 17% portofolio",meta:"Siap dialokasikan Rp200.000",status:"Stabil"}]} asideTitle="Nominal dulu, baru peringkat." asideCopy="Iuno memeriksa dana darurat, minimum transaksi, dan buffer biaya sebelum menyarankan produk." />; }
+import type { Metadata } from "next";
+import Portfolio from "@/features/portfolio/portfolio";
+
+export const metadata: Metadata = { title: "Portofolio · Iuno" };
+
+export default function PortfolioPage() {
+  return <Portfolio />;
+}

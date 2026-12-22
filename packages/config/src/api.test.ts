@@ -13,6 +13,8 @@ describe("API configuration", () => {
       logLevel: "info",
       requestLogging: true,
       trustProxy: false,
+      ownerIdentityProvider: "iuno-local",
+      ownerSubject: "local-owner",
     });
   });
 

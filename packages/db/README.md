@@ -1,15 +1,28 @@
 # Iuno database package
 
-This package is the Drizzle/PostgreSQL foundation for the Supabase project. It
-does not contain product tables yet; tables and repositories will be added one
-domain at a time after the auth ownership model is decided.
+This package contains the reviewed Drizzle/PostgreSQL schema for Iuno's core
+entities. The first migration creates 20 related tables, exact decimal money
+columns, timezone-aware timestamps, immutable point-in-time facts/snapshots,
+and a hash-only audit trail.
 
 The Codex Supabase plugin is connected to project `jjwthgfjdmzwjgrhxjdr` in
-Singapore (`ap-southeast-1`). A read-only setup audit on 3 August 2026 confirmed
-that the project is healthy, PostgreSQL queries work, and no application tables
-or migrations exist yet. Plugin access lets Codex inspect and migrate the
-database, but it does not expose the database password to the local Express
-process.
+Singapore (`ap-southeast-1`). Migration `iuno_core_schema` was applied on
+3 August 2026 and verified against PostgreSQL 17.6. Plugin access lets Codex
+inspect and migrate the database, but it does not expose the database password
+to the local Express process.
+
+## Access model
+
+Every application table is in `public` with RLS enabled. The first migration
+revokes all table privileges from `anon` and `authenticated` and intentionally
+creates no browser-facing policies. Until an auth provider and ownership mapping
+are selected, only the trusted backend database connection may access these
+tables. Do not add permissive policies merely to silence the informational
+`rls_enabled_no_policy` advisor.
+
+The `users` table stores provider-neutral `identity_provider` and
+`identity_subject` values. A later auth migration can bind those identities to
+Supabase Auth or another provider without rewriting the financial foreign keys.
 
 ## Configure Supabase connections
 
@@ -32,7 +45,7 @@ transaction pooler URL for migrations.
 
 ## Migration workflow
 
-After a reviewed schema is added under `src/schema`:
+After a reviewed schema change is added under `src/schema`:
 
 ```bash
 pnpm db:generate
@@ -42,3 +55,13 @@ pnpm db:migrate
 
 Inspect generated SQL before running `pnpm db:migrate`. To inspect the database
 interactively, run `pnpm db:studio`; this also requires the migration URL.
+
+The initial migration contains reviewed custom SQL after the Drizzle-generated
+DDL for updated-at triggers, immutable snapshot/fact guards, audit capture, and
+least-privilege grants. Preserve that custom section when regenerating or
+rebasing migrations.
+
+The remote `drizzle.__drizzle_migrations` table is baselined to local migration
+timestamp `1785759308924`. Supabase migration history separately records
+`iuno_core_schema` and `register_drizzle_baseline`; both histories were verified
+after deployment so `pnpm db:migrate` will not recreate the initial tables.

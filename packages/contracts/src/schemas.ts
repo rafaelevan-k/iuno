@@ -24,6 +24,10 @@ const problemCodeValues = [
   "INVALID_CURSOR",
   "CORS_ORIGIN_DENIED",
   "RATE_LIMIT_EXCEEDED",
+  "RESOURCE_NOT_FOUND",
+  "IDEMPOTENCY_CONFLICT",
+  "PORTFOLIO_CONFLICT",
+  "SERVICE_UNAVAILABLE",
   "INTERNAL_SERVER_ERROR",
 ] as const;
 
@@ -37,6 +41,10 @@ export const PROBLEM_CODES = {
   invalidCursor: "INVALID_CURSOR",
   corsOriginDenied: "CORS_ORIGIN_DENIED",
   rateLimitExceeded: "RATE_LIMIT_EXCEEDED",
+  resourceNotFound: "RESOURCE_NOT_FOUND",
+  idempotencyConflict: "IDEMPOTENCY_CONFLICT",
+  portfolioConflict: "PORTFOLIO_CONFLICT",
+  serviceUnavailable: "SERVICE_UNAVAILABLE",
   internalServerError: "INTERNAL_SERVER_ERROR",
 } as const satisfies Record<string, ProblemCode>;
 
@@ -116,3 +124,214 @@ export const CursorPayloadSchema = z.strictObject({
 });
 
 export type CursorPayload = z.infer<typeof CursorPayloadSchema>;
+
+export const PortfolioTransactionTypeSchema = z.enum([
+  "buy",
+  "sell",
+  "subscription",
+  "redemption",
+  "dividend",
+  "coupon",
+  "fee",
+  "tax",
+  "cash_deposit",
+  "cash_withdrawal",
+]);
+
+export type PortfolioTransactionType = z.infer<
+  typeof PortfolioTransactionTypeSchema
+>;
+
+export const AssetClassSchema = z.enum([
+  "cash",
+  "money_market_fund",
+  "bond_fund",
+  "equity_fund",
+  "government_bond",
+  "corporate_bond",
+  "equity",
+]);
+
+export type AssetClass = z.infer<typeof AssetClassSchema>;
+
+export const MoneyAmountSchema = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,17})(\.\d{1,2})?$/, "Use a non-negative decimal with at most 2 fraction digits");
+
+export const QuantityAmountSchema = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,15})(\.\d{1,6})?$/, "Use a non-negative decimal with at most 6 fraction digits")
+  .refine((value) => Number(value) > 0, "Quantity must be greater than zero");
+
+export const PortfolioInstrumentSchema = z.strictObject({
+  id: z.uuid(),
+  externalId: z.string().min(1).max(160),
+  assetClass: AssetClassSchema,
+  symbol: z.string().min(1).max(32).nullable(),
+  name: z.string().min(1).max(160),
+  issuerOrManager: z.string().min(1).max(160),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  status: z.enum(["active", "suspended", "matured", "delisted", "unavailable"]),
+});
+
+export type PortfolioInstrument = z.infer<typeof PortfolioInstrumentSchema>;
+
+export const ManualInstrumentSchema = z.strictObject({
+  externalId: z.string().min(1).max(160),
+  assetClass: AssetClassSchema.exclude(["cash"]),
+  symbol: z.string().trim().min(1).max(32).optional(),
+  name: z.string().trim().min(2).max(160),
+  issuerOrManager: z.string().trim().min(2).max(160).default("Dicatat manual"),
+});
+
+export type ManualInstrument = z.infer<typeof ManualInstrumentSchema>;
+
+const TransactionWriteFieldsSchema = z.strictObject({
+  type: PortfolioTransactionTypeSchema,
+  instrumentId: z.uuid().optional(),
+  instrument: ManualInstrumentSchema.optional(),
+  goalId: z.uuid().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).default("IDR"),
+  quantity: QuantityAmountSchema.optional(),
+  unitPrice: MoneyAmountSchema.optional(),
+  grossAmount: MoneyAmountSchema,
+  feeAmount: MoneyAmountSchema.default("0"),
+  taxAmount: MoneyAmountSchema.default("0"),
+  occurredAt: z.iso.datetime({ offset: true }),
+  notes: z.string().trim().max(500).optional(),
+});
+
+const investmentTypes = new Set<PortfolioTransactionType>([
+  "buy",
+  "sell",
+  "subscription",
+  "redemption",
+  "dividend",
+  "coupon",
+]);
+const quantityTypes = new Set<PortfolioTransactionType>([
+  "buy",
+  "sell",
+  "subscription",
+  "redemption",
+]);
+
+function validateTransactionWrite(
+  value: z.infer<typeof TransactionWriteFieldsSchema>,
+  context: z.RefinementCtx,
+) {
+  const hasInstrument = value.instrumentId !== undefined || value.instrument !== undefined;
+
+  if (value.instrumentId !== undefined && value.instrument !== undefined) {
+    context.addIssue({
+      code: "custom",
+      path: ["instrument"],
+      message: "Choose an existing instrument or provide a manual instrument, not both",
+    });
+  }
+
+  if (investmentTypes.has(value.type) && !hasInstrument) {
+    context.addIssue({
+      code: "custom",
+      path: ["instrumentId"],
+      message: "An instrument is required for this transaction type",
+    });
+  }
+
+  if (quantityTypes.has(value.type) && value.quantity === undefined) {
+    context.addIssue({ code: "custom", path: ["quantity"], message: "Quantity is required for this transaction type" });
+  }
+
+  if (quantityTypes.has(value.type) && value.unitPrice === undefined) {
+    context.addIssue({ code: "custom", path: ["unitPrice"], message: "Unit price is required for this transaction type" });
+  }
+}
+
+export const CreatePortfolioTransactionSchema = TransactionWriteFieldsSchema.extend({
+  idempotencyKey: z.uuid(),
+}).superRefine(validateTransactionWrite);
+
+export type CreatePortfolioTransaction = z.infer<
+  typeof CreatePortfolioTransactionSchema
+>;
+
+export const ReplacePortfolioTransactionSchema = TransactionWriteFieldsSchema.superRefine(
+  validateTransactionWrite,
+);
+
+export type ReplacePortfolioTransaction = z.infer<
+  typeof ReplacePortfolioTransactionSchema
+>;
+
+export const PortfolioTransactionParamsSchema = z.strictObject({
+  transactionId: z.uuid(),
+});
+
+export const PortfolioTransactionQuerySchema = z.strictObject({
+  includeVoided: z
+    .preprocess((value) => value === "true" || value === true, z.boolean())
+    .default(false),
+  limit: PageSizeSchema,
+});
+
+export const PortfolioTransactionSchema = z.strictObject({
+  id: z.uuid(),
+  type: PortfolioTransactionTypeSchema,
+  instrument: PortfolioInstrumentSchema.nullable(),
+  goalId: z.uuid().nullable(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  quantity: z.string().nullable(),
+  unitPrice: z.string().nullable(),
+  grossAmount: z.string(),
+  feeAmount: z.string(),
+  taxAmount: z.string(),
+  cashAmount: z.string(),
+  occurredAt: z.iso.datetime({ offset: true }),
+  notes: z.string().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  voidedAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export type PortfolioTransaction = z.infer<typeof PortfolioTransactionSchema>;
+
+export const PortfolioTransactionListSchema = z.strictObject({
+  items: z.array(PortfolioTransactionSchema),
+});
+
+export const PortfolioHoldingSchema = z.strictObject({
+  instrument: PortfolioInstrumentSchema,
+  quantity: z.string(),
+  costBasis: z.string(),
+  averageUnitCost: z.string().nullable(),
+  latestUnitPrice: z.string(),
+  currentValue: z.string(),
+  unrealizedPnl: z.string(),
+  realizedPnl: z.string(),
+  allocationPercent: z.string(),
+  priceAsOf: z.iso.datetime({ offset: true }).nullable(),
+  priceQuality: z.enum(["valid", "warning", "stale", "unavailable"]),
+});
+
+export type PortfolioHolding = z.infer<typeof PortfolioHoldingSchema>;
+
+export const PortfolioAllocationSchema = z.strictObject({
+  assetClass: AssetClassSchema,
+  value: z.string(),
+  percent: z.string(),
+});
+
+export const PortfolioSummarySchema = z.strictObject({
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  asOf: z.iso.datetime({ offset: true }),
+  totalValue: z.string(),
+  investedAmount: z.string(),
+  cashBalance: z.string(),
+  unrealizedPnl: z.string(),
+  realizedPnl: z.string(),
+  transactionCount: z.number().int().nonnegative(),
+  holdings: z.array(PortfolioHoldingSchema),
+  allocation: z.array(PortfolioAllocationSchema),
+});
+
+export type PortfolioSummary = z.infer<typeof PortfolioSummarySchema>;

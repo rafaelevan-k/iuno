@@ -13,6 +13,7 @@ packages/
   config/     # Shared environment validation
   contracts/  # Zod schemas, DTO types, dan OpenAPI 3.1
   db/         # Drizzle schema, migrations, dan repositories
+  domain/     # Pure portfolio analytics dan financial eligibility gates
 ```
 
 Workspace root sudah mencakup `apps/*` dan `packages/*`, sehingga aplikasi API dan shared packages dari PRD dapat ditambahkan tanpa membuat repository Git terpisah.

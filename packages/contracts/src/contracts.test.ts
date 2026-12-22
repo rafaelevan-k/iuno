@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   ApiMetadataSchema,
+  CreatePortfolioTransactionSchema,
   CursorPaginationQuerySchema,
   CursorTokenSchema,
   HealthResponseSchema,
   ProblemDetailsSchema,
+  ReplacePortfolioTransactionSchema,
   createCursorPageSchema,
 } from "./schemas.js";
 import { createOpenApiDocument } from "./openapi.js";
@@ -63,6 +65,40 @@ describe("shared API contracts", () => {
         pageInfo: { nextCursor: null, hasNextPage: false },
       }).success,
     ).toBe(true);
+  });
+
+  it("validates portfolio transaction writes and their instrument rules", () => {
+    const validCashDeposit = CreatePortfolioTransactionSchema.parse({
+      type: "cash_deposit",
+      grossAmount: "250000.00",
+      occurredAt: "2026-08-03T10:00:00.000Z",
+      idempotencyKey: "43b7ad68-9ca0-4d89-9638-f44c48e11cc3",
+    });
+    expect(validCashDeposit).toMatchObject({
+      currency: "IDR",
+      feeAmount: "0",
+      taxAmount: "0",
+    });
+
+    expect(
+      CreatePortfolioTransactionSchema.safeParse({
+        type: "buy",
+        grossAmount: "100000",
+        occurredAt: "2026-08-03T10:00:00.000Z",
+        idempotencyKey: "43b7ad68-9ca0-4d89-9638-f44c48e11cc3",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      ReplacePortfolioTransactionSchema.safeParse({
+        type: "subscription",
+        instrumentId: "6b095741-8f84-47d8-9652-81658d8e4227",
+        quantity: "1.1234567",
+        unitPrice: "1000",
+        grossAmount: "1000",
+        occurredAt: "2026-08-03T10:00:00.000Z",
+      }).success,
+    ).toBe(false);
   });
 
   it("generates an OpenAPI 3.1 document from the schemas", () => {

@@ -1,0 +1,864 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const money = (name: string) => numeric(name, { precision: 20, scale: 2 });
+const quantity = (name: string) =>
+  numeric(name, { precision: 24, scale: 8 });
+const ratio = (name: string) => numeric(name, { precision: 12, scale: 10 });
+const instant = (name: string) =>
+  timestamp(name, { withTimezone: true, mode: "date" });
+const id = (name = "id") => uuid(name).defaultRandom().primaryKey();
+
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    identityProvider: text("identity_provider").notNull(),
+    identitySubject: text("identity_subject").notNull(),
+    locale: text("locale").notNull().default("id-ID"),
+    currency: text("currency").notNull().default("IDR"),
+    timezone: text("timezone").notNull().default("Asia/Jakarta"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    deletedAt: instant("deleted_at"),
+  },
+  (table) => [
+    uniqueIndex("users_identity_provider_subject_uidx").on(
+      table.identityProvider,
+      table.identitySubject,
+    ),
+    check("users_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+  ],
+).enableRLS();
+
+export const financialProfiles = pgTable(
+  "financial_profiles",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    currency: text("currency").notNull().default("IDR"),
+    monthlyIncome: money("monthly_income").notNull(),
+    monthlyExpenses: money("monthly_expenses").notNull(),
+    totalDebt: money("total_debt").notNull(),
+    emergencyFundCurrent: money("emergency_fund_current").notNull(),
+    emergencyFundTarget: money("emergency_fund_target").notNull(),
+    investableBudget: money("investable_budget").notNull(),
+    liquidityNeed: money("liquidity_need").notNull().default("0"),
+    effectiveFrom: instant("effective_from").notNull(),
+    effectiveTo: instant("effective_to"),
+    recordedAt: instant("recorded_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("financial_profiles_user_version_uidx").on(
+      table.userId,
+      table.version,
+    ),
+    index("financial_profiles_user_effective_idx").on(
+      table.userId,
+      table.effectiveFrom,
+    ),
+    check("financial_profiles_version_check", sql`${table.version} > 0`),
+    check(
+      "financial_profiles_currency_check",
+      sql`${table.currency} ~ '^[A-Z]{3}$'`,
+    ),
+    check(
+      "financial_profiles_amounts_check",
+      sql`${table.monthlyIncome} >= 0 and ${table.monthlyExpenses} >= 0 and ${table.totalDebt} >= 0 and ${table.emergencyFundCurrent} >= 0 and ${table.emergencyFundTarget} >= 0 and ${table.investableBudget} >= 0 and ${table.liquidityNeed} >= 0`,
+    ),
+    check(
+      "financial_profiles_effective_range_check",
+      sql`${table.effectiveTo} is null or ${table.effectiveTo} > ${table.effectiveFrom}`,
+    ),
+  ],
+).enableRLS();
+
+export const riskAssessments = pgTable(
+  "risk_assessments",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    questionnaireVersion: text("questionnaire_version").notNull(),
+    capacityScore: smallint("capacity_score").notNull(),
+    willingnessScore: smallint("willingness_score").notNull(),
+    knowledgeScore: smallint("knowledge_score").notNull(),
+    lossToleranceScore: smallint("loss_tolerance_score").notNull(),
+    horizonScore: smallint("horizon_score").notNull(),
+    riskLimitScore: smallint("risk_limit_score").notNull(),
+    answers: jsonb("answers").$type<Record<string, unknown>>().notNull(),
+    effectiveFrom: instant("effective_from").notNull(),
+    effectiveTo: instant("effective_to"),
+    recordedAt: instant("recorded_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("risk_assessments_user_version_uidx").on(
+      table.userId,
+      table.version,
+    ),
+    index("risk_assessments_user_effective_idx").on(
+      table.userId,
+      table.effectiveFrom,
+    ),
+    check("risk_assessments_version_check", sql`${table.version} > 0`),
+    check(
+      "risk_assessments_scores_check",
+      sql`${table.capacityScore} between 0 and 100 and ${table.willingnessScore} between 0 and 100 and ${table.knowledgeScore} between 0 and 100 and ${table.lossToleranceScore} between 0 and 100 and ${table.horizonScore} between 0 and 100 and ${table.riskLimitScore} between 0 and 100`,
+    ),
+    check(
+      "risk_assessments_default_limit_check",
+      sql`${table.riskLimitScore} <= least(${table.capacityScore}, ${table.willingnessScore})`,
+    ),
+    check(
+      "risk_assessments_effective_range_check",
+      sql`${table.effectiveTo} is null or ${table.effectiveTo} > ${table.effectiveFrom}`,
+    ),
+  ],
+).enableRLS();
+
+export const goals = pgTable(
+  "goals",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    currency: text("currency").notNull().default("IDR"),
+    targetAmount: money("target_amount").notNull(),
+    targetDate: date("target_date", { mode: "string" }).notNull(),
+    priority: smallint("priority").notNull(),
+    liquidityNeed: money("liquidity_need").notNull().default("0"),
+    targetAllocation: jsonb("target_allocation")
+      .$type<Record<string, string>>()
+      .notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    archivedAt: instant("archived_at"),
+  },
+  (table) => [
+    index("goals_user_status_idx").on(table.userId, table.status),
+    check("goals_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check("goals_target_amount_check", sql`${table.targetAmount} > 0`),
+    check("goals_priority_check", sql`${table.priority} between 1 and 5`),
+    check("goals_liquidity_need_check", sql`${table.liquidityNeed} >= 0`),
+    check(
+      "goals_status_check",
+      sql`${table.status} in ('active', 'paused', 'completed', 'archived')`,
+    ),
+  ],
+).enableRLS();
+
+export const instruments = pgTable(
+  "instruments",
+  {
+    id: id(),
+    externalId: text("external_id").notNull(),
+    assetClass: text("asset_class").notNull(),
+    symbol: text("symbol"),
+    name: text("name").notNull(),
+    issuerOrManager: text("issuer_or_manager").notNull(),
+    currency: text("currency").notNull().default("IDR"),
+    minimumOrder: money("minimum_order").notNull(),
+    lotSize: quantity("lot_size").notNull().default("1"),
+    feeSchedule: jsonb("fee_schedule")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    riskLevel: smallint("risk_level"),
+    horizonMonthsMinimum: integer("horizon_months_minimum"),
+    liquidityTerms: jsonb("liquidity_terms")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("instruments_external_id_uidx").on(table.externalId),
+    index("instruments_asset_class_status_idx").on(
+      table.assetClass,
+      table.status,
+    ),
+    index("instruments_symbol_idx").on(table.symbol),
+    check(
+      "instruments_asset_class_check",
+      sql`${table.assetClass} in ('cash', 'money_market_fund', 'bond_fund', 'equity_fund', 'government_bond', 'corporate_bond', 'equity')`,
+    ),
+    check("instruments_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check("instruments_minimum_order_check", sql`${table.minimumOrder} >= 0`),
+    check("instruments_lot_size_check", sql`${table.lotSize} > 0`),
+    check(
+      "instruments_risk_level_check",
+      sql`${table.riskLevel} is null or ${table.riskLevel} between 1 and 7`,
+    ),
+    check(
+      "instruments_horizon_check",
+      sql`${table.horizonMonthsMinimum} is null or ${table.horizonMonthsMinimum} >= 0`,
+    ),
+    check(
+      "instruments_status_check",
+      sql`${table.status} in ('active', 'suspended', 'matured', 'delisted', 'unavailable')`,
+    ),
+  ],
+).enableRLS();
+
+export const marketSnapshots = pgTable(
+  "market_snapshots",
+  {
+    id: id(),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    source: text("source").notNull(),
+    sourceRecordId: text("source_record_id"),
+    asOf: instant("as_of").notNull(),
+    receivedAt: instant("received_at").notNull(),
+    qualityStatus: text("quality_status").notNull(),
+    qualityIssues: text("quality_issues").array().notNull(),
+    rawPayload: jsonb("raw_payload").$type<Record<string, unknown>>().notNull(),
+    normalizedValues: jsonb("normalized_values")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    normalizationVersion: text("normalization_version").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("market_snapshots_instrument_source_as_of_uidx").on(
+      table.instrumentId,
+      table.source,
+      table.asOf,
+    ),
+    index("market_snapshots_source_received_idx").on(
+      table.source,
+      table.receivedAt,
+    ),
+    check(
+      "market_snapshots_quality_status_check",
+      sql`${table.qualityStatus} in ('valid', 'warning', 'stale', 'invalid')`,
+    ),
+    check(
+      "market_snapshots_received_check",
+      sql`${table.receivedAt} >= ${table.asOf}`,
+    ),
+  ],
+).enableRLS();
+
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    instrumentId: uuid("instrument_id").references(() => instruments.id, {
+      onDelete: "restrict",
+    }),
+    type: text("type").notNull(),
+    currency: text("currency").notNull().default("IDR"),
+    quantity: quantity("quantity"),
+    unitPrice: money("unit_price"),
+    grossAmount: money("gross_amount").notNull(),
+    feeAmount: money("fee_amount").notNull().default("0"),
+    taxAmount: money("tax_amount").notNull().default("0"),
+    cashAmount: money("cash_amount").notNull(),
+    occurredAt: instant("occurred_at").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    source: text("source").notNull().default("manual"),
+    externalReference: text("external_reference"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    voidedAt: instant("voided_at"),
+  },
+  (table) => [
+    uniqueIndex("transactions_user_idempotency_uidx").on(
+      table.userId,
+      table.idempotencyKey,
+    ),
+    index("transactions_user_occurred_idx").on(table.userId, table.occurredAt),
+    index("transactions_goal_idx").on(table.goalId),
+    index("transactions_instrument_occurred_idx").on(
+      table.instrumentId,
+      table.occurredAt,
+    ),
+    check(
+      "transactions_type_check",
+      sql`${table.type} in ('buy', 'sell', 'subscription', 'redemption', 'dividend', 'coupon', 'fee', 'tax', 'cash_deposit', 'cash_withdrawal')`,
+    ),
+    check("transactions_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      "transactions_amounts_check",
+      sql`${table.grossAmount} >= 0 and ${table.feeAmount} >= 0 and ${table.taxAmount} >= 0`,
+    ),
+    check(
+      "transactions_quantity_check",
+      sql`${table.quantity} is null or ${table.quantity} > 0`,
+    ),
+    check(
+      "transactions_unit_price_check",
+      sql`${table.unitPrice} is null or ${table.unitPrice} >= 0`,
+    ),
+    check(
+      "transactions_instrument_check",
+      sql`(${table.type} in ('cash_deposit', 'cash_withdrawal', 'fee', 'tax')) or ${table.instrumentId} is not null`,
+    ),
+  ],
+).enableRLS();
+
+export const holdingSnapshots = pgTable(
+  "holding_snapshots",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    asOf: instant("as_of").notNull(),
+    transactionCutoffAt: instant("transaction_cutoff_at").notNull(),
+    currency: text("currency").notNull().default("IDR"),
+    totalCost: money("total_cost").notNull(),
+    totalValue: money("total_value").notNull(),
+    cashBalance: money("cash_balance").notNull(),
+    realizedPnl: money("realized_pnl").notNull(),
+    unrealizedPnl: money("unrealized_pnl").notNull(),
+    formulaVersion: text("formula_version").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("holding_snapshots_user_goal_as_of_uidx").on(
+      table.userId,
+      table.goalId,
+      table.asOf,
+    ),
+    index("holding_snapshots_user_as_of_idx").on(table.userId, table.asOf),
+    index("holding_snapshots_goal_idx").on(table.goalId),
+    check("holding_snapshots_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      "holding_snapshots_values_check",
+      sql`${table.totalCost} >= 0 and ${table.totalValue} >= 0 and ${table.cashBalance} >= 0`,
+    ),
+  ],
+).enableRLS();
+
+export const holdingSnapshotPositions = pgTable(
+  "holding_snapshot_positions",
+  {
+    holdingSnapshotId: uuid("holding_snapshot_id")
+      .notNull()
+      .references(() => holdingSnapshots.id, { onDelete: "cascade" }),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    marketSnapshotId: uuid("market_snapshot_id").references(
+      () => marketSnapshots.id,
+      { onDelete: "restrict" },
+    ),
+    quantity: quantity("quantity").notNull(),
+    averageCost: money("average_cost").notNull(),
+    costBasis: money("cost_basis").notNull(),
+    marketValue: money("market_value").notNull(),
+    realizedPnl: money("realized_pnl").notNull(),
+    unrealizedPnl: money("unrealized_pnl").notNull(),
+    incomeAmount: money("income_amount").notNull().default("0"),
+    feeAmount: money("fee_amount").notNull().default("0"),
+    taxAmount: money("tax_amount").notNull().default("0"),
+    allocation: ratio("allocation").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "holding_snapshot_positions_pk",
+      columns: [table.holdingSnapshotId, table.instrumentId],
+    }),
+    index("holding_snapshot_positions_instrument_idx").on(table.instrumentId),
+    index("holding_snapshot_positions_market_snapshot_idx").on(
+      table.marketSnapshotId,
+    ),
+    check(
+      "holding_snapshot_positions_values_check",
+      sql`${table.quantity} >= 0 and ${table.averageCost} >= 0 and ${table.costBasis} >= 0 and ${table.marketValue} >= 0 and ${table.incomeAmount} >= 0 and ${table.feeAmount} >= 0 and ${table.taxAmount} >= 0 and ${table.allocation} between 0 and 1`,
+    ),
+  ],
+).enableRLS();
+
+export const calculatedFacts = pgTable(
+  "calculated_facts",
+  {
+    id: id(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    instrumentId: uuid("instrument_id").references(() => instruments.id, {
+      onDelete: "restrict",
+    }),
+    holdingSnapshotId: uuid("holding_snapshot_id").references(
+      () => holdingSnapshots.id,
+      { onDelete: "cascade" },
+    ),
+    marketSnapshotId: uuid("market_snapshot_id").references(
+      () => marketSnapshots.id,
+      { onDelete: "restrict" },
+    ),
+    factType: text("fact_type").notNull(),
+    numericValue: numeric("numeric_value", { precision: 30, scale: 12 }),
+    textValue: text("text_value"),
+    jsonValue: jsonb("json_value").$type<unknown>(),
+    unit: text("unit"),
+    asOf: instant("as_of").notNull(),
+    receivedAt: instant("received_at").notNull(),
+    formulaVersion: text("formula_version").notNull(),
+    snapshotVersion: text("snapshot_version").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("calculated_facts_user_as_of_idx").on(table.userId, table.asOf),
+    index("calculated_facts_instrument_as_of_idx").on(
+      table.instrumentId,
+      table.asOf,
+    ),
+    index("calculated_facts_holding_snapshot_idx").on(table.holdingSnapshotId),
+    index("calculated_facts_market_snapshot_idx").on(table.marketSnapshotId),
+    check(
+      "calculated_facts_single_value_check",
+      sql`num_nonnulls(${table.numericValue}, ${table.textValue}, ${table.jsonValue}) = 1`,
+    ),
+    check(
+      "calculated_facts_received_check",
+      sql`${table.receivedAt} >= ${table.asOf}`,
+    ),
+  ],
+).enableRLS();
+
+export const recommendationRequests = pgTable(
+  "recommendation_requests",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    holdingSnapshotId: uuid("holding_snapshot_id").references(
+      () => holdingSnapshots.id,
+      { onDelete: "restrict" },
+    ),
+    financialProfileId: uuid("financial_profile_id")
+      .notNull()
+      .references(() => financialProfiles.id, { onDelete: "restrict" }),
+    riskAssessmentId: uuid("risk_assessment_id")
+      .notNull()
+      .references(() => riskAssessments.id, { onDelete: "restrict" }),
+    currency: text("currency").notNull().default("IDR"),
+    budgetAmount: money("budget_amount").notNull(),
+    confirmedFreeCash: money("confirmed_free_cash").notNull(),
+    horizonMonths: integer("horizon_months").notNull(),
+    requestedAssetClass: text("requested_asset_class"),
+    constraints: jsonb("constraints").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("pending"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestedAt: instant("requested_at").notNull().defaultNow(),
+    completedAt: instant("completed_at"),
+  },
+  (table) => [
+    uniqueIndex("recommendation_requests_user_idempotency_uidx").on(
+      table.userId,
+      table.idempotencyKey,
+    ),
+    index("recommendation_requests_user_requested_idx").on(
+      table.userId,
+      table.requestedAt,
+    ),
+    index("recommendation_requests_goal_idx").on(table.goalId),
+    index("recommendation_requests_holding_snapshot_idx").on(
+      table.holdingSnapshotId,
+    ),
+    index("recommendation_requests_financial_profile_idx").on(
+      table.financialProfileId,
+    ),
+    index("recommendation_requests_risk_assessment_idx").on(
+      table.riskAssessmentId,
+    ),
+    check(
+      "recommendation_requests_amounts_check",
+      sql`${table.budgetAmount} >= 0 and ${table.confirmedFreeCash} >= 0`,
+    ),
+    check(
+      "recommendation_requests_horizon_check",
+      sql`${table.horizonMonths} > 0`,
+    ),
+    check(
+      "recommendation_requests_status_check",
+      sql`${table.status} in ('pending', 'evaluating', 'synthesizing', 'validating', 'completed', 'failed', 'cancelled')`,
+    ),
+  ],
+).enableRLS();
+
+export const recommendationCandidates = pgTable(
+  "recommendation_candidates",
+  {
+    id: id(),
+    recommendationRequestId: uuid("recommendation_request_id")
+      .notNull()
+      .references(() => recommendationRequests.id, { onDelete: "cascade" }),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    marketSnapshotId: uuid("market_snapshot_id")
+      .notNull()
+      .references(() => marketSnapshots.id, { onDelete: "restrict" }),
+    eligible: boolean("eligible").notNull(),
+    reasonCodes: text("reason_codes").array().notNull(),
+    metrics: jsonb("metrics").$type<Record<string, unknown>>().notNull(),
+    componentScores: jsonb("component_scores")
+      .$type<Record<string, string>>()
+      .notNull(),
+    totalScore: numeric("total_score", { precision: 8, scale: 4 }),
+    policyVersion: text("policy_version").notNull(),
+    formulaVersion: text("formula_version").notNull(),
+    evaluatedAt: instant("evaluated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("recommendation_candidates_request_instrument_uidx").on(
+      table.recommendationRequestId,
+      table.instrumentId,
+    ),
+    index("recommendation_candidates_instrument_idx").on(table.instrumentId),
+    index("recommendation_candidates_market_snapshot_idx").on(
+      table.marketSnapshotId,
+    ),
+    check(
+      "recommendation_candidates_score_check",
+      sql`${table.totalScore} is null or ${table.totalScore} between 0 and 100`,
+    ),
+  ],
+).enableRLS();
+
+export const recommendations = pgTable(
+  "recommendations",
+  {
+    id: id(),
+    recommendationRequestId: uuid("recommendation_request_id")
+      .notNull()
+      .references(() => recommendationRequests.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    summary: text("summary").notNull(),
+    explanation: jsonb("explanation")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    confidence: text("confidence").notNull(),
+    confidenceReasons: text("confidence_reasons").array().notNull(),
+    assumptions: jsonb("assumptions").$type<unknown[]>().notNull(),
+    alternatives: jsonb("alternatives").$type<unknown[]>().notNull(),
+    invalidationTriggers: jsonb("invalidation_triggers")
+      .$type<unknown[]>()
+      .notNull(),
+    investableCash: money("investable_cash").notNull(),
+    unallocatedCash: money("unallocated_cash").notNull(),
+    feasibilityGap: money("feasibility_gap").notNull().default("0"),
+    dataAsOfOldest: instant("data_as_of_oldest").notNull(),
+    dataAsOfNewest: instant("data_as_of_newest").notNull(),
+    modelVersion: text("model_version").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    policyVersion: text("policy_version").notNull(),
+    formulaVersion: text("formula_version").notNull(),
+    schemaVersion: text("schema_version").notNull(),
+    snapshotVersion: text("snapshot_version").notNull(),
+    validatorVersion: text("validator_version").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("recommendations_request_uidx").on(
+      table.recommendationRequestId,
+    ),
+    index("recommendations_user_created_idx").on(table.userId, table.createdAt),
+    check(
+      "recommendations_action_check",
+      sql`${table.action} in ('CONSIDER_BUY', 'HOLD', 'WATCH', 'ACCUMULATE_CASH', 'REVIEW', 'INSUFFICIENT_DATA')`,
+    ),
+    check(
+      "recommendations_confidence_check",
+      sql`${table.confidence} in ('low', 'medium', 'high')`,
+    ),
+    check(
+      "recommendations_cash_check",
+      sql`${table.investableCash} >= 0 and ${table.unallocatedCash} >= 0 and ${table.feasibilityGap} >= 0 and ${table.unallocatedCash} <= ${table.investableCash}`,
+    ),
+    check(
+      "recommendations_data_range_check",
+      sql`${table.dataAsOfNewest} >= ${table.dataAsOfOldest}`,
+    ),
+    check(
+      "recommendations_alternatives_check",
+      sql`jsonb_typeof(${table.alternatives}) = 'array' and jsonb_array_length(${table.alternatives}) <= 3`,
+    ),
+  ],
+).enableRLS();
+
+export const recommendationAllocations = pgTable(
+  "recommendation_allocations",
+  {
+    recommendationId: uuid("recommendation_id")
+      .notNull()
+      .references(() => recommendations.id, { onDelete: "cascade" }),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    amount: money("amount").notNull(),
+    quantity: quantity("quantity").notNull(),
+    feeAmount: money("fee_amount").notNull().default("0"),
+    minimumOrder: money("minimum_order").notNull(),
+    lotSize: quantity("lot_size").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "recommendation_allocations_pk",
+      columns: [table.recommendationId, table.instrumentId],
+    }),
+    index("recommendation_allocations_instrument_idx").on(table.instrumentId),
+    check(
+      "recommendation_allocations_values_check",
+      sql`${table.amount} > 0 and ${table.quantity} > 0 and ${table.feeAmount} >= 0 and ${table.minimumOrder} >= 0 and ${table.lotSize} > 0`,
+    ),
+  ],
+).enableRLS();
+
+export const recommendationFactLinks = pgTable(
+  "recommendation_fact_links",
+  {
+    recommendationId: uuid("recommendation_id")
+      .notNull()
+      .references(() => recommendations.id, { onDelete: "cascade" }),
+    factId: uuid("fact_id")
+      .notNull()
+      .references(() => calculatedFacts.id, { onDelete: "restrict" }),
+    contextType: text("context_type").notNull(),
+    contextKey: text("context_key").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "recommendation_fact_links_pk",
+      columns: [
+        table.recommendationId,
+        table.factId,
+        table.contextType,
+        table.contextKey,
+      ],
+    }),
+    index("recommendation_fact_links_fact_idx").on(table.factId),
+    check(
+      "recommendation_fact_links_context_check",
+      sql`${table.contextType} in ('reason', 'risk', 'allocation', 'confidence', 'alternative', 'invalidation')`,
+    ),
+  ],
+).enableRLS();
+
+export const decisionLogs = pgTable(
+  "decision_logs",
+  {
+    id: id(),
+    recommendationId: uuid("recommendation_id")
+      .notNull()
+      .references(() => recommendations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    decision: text("decision").notNull(),
+    actualAmount: money("actual_amount"),
+    reason: text("reason"),
+    emotionTag: text("emotion_tag"),
+    decidedAt: instant("decided_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("decision_logs_user_decided_idx").on(table.userId, table.decidedAt),
+    index("decision_logs_recommendation_idx").on(table.recommendationId),
+    check(
+      "decision_logs_decision_check",
+      sql`${table.decision} in ('accept', 'reject', 'defer')`,
+    ),
+    check(
+      "decision_logs_actual_amount_check",
+      sql`${table.actualAmount} is null or ${table.actualAmount} >= 0`,
+    ),
+  ],
+).enableRLS();
+
+export const behaviorSignals = pgTable(
+  "behavior_signals",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    signalType: text("signal_type").notNull(),
+    evidenceReferences: jsonb("evidence_references").$type<unknown[]>().notNull(),
+    confidence: ratio("confidence").notNull(),
+    status: text("status").notNull().default("active"),
+    correction: text("correction"),
+    detectedAt: instant("detected_at").notNull().defaultNow(),
+    correctedAt: instant("corrected_at"),
+    deletedAt: instant("deleted_at"),
+  },
+  (table) => [
+    index("behavior_signals_user_detected_idx").on(table.userId, table.detectedAt),
+    check(
+      "behavior_signals_type_check",
+      sql`${table.signalType} in ('fomo', 'loss_aversion', 'recency_bias', 'risk_drift', 'budget_drift')`,
+    ),
+    check(
+      "behavior_signals_confidence_check",
+      sql`${table.confidence} between 0 and 1`,
+    ),
+    check(
+      "behavior_signals_status_check",
+      sql`${table.status} in ('active', 'confirmed', 'corrected', 'dismissed')`,
+    ),
+  ],
+).enableRLS();
+
+export const journalEntries = pgTable(
+  "journal_entries",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recommendationId: uuid("recommendation_id").references(
+      () => recommendations.id,
+      { onDelete: "set null" },
+    ),
+    thesis: text("thesis").notNull(),
+    emotion: text("emotion"),
+    expectation: text("expectation"),
+    reviewAt: instant("review_at"),
+    aiProcessingConsent: boolean("ai_processing_consent").notNull().default(false),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    deletedAt: instant("deleted_at"),
+  },
+  (table) => [
+    index("journal_entries_user_created_idx").on(table.userId, table.createdAt),
+    index("journal_entries_recommendation_idx").on(table.recommendationId),
+  ],
+).enableRLS();
+
+export const syncOperations = pgTable(
+  "sync_operations",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    clientOperationId: text("client_operation_id").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id"),
+    operation: text("operation").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    payloadHash: text("payload_hash").notNull(),
+    status: text("status").notNull().default("pending"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    conflict: jsonb("conflict").$type<Record<string, unknown>>(),
+    lastErrorCode: text("last_error_code"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    completedAt: instant("completed_at"),
+  },
+  (table) => [
+    uniqueIndex("sync_operations_user_client_operation_uidx").on(
+      table.userId,
+      table.clientOperationId,
+    ),
+    index("sync_operations_user_status_created_idx").on(
+      table.userId,
+      table.status,
+      table.createdAt,
+    ),
+    check(
+      "sync_operations_operation_check",
+      sql`${table.operation} in ('create', 'update', 'delete')`,
+    ),
+    check(
+      "sync_operations_status_check",
+      sql`${table.status} in ('pending', 'processing', 'completed', 'failed', 'conflict', 'dead_letter')`,
+    ),
+    check(
+      "sync_operations_attempt_count_check",
+      sql`${table.attemptCount} >= 0`,
+    ),
+  ],
+).enableRLS();
+
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: id(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    actorType: text("actor_type").notNull(),
+    actorId: text("actor_id"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    beforeHash: text("before_hash"),
+    afterHash: text("after_hash"),
+    traceId: text("trace_id"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull(),
+    occurredAt: instant("occurred_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("audit_events_user_occurred_idx").on(table.userId, table.occurredAt),
+    index("audit_events_entity_idx").on(table.entityType, table.entityId),
+    index("audit_events_trace_idx").on(table.traceId),
+    check(
+      "audit_events_actor_type_check",
+      sql`${table.actorType} in ('user', 'system', 'worker', 'provider')`,
+    ),
+    check(
+      "audit_events_hash_check",
+      sql`${table.beforeHash} is not null or ${table.afterHash} is not null`,
+    ),
+  ],
+).enableRLS();
+
+export const coreTables = [
+  users,
+  financialProfiles,
+  riskAssessments,
+  goals,
+  instruments,
+  marketSnapshots,
+  transactions,
+  holdingSnapshots,
+  holdingSnapshotPositions,
+  calculatedFacts,
+  recommendationRequests,
+  recommendationCandidates,
+  recommendations,
+  recommendationAllocations,
+  recommendationFactLinks,
+  decisionLogs,
+  behaviorSignals,
+  journalEntries,
+  syncOperations,
+  auditEvents,
+] as const;

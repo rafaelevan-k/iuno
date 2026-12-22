@@ -16,10 +16,10 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 ## Kondisi Proyek Saat Ini
 
 - Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
-- Seluruh data finansial yang terlihat masih mock data dari `apps/web/lib/mock-data.ts`.
-- Fondasi backend Express tersedia di `apps/api`; scaffold Supabase/Drizzle dan koneksi agent tersedia, tetapi runtime Express belum terhubung dan belum ada tabel aplikasi; autentikasi, market data nyata, dan integrasi OpenAI belum tersedia.
+- Ringkasan nilai/kas/kepemilikan dan halaman Portofolio sudah membaca ledger API; recommendation, goal, contribution rhythm, dan time-series chart masih memakai preview dari `apps/web/lib/mock-data.ts`.
+- Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
-- Supabase MCP dan kedua connection string lokal terverifikasi ke project `jjwthgfjdmzwjgrhxjdr`; lifecycle koneksi database belum diintegrasikan ke proses Express.
+- Supabase MCP dan runtime Express terverifikasi ke project `jjwthgfjdmzwjgrhxjdr`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
 - API memiliki environment validation, security headers, CORS allowlist, per-instance rate limit, request ID, dan structured logging minimal tanpa body/query sensitif.
 - Tidak ada transaksi otomatis. Seluruh fitur saat ini adalah decision-support/prototype UI.
 - Production build dan lint terakhir berhasil pada 3 Agustus 2026.
@@ -141,7 +141,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 Bagian ini tidak boleh dianggap production-ready.
 
 - [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
-- [~] Dashboard lengkap secara visual, tetapi seluruh nilai masih mock.
+- [~] Dashboard lengkap secara visual; nilai/kas/kepemilikan sudah memakai portfolio summary API dengan fallback preview, sedangkan goal, recommendation, contribution rhythm, dan chart masih mock.
 - [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
 - [~] Onboarding dapat berpindah langkah, tetapi jawaban belum divalidasi atau disimpan.
 - [~] Consent checkbox belum memblokir kelanjutan onboarding.
@@ -223,19 +223,19 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C5. Portfolio Core — P0
 
-- [ ] Implementasikan transaction ledger.
-- [ ] Buat tambah/edit transaksi buy, sell, subscription, redemption, dividend, coupon, fee, tax, dan cash.
+- [x] Implementasikan transaction ledger.
+- [x] Buat tambah/edit/void transaksi buy, sell, subscription, redemption, dividend, coupon, fee, tax, dan cash.
 - [ ] Buat CSV upload dan preview.
 - [ ] Buat column mapping.
 - [ ] Buat validation error table.
 - [ ] Buat deduplication preview.
 - [ ] Buat commit/rollback import flow.
-- [ ] Buat holdings table production dengan sorting, filtering, pagination, dan detail.
-- [ ] Tampilkan quantity, average cost, value, realized/unrealized P&L, income, fee, dan tax.
-- [ ] Buat allocation breakdown dan drift detail.
+- [~] Holdings table memakai data ledger production dan empty/error state; sorting, filtering, pagination, serta detail instrumen belum ada.
+- [~] Quantity, cost basis, average cost, value, realized/unrealized P&L tersedia di API; UI belum merangkum income, fee, dan tax secara terpisah.
+- [~] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift detail belum ada.
 - [ ] Buat performance chart multi-periode.
 - [ ] Sediakan tabel alternatif untuk setiap chart.
-- [ ] Buat transaction detail drawer/modal.
+- [~] Dialog tambah/koreksi dan konfirmasi void tersedia; read-only transaction detail drawer belum ada.
 
 ### C6. Goals — P0
 
@@ -393,7 +393,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Pindahkan frontend menjadi `apps/web`; metadata repo lama disimpan sebagai bundle migrasi.
 - [x] Buat `apps/api` untuk Express 5 + TypeScript.
 - [x] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
-- [ ] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
+- [x] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
 - [x] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
 - [ ] Buat `packages/ai` untuk prompt, schema, validator, dan evals.
 - [ ] Buat `packages/data-adapters` untuk provider interfaces.
@@ -406,23 +406,23 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan problem+json errors dan stable error codes.
 - [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia; penerapan pada endpoint list menunggu endpoint domain.
 - [ ] Implementasikan Idempotency-Key middleware.
-- [~] Provision PostgreSQL dan Drizzle migrations. Project Supabase aktif dan koneksi MCP terverifikasi; migration aplikasi pertama belum dibuat.
-- [ ] Implementasikan seluruh core entities dari PRD.
-- [ ] Simpan uang sebagai decimal/NUMERIC, bukan floating point.
-- [ ] Simpan timestamp UTC dan tampilkan Asia/Jakarta.
-- [ ] Buat immutable facts dan point-in-time snapshots.
-- [ ] Buat audit trail.
+- [x] Provision PostgreSQL dan Drizzle migrations.
+- [x] Implementasikan seluruh core entities dari PRD.
+- [x] Simpan uang sebagai decimal/NUMERIC, bukan floating point.
+- [~] Simpan timestamp UTC dan tampilkan Asia/Jakarta. Seluruh timestamp database sudah `timestamptz` dan default profil `Asia/Jakarta`; rendering data nyata menunggu integrasi API/frontend.
+- [x] Buat immutable facts dan point-in-time snapshots.
+- [x] Buat audit trail.
 - [ ] Provision Redis/QStash/Workflow.
 - [ ] Implementasikan job retry, dedupe, reconciliation, dan DLQ.
 
 ### D3. Domain dan Analytics Engine
 
-- [ ] Implementasikan holdings/cost-basis engine.
-- [ ] Implementasikan return, CAGR, volatility, max drawdown, allocation, dan concentration.
+- [x] Implementasikan holdings/cost-basis engine.
+- [x] Implementasikan return, CAGR, volatility, max drawdown, allocation, dan concentration.
 - [ ] Implementasikan asset-class-specific metrics.
 - [ ] Implementasikan eligibility engine beserta reason codes.
-- [ ] Implementasikan stale data gate.
-- [ ] Implementasikan emergency-fund dan cash-buffer gate.
+- [x] Implementasikan stale data gate.
+- [x] Implementasikan emergency-fund dan cash-buffer gate.
 - [ ] Implementasikan versioned scoring policy.
 - [ ] Implementasikan nominal optimizer dengan min subscription/lot, fee, exposure, dan cash buffer.
 - [ ] Pastikan total allocation tidak melebihi investable cash.
@@ -462,7 +462,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Terapkan encryption in transit dan at rest.
 - [ ] Terapkan field-level encryption untuk catatan sangat sensitif.
 - [ ] Terapkan least-privilege DB roles.
-- [ ] Review RLS sebagai defense-in-depth.
+- [~] Review RLS sebagai defense-in-depth. Seluruh tabel sudah RLS-enabled dan akses `anon`/`authenticated` dicabut; ownership policy menunggu keputusan auth provider.
 - [ ] Terapkan redaction sebelum data dikirim ke AI.
 - [ ] Tetapkan retention schedule.
 - [ ] Buat export/delete workflows.
@@ -584,6 +584,39 @@ Bagian ini tidak boleh dianggap production-ready.
 - Masalah/risiko tersisa: rate limit masih memakai memory store per proses; production multi-instance membutuhkan Redis; secure cookies dan CSRF menunggu pilihan auth/session; preset TypeScript dan ESLint belum dikonsolidasikan ke `packages/config`; trace ID belum diteruskan ke database/job/AI karena komponen tersebut belum terintegrasi.
 - Checklist yang diperbarui: D1 `packages/config` parsial, D2 security bundle tetap parsial dengan cakupan terbaru, dan D6 larangan raw financial profile pada logs ditandai selesai.
 - Rekomendasi langkah berikutnya: putuskan auth provider/session model untuk secure cookies dan CSRF, atau kerjakan database readiness endpoint serta graceful connection lifecycle sebagai kelompok backend independen berikutnya.
+
+### 3 Agustus 2026 — Pure Domain Portfolio dan Safety Gates
+
+- Target: menyelesaikan lima task backend deterministik yang tidak bergantung pada keputusan auth, provider data, atau akses database produksi.
+- Yang selesai: membuat `packages/domain`; mengimplementasikan FIFO holdings/cost-basis untuk unit utuh dan pecahan, realized P/L serta fee/tax; analytics time-weighted return yang menyesuaikan arus kas eksternal, CAGR, annualized volatility, max drawdown, allocation, dan concentration; stale-data gate dengan future-clock tolerance; serta hard gate dana darurat dan cash buffer.
+- File utama yang berubah: `packages/domain/**`, `pnpm-lock.yaml`, root `README.md`, dan dokumen checklist ini.
+- Verifikasi yang dijalankan: baseline `pnpm run check` sebelum perubahan; lint, type-check, 19 unit test, dan build khusus `@iuno/domain`; final full-workspace check dijalankan setelah pembaruan checklist.
+- Masalah/risiko tersisa: engine belum dihubungkan ke endpoint/repository; corporate actions dan transaction types selain buy/sell tetap menjadi lingkup transaction ledger; periode annualisasi harus dipilih caller sesuai frekuensi data; target dana darurat tetap merupakan konfigurasi produk/pengguna.
+- Checklist yang diperbarui: D1 `packages/domain`; D3 holdings/cost-basis; portfolio performance/allocation analytics; stale data gate; dan emergency-fund/cash-buffer gate ditandai selesai.
+- Rekomendasi langkah berikutnya: bangun eligibility engine yang menggabungkan gate ini, lalu nominal optimizer dan property-based test bahwa total allocation tidak pernah melebihi investable cash.
+
+### 3 Agustus 2026 — Supabase Core Schema, Immutable Facts, dan Audit Trail
+
+- Target: menyelesaikan kelompok database berikutnya dan menerapkan migration tabel yang relasinya mengikuti model data inti PRD.
+- Yang selesai: membuat schema Drizzle untuk seluruh 16 entitas inti serta empat tabel normalisasi (`holding_snapshot_positions`, `calculated_facts`, `recommendation_allocations`, dan `recommendation_fact_links`); menambahkan foreign key dan indeksnya, constraints domain, `NUMERIC` untuk uang/kuantitas, `timestamptz`, updated-at triggers, immutable snapshot/fact/recommendation guards, dan audit event berbasis SHA-256 hash tanpa menyimpan ulang raw financial payload.
+- Deployment Supabase: migration `iuno_core_schema` berhasil diterapkan ke project `jjwthgfjdmzwjgrhxjdr` sebagai version `20260803121933`; migration `register_drizzle_baseline` version `20260803122454` menyelaraskan history Drizzle agar migration awal tidak dijalankan ulang; seluruh 20 tabel memiliki RLS dan privileges `anon`/`authenticated` dicabut sampai ownership/auth model diputuskan.
+- File utama yang berubah: `packages/db/src/schema/**`, `packages/db/migrations/0000_iuno_core_schema.sql`, metadata Drizzle migration, `packages/db/README.md`, dan dokumen checklist ini.
+- Verifikasi yang dijalankan: lint/type-check dan 6 test package database; `drizzle-kit check`; query remote memastikan 20 tabel, 0 tabel tanpa RLS, 0 floating-point column, 46 `NUMERIC`, 0 timestamp tanpa timezone, 46 `timestamptz`, dan 0 foreign key tanpa indeks; smoke test transaksional membuktikan audit capture dan immutable guard lalu rollback seluruh data uji; final `pnpm run check` lulus 22/22 task workspace.
+- Advisor Supabase: tidak ada warning/error. INFO `rls_enabled_no_policy` disengaja untuk model backend-only deny-by-default; INFO `unused_index` wajar karena seluruh tabel masih kosong.
+- Checklist yang diperbarui: D2 provisioning/migration, core entities, exact decimal money, immutable facts/snapshots, dan audit trail selesai; timestamp/timezone serta D6 RLS ditandai parsial sesuai integrasi aktual.
+- Masalah/risiko tersisa: Express belum membuka lifecycle koneksi database; belum ada repository domain; provider auth dan mapping ownership belum dipilih sehingga policy pengguna belum boleh dibuka; account deletion perlu workflow khusus yang menghormati immutable audit/snapshot retention.
+- Rekomendasi langkah berikutnya: integrasikan database readiness dan graceful shutdown ke Express, lalu buat repository transaction/profile dengan Idempotency-Key middleware; setelah auth dipilih, tambahkan role/policy ownership dan uji authZ.
+
+### 3 Agustus 2026 — CRUD Ringkasan dan Portofolio
+
+- Target: menghubungkan halaman Ringkasan dan Portofolio ke CRUD backend serta memberi feedback success/error yang aman dan aksesibel.
+- Yang selesai: menambahkan kontrak Zod dan OpenAPI untuk instrumen, portfolio summary, serta transaction list/create/replace/void; repository Drizzle single-owner; lifecycle koneksi Express; idempotency replay/conflict; validasi oversell, dependency lot saat void, dan konsistensi unit × harga; perhitungan holdings/P&L/allocation dari ledger; UI Portofolio nyata dengan empty/error state, dialog tambah/koreksi, konfirmasi void, inline error, dan toast `aria-live`; serta integrasi slice portofolio pada Ringkasan.
+- Supabase: migration `audit_actor_fallback` diterapkan setelah smoke test menemukan actor audit `NULL`; smoke test create → update → void kemudian menghasilkan tiga audit event dengan actor fallback `system` dan seluruh data uji berhasil di-rollback.
+- File utama yang berubah: `apps/api/src/portfolio/**`, `apps/api/src/routes/v1/**`, `packages/contracts/**`, `packages/db/src/repositories/**`, `packages/db/migrations/0001_audit_actor_fallback.sql`, `apps/web/features/portfolio/**`, `apps/web/features/dashboard/**`, `.env.example`, dan checklist ini.
+- Verifikasi yang dijalankan: contract tests 6/6; API tests 18/18 termasuk idempotency, oversell, dan dependent-void; full workspace check 22/22; Drizzle migration check; web production build; read-only API runtime check ke Supabase menghasilkan summary dan ledger kosong yang valid; security/performance advisors tetap hanya INFO deny-by-default RLS tanpa policy dan unused index pada database baru.
+- Masalah/risiko tersisa: auth provider belum dipilih sehingga MVP memakai satu owner dari environment server; market snapshot belum memiliki feed sehingga harga holdings memakai harga transaksi terakhir; CSV import, pagination/filtering, drift target, transaction detail read-only, dan offline sync belum dikerjakan; browser visual automation tidak tersedia pada sesi ini sehingga QA UI dilakukan melalui lint/build, bukan interaksi browser otomatis.
+- Checklist yang diperbarui: C5 transaction ledger dan CRUD manual selesai; holdings detail, metrics UI, allocation drift, serta transaction detail ditandai parsial; status Dashboard dan koneksi runtime diperbarui.
+- Rekomendasi langkah berikutnya: implementasikan auth/session ownership dan RLS policy per pengguna sebelum akses frontend langsung ke Supabase; setelah itu kerjakan CSV preview/import idempotent atau market snapshot ingestion.
 
 ### Template Log Sesi Baru
 

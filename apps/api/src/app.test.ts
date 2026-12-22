@@ -4,6 +4,8 @@ import {
   CursorPaginationQuerySchema,
   HealthResponseSchema,
   PROBLEM_CODES,
+  PortfolioSummarySchema,
+  PortfolioTransactionSchema,
   ProblemDetailsSchema,
 } from "@iuno/contracts";
 import express from "express";
@@ -12,6 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "./app.js";
 import { errorHandler } from "./http/errors.js";
+import type { PortfolioOperations } from "./portfolio/service.js";
 import {
   getValidatedRequest,
   validateRequest,
@@ -167,5 +170,94 @@ describe("Iuno API v1", () => {
 
     expect(problem.code).toBe(PROBLEM_CODES.validationError);
     expect(problem.errors?.[0]?.path).toEqual(["query", "limit"]);
+  });
+
+  it("serves validated portfolio CRUD routes through injected operations", async () => {
+    const transaction = PortfolioTransactionSchema.parse({
+      id: "8859f13a-4be4-4260-baae-d45f1b1ec37e",
+      type: "cash_deposit",
+      instrument: null,
+      goalId: null,
+      currency: "IDR",
+      quantity: null,
+      unitPrice: null,
+      grossAmount: "250000.00",
+      feeAmount: "0.00",
+      taxAmount: "0.00",
+      cashAmount: "250000.00",
+      occurredAt: "2026-08-03T10:00:00.000Z",
+      notes: "Kontribusi Agustus",
+      createdAt: "2026-08-03T10:01:00.000Z",
+      updatedAt: "2026-08-03T10:01:00.000Z",
+      voidedAt: null,
+    });
+    const summary = PortfolioSummarySchema.parse({
+      currency: "IDR",
+      asOf: "2026-08-03T10:00:00.000Z",
+      totalValue: "250000.00",
+      investedAmount: "0.00",
+      cashBalance: "250000.00",
+      unrealizedPnl: "0.00",
+      realizedPnl: "0.00",
+      transactionCount: 1,
+      holdings: [],
+      allocation: [{ assetClass: "cash", value: "250000.00", percent: "100.00" }],
+    });
+    let voidedId: string | undefined;
+    const operations: PortfolioOperations = {
+      listInstruments: async () => [],
+      listTransactions: async () => [transaction],
+      getSummary: async () => summary,
+      createTransaction: async () => ({ transaction, replayed: false }),
+      replaceTransaction: async () => transaction,
+      voidTransaction: async (id) => { voidedId = id; },
+    };
+    const portfolioApp = createApp({ config: baseTestConfig, portfolioOperations: operations });
+
+    const summaryResponse = await request(portfolioApp).get("/v1/portfolio/summary").expect(200);
+    expect(PortfolioSummarySchema.parse(summaryResponse.body).cashBalance).toBe("250000.00");
+
+    const createResponse = await request(portfolioApp)
+      .post("/v1/portfolio/transactions")
+      .send({
+        type: "cash_deposit",
+        grossAmount: "250000.00",
+        occurredAt: "2026-08-03T10:00:00.000Z",
+        notes: "Kontribusi Agustus",
+        idempotencyKey: "4c92a674-499e-4f48-9868-058626d2dc6f",
+      })
+      .expect(201);
+    expect(PortfolioTransactionSchema.parse(createResponse.body).id).toBe(transaction.id);
+    expect(createResponse.headers.location).toContain(transaction.id);
+
+    await request(portfolioApp)
+      .delete(`/v1/portfolio/transactions/${transaction.id}`)
+      .expect(204);
+    expect(voidedId).toBe(transaction.id);
+  });
+
+  it("rejects an incomplete investment transaction before calling storage", async () => {
+    const unavailable = createApp({ config: baseTestConfig });
+    await request(unavailable).get("/v1/portfolio/summary").expect(503);
+
+    const operations: PortfolioOperations = {
+      listInstruments: async () => [],
+      listTransactions: async () => [],
+      getSummary: async () => { throw new Error("not called"); },
+      createTransaction: async () => { throw new Error("not called"); },
+      replaceTransaction: async () => { throw new Error("not called"); },
+      voidTransaction: async () => { throw new Error("not called"); },
+    };
+    const validationApp = createApp({ config: baseTestConfig, portfolioOperations: operations });
+    const response = await request(validationApp)
+      .post("/v1/portfolio/transactions")
+      .send({
+        type: "buy",
+        grossAmount: "100000",
+        occurredAt: "2026-08-03T10:00:00.000Z",
+        idempotencyKey: "a755e1d6-98b2-4678-b1d4-3f934dbe393e",
+      })
+      .expect(400);
+    expect(ProblemDetailsSchema.parse(response.body).code).toBe(PROBLEM_CODES.validationError);
   });
 });

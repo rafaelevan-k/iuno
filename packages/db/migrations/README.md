@@ -1,6 +1,13 @@
 # Database migrations
 
-Drizzle Kit writes reviewed, generated SQL migrations to this directory.
+Drizzle Kit writes reviewed, generated SQL migrations to this directory. The
+initial `0000_iuno_core_schema.sql` migration was applied to Supabase as remote
+migration `iuno_core_schema`. Remote migration `register_drizzle_baseline`
+registers this file in Drizzle's own private migration history so later
+`db:migrate` runs start after migration `0000`.
+
+Migration `0001_audit_actor_fallback` makes the audit trigger safely default
+to the `system` actor when no request or worker actor context has been set.
 
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using

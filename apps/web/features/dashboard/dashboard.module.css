@@ -129,6 +129,8 @@
 .secondaryButton svg { width: 13px; }
 
 .holdingsTable { overflow: hidden; }
+.emptyHoldings { padding: 28px 22px; border-top: 1px solid var(--line); color: var(--moon-muted); font-size: 10px; text-align: center; }
+.emptyHoldings a { color: var(--iuno-blue-soft); }
 .tableHead, .holdingRow { display: grid; grid-template-columns: minmax(260px, 1.6fr) minmax(100px,.7fr) minmax(120px,.7fr) minmax(80px,.5fr) 20px; align-items: center; gap: 18px; padding: 0 22px; }
 .tableHead { min-height: 42px; color: var(--moon-dim); font-size: 8px; text-transform: uppercase; letter-spacing: .09em; background: rgba(255,255,255,.018); }
 .holdingRow { min-height: 69px; border-top: 1px solid var(--line); color: var(--moon-muted); font-size: 10px; transition: background 160ms ease; }
