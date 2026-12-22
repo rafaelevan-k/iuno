@@ -356,7 +356,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [ ] Audit WCAG 2.2 AA menggunakan keyboard dan screen reader.
 - [ ] Verifikasi contrast seluruh token dan state.
-- [ ] Verifikasi focus order dan focus trap pada dialog/drawer.
+- [~] Verifikasi focus order dan focus trap pada dialog/drawer. Drawer navigasi, menu profil, dan pencarian selesai (FE06); sisanya di FE39.
 - [ ] Tambahkan live region untuk progress AI, toast, sync, dan error.
 - [ ] Tambahkan accessible name untuk seluruh chart dan action.
 - [ ] Sediakan data table alternatif untuk visualisasi.

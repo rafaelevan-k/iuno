@@ -1,82 +1,263 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { leaveFor } from "@/lib/auth/leave";
 import { primaryNavigation, secondaryNavigation } from "@/lib/navigation";
+import { authHandlers, OWNER } from "@/test/auth-handlers";
 import { expectNoAxeViolations } from "@/test/axe";
+import { moneyMarketFund } from "@/test/fixtures";
+import { scenarios } from "@/test/handlers";
+import { renderPage } from "@/test/render";
+import { server } from "@/test/server";
 import { AppShell } from "./app-shell";
+import { initialsOf } from "./profile-menu";
 
-const route = vi.hoisted(() => ({ pathname: "/dashboard" }));
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
+vi.mock("@/lib/auth/leave");
 
 const sidebar = () => within(screen.getByRole("navigation", { name: "Navigasi produk" }));
 const bottomBar = () => within(screen.getByRole("navigation", { name: "Navigasi mobile" }));
-const menuButton = () => screen.getByRole("button", { name: "Buka navigasi" });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const address = () => window.location.pathname + window.location.search + window.location.hash;
 
-/** The drawer has a close button and a backdrop; only the backdrop comes and goes. */
-const closeButtons = () => screen.getAllByRole("button", { name: "Tutup navigasi" });
-
-function renderShell(pathname = "/dashboard") {
-  route.pathname = pathname;
-  return render(<AppShell><h1>Isi halaman</h1></AppShell>);
+async function renderShell(pathname = "/dashboard") {
+  window.history.replaceState(null, "", pathname);
+  const auth = authHandlers({ signedIn: true });
+  server.use(...auth.handlers);
+  const view = renderPage(<AppShell><h1>Isi halaman</h1></AppShell>, { landmark: false });
+  await screen.findByText(OWNER.name);
+  return { user: userEvent.setup(), auth: auth.state, ...view };
 }
 
-describe("AppShell", () => {
-  // jsdom cannot follow links; the shell only has to react to the click.
-  const stayOnPage = (event: Event) => event.preventDefault();
-  beforeEach(() => document.addEventListener("click", stayOnPage));
-  afterEach(() => document.removeEventListener("click", stayOnPage));
+// jsdom cannot follow links; the shell only has to react to the click.
+const stayOnPage = (event: Event) => event.preventDefault();
+beforeEach(() => {
+  vi.mocked(leaveFor).mockClear();
+  document.addEventListener("click", stayOnPage);
+});
+afterEach(() => document.removeEventListener("click", stayOnPage));
 
-  it("links to every page and shows the page content", () => {
-    renderShell();
-
+describe("navigation", () => {
+  it("links to every page and shows the page content", async () => {
+    await renderShell();
     for (const { label, href } of primaryNavigation) expect(sidebar().getByRole("link", { name: label })).toHaveAttribute("href", href);
-    const settings = within(screen.getByRole("navigation", { name: "Navigasi pengaturan" }));
-    for (const { label, href } of secondaryNavigation) expect(settings.getByRole("link", { name: label })).toHaveAttribute("href", href);
     expect(within(screen.getByRole("main")).getByRole("heading", { name: "Isi halaman" })).toBeInTheDocument();
   });
 
-  it.each(["/portfolio", "/portfolio/detail"])("marks only Portofolio as current on %s", (pathname) => {
-    renderShell(pathname);
-
+  it.each(["/portfolio", "/portfolio/detail"])("marks only Portofolio as current on %s", async (pathname) => {
+    await renderShell(pathname);
     for (const navigation of [sidebar(), bottomBar()]) {
       const current = navigation.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
       expect(current.map((link) => link.getAttribute("href"))).toEqual(["/portfolio"]);
     }
   });
 
-  it("opens the drawer, then closes it with the close button or the backdrop", async () => {
-    const user = userEvent.setup();
-    renderShell();
-    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
-    expect(closeButtons()).toHaveLength(1);
+  it("has no detectable accessibility problems", async () => {
+    const { container } = await renderShell();
+    await expectNoAxeViolations(container);
+  });
+});
 
-    for (const index of [0, 1]) {
-      await user.click(menuButton());
-      expect(menuButton()).toHaveAttribute("aria-expanded", "true");
-      expect(closeButtons()).toHaveLength(2);
+describe("drawer", () => {
+  async function openDrawer() {
+    const view = await renderShell();
+    button("Buka navigasi").focus();
+    await view.user.keyboard("{Enter}");
+    return { ...view, drawer: await screen.findByRole("dialog", { name: "Navigasi" }) };
+  }
 
-      await user.click(closeButtons()[index]!);
-      expect(menuButton()).toHaveAttribute("aria-expanded", "false");
-      expect(closeButtons()).toHaveLength(1);
+  it("keeps the focus inside", async () => {
+    const { user, drawer } = await openDrawer();
+    expect(drawer).toContainElement(document.activeElement as HTMLElement);
+    const seen = new Set<Element | null>();
+    for (let step = 0; step < 15; step += 1) {
+      await user.tab();
+      expect(drawer).toContainElement(document.activeElement as HTMLElement);
+      seen.add(document.activeElement);
     }
+    // Every link, the brand, the profile, and the close button had a turn.
+    expect(seen.size).toBe(primaryNavigation.length + 3);
+    await user.tab({ shift: true });
+    expect(drawer).toContainElement(document.activeElement as HTMLElement);
   });
 
-  it("closes the drawer when a page is chosen", async () => {
-    const user = userEvent.setup();
-    renderShell();
-
-    await user.click(menuButton());
-    await user.click(sidebar().getByRole("link", { name: "Tujuan" }));
-
-    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+  it("closes with Escape and gives the focus back", async () => {
+    const { user } = await openDrawer();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(button("Buka navigasi")).toHaveFocus();
   });
 
-  it("has no detectable accessibility problems, open or closed", async () => {
-    const user = userEvent.setup();
-    const { container } = renderShell();
-    await expectNoAxeViolations(container);
+  it("closes when a page is chosen, also from the profile menu", async () => {
+    const { user, drawer } = await openDrawer();
+    await user.click(within(drawer).getByRole("link", { name: "Tujuan" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await user.click(menuButton());
-    await expectNoAxeViolations(container);
+    await user.click(button("Buka navigasi"));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(OWNER.name) }));
+    await user.click(await screen.findByRole("menuitem", { name: "Pengaturan" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("has no detectable accessibility problems", async () => {
+    const { drawer } = await openDrawer();
+    await expectNoAxeViolations(drawer);
+  });
+});
+
+describe("profile menu", () => {
+  it("shows who is signed in", async () => {
+    await renderShell();
+    expect(button(new RegExp(OWNER.name))).toHaveTextContent(OWNER.email);
+  });
+
+  it.each([["Siti Nur Aini", "SN"], ["budi", "B"], ["  Élodie   😀 ", "É😀"], ["", ""]])("shortens %j to %j", (name, initials) => {
+    expect(initialsOf(name)).toBe(initials);
+  });
+
+  it("works with the keyboard and gives the focus back", async () => {
+    const { user } = await renderShell("/settings");
+    const trigger = button(new RegExp(OWNER.name));
+    trigger.focus();
+    await user.keyboard("{Enter}");
+
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([...secondaryNavigation.map(({ label }) => label), "Keluar"]);
+    expect(items[0]).toHaveAttribute("href", "/settings");
+    expect(items[0]).toHaveAttribute("aria-current", "page");
+    expect(items[0]).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(items[1]).toHaveFocus();
+    await expectNoAxeViolations(screen.getByRole("menu"));
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+
+  it("ends the session before leaving", async () => {
+    const { user, auth } = await renderShell();
+    await user.click(button(new RegExp(OWNER.name)));
+    await user.click(await screen.findByRole("menuitem", { name: "Keluar" }));
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith("/login"));
+    expect(auth.signedIn).toBe(false);
+  });
+
+  it("does not pretend to be signed out when it failed", async () => {
+    const { user } = await renderShell();
+    server.use(http.post("*/api/auth/sign-out", () => HttpResponse.error()));
+    await user.click(button(new RegExp(OWNER.name)));
+    await user.click(await screen.findByRole("menuitem", { name: "Keluar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Belum berhasil keluar");
+    expect(leaveFor).not.toHaveBeenCalled();
+  });
+
+  it("invents no name when the account cannot be loaded", async () => {
+    server.use(http.get("*/api/auth/get-session", () => HttpResponse.error()));
+    renderPage(<AppShell>Isi</AppShell>, { landmark: false });
+    expect(await screen.findByText("Akun belum dapat dimuat")).toBeInTheDocument();
+    expect(screen.getByText("Akun", { selector: "button strong" })).toBeInTheDocument();
+  });
+});
+
+describe("search", () => {
+  const palette = () => screen.queryByRole("dialog", { name: "Cari" });
+  const results = () => screen.getAllByRole("option").map((option) => option.textContent);
+
+  it("opens with Ctrl+K, finds a page, and goes there", async () => {
+    const { user } = await renderShell();
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("combobox", { name: "Cari halaman atau instrumen" })).toHaveFocus();
+    await expectNoAxeViolations(palette()!);
+
+    await user.keyboard("kesehatan");
+    expect(results()).toEqual(["Kesehatan sistem"]);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(palette()).toBeNull());
+    expect(address()).toBe("/system-health");
+  });
+
+  it("moves with the arrows, and Escape gives the focus back", async () => {
+    const { user } = await renderShell();
+    await user.click(button("Cari"));
+    const selected = () => screen.getAllByRole("option").find((option) => option.getAttribute("aria-selected") === "true")?.textContent;
+    await waitFor(() => expect(selected()).toBe(primaryNavigation[0]!.label));
+    await user.keyboard("{ArrowDown}");
+    expect(selected()).toBe(primaryNavigation[1]!.label);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(palette()).toBeNull());
+    expect(button("Cari")).toHaveFocus();
+    expect(address()).toBe("/dashboard");
+  });
+
+  it("finds an instrument by name", async () => {
+    const { user } = await renderShell();
+    await user.click(button("Cari"));
+    await screen.findByRole("option", { name: new RegExp(moneyMarketFund.name) });
+    await user.keyboard(moneyMarketFund.name);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(address()).toBe(`/portfolio#instrument-${moneyMarketFund.id}`));
+  });
+
+  it("says when nothing matches", async () => {
+    const { user } = await renderShell();
+    await user.click(button("Cari"));
+    await user.keyboard("zzzz");
+    expect(await screen.findByText("Tidak ada halaman atau instrumen yang cocok.")).toBeInTheDocument();
+  });
+
+  it("still finds pages without the instruments", async () => {
+    const { user } = await renderShell();
+    server.use(...scenarios.unavailable());
+    await user.click(button("Cari"));
+    expect(await screen.findByText(/Instrumen belum dapat dimuat/)).toBeInTheDocument();
+    expect(results()).toContain("Portofolio");
+  });
+
+  it("does not cover another dialog", async () => {
+    const { user } = await renderShell();
+    const other = document.body.appendChild(document.createElement("dialog"));
+    other.open = true;
+    await user.keyboard("{Control>}k{/Control}");
+    expect(palette()).toBeNull();
+    other.remove();
+  });
+});
+
+describe("notifications", () => {
+  it("are honestly empty, without an unread mark", async () => {
+    const { user } = await renderShell();
+    expect(button("Notifikasi").querySelector("i")).toBeNull();
+    await user.click(button("Notifikasi"));
+    const panel = await screen.findByRole("dialog", { name: "Notifikasi" });
+    expect(panel).toHaveTextContent("Belum ada notifikasi");
+    await expectNoAxeViolations(panel);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(button("Notifikasi")).toHaveFocus();
+  });
+});
+
+describe("service status", () => {
+  it("says what was checked and when", async () => {
+    await renderShell();
+    const status = (await screen.findByText("Layanan terhubung")).parentElement!;
+    expect(status).toHaveTextContent(/Dicek .*WIB/);
+  });
+
+  it.each([
+    ["the database is down", scenarios.unavailable, "Database tidak tersambung"],
+    ["the API is down", () => [http.get("*/v1/ready", () => new HttpResponse("Internal Server Error", { status: 500 }))], "Layanan tidak tersambung"],
+    ["the connection is gone", scenarios.offline, "Layanan tidak tersambung"],
+    ["it asked too often", scenarios.rateLimited, "Status belum diketahui"],
+  ])("tells when %s", async (_name, handlers, text) => {
+    const { queryClient } = await renderShell();
+    await screen.findByText("Layanan terhubung");
+    server.use(...handlers());
+    await act(() => queryClient.refetchQueries({ queryKey: ["service-status"] }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText("Layanan terhubung")).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -329,5 +329,42 @@ describe("loading the page", () => {
 
     expect(await screen.findByText(/Setoran awal/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("links from other pages", () => {
+  it.each(["transaction", "contribution"])("open the dialog with ?add=%s, once", async (add) => {
+    window.history.replaceState(null, "", `/portfolio?add=${add}#top`);
+    const { user } = await renderPortfolio();
+    expect(dialog().getByRole("heading", { name: /Catat transaksi/ })).toBeInTheDocument();
+
+    await user.click(dialog().getByRole("button", { name: "Batal" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/portfolio#top");
+  });
+
+  it("open the dialog again when the page is already there, and clean up after saving", async () => {
+    const { user } = await renderPortfolio();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => window.history.pushState(null, "", "/portfolio?add=transaction"));
+    await user.type(dialog().getByLabelText(/Nominal bruto/), "1000");
+    await user.click(dialog().getByRole("button", { name: "Simpan transaksi" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).toBe("");
+  });
+
+  it("ignore other values", async () => {
+    window.history.replaceState(null, "", "/portfolio?add=everything");
+    await renderPortfolio();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("show the instrument they name", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    window.history.replaceState(null, "", `/portfolio#instrument-${moneyMarketFund.id}`);
+    await renderPortfolio();
+    expect((scrolled.mock.contexts[0] as Element).textContent).toContain(moneyMarketFund.name);
+    scrolled.mockRestore();
   });
 });

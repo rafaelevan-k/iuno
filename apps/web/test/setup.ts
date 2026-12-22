@@ -1,8 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { handlers } from "./handlers";
 import { server } from "./server";
+
+vi.mock("next/navigation", () => import("./navigation"));
 
 // jsdom has no modal dialogs. This covers opening and closing only; Escape and
 // the focus trap need a real browser.
@@ -10,10 +12,15 @@ HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogEle
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 // The checkbox measures itself; nothing has a size in jsdom.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+// Nothing scrolls in jsdom either.
+Element.prototype.scrollIntoView ??= () => {};
 // axe asks for a canvas to measure text, which jsdom does not draw.
 HTMLCanvasElement.prototype.getContext = () => null;
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-beforeEach(() => server.resetHandlers(...handlers()));
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  server.resetHandlers(...handlers());
+});
 afterEach(cleanup);
 afterAll(() => server.close());

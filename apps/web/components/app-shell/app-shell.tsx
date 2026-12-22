@@ -4,16 +4,47 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
-import { primaryNavigation, secondaryNavigation } from "@/lib/navigation";
-import { SignOutButton } from "./sign-out-button";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { primaryNavigation } from "@/lib/navigation";
+import { CommandPalette } from "./command-palette";
+import { Notifications } from "./notifications";
+import { ProfileMenu } from "./profile-menu";
+import { ServiceStatus } from "./service-status";
 import styles from "./app-shell.module.css";
 
-function Brand() {
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+function Brand({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   return (
-    <Link className={styles.brand} href="/dashboard" aria-label="Iuno dashboard">
+    <Link className={styles.brand} href="/dashboard" aria-label="Iuno dashboard" onClick={onNavigate}>
       <span className={styles.brandMoon} aria-hidden="true"><i /></span>
       <span><strong>Iuno</strong><small>Investment Assistant</small></span>
     </Link>
+  );
+}
+
+/** Fixed beside the page on wide screens, inside a drawer on narrow ones. */
+function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  return (
+    <>
+      <Brand onNavigate={onNavigate} />
+      <nav className={styles.primaryNav} aria-label="Navigasi produk">
+        {primaryNavigation.map(({ href, icon, label }) => {
+          const active = isActive(pathname, href);
+          return (
+            <Link key={href} href={href} onClick={onNavigate} className={active ? styles.activeLink : undefined} aria-current={active ? "page" : undefined}>
+              <Icon name={icon} />
+              <span>{label}</span>
+              {active && <i aria-hidden="true" />}
+            </Link>
+          );
+        })}
+      </nav>
+      <div>
+        <ServiceStatus />
+        <ProfileMenu pathname={pathname} onNavigate={onNavigate} />
+      </div>
+    </>
   );
 }
 
@@ -21,51 +52,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const nav = (items: typeof primaryNavigation) => items.map((item) => {
-    const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-    return (
-      <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} className={active ? styles.activeLink : undefined} aria-current={active ? "page" : undefined}>
-        <Icon name={item.icon} />
-        <span>{item.label}</span>
-        {active && <i aria-hidden="true" />}
-      </Link>
-    );
-  });
-
   return (
     <div className={styles.shell}>
-      <aside className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}>
-        <Brand />
-        <button className={styles.closeMenu} type="button" onClick={() => setMenuOpen(false)} aria-label="Tutup navigasi">
-          <Icon name="close" />
-        </button>
-        <nav className={styles.primaryNav} aria-label="Navigasi produk">{nav(primaryNavigation)}</nav>
-        <div className={styles.sidebarFoot}>
-          <nav aria-label="Navigasi pengaturan">{nav(secondaryNavigation)}</nav>
-          <div className={styles.dataStatus}>
-            <span><i /> Data tersinkron</span>
-            <small>03 Agu · 18.10 WIB</small>
-          </div>
-          <button className={styles.profile} type="button">
-            <span className={styles.avatar}>RK</span>
-            <span><strong>Rafael</strong><small>Profil personal</small></span>
-            <Icon name="chevron" />
-          </button>
-          <SignOutButton />
-        </div>
-      </aside>
-
-      {menuOpen && <button className={styles.backdrop} onClick={() => setMenuOpen(false)} aria-label="Tutup navigasi" />}
+      <aside className={styles.sidebar}><Sidebar pathname={pathname} /></aside>
 
       <div className={styles.workspace}>
         <header className={styles.topbar}>
-          <button className={styles.menuButton} type="button" onClick={() => setMenuOpen(true)} aria-label="Buka navigasi" aria-expanded={menuOpen}>
-            <Icon name="menu" />
-          </button>
+          <Drawer open={menuOpen} onOpenChange={setMenuOpen}>
+            <DrawerTrigger className={styles.menuButton} aria-label="Buka navigasi"><Icon name="menu" /></DrawerTrigger>
+            <DrawerContent side="left" className={styles.drawer}>
+              <DrawerTitle className="sr-only">Navigasi</DrawerTitle>
+              <DrawerDescription className="sr-only">Halaman Iuno, status layanan, dan akunmu.</DrawerDescription>
+              <Sidebar pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+            </DrawerContent>
+          </Drawer>
           <div className={styles.mobileBrand}><Brand /></div>
           <div className={styles.topbarActions}>
-            <button type="button" aria-label="Cari"><Icon name="search" /></button>
-            <button type="button" aria-label="Notifikasi" className={styles.notification}><Icon name="bell" /><i /></button>
+            <CommandPalette><button type="button" aria-label="Cari" aria-keyshortcuts="Control+K Meta+K"><Icon name="search" /></button></CommandPalette>
+            <Notifications />
             <Link className={styles.addButton} href="/portfolio?add=transaction"><Icon name="plus" /><span>Catat transaksi</span></Link>
           </div>
         </header>
@@ -73,12 +77,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className={styles.bottomNav} aria-label="Navigasi mobile">
-        {primaryNavigation.slice(0, 5).map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        {primaryNavigation.slice(0, 5).map(({ href, icon, label, shortLabel }) => {
+          const active = isActive(pathname, href);
           return (
-            <Link key={item.href} href={item.href} className={active ? styles.activeBottom : undefined} aria-current={active ? "page" : undefined}>
-              <Icon name={item.icon} />
-              <span>{item.shortLabel ?? item.label}</span>
+            <Link key={href} href={href} className={active ? styles.activeBottom : undefined} aria-current={active ? "page" : undefined}>
+              <Icon name={icon} />
+              <span>{shortLabel ?? label}</span>
             </Link>
           );
         })}

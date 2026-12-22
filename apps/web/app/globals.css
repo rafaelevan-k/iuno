@@ -121,6 +121,8 @@
   }
 
   html {
+    /* Dark scrollbars and form controls from the browser itself. */
+    color-scheme: dark;
     scroll-behavior: smooth;
   }
 

@@ -6,6 +6,7 @@ import {
   PortfolioTransactionSchema,
   PROBLEM_CODES,
   ProblemDetailsSchema,
+  ReadinessResponseSchema,
   type CreatePortfolioTransaction,
   type PortfolioInstrument,
   type PortfolioSummary,
@@ -93,6 +94,7 @@ function ledgerHandlers(initial: Ledger): HttpHandler[] {
   }
 
   return [
+    http.get("*/v1/ready", () => HttpResponse.json(fixture(ReadinessResponseSchema, { status: "ready", service: "iuno-api", apiVersion: "v1", timestamp: "2026-12-22T03:00:00.000Z" }))),
     http.get("*/v1/portfolio/summary", () => HttpResponse.json(ledger.summary)),
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
     http.get(TRANSACTIONS, () => HttpResponse.json(fixture(PortfolioTransactionListSchema, { items: ledger.transactions }))),

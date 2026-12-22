@@ -18,6 +18,7 @@ export type ModulePageProps = {
   asideCopy: string;
 };
 
+/** A placeholder: everything it shows is made up, so it says so. Its feature replaces it. */
 export function ModulePage(props: ModulePageProps) {
   return (
     <div className={styles.page}>
@@ -29,6 +30,8 @@ export function ModulePage(props: ModulePageProps) {
         </div>
         <button type="button"><Icon name="plus" />{props.primaryAction}</button>
       </header>
+
+      <p role="note" className="m-0 mb-6 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed"><strong>Contoh tampilan.</strong> Angka dan daftar di halaman ini bukan datamu, dan tombolnya belum berfungsi.</p>
 
       <section className={styles.stats}>
         {props.stats.map((stat) => <article key={stat.label}><span>{stat.label}</span><strong>{stat.value}</strong>{stat.note && <small>{stat.note}</small>}</article>)}

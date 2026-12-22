@@ -1,6 +1,7 @@
 "use client";
 
 import type { PortfolioInstrument, PortfolioSummary, PortfolioTransaction } from "@iuno/contracts";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DateTime, Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
@@ -263,7 +264,10 @@ export default function Portfolio() {
   const loading = queries.some((query) => query.isFetching);
   const summary = summaryQuery.data;
   const transactions = transactionsQuery.data;
-  const [dialog, setDialog] = useState<{ editing: PortfolioTransaction | null; type: TransactionType } | null>(null);
+  const [opened, setDialog] = useState<{ editing: PortfolioTransaction | null; type: TransactionType } | null>(null);
+  // Links from other pages open the dialog with `?add=`.
+  const requested = ["transaction", "contribution"].includes(useSearchParams().get("add") ?? "");
+  const dialog = opened ?? (requested ? { editing: null, type: "cash_deposit" as const } : null);
   const [voidTarget, setVoidTarget] = useState<PortfolioTransaction | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeSequence = useRef(0);
@@ -279,14 +283,20 @@ export default function Portfolio() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
+  const loaded = summary !== undefined && transactions !== undefined;
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      if (new URLSearchParams(window.location.search).get("add") === "contribution") {
-        setDialog({ editing: null, type: "cash_deposit" });
-      }
-    }, 0);
-    return () => window.clearTimeout(timeout);
-  }, []);
+    // The browser looked for `#instrument-…` before the list was there.
+    if (loaded && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [loaded]);
+
+  function closeDialog() {
+    setDialog(null);
+    if (!requested) return;
+    // Next.js follows this. Without it, reloading would open the dialog again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url);
+  }
 
   function afterVoided() {
     setVoidTarget(null);
@@ -312,7 +322,7 @@ export default function Portfolio() {
       <div className={styles.contentGrid}>
         <main>
           <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Snapshot</span><h2>Kepemilikan aktif</h2></div><small>{summary.holdings.length} instrumen</small></div>
-            <div className={styles.holdings}>{summary.holdings.length ? summary.holdings.map((holding) => <article key={holding.instrument.id}><span className={styles.assetMark}>{holding.instrument.symbol?.slice(0, 2) ?? "IU"}</span><div><h3>{holding.instrument.name}</h3><p>{assetClassLabel(holding.instrument.assetClass)} · <Quantity value={holding.quantity} /></p><small>{priceNote(holding)}</small></div><div className={styles.holdingValue}><strong><Money value={holding.currentValue} /></strong><span><Money signed value={holding.unrealizedPnl} /></span></div></article>) : <EmptyState title="Belum ada kepemilikan" description="Catat pembelian atau subscription pertama. Setoran kas tetap muncul di ringkasan kas." />}</div>
+            <div className={styles.holdings}>{summary.holdings.length ? summary.holdings.map((holding) => <article key={holding.instrument.id} id={`instrument-${holding.instrument.id}`}><span className={styles.assetMark}>{holding.instrument.symbol?.slice(0, 2) ?? "IU"}</span><div><h3>{holding.instrument.name}</h3><p>{assetClassLabel(holding.instrument.assetClass)} · <Quantity value={holding.quantity} /></p><small>{priceNote(holding)}</small></div><div className={styles.holdingValue}><strong><Money value={holding.currentValue} /></strong><span><Money signed value={holding.unrealizedPnl} /></span></div></article>) : <EmptyState title="Belum ada kepemilikan" description="Catat pembelian atau subscription pertama. Setoran kas tetap muncul di ringkasan kas." />}</div>
           </section>
           <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Audit trail</span><h2>Transaksi terbaru</h2></div><small>{transactions.length} entri</small></div>
             <div className={styles.transactions}>{transactions.length ? transactions.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p><DateTime value={transaction.occurredAt} />{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong><Money value={transaction.grossAmount} /></strong><small>Kas {formatMoney(transaction.cashAmount, { signed: true })}</small></div><div className={styles.rowActions}><button type="button" onClick={() => setDialog({ editing: transaction, type: transaction.type })}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />}</div>
@@ -321,7 +331,7 @@ export default function Portfolio() {
         <aside><Icon name="shield" /><span>Prinsip ledger</span><h2>Koreksi tanpa menghapus jejak.</h2><p>Edit tercatat sebagai perubahan audit. Pembatalan menandai entri tidak aktif, sehingga angka ringkasan pulih tanpa menghilangkan histori.</p><dl><div><dt>Modal tercatat</dt><dd><Money value={summary.investedAmount} /></dd></div><div><dt>Realized P/L</dt><dd><Money signed value={summary.realizedPnl} /></dd></div></dl></aside>
       </div>
       </>}
-      {dialog && <TransactionDialog editing={dialog.editing} instruments={instrumentsQuery.data} initialType={dialog.type} onClose={() => setDialog(null)} onSaved={(message) => { setDialog(null); notify("success", "Perubahan tersimpan", message); }} onError={(message) => notify("error", "Penyimpanan gagal", message)} />}
+      {dialog && <TransactionDialog editing={dialog.editing} instruments={instrumentsQuery.data} initialType={dialog.type} onClose={closeDialog} onSaved={(message) => { closeDialog(); notify("success", "Perubahan tersimpan", message); }} onError={(message) => notify("error", "Penyimpanan gagal", message)} />}
       {voidTarget && <VoidDialog target={voidTarget} onClose={() => setVoidTarget(null)} onVoided={afterVoided} onError={voidFailed} />}
       {notice && <div className={`${styles.toast} ${styles[notice.kind]}`} role={notice.kind === "error" ? "alert" : "status"} aria-live={notice.kind === "error" ? "assertive" : "polite"}><span>{notice.kind === "success" ? "✓" : "!"}</span><div><strong>{notice.title}</strong><p>{notice.message}</p></div><button type="button" aria-label="Tutup notifikasi" onClick={() => setNotice(null)}>×</button></div>}
     </div>
