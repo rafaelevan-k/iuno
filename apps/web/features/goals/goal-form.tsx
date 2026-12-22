@@ -5,9 +5,12 @@ import { AssetClassSchema, GoalFormSchema, type AssetClass, type CreateGoal, typ
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { addMonths, MAX_PROJECTION_MONTHS, suggestTargetAllocation, wholeMonthsUntil } from "@iuno/domain/goals";
 import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Controller, useForm, useWatch, type FieldErrors } from "react-hook-form";
+import { Figure } from "@/components/data/figure";
 import { Button } from "@/components/ui/button";
+import { DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -15,11 +18,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { StepActions } from "@/components/ui/step-actions";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
-import { formatPercent, todayInJakarta } from "@/lib/format";
+import { formatDate, formatMoney, formatPercent, todayInJakarta } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useSaveGoal } from "@/lib/queries/goals";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
-import { PRIORITIES } from "./priorities";
+import { PRIORITIES, STATUS_LABELS } from "./labels";
 
 type FormOutput = ReturnType<typeof GoalFormSchema.parse>;
 type Shares = GoalValues["targetAllocation"];
@@ -88,36 +92,56 @@ function totalOf(shares: Shares): string | null {
   return formatDecimal(total, PERCENT_FRACTION_DIGITS);
 }
 
+type Change = { term: string; value: string };
+
+/** What the latest version says where it differs from the one this form started from. */
+function changesIn(latest: Goal, before: Goal): Change[] {
+  const describe = (goal: Goal): Change[] => [
+    { term: "Nama tujuan", value: goal.name },
+    { term: "Target", value: formatMoney(goal.targetAmount) ?? "" },
+    { term: "Tanggal target", value: formatDate(goal.targetDate) ?? "" },
+    { term: "Prioritas", value: PRIORITIES[goal.priority] ?? "" },
+    { term: "Kebutuhan likuiditas", value: formatMoney(goal.liquidityNeed) ?? "" },
+    { term: "Target alokasi", value: ASSET_CLASSES.flatMap((assetClass) => goal.targetAllocation[assetClass] === undefined ? [] : `${ASSET_CLASS_LABELS[assetClass]} ${formatPercent(goal.targetAllocation[assetClass])}`).join(", ") },
+    { term: "Status", value: STATUS_LABELS[goal.status] },
+  ];
+  const old = describe(before);
+  return describe(latest).filter(({ value }, index) => value !== old[index]?.value);
+}
+
 const validate = zodResolver(GoalFormSchema);
 
 type GoalFormProps = {
   /** The goal to change, or `null` for a new one. */
   goal: Goal | null;
   /** What was typed before this left the screen. */
-  draft: GoalDraft | undefined;
+  draft?: GoalDraft | undefined;
   /** For a new goal. */
   defaultPriority: number;
   pending?: boolean;
   error?: string | null;
   /** Called with the version that the form started from, so the draft can continue from it. */
-  onLeave: (goal: Goal | null, draft: GoalDraft) => void;
+  onLeave?: (goal: Goal | null, draft: GoalDraft) => void;
   onSaved: () => void;
   /** The latest version of a goal; `null` when it is gone, `undefined` when that is unknown. */
   onReload: (id: string) => Promise<Goal | null | undefined>;
   onBack?: (() => void) | undefined;
   secondaryAction?: React.ReactNode;
+  /** The title names the dialog, and the dialog is the frame. */
+  inDialog?: boolean;
 };
 
-export function GoalForm({ goal, draft, defaultPriority, pending = false, error = null, onLeave, onSaved, onReload, onBack, secondaryAction }: GoalFormProps) {
+export function GoalForm({ goal, draft, defaultPriority, pending = false, error = null, onLeave, onSaved, onReload, onBack, secondaryAction, inDialog = false }: GoalFormProps) {
   const id = useId();
   const save = useSaveGoal();
   const keyFor = useIdempotencyKey();
   const { data: risk, isError: riskFailed } = useRiskAssessment();
   // The version that this form started from. A newer one from elsewhere must not be replaced unnoticed.
   const [basis, setBasis] = useState(goal);
+  const [newer, setNewer] = useState<{ goal: Goal; changes: Change[] } | null>(null);
   // A saved allocation is the user's own, so only a new goal starts with the suggestion.
   const [followsSuggestion, setFollowsSuggestion] = useState(draft?.followsSuggestion ?? goal === null);
-  const { control, register, handleSubmit, getValues, setValue, setError, clearErrors, setFocus, trigger, formState: { errors, isSubmitted } } = useForm<GoalValues, unknown, FormOutput>({
+  const { control, register, handleSubmit, getValues, setValue, setError, clearErrors, setFocus, trigger, reset, formState: { errors, isSubmitted } } = useForm<GoalValues, unknown, FormOutput>({
     defaultValues: draft?.values ?? (goal === null
       ? { name: "", targetAmount: "", targetDate: "", priority: Math.min(defaultPriority, LOWEST_PRIORITY), liquidityNeed: "", targetAllocation: NO_SHARES }
       : toForm(goal)),
@@ -133,7 +157,14 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
     clearErrors("targetAllocation"); // A suggestion is always valid.
   }, [followsSuggestion, suggestion, setValue, clearErrors]);
 
-  useEffect(() => () => onLeave(basis, { values: getValues(), followsSuggestion }), [basis, followsSuggestion, getValues, onLeave]);
+  const outcome = useRef<HTMLDivElement>(null);
+  const failure = save.error;
+  useEffect(() => {
+    // Enter saves from any field, also from one far above what the form answers. A rejected field has the focus instead.
+    if (failure !== null && fieldErrorsOf(failure, FIELDS).length === 0) outcome.current?.scrollIntoView({ block: "nearest" });
+  }, [failure, newer]);
+
+  useEffect(() => () => onLeave?.(basis, { values: getValues(), followsSuggestion }), [basis, followsSuggestion, getValues, onLeave]);
 
   function submit(form: FormOutput) {
     const input = toRequest(form);
@@ -141,13 +172,30 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
 
     save.mutate({ goal: basis, input, idempotencyKey: keyFor([basis?.id, basis?.version, input]) }, {
       onSuccess: onSaved,
-      onError: (failure) => {
-        const rejected = fieldErrorsOf(failure, FIELDS);
+      onError: (reason) => {
+        const rejected = fieldErrorsOf(reason, FIELDS);
         for (const { name, message } of rejected) setError(name, { message });
         if (rejected[0]) focusOn(rejected[0].name);
-        if (basis !== null && isOutdated(failure)) void onReload(basis.id).then((latest) => { if (latest !== undefined) setBasis(latest); });
+        if (basis !== null && isOutdated(reason)) {
+          void onReload(basis.id).then((latest) => {
+            if (latest === undefined) return;
+            setBasis(latest);
+            setNewer(latest && { goal: latest, changes: changesIn(latest, basis) });
+          });
+        }
       },
     });
+  }
+
+  function takeLatest({ goal: latest }: { goal: Goal }) {
+    // The fields are registered again when this is on screen, and only then can one be focused.
+    flushSync(() => {
+      reset(toForm(latest));
+      setFollowsSuggestion(false);
+      setNewer(null);
+      save.reset();
+    });
+    setFocus("name");
   }
 
   const focusOn = (name: (typeof FIELDS)[number]) => setFocus(name === "targetAllocation" ? `targetAllocation.${ASSET_CLASSES[0]}` : name);
@@ -168,10 +216,13 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
   const total = totalOf(shares);
   const totalError = errors.targetAllocation?.message;
   const today = todayInJakarta();
+  const title = basis === null ? "Tujuan baru" : "Ubah tujuan";
   return (
-    <form noValidate aria-labelledby={`${id}-title`} className="grid gap-6" onSubmit={(event) => void handleSubmit(submit, explain)(event)}>
-      <div className="grid gap-6 rounded-xl border border-border bg-panel p-5 sm:p-6">
-        <h2 id={`${id}-title`} data-slot="goal-title" tabIndex={-1} className="m-0 scroll-mt-32 font-display text-2xl font-normal tracking-title outline-none">{basis === null ? "Tujuan baru" : "Ubah tujuan"}</h2>
+    <form noValidate aria-labelledby={inDialog ? undefined : `${id}-title`} className="grid gap-6" onSubmit={(event) => void handleSubmit(submit, explain)(event)}>
+      <div className={cn("grid gap-6", !inDialog && PANEL)}>
+        {inDialog
+          ? <DialogTitle className="pr-12">{title}</DialogTitle>
+          : <h2 id={`${id}-title`} data-slot="goal-title" tabIndex={-1} className="m-0 scroll-mt-32 font-display text-2xl font-normal tracking-title outline-none">{title}</h2>}
         <Field label="Nama tujuan" hint="Misalnya dana darurat, biaya wisuda, atau DP rumah." error={errors.name?.message} className={FIELD_LAYOUT}>
           {(props) => <Input {...props} maxLength={80} autoComplete="off" readOnly={busy} {...register("name")} />}
         </Field>
@@ -212,7 +263,7 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
         />
       </div>
 
-      <fieldset className="m-0 grid min-w-0 gap-5 rounded-xl border border-border bg-panel p-5 sm:p-6" aria-describedby={`${id}-allocation-hint`}>
+      <fieldset className={cn("m-0 grid min-w-0 gap-5 border-0 p-0", inDialog ? "border-t border-border pt-6" : PANEL)} aria-describedby={`${id}-allocation-hint`}>
         <legend className="float-left w-full p-0 font-display text-2xl tracking-title">Target alokasi</legend>
         <div className="grid justify-items-start gap-3">
           <p id={`${id}-allocation-hint`} className="m-0 text-sm leading-relaxed text-muted-foreground">
@@ -254,14 +305,25 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
         </div>
       </fieldset>
 
-      <StepActions pending={busy} error={save.error ? describeSaveError(save.error, basis) : error} onBack={onBack}>
-        {secondaryAction}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan tujuan"}</Button>
-      </StepActions>
+      <div ref={outcome} className="grid gap-6">
+        {newer !== null && newer.changes.length > 0 && (
+          <section aria-labelledby={`${id}-latest`} className="grid justify-items-start gap-4 rounded-lg border border-warning/30 bg-warning/5 p-4 sm:p-5">
+            <h3 id={`${id}-latest`} className="m-0 text-base font-strong">Yang berubah di versi terbaru</h3>
+            <dl className="m-0 grid w-full gap-4 sm:grid-cols-2">{newer.changes.map(({ term, value }) => <Figure key={term} term={term} className="text-sm">{value}</Figure>)}</dl>
+            <Button variant="secondary" disabled={busy} onClick={() => takeLatest(newer)}>Pakai versi terbaru</Button>
+          </section>
+        )}
+
+        <StepActions pending={busy} error={failure ? describeSaveError(failure, basis) : error} onBack={onBack}>
+          {secondaryAction}
+          <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan tujuan"}</Button>
+        </StepActions>
+      </div>
     </form>
   );
 }
 
+const PANEL = "rounded-xl border border-border bg-panel p-5 sm:p-6";
 const FIELD_LAYOUT = "sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:gap-8";
 
 function describeSaveError(error: unknown, basis: Goal | null) {

@@ -1,2 +1,8 @@
-import { ModulePage } from "@/components/module-page/module-page";
-export default function GoalsPage() { return <ModulePage eyebrow="Goal buckets" title="Tujuan finansial" description="Setiap rupiah memiliki pekerjaan, horizon, prioritas, dan kebutuhan likuiditasnya sendiri." icon="target" primaryAction="Tambah tujuan" stats={[{label:"Total target",value:"Rp18 juta",note:"3 bucket aktif"},{label:"Terkumpul",value:"Rp4,2 juta",note:"23,3% keseluruhan"},{label:"Kontribusi perlu",value:"Rp200 ribu",note:"Per bulan"}]} sectionTitle="Bucket aktif" items={[{title:"Dana jangka panjang",description:"Target Rp10 juta · Desember 2028",meta:"Prioritas tinggi · horizon 28 bulan",status:"28,5%"},{title:"Dana semester",description:"Target Rp5 juta · Januari 2027",meta:"Likuiditas tinggi · jangan ambil risiko",status:"20,1%"},{title:"Eksperimen saham",description:"Target Rp3 juta · terbuka",meta:"Prioritas rendah · hard cap 10%",status:"11,6%"}]} asideTitle="Tujuan memberi angka sebuah makna." asideCopy="Rekomendasi untuk dana enam bulan tidak boleh dinilai dengan kerangka yang sama seperti tujuan sepuluh tahun." />; }
+import type { Metadata } from "next";
+import Goals from "@/features/goals/goals";
+
+export const metadata: Metadata = { title: "Tujuan" };
+
+export default function GoalsPage() {
+  return <Goals />;
+}

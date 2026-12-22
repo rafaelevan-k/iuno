@@ -1,16 +1,18 @@
 "use client";
 
-import type { PortfolioSummary, PortfolioTransaction } from "@iuno/contracts";
+import { GoalParamsSchema, type PortfolioSummary, type PortfolioTransaction } from "@iuno/contracts";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DateTime, Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
+import { Button } from "@/components/ui/button";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useGoals } from "@/lib/queries/goals";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary, usePortfolioTransactions, useVoidTransaction } from "@/lib/queries/portfolio";
 import styles from "./portfolio.module.css";
@@ -18,6 +20,13 @@ import { TransactionDialog } from "./transaction-dialog";
 import { TYPE_LABELS, type TransactionType } from "./transaction-types";
 
 type Notice = { id: number; kind: "success" | "error"; title: string; message: string };
+
+/** Next.js follows this, so the page updates. */
+function removeFromAddress(parameter: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.delete(parameter);
+  window.history.replaceState(null, "", url);
+}
 
 /** The API does not judge the age of a price yet, so a valid one gets its date, not "terkini". */
 function priceNote({ priceQuality, priceAsOf }: PortfolioSummary["holdings"][number]) {
@@ -50,9 +59,19 @@ function VoidDialog({
   );
 }
 
+/** Says that the list below is only a part of the ledger. */
+function GoalFilter({ goalId, onClear }: { goalId: string; onClear: () => void }) {
+  // Not found when it is archived. Its transactions are still there.
+  const name = useGoals().data?.find(({ id }) => id === goalId)?.name;
+  return <div className={styles.filter}><p>Hanya transaksi untuk tujuan {name === undefined ? "ini" : <strong>{name}</strong>}</p><Button variant="secondary" onClick={onClear}>Tampilkan semua transaksi</Button></div>;
+}
+
 export default function Portfolio() {
+  const address = useSearchParams();
+  // The goals page links to the history of one goal with `?goal=`.
+  const goalId = GoalParamsSchema.safeParse({ goalId: address.get("goal") }).data?.goalId;
   const summaryQuery = usePortfolioSummary();
-  const transactionsQuery = usePortfolioTransactions();
+  const transactionsQuery = usePortfolioTransactions(goalId);
   const instrumentsQuery = useInstruments();
   const queries = [summaryQuery, transactionsQuery, instrumentsQuery];
   const failed = queries.filter((query) => query.isError);
@@ -61,11 +80,12 @@ export default function Portfolio() {
   const transactions = transactionsQuery.data;
   const [opened, setDialog] = useState<{ editing: PortfolioTransaction | null; type: TransactionType } | null>(null);
   // Links from other pages open the dialog with `?add=`.
-  const requested = ["transaction", "contribution"].includes(useSearchParams().get("add") ?? "");
+  const requested = ["transaction", "contribution"].includes(address.get("add") ?? "");
   const dialog = opened ?? (requested ? { editing: null, type: "cash_deposit" as const } : null);
   const [voidTarget, setVoidTarget] = useState<PortfolioTransaction | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeSequence = useRef(0);
+  const listHeading = useRef<HTMLHeadingElement>(null);
 
   function notify(kind: Notice["kind"], title: string, message: string) {
     noticeSequence.current += 1;
@@ -80,17 +100,20 @@ export default function Portfolio() {
 
   const loaded = summary !== undefined && transactions !== undefined;
   useEffect(() => {
-    // The browser looked for `#instrument-…` before the list was there.
+    // The browser looked for `#instrument-…` or `#transactions` before the list was there.
     if (loaded && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
   }, [loaded]);
 
   function closeDialog() {
     setDialog(null);
-    if (!requested) return;
-    // Next.js follows this. Without it, reloading would open the dialog again.
-    const url = new URL(window.location.href);
-    url.searchParams.delete("add");
-    window.history.replaceState(null, "", url);
+    // Without this, reloading would open the dialog again.
+    if (requested) removeFromAddress("add");
+  }
+
+  function showAllTransactions() {
+    removeFromAddress("goal");
+    // The button is about to disappear.
+    listHeading.current?.focus();
   }
 
   function afterVoided() {
@@ -119,8 +142,9 @@ export default function Portfolio() {
           <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Snapshot</span><h2>Kepemilikan aktif</h2></div><small>{summary.holdings.length} instrumen</small></div>
             <div className={styles.holdings}>{summary.holdings.length ? summary.holdings.map((holding) => <article key={holding.instrument.id} id={`instrument-${holding.instrument.id}`}><span className={styles.assetMark}>{holding.instrument.symbol?.slice(0, 2) ?? "IU"}</span><div><h3>{holding.instrument.name}</h3><p>{ASSET_CLASS_LABELS[holding.instrument.assetClass]} · <Quantity value={holding.quantity} /></p><small>{priceNote(holding)}</small></div><div className={styles.holdingValue}><strong><Money value={holding.currentValue} /></strong><span><Money signed value={holding.unrealizedPnl} /></span></div></article>) : <EmptyState title="Belum ada kepemilikan" description="Catat pembelian atau subscription pertama. Setoran kas tetap muncul di ringkasan kas." />}</div>
           </section>
-          <section className={styles.sectionBlock}><div className={styles.sectionHead}><div><span>Audit trail</span><h2>Transaksi terbaru</h2></div><small>{transactions.length} entri</small></div>
-            <div className={styles.transactions}>{transactions.length ? transactions.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p><DateTime value={transaction.occurredAt} />{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong><Money value={transaction.grossAmount} /></strong><small>Kas {formatMoney(transaction.cashAmount, { signed: true })}</small></div><div className={styles.rowActions}><button type="button" onClick={() => setDialog({ editing: transaction, type: transaction.type })}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />}</div>
+          <section className={styles.sectionBlock}><div id="transactions" className={styles.sectionHead}><div><span>Audit trail</span><h2 ref={listHeading} tabIndex={-1}>Transaksi terbaru</h2></div><small>{transactions.length} entri</small></div>
+            {goalId !== undefined && <GoalFilter goalId={goalId} onClear={showAllTransactions} />}
+            <div className={styles.transactions} aria-busy={transactionsQuery.isPlaceholderData}>{transactions.length ? transactions.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p><DateTime value={transaction.occurredAt} />{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong><Money value={transaction.grossAmount} /></strong><small>Kas {formatMoney(transaction.cashAmount, { signed: true })}</small></div><div className={styles.rowActions}><button type="button" onClick={() => setDialog({ editing: transaction, type: transaction.type })}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : goalId !== undefined ? <EmptyState icon="target" title="Belum ada transaksi untuk tujuan ini" description="Memilih tujuan saat mencatat transaksi belum tersedia di web." /> : <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />}</div>
           </section>
         </main>
         <aside><Icon name="shield" /><span>Prinsip ledger</span><h2>Koreksi tanpa menghapus jejak.</h2><p>Edit tercatat sebagai perubahan audit. Pembatalan menandai entri tidak aktif, sehingga angka ringkasan pulih tanpa menghilangkan histori.</p><dl><div><dt>Modal tercatat</dt><dd><Money value={summary.investedAmount} /></dd></div><div><dt>Realized P/L</dt><dd><Money signed value={summary.realizedPnl} /></dd></div></dl></aside>

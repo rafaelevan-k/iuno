@@ -8,6 +8,10 @@ function Toaster() {
   return (
     <SonnerToaster
       position="bottom-right"
+      // Above the navigation at the bottom of small screens: an error stays until it is dismissed.
+      className="[--above-navigation:96px] lg:[--above-navigation:24px]"
+      offset={{ bottom: "var(--above-navigation)" }}
+      mobileOffset={{ bottom: "var(--above-navigation)" }}
       containerAriaLabel="Notifikasi"
       icons={{ success: <Icon name="check" className="size-4 text-positive" />, error: <Icon name="activity" className="size-4 text-negative" />, close: <Icon name="close" className="size-4" /> }}
       toastOptions={{

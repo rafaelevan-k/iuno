@@ -11,6 +11,9 @@ export type RateLimitClass = keyof ApiConfig["rateLimits"];
 /** Counts are kept in process memory without it. */
 export type CreateRateLimitStore = (name: RateLimitClass) => Store;
 
+/** A POST that only calculates and stores nothing. Trying out plans must not use up what is left for saving. */
+const CALCULATION = /^\/goals\/[^/]+\/projection$/;
+
 export type RateLimits = ReturnType<typeof createRateLimits>;
 
 /** Counts per user once signed in, and per address before that. */
@@ -44,7 +47,7 @@ export function createRateLimits(
   const ai = limit("ai", { allowWithoutStore: false });
 
   const readOr = (change: RequestHandler): RequestHandler => (request, response, next) =>
-    (isSafeMethod(request.method) ? read : change)(request, response, next);
+    (isSafeMethod(request.method) || CALCULATION.test(request.path) ? read : change)(request, response, next);
 
   return {
     read,

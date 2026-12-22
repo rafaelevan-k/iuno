@@ -310,8 +310,12 @@ export const PortfolioTransactionQuerySchema = z.strictObject({
   includeVoided: z
     .preprocess((value) => value === "true" || value === true, z.boolean())
     .default(false),
+  /** Only what is linked to this goal. */
+  goalId: z.uuid().optional(),
   limit: PageSizeSchema,
 });
+
+export type PortfolioTransactionQuery = z.infer<typeof PortfolioTransactionQuerySchema>;
 
 export const PortfolioTransactionSchema = z.strictObject({
   id: z.uuid(),

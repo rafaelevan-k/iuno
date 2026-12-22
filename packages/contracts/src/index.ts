@@ -82,6 +82,7 @@ export {
   type PortfolioInstrument,
   type PortfolioSummary,
   type PortfolioTransaction,
+  type PortfolioTransactionQuery,
   type PortfolioTransactionType,
   type ProblemCode,
   type ProblemDetails,

@@ -18,6 +18,17 @@ Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan: **kas tujuan di
 - Bila tanggalnya sudah lewat dan target belum tercapai, kontribusi tidak dihitung. Tanggalnya perlu diganti.
 - Tujuan selalu dihitung dengan **asumsi hasil investasi 0%**. Simulasi boleh memakai asumsi lain, yaitu hasil nominal per tahun yang dimajemukkan tiap bulan, dan asumsinya selalu ikut ditampilkan. Asumsi bukan janji hasil.
 
+## Status
+
+| Status | Artinya |
+|---|---|
+| Aktif | Dihitung di total dan bisa dipakai untuk rekomendasi. |
+| Dijeda | Tetap di daftar, tetapi tidak dihitung di total kontribusi. |
+| Selesai | Tetap di daftar tanpa peringatan dan tanpa simulasi. |
+| Diarsipkan | Hanya ada di arsip dan tidak bisa ditautkan ke transaksi baru. Transaksinya tetap tercatat, dan tujuannya bisa dipulihkan. |
+
+"Tercapai" dan "Terlambat" bukan status, tetapi hasil hitungan dari dana terkumpul dan tanggal target.
+
 ## Kecocokan target alokasi
 
 Setiap kelas aset yang dipakai dibandingkan dengan sisa bulan dan batas risiko dari [profil risiko](risk-profile.md). Ketidakcocokan hanya memunculkan peringatan, tidak menolak tujuan. Bila profil risiko belum dinilai, hal itu ikut diperingatkan karena batas risikonya belum bisa diperiksa.

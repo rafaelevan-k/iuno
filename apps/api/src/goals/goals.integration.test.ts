@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
-import { GoalPageSchema, GoalProjectionSchema, GoalSchema, PROBLEM_CODES, type Goal } from "@iuno/contracts";
+import { GoalPageSchema, GoalProjectionSchema, GoalSchema, PortfolioTransactionListSchema, PROBLEM_CODES, type Goal } from "@iuno/contracts";
 import { GoalRepository, RiskAssessmentRepository } from "@iuno/db";
 import { createTestDatabase, seedInstrument, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { addMonths } from "@iuno/domain/goals";
@@ -262,6 +262,28 @@ describe("goals API", () => {
   it.each([["1"], ["6", "2026-01-01", randomUUID()], ["1", "2026-99-01", randomUUID()], ["1", "2026-01-01", "x"]])("refuses a forged cursor", async (...values) => {
     const { body } = await browser(app).get(`/v1/goals?cursor=${encodeCursor(values)}`).expect(400);
     expect(body.code).toBe(PROBLEM_CODES.invalidCursor);
+  });
+
+  it("lists the transactions of one goal", async () => {
+    const [school, laptop] = [await create(), await create({ name: "Laptop" })];
+    await deposit(school.id, "250000");
+    await deposit(school.id, "100000", { occurredAt: "2026-09-01T03:00:00.000Z" });
+    const { body: voided } = await deposit(school.id, "70000");
+    await send("delete", `${LEDGER}/${voided.id}`).expect(204);
+    await deposit(laptop.id, "50000");
+    await deposit(undefined, "30000");
+
+    const amounts = async (query: string, from = app) =>
+      PortfolioTransactionListSchema.parse((await browser(from).get(`${LEDGER}?${query}`).expect(200)).body).items.map(({ grossAmount }) => Number(grossAmount));
+    expect(await amounts(`goalId=${school.id}`)).toEqual([100000, 250000]);
+    expect(await amounts(`goalId=${school.id}&limit=1`)).toEqual([100000]);
+    expect((await amounts(`goalId=${school.id}&includeVoided=true`)).sort()).toEqual([100000, 250000, 70000]);
+    expect(await amounts(`goalId=${randomUUID()}`)).toEqual([]);
+    expect(await amounts("")).toHaveLength(4);
+
+    const stranger = appFor((await seedUser(database.db)).id);
+    expect(await amounts(`goalId=${school.id}`, stranger)).toEqual([]);
+    await browser(app).get(`${LEDGER}?goalId=laptop`).expect(400);
   });
 
   it("links transactions only to own goals that are not archived", async () => {

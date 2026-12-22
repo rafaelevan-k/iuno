@@ -66,6 +66,13 @@ describe("rate limits", () => {
     expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
   });
 
+  it("counts trying out a plan as a read, so saving stays possible", async () => {
+    const { statuses } = start();
+    // 400: the goal ID is not valid, but it still counts.
+    expect(await statuses(5, "post", "/v1/goals/x/projection", "a")).toEqual([400, 400, 400, 400, 429]);
+    expect(await statuses(1, "post", LEDGER, "a")).toEqual([400]);
+  });
+
   it("counts per user after sign-in and per address before", async () => {
     const { statuses } = start();
     await statuses(5, "get", SUMMARY, "a");

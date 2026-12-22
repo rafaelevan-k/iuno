@@ -3,8 +3,10 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "@/test/axe";
-import { deposit, moneyMarketFund } from "@/test/fixtures";
-import { scenarios } from "@/test/handlers";
+import { deposit, moneyMarketFund, subscription, summary } from "@/test/fixtures";
+import { makeGoal } from "@/test/goal-handlers";
+import { ledgerHandlers, scenarios } from "@/test/handlers";
+import { onboardingHandlers } from "@/test/onboarding-handlers";
 import { renderPage } from "@/test/render";
 import { server } from "@/test/server";
 import Portfolio from "./portfolio";
@@ -366,5 +368,54 @@ describe("links from other pages", () => {
     await renderPortfolio();
     expect((scrolled.mock.contexts[0] as Element).textContent).toContain(moneyMarketFund.name);
     scrolled.mockRestore();
+  });
+});
+
+describe("the history of one goal", () => {
+  const goal = makeGoal({ name: "Dana pendidikan" });
+  const linked = { ...deposit, goalId: goal.id };
+
+  beforeEach(() => {
+    server.use(...onboardingHandlers({ goals: [goal] }).handlers, ...ledgerHandlers({ summary, transactions: [subscription, linked], instruments: [moneyMarketFund] }));
+    window.history.replaceState(null, "", `/portfolio?goal=${goal.id}#transactions`);
+  });
+  const count = () => document.querySelector("#transactions small");
+
+  it("lists only what is linked to the goal, until everything is asked for", async () => {
+    const { user } = await renderPortfolio();
+    expect(count()).toHaveTextContent("1 entri");
+    expect(await screen.findByText("Dana pendidikan")).toBeVisible();
+    await expectNoAxeViolations(document.querySelector("#transactions")!.parentElement!);
+
+    await user.click(screen.getByRole("button", { name: "Tampilkan semua transaksi" }));
+    await waitFor(() => expect(count()).toHaveTextContent("2 entri"));
+    expect(window.location.search).toBe("");
+    expect(screen.queryByRole("button", { name: "Tampilkan semua transaksi" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Transaksi terbaru" })).toHaveFocus();
+  });
+
+  it("keeps the link when the entry is corrected", async () => {
+    const { user } = await renderPortfolio();
+    await user.click(screen.getByRole("button", { name: "Koreksi" }));
+    const amount = dialog().getByLabelText(/Nominal bruto/);
+    await user.clear(amount);
+    await user.type(amount, "300000");
+    await user.click(dialog().getByRole("button", { name: "Simpan koreksi" }));
+    await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([expect.objectContaining({ goalId: goal.id, grossAmount: "300000" })]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(count()).toHaveTextContent("1 entri");
+  });
+
+  it("does not call the ledger empty when only this goal has no transactions", async () => {
+    server.use(...ledgerHandlers({ summary, transactions: [subscription], instruments: [moneyMarketFund] }));
+    await renderPortfolio();
+    expect(screen.getByText("Belum ada transaksi untuk tujuan ini")).toBeVisible();
+    expect(screen.queryByText("Ledger masih kosong")).toBeNull();
+  });
+
+  it("ignores an address that names no goal", async () => {
+    window.history.replaceState(null, "", "/portfolio?goal=laptop");
+    await renderPortfolio();
+    expect(count()).toHaveTextContent("2 entri");
   });
 });

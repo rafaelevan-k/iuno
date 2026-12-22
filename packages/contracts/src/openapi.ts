@@ -461,7 +461,12 @@ export function createOpenApiDocument() {
       "/v1/portfolio/transactions": {
         get: {
           operationId: "listPortfolioTransactions",
-          summary: "List portfolio ledger entries",
+          summary: "List portfolio ledger entries, the latest first",
+          parameters: [
+            { name: "includeVoided", in: "query", schema: { type: "boolean", default: false } },
+            { name: "goalId", in: "query", description: "Only entries linked to this goal.", schema: { type: "string", format: "uuid" } },
+            { $ref: "#/components/parameters/Limit" },
+          ],
           responses: {
             "200": {
               description: "Portfolio transactions",

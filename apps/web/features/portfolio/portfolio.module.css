@@ -18,6 +18,8 @@
 .sectionBlock { min-width: 0; }
 .sectionHead { display: flex; min-height: 50px; align-items: flex-end; justify-content: space-between; padding-bottom: 11px; }
 .sectionHead div { display: grid; gap: 5px; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: --spacing(3); margin-bottom: --spacing(3); }
+.filter p { margin: 0; font-size: var(--text-sm); }
 .sectionHead span, .contentGrid aside > span { color: var(--color-iuno-blue-soft); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 600; letter-spacing: .13em; text-transform: uppercase; }
 .sectionHead h2 { margin: 0; font-size: var(--text-title); font-weight: 540; }
 .sectionHead small { color: var(--color-moon-dim); font-size: var(--text-micro); }

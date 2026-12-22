@@ -1,5 +1,5 @@
 import type { CreatePortfolioTransaction, PortfolioTransaction } from "@iuno/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { IunoApiError } from "@/lib/api/client";
 import {
   createPortfolioTransaction,
@@ -8,16 +8,24 @@ import {
   replacePortfolioTransaction,
   voidPortfolioTransaction,
 } from "@/lib/api/portfolio";
+import { goalKeys } from "./goals";
 import { instrumentKeys } from "./instruments";
 
 export const portfolioKeys = {
   all: ["portfolio"] as const,
   summary: () => [...portfolioKeys.all, "summary"] as const,
-  transactions: () => [...portfolioKeys.all, "transactions"] as const,
+  transactions: (goalId?: string) => [...portfolioKeys.all, "transactions", goalId ?? null] as const,
 };
 
 export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summary(), queryFn: getPortfolioSummary });
-export const usePortfolioTransactions = () => useQuery({ queryKey: portfolioKeys.transactions(), queryFn: getPortfolioTransactions });
+export const usePortfolioTransactions = (goalId?: string) =>
+  useQuery({ queryKey: portfolioKeys.transactions(goalId), queryFn: () => getPortfolioTransactions(goalId), placeholderData: keepPreviousData });
+
+/** The progress of a goal is calculated from the ledger. */
+function refreshLedger(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
+  void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+}
 
 /** The ledger on screen is behind, or the change may have been saved after all. */
 function ledgerMayDiffer(error: unknown) {
@@ -34,10 +42,10 @@ export function useSaveTransaction() {
     mutationFn: ({ editing, input, idempotencyKey }: Keyed & { editing: PortfolioTransaction | null; input: CreatePortfolioTransaction }) =>
       editing === null ? createPortfolioTransaction(input, idempotencyKey) : replacePortfolioTransaction(editing, input, idempotencyKey),
     onSuccess: (_saved, { input }) => {
-      void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
+      refreshLedger(queryClient);
       if (input.instrument) void queryClient.invalidateQueries({ queryKey: instrumentKeys.all });
     },
-    onError: (error) => { if (ledgerMayDiffer(error)) void queryClient.invalidateQueries({ queryKey: portfolioKeys.all }); },
+    onError: (error) => { if (ledgerMayDiffer(error)) refreshLedger(queryClient); },
   });
 }
 
@@ -45,7 +53,7 @@ export function useVoidTransaction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ entry, idempotencyKey }: Keyed & { entry: PortfolioTransaction }) => voidPortfolioTransaction(entry, idempotencyKey),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: portfolioKeys.all }),
-    onError: (error) => { if (ledgerMayDiffer(error)) void queryClient.invalidateQueries({ queryKey: portfolioKeys.all }); },
+    onSuccess: () => refreshLedger(queryClient),
+    onError: (error) => { if (ledgerMayDiffer(error)) refreshLedger(queryClient); },
   });
 }

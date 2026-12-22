@@ -4,6 +4,7 @@ import {
   PortfolioTransactionQuerySchema,
   ReplacePortfolioTransactionSchema,
   type CreatePortfolioTransaction,
+  type PortfolioTransactionQuery,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
 import { Router } from "express";
@@ -18,7 +19,7 @@ import {
 
 type ValidatedBody<T> = { body: T };
 type ValidatedParams = { params: { transactionId: string } };
-type ValidatedQuery = { query: { includeVoided: boolean; limit: number } };
+type ValidatedQuery = { query: PortfolioTransactionQuery };
 
 /** Mount behind `requireSession` and `provideUserServices`. */
 export function createPortfolioRouter() {

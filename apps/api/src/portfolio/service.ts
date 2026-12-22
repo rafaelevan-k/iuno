@@ -6,6 +6,7 @@ import {
   type PortfolioInstrument,
   type PortfolioSummary,
   type PortfolioTransaction,
+  type PortfolioTransactionQuery,
   type PortfolioTransactionType,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
@@ -200,7 +201,7 @@ function snapshotUnitPrice(values: Record<string, unknown>): bigint | null {
 
 export interface PortfolioOperations {
   listInstruments(): Promise<PortfolioInstrument[]>;
-  listTransactions(options: { includeVoided: boolean; limit: number }): Promise<PortfolioTransaction[]>;
+  listTransactions(options: PortfolioTransactionQuery): Promise<PortfolioTransaction[]>;
   getTransaction(id: string): Promise<PortfolioTransaction>;
   getSummary(): Promise<PortfolioSummary>;
   createTransaction(input: CreatePortfolioTransaction, context: MutationContext): Promise<{ transaction: PortfolioTransaction; replayed: boolean }>;
@@ -237,7 +238,7 @@ export class PortfolioService implements PortfolioOperations {
     return (await this.repository.listInstruments()).map(mapInstrument);
   }
 
-  async listTransactions(options: { includeVoided: boolean; limit: number }) {
+  async listTransactions(options: PortfolioTransactionQuery) {
     return (await this.repository.listTransactions(options)).map(mapTransaction);
   }
 

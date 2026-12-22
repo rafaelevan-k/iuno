@@ -149,7 +149,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] CSV import belum ada. Dropzone contoh di onboarding dihapus (FE07); belum ada preview, mapping, validation, deduplication, atau commit.
 - [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
-- [~] Portfolio, Explore, Goals, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern.
+- [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
 - [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
 - [~] PWA manifest tersedia, tetapi installability belum lengkap.
 - [~] Maskable icon masih SVG `sizes:any`; PNG 192x192 dan 512x512 belum tersedia.
@@ -192,7 +192,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan cursor pagination helper.
 - [x] Implementasikan Idempotency-Key pada seluruh mutasi.
 - [x] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
-- [~] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks. Portofolio dan bagian ledger Dashboard selesai; tujuan, kontribusi, dan rekomendasi menunggu API-nya.
+- [~] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks. Portofolio dan bagian ledger Dashboard selesai; halaman Tujuan selesai (FE11); tujuan di Dashboard, kontribusi, dan rekomendasi menyusul.
 
 ### C3. Authentication dan Session UI — P0
 
@@ -239,12 +239,12 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C6. Goals — P0
 
-- [~] Implementasikan CRUD goal bucket. API selesai (BE11); halaman di FE11.
-- [~] Implementasikan target nominal, date, priority, liquidity need, dan target allocation. API selesai (BE11).
+- [x] Implementasikan CRUD goal bucket. API (BE11) dan halaman Tujuan (FE11) selesai.
+- [x] Implementasikan target nominal, date, priority, liquidity need, dan target allocation. API (BE11) dan form (FE10, FE11) selesai.
 - [x] Hitung required monthly contribution.
-- [ ] Tampilkan progress versus plan.
-- [~] Tampilkan goal risk mismatch. API (BE11) dan tampilan di onboarding (FE10) selesai; halaman Tujuan di FE11.
-- [~] Tampilkan dampak perubahan kontribusi atau target date. API simulasi selesai (BE11); tampilan di FE11.
+- [x] Tampilkan progress versus plan: dana terkumpul terhadap target, dan kontribusi yang masih dibutuhkan sampai tanggalnya (FE11).
+- [x] Tampilkan goal risk mismatch. API (BE11), onboarding (FE10), dan halaman Tujuan (FE11) selesai.
+- [x] Tampilkan dampak perubahan kontribusi atau target date. API simulasi (BE11) dan dialog simulasi (FE11) selesai.
 - [ ] Hubungkan goal ke recommendation request.
 
 ### C7. Explore dan Watchlist — P0/P1

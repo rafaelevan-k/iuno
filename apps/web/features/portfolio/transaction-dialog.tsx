@@ -143,6 +143,8 @@ export function TransactionDialog({
       taxAmount: form.taxAmount || "0",
       occurredAt: fromJakartaInput(form.occurredAt),
       ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+      // A correction replaces the whole entry: without this it would no longer count for its goal.
+      ...(editing?.goalId ? { goalId: editing.goalId } : {}),
       ...(requiresQuantity ? { quantity: form.quantity, unitPrice: form.unitPrice } : {}),
       ...(requiresInstrument && form.instrumentMode === "existing" ? { instrumentId: form.instrumentId } : {}),
       ...(requiresInstrument && form.instrumentMode === "manual" ? {

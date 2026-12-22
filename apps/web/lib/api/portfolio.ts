@@ -15,7 +15,11 @@ type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
 
 export const getPortfolioSummary = () => apiRequest("/v1/portfolio/summary", PortfolioSummarySchema);
 
-export const getPortfolioTransactions = async () => (await apiRequest(`${TRANSACTIONS}?limit=${MAX_PAGE_SIZE}`, PortfolioTransactionListSchema)).items;
+/** The latest ones; with a goal, only what is linked to it. */
+export async function getPortfolioTransactions(goalId?: string): Promise<PortfolioTransaction[]> {
+  const query = new URLSearchParams({ limit: String(MAX_PAGE_SIZE), ...(goalId === undefined ? {} : { goalId }) });
+  return (await apiRequest(`${TRANSACTIONS}?${query}`, PortfolioTransactionListSchema)).items;
+}
 
 export const createPortfolioTransaction = (input: CreatePortfolioTransaction, idempotencyKey: string) =>
   apiRequest(TRANSACTIONS, PortfolioTransactionSchema, { method: "POST", headers: mutationHeaders(idempotencyKey), body: JSON.stringify(input) });

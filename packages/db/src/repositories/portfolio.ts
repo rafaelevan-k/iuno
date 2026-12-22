@@ -140,19 +140,18 @@ export class PortfolioRepository {
   }
 
   async listTransactions(
-    options: { includeVoided: boolean; limit: number } = {
+    options: { includeVoided: boolean; goalId?: string | undefined; limit: number } = {
       includeVoided: false,
       limit: 100,
     },
   ): Promise<PortfolioTransactionRow[]> {
     const rows = await this.selectTransactions()
       .where(
-        options.includeVoided
-          ? eq(transactions.userId, this.ownerUserId)
-          : and(
-              eq(transactions.userId, this.ownerUserId),
-              isNull(transactions.voidedAt),
-            ),
+        and(
+          eq(transactions.userId, this.ownerUserId),
+          options.includeVoided ? undefined : isNull(transactions.voidedAt),
+          options.goalId === undefined ? undefined : eq(transactions.goalId, options.goalId),
+        ),
       )
       .orderBy(desc(transactions.occurredAt), desc(transactions.createdAt))
       .limit(options.limit);

@@ -25,7 +25,7 @@ const TRANSACTION = `${TRANSACTIONS}/:id`;
  * A working API with its own ledger. It stores what the page sends but does not
  * calculate the summary or the cash effect: the API does that and tests it.
  */
-function ledgerHandlers(initial: Ledger): HttpHandler[] {
+export function ledgerHandlers(initial: Ledger): HttpHandler[] {
   const ledger = { ...initial, transactions: [...initial.transactions] };
   const find = (id: unknown) => ledger.transactions.findIndex((item) => item.id === id);
 
@@ -43,6 +43,7 @@ function ledgerHandlers(initial: Ledger): HttpHandler[] {
       taxAmount: input.taxAmount,
       cashAmount: input.grossAmount,
       occurredAt: input.occurredAt,
+      goalId: input.goalId ?? null,
       notes: input.notes ?? null,
     });
   }
@@ -63,7 +64,10 @@ function ledgerHandlers(initial: Ledger): HttpHandler[] {
     http.get("*/v1/ready", () => HttpResponse.json(fixture(ReadinessResponseSchema, { status: "ready", service: "iuno-api", apiVersion: "v1", timestamp: "2026-12-22T03:00:00.000Z" }))),
     http.get("*/v1/portfolio/summary", () => HttpResponse.json(ledger.summary)),
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
-    http.get(TRANSACTIONS, () => HttpResponse.json(fixture(PortfolioTransactionListSchema, { items: ledger.transactions }))),
+    http.get(TRANSACTIONS, ({ request }) => {
+      const goalId = new URL(request.url).searchParams.get("goalId");
+      return HttpResponse.json(fixture(PortfolioTransactionListSchema, { items: ledger.transactions.filter((item) => goalId === null || item.goalId === goalId) }));
+    }),
     http.post(TRANSACTIONS, async ({ request }) => {
       const input = await readMutation(request, CreatePortfolioTransactionSchema);
       if (input instanceof Response) return input;
