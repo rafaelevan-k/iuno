@@ -16,7 +16,7 @@ import { TYPE_LABELS } from "@/features/portfolio/transaction-types";
 import { describeApiError } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
 import { useInstruments } from "@/lib/queries/instruments";
-import { usePortfolioSummary, usePortfolioTransactions } from "@/lib/queries/portfolio";
+import { usePortfolioSummary, useRecentTransactions } from "@/lib/queries/portfolio";
 
 const SHOWN_TRANSACTIONS = 5;
 
@@ -29,7 +29,7 @@ type PortfolioStepProps = {
 
 export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioStepProps) {
   const summary = usePortfolioSummary();
-  const transactions = usePortfolioTransactions();
+  const transactions = useRecentTransactions(SHOWN_TRANSACTIONS);
   const instruments = useInstruments();
   const [recording, setRecording] = useState(false);
   const [saved, setSaved] = useState("");
@@ -51,14 +51,14 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
             : <>
               <PortfolioFigures summary={summary.data} />
               <ul aria-label="Transaksi terbaru" className="m-0 grid list-none gap-0 border-t border-border p-0">
-                {transactions.data.items.slice(0, SHOWN_TRANSACTIONS).map((transaction) => (
+                {transactions.data.items.map((transaction) => (
                   <li key={transaction.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-3 text-sm">
                     <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{TYPE_LABELS[transaction.type]}{transaction.instrument && ` · ${transaction.instrument.name}`}</span><DateTime value={transaction.occurredAt} className="text-xs text-muted-foreground" /></span>
                     <Money value={transaction.grossAmount} />
                   </li>
                 ))}
               </ul>
-              <p className="m-0 text-xs leading-relaxed text-muted-foreground">{transactions.data.items.length > SHOWN_TRANSACTIONS && `Hanya ${SHOWN_TRANSACTIONS} transaksi terbaru yang tampil. `}Transaksi yang salah bisa dikoreksi atau dibatalkan di halaman Portofolio.</p>
+              <p className="m-0 text-xs leading-relaxed text-muted-foreground">{transactions.data.pageInfo.hasNextPage && `Hanya ${SHOWN_TRANSACTIONS} transaksi terbaru yang tampil. `}Transaksi yang salah bisa dikoreksi atau dibatalkan di halaman Portofolio.</p>
             </>}
         <div className="grid justify-items-start gap-3">
           <Button variant="secondary" disabled={pending} onClick={() => { setSaved(""); setRecording(true); }}><Icon name="plus" />Catat transaksi</Button>

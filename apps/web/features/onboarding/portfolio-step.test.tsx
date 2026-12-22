@@ -41,7 +41,7 @@ it("records a transaction with the dialog from the portfolio", async () => {
   const { user } = open();
   await user.click(await screen.findByRole("button", { name: "Catat transaksi" }));
   const dialog = within(screen.getByRole("dialog"));
-  await user.type(dialog.getByLabelText(/Nominal bruto/), "750000");
+  await user.type(dialog.getByLabelText("Nominal setoran"), "750000");
   await user.click(dialog.getByRole("button", { name: "Simpan transaksi" }));
 
   await waitFor(() => expect(screen.getByText("Transaksi ditambahkan ke ledger.")).toHaveAttribute("role", "status"));
@@ -58,7 +58,7 @@ it("keeps the dialog open with the reason when a transaction is refused", async 
   await user.click(await screen.findByRole("button", { name: "Catat transaksi" }));
   server.use(...scenarios.conflict());
   const dialog = within(screen.getByRole("dialog"));
-  await user.type(dialog.getByLabelText(/Nominal bruto/), "750000");
+  await user.type(dialog.getByLabelText("Nominal setoran"), "750000");
   await user.click(dialog.getByRole("button", { name: "Simpan transaksi" }));
   expect(await dialog.findByRole("alert")).toHaveTextContent("melebihi unit yang tercatat");
 

@@ -20,11 +20,11 @@ describe("fixtures", () => {
 
 describe("mock API scenarios", () => {
   it("serves a filled ledger by default and an empty one on request", async () => {
-    expect((await getPortfolioTransactions()).items).toHaveLength(2);
+    expect((await getPortfolioTransactions({})).items).toHaveLength(2);
     expect((await getPortfolioSummary()).totalValue).toBe("512500.00");
 
     server.use(...scenarios.empty());
-    expect((await getPortfolioTransactions()).items).toEqual([]);
+    expect((await getPortfolioTransactions({})).items).toEqual([]);
     expect(await getInstruments()).toEqual([]);
   });
 

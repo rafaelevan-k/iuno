@@ -1,9 +1,11 @@
 import type { CreatePortfolioTransaction, PortfolioTransaction } from "@iuno/contracts";
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { TransactionFilters } from "@/features/portfolio/transaction-filters";
 import { IunoApiError } from "@/lib/api/client";
 import {
   createPortfolioTransaction,
   getPortfolioSummary,
+  getPortfolioTransaction,
   getPortfolioTransactions,
   replacePortfolioTransaction,
   voidPortfolioTransaction,
@@ -14,12 +16,27 @@ import { instrumentKeys } from "./instruments";
 export const portfolioKeys = {
   all: ["portfolio"] as const,
   summary: () => [...portfolioKeys.all, "summary"] as const,
-  transactions: (goalId?: string) => [...portfolioKeys.all, "transactions", goalId ?? null] as const,
+  recent: (limit: number) => [...portfolioKeys.all, "recent", limit] as const,
+  transactions: (filters: TransactionFilters) => [...portfolioKeys.all, "transactions", filters] as const,
+  transaction: (id: string) => [...portfolioKeys.all, "transaction", id] as const,
 };
 
 export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summary(), queryFn: getPortfolioSummary });
-export const usePortfolioTransactions = (goalId?: string) =>
-  useQuery({ queryKey: portfolioKeys.transactions(goalId), queryFn: () => getPortfolioTransactions(goalId), placeholderData: keepPreviousData });
+export const useRecentTransactions = (limit: number) => useQuery({ queryKey: portfolioKeys.recent(limit), queryFn: () => getPortfolioTransactions({ limit }) });
+
+const PAGE_SIZE = 25;
+
+export const useTransactionList = (filters: TransactionFilters) =>
+  useInfiniteQuery({
+    queryKey: portfolioKeys.transactions(filters),
+    queryFn: ({ pageParam }) => getPortfolioTransactions({ ...filters, limit: PAGE_SIZE, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: ({ pageInfo }) => pageInfo.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+
+/** One transaction with what happened to it. */
+export const useTransaction = (id: string) => useQuery({ queryKey: portfolioKeys.transaction(id), queryFn: () => getPortfolioTransaction(id) });
 
 /** The progress of a goal is calculated from the ledger. */
 function refreshLedger(queryClient: QueryClient) {

@@ -51,14 +51,14 @@ describe("the tabs", () => {
     await user.click(screen.getByRole("tab", { name: "Transaksi" }));
     expect(window.location.search).toBe("?tab=transactions");
     expect(await screen.findByText(/Setoran awal/)).toBeVisible();
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("table", { name: "Kepemilikan aktif" })).toBeNull();
   });
 
   it("open the transactions for a link to one goal", async () => {
     window.history.replaceState(null, "", "/portfolio?goal=00000000-0000-4000-8000-000000000001#transactions");
     await renderPortfolio();
     expect(screen.getByRole("tab", { name: "Transaksi" })).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByText(/Hanya transaksi untuk tujuan/)).toBeVisible();
+    expect(await screen.findByText("Belum ada transaksi untuk tujuan ini")).toBeVisible();
   });
 
   it("scroll to the instrument that a link names", async () => {

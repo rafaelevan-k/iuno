@@ -1,30 +1,36 @@
-import type { PortfolioTransaction } from "@iuno/contracts";
-import { useEffect, useRef, useState } from "react";
-import { DateTime, Money } from "@/components/data/values";
+import type { PortfolioInstrument, PortfolioTransaction } from "@iuno/contracts";
+import { useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
+import { DateTime, Money, Quantity } from "@/components/data/values";
+import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
-import { formatMoney } from "@/lib/format";
-import { useGoals } from "@/lib/queries/goals";
-import { usePortfolioTransactions, useVoidTransaction } from "@/lib/queries/portfolio";
-import styles from "./portfolio.module.css";
-import { TYPE_LABELS } from "./transaction-types";
+import { changeAddress } from "@/lib/change-address";
+import { useTransactionList, useVoidTransaction } from "@/lib/queries/portfolio";
+import { cn } from "@/lib/utils";
+import { TransactionDetails } from "./transaction-drawer";
+import { TransactionFilterBar } from "./transaction-filter-bar";
+import { countFilters, NO_FILTERS, writeFilters, type TransactionFilters } from "./transaction-filters";
+import { transactionButtonId, TYPE_LABELS } from "./transaction-types";
 import { useScrollToHash } from "./use-scroll-to-hash";
 
-function VoidDialog({ target, onClose }: { target: PortfolioTransaction; onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const voidEntry = useVoidTransaction();
-  const voiding = voidEntry.isPending;
-  useEffect(() => { dialogRef.current?.showModal(); }, []);
+const COLUMNS = ["Transaksi", "Waktu", "Unit", "Nominal", "Pengaruh ke kas"];
 
-  const confirm = () => voidEntry.mutate({ entry: target, idempotencyKey }, {
+function VoidConfirmation({ target, onClose }: { target: PortfolioTransaction; onClose: () => void }) {
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const { mutate, isPending } = useVoidTransaction();
+  const confirm = () => mutate({ entry: target, idempotencyKey }, {
     onSuccess: () => {
       onClose();
-      toast.success("Transaksi dibatalkan", "Entri tidak dihapus permanen; riwayat audit tetap tersedia.");
+      toast.success("Transaksi dibatalkan", "Tidak lagi dihitung, dan riwayatnya tetap disimpan.");
     },
     onError: (error) => {
       toast.error("Pembatalan gagal", describeApiError(error));
@@ -32,41 +38,137 @@ function VoidDialog({ target, onClose }: { target: PortfolioTransaction; onClose
       if (error instanceof IunoApiError && (error.status === 412 || error.status === 404)) onClose();
     },
   });
-
   return (
-    <dialog ref={dialogRef} className={`${styles.dialog} ${styles.confirmDialog}`} onCancel={(event) => { event.preventDefault(); if (!voiding) onClose(); }}>
-      <div><span>Konfirmasi pembatalan</span><h2>Batalkan transaksi ini?</h2><p>{TYPE_LABELS[target.type]} senilai <Money value={target.grossAmount} /> akan dikeluarkan dari perhitungan. Riwayatnya tetap disimpan.</p><footer><button type="button" className={styles.ghostButton} onClick={onClose} disabled={voiding}>Kembali</button><button type="button" className={styles.dangerButton} onClick={confirm} disabled={voiding}>{voiding ? "Membatalkan…" : "Ya, batalkan"}</button></footer></div>
-    </dialog>
+    <Dialog open onOpenChange={(open) => { if (!open && !isPending) onClose(); }}>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          // The row is gone once the transaction is.
+          (document.getElementById(transactionButtonId(target.id)) ?? document.getElementById(HEADING))?.focus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>Batalkan transaksi ini?</DialogTitle>
+          <DialogDescription>{TYPE_LABELS[target.type]}{target.instrument && ` ${target.instrument.name}`} senilai <Money value={target.grossAmount} /> tidak lagi dihitung. Riwayatnya tetap disimpan.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
+          <Button variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Says that the list below is only a part of the ledger. */
-function GoalFilter({ goalId, onClear }: { goalId: string; onClear: () => void }) {
-  // Not found when it is archived. Its transactions are still there.
-  const name = useGoals().data?.find(({ id }) => id === goalId)?.name;
-  return <div className={styles.filter}><p>Hanya transaksi untuk tujuan {name === undefined ? "ini" : <strong>{name}</strong>}</p><Button variant="secondary" onClick={onClear}>Tampilkan semua transaksi</Button></div>;
+const HEADING = "transactions-heading";
+
+function TransactionRow({ transaction, onOpen }: { transaction: PortfolioTransaction; onOpen: () => void }) {
+  const { type, instrument, notes, voidedAt } = transaction;
+  const label = TYPE_LABELS[type];
+  return (
+    <StackedRow className={cn("transition-colors hover:bg-white/2", voidedAt !== null && "text-muted-foreground")}>
+      <StackedRowHeader>
+        {/* The whole row opens the panel, so the button itself needs no minimum height (`data-slot`). */}
+        <button type="button" id={transactionButtonId(transaction.id)} data-slot="transaction-trigger" aria-haspopup="dialog" onClick={onOpen} className="flex w-full cursor-pointer items-start justify-between gap-3 rounded-xs bg-transparent p-0 text-left text-inherit after:absolute after:inset-0">
+          <span className="min-w-0 text-base font-strong wrap-anywhere xl:text-sm"><span className="sr-only">Rincian</span> {instrument?.name ?? label}</span>
+          <Icon name="chevron" className="mt-1 size-4 shrink-0 text-muted-foreground xl:hidden" />
+        </button>
+        {instrument && <span className="mt-1 block text-xs text-muted-foreground">{label}</span>}
+        {notes && <span className="mt-1 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">{notes}</span>}
+        {voidedAt !== null && <Badge variant="negative" className="mt-2">Dibatalkan</Badge>}
+      </StackedRowHeader>
+      <StackedCell label="Waktu" className="col-span-2"><DateTime value={transaction.occurredAt} /></StackedCell>
+      <StackedCell label="Unit" className={transaction.quantity === null ? "hidden" : "col-span-2"}><Quantity value={transaction.quantity} /></StackedCell>
+      <StackedCell label="Nominal"><Money value={transaction.grossAmount} className={voidedAt === null ? "font-strong" : "line-through"} /></StackedCell>
+      <StackedCell label="Pengaruh ke kas">{voidedAt === null ? <Money signed value={transaction.cashAmount} /> : "Tidak dihitung"}</StackedCell>
+    </StackedRow>
+  );
 }
 
-export function TransactionsTab({ goalId, onEdit, onShowAll }: { goalId: string | undefined; onEdit: (transaction: PortfolioTransaction) => void; onShowAll: () => void }) {
-  const { data, error, isFetching, isPlaceholderData, refetch } = usePortfolioTransactions(goalId);
+type TransactionsTabProps = {
+  filters: TransactionFilters;
+  instruments: readonly PortfolioInstrument[] | undefined;
+  onEdit: (transaction: PortfolioTransaction) => void;
+};
+
+export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTabProps) {
+  const { data, error, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData, hasNextPage, fetchNextPage, refetch } = useTransactionList(filters);
+  const [shown, setShown] = useState<PortfolioTransaction | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<PortfolioTransaction | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  /** Another dialog takes over, so the row must not get the focus in between. */
+  const handingOver = useRef(false);
+  const items = data?.pages.flatMap((page) => page.items);
+  const filtered = countFilters(filters) > 0;
   useScrollToHash(data !== undefined);
 
+  const change = useCallback((changes: Partial<TransactionFilters>) => changeAddress((url) => {
+    url.searchParams.set("tab", "transactions");
+    url.hash = "";
+    writeFilters(url, changes);
+  }), []);
+
+  async function loadMore() {
+    const before = items?.length ?? 0;
+    const { data: loaded } = await fetchNextPage();
+    const next = loaded?.pages.flatMap((page) => page.items)[before];
+    // Where the reading goes on; the button may be gone.
+    if (next) requestAnimationFrame(() => document.getElementById(transactionButtonId(next.id))?.focus());
+  }
+
+  function handOver(open: () => void) {
+    handingOver.current = true;
+    flushSync(() => setDrawerOpen(false));
+    open();
+  }
+
   return (
-    <div className="grid gap-5">
-      {error && <ErrorState title={data ? "Transaksi terbaru belum dapat dimuat" : "Transaksi belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
-      {data === undefined ? !error && <ContentSkeleton shape="rows" /> : (
-        <section aria-labelledby="transactions-heading">
-          <div id="transactions" className="mb-4 grid gap-1">
-            <div className="flex items-end justify-between gap-4"><h2 ref={heading} id="transactions-heading" tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Transaksi terbaru</h2><small className="text-sm text-muted-foreground">{data.items.length} entri{data.pageInfo.hasNextPage && " terbaru"}</small></div>
-            <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Koreksi dan pembatalan tidak menghapus jejak: riwayatnya tetap disimpan, hanya hitungannya yang berubah.</p>
+    <section id="transactions" aria-labelledby={HEADING} className="grid gap-5">
+      <div className="grid gap-1">
+        <h2 id={HEADING} tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Riwayat transaksi</h2>
+        <p role="status" className="m-0 text-sm text-muted-foreground">{items && !isPlaceholderData ? hasNextPage ? `${items.length} transaksi terbaru dimuat` : `${items.length} transaksi${filtered ? " cocok" : ""}` : "Memuat transaksi…"}</p>
+      </div>
+      <TransactionFilterBar filters={filters} instruments={instruments} onChange={change} />
+      {error && !isFetchNextPageError && <ErrorState title={items ? "Transaksi terbaru belum dapat dimuat" : "Transaksi belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
+      {items === undefined ? !error && <ContentSkeleton shape="rows" /> : items.length === 0
+        ? <EmptyList filters={filters} filtered={filtered} onClear={() => { change(NO_FILTERS); document.getElementById(HEADING)?.focus(); }} />
+        : (
+          <div aria-busy={isPlaceholderData} className={cn("transition-opacity", isPlaceholderData && "opacity-60")}>
+            <StackedTable label="Riwayat transaksi" columns={COLUMNS}>
+              {items.map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} onOpen={() => { setShown(transaction); setDrawerOpen(true); }} />)}
+            </StackedTable>
           </div>
-          {goalId !== undefined && <GoalFilter goalId={goalId} onClear={() => { onShowAll(); /* The button is about to disappear. */ heading.current?.focus(); }} />}
-          <div className={styles.transactions} aria-busy={isPlaceholderData}>{data.items.length ? data.items.map((transaction) => <article key={transaction.id}><div className={styles.transactionMain}><span className={styles.typeBadge}>{TYPE_LABELS[transaction.type]}</span><h3>{transaction.instrument?.name ?? TYPE_LABELS[transaction.type]}</h3><p><DateTime value={transaction.occurredAt} />{transaction.notes ? ` · ${transaction.notes}` : ""}</p></div><div className={styles.transactionAmount}><strong><Money value={transaction.grossAmount} /></strong><small>Kas {formatMoney(transaction.cashAmount, { signed: true })}</small></div><div className={styles.rowActions}><button type="button" onClick={() => onEdit(transaction)}>Koreksi</button><button type="button" className={styles.dangerAction} onClick={() => setVoidTarget(transaction)}>Batalkan</button></div></article>) : goalId !== undefined ? <EmptyState icon="target" title="Belum ada transaksi untuk tujuan ini" description="Memilih tujuan saat mencatat transaksi belum tersedia di web." /> : <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />}</div>
-        </section>
-      )}
-      {voidTarget && <VoidDialog target={voidTarget} onClose={() => setVoidTarget(null)} />}
-    </div>
+        )}
+      {isFetchNextPageError && <ErrorState as="h3" title="Transaksi berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
+      {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <Button variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</Button>}
+      <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+        {shown && (
+          <DrawerContent
+            onOpenAutoFocus={() => { handingOver.current = false; }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              if (!handingOver.current) document.getElementById(transactionButtonId(shown.id))?.focus();
+            }}
+          >
+            {/* The list may have a newer version by now. */}
+            <TransactionDetails transaction={items?.find(({ id }) => id === shown.id) ?? shown} onEdit={() => handOver(() => onEdit(items?.find(({ id }) => id === shown.id) ?? shown))} onVoid={() => handOver(() => setVoidTarget(items?.find(({ id }) => id === shown.id) ?? shown))} />
+          </DrawerContent>
+        )}
+      </Drawer>
+      {voidTarget && <VoidConfirmation target={voidTarget} onClose={() => setVoidTarget(null)} />}
+    </section>
+  );
+}
+
+function EmptyList({ filters, filtered, onClear }: { filters: TransactionFilters; filtered: boolean; onClear: () => void }) {
+  if (!filtered) return <EmptyState icon="journal" title="Ledger masih kosong" description="Mulai dari setoran kas atau transaksi investasi yang sudah benar-benar terjadi." />;
+  const onlyGoal = filters.goalId !== undefined && countFilters(filters) === 1;
+  return (
+    <EmptyState
+      icon={onlyGoal ? "target" : "search"}
+      title={onlyGoal ? "Belum ada transaksi untuk tujuan ini" : "Tidak ada transaksi yang cocok"}
+      description={onlyGoal ? "Pilih tujuannya saat mencatat, atau koreksi transaksi lama untuk menautkannya." : "Ubah atau hapus filternya untuk melihat transaksi lain."}
+      action={<Button variant="secondary" onClick={onClear}>Tampilkan semua transaksi</Button>}
+    />
   );
 }

@@ -235,7 +235,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift tersedia di API (BE13), Portofolio, dan orbit Ringkasan (FE12).
 - [ ] Buat performance chart multi-periode.
 - [ ] Sediakan tabel alternatif untuk setiap chart.
-- [~] Dialog tambah/koreksi dan konfirmasi void tersedia; detail dan jejak audit tersedia di API (BE13), drawer read-only menyusul di FE13.
+- [x] Riwayat transaksi berhalaman dengan filter dan pencarian, drawer read-only dengan jejak audit, dialog tambah/koreksi, serta konfirmasi void (BE13, FE13).
 
 ### C6. Goals — P0
 

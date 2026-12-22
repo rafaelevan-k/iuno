@@ -1,7 +1,9 @@
 import {
   CreatePortfolioTransactionSchema,
   PortfolioInstrumentListSchema,
+  PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
+  PortfolioTransactionQuerySchema,
   PortfolioTransactionSchema,
   PROBLEM_CODES,
   ReadinessResponseSchema,
@@ -65,10 +67,33 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
     http.get("*/v1/portfolio/summary", () => HttpResponse.json(ledger.summary)),
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(PortfolioInstrumentListSchema, { items: ledger.instruments }))),
     http.get(TRANSACTIONS, ({ request }) => {
-      const goalId = new URL(request.url).searchParams.get("goalId");
+      const { type, instrumentId, goalId, from, to, status, search, cursor, limit } = PortfolioTransactionQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+      const day = (item: PortfolioTransaction) => new Date(Date.parse(item.occurredAt) + 7 * 3_600_000).toISOString().slice(0, 10);
+      const found = ledger.transactions.filter((item) =>
+        (type === undefined || type.includes(item.type))
+        && (instrumentId === undefined || item.instrument?.id === instrumentId)
+        && (goalId === undefined || item.goalId === goalId)
+        && (from === undefined || day(item) >= from)
+        && (to === undefined || day(item) <= to)
+        && (status === "all" || (item.voidedAt === null) === (status === "active"))
+        && (search === undefined || (item.notes ?? "").toLowerCase().includes(search.toLowerCase())));
+      const start = cursor === undefined ? 0 : Number(cursor);
+      const hasNextPage = start + limit < found.length;
       return HttpResponse.json(fixture(PortfolioTransactionPageSchema, {
-        items: ledger.transactions.filter((item) => goalId === null || item.goalId === goalId),
-        pageInfo: { nextCursor: null, hasNextPage: false },
+        items: found.slice(start, start + limit),
+        pageInfo: { nextCursor: hasNextPage ? String(start + limit) : null, hasNextPage },
+      }));
+    }),
+    http.get(TRANSACTION, ({ request, params }) => {
+      const entry = ledger.transactions[find(params.id)];
+      if (!entry) return problem(request, 404, PROBLEM_CODES.resourceNotFound, "The requested resource does not exist.");
+      return HttpResponse.json(fixture(PortfolioTransactionDetailSchema, {
+        ...entry,
+        history: [
+          { action: "created", actor: "user", occurredAt: entry.createdAt },
+          ...(entry.version > 1 ? [{ action: "corrected", actor: "user", occurredAt: entry.updatedAt }] : []),
+          ...(entry.voidedAt === null ? [] : [{ action: "voided", actor: "user", occurredAt: entry.voidedAt }]),
+        ],
       }));
     }),
     http.post(TRANSACTIONS, async ({ request }) => {
@@ -91,7 +116,7 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
     http.delete(TRANSACTION, ({ request, params }) => {
       const target = rejectMissingKey(request) ?? current(request, params.id);
       if (target instanceof Response) return target;
-      ledger.transactions.splice(target.index, 1);
+      ledger.transactions[target.index] = { ...target.entry, voidedAt: "2026-12-22T04:00:00.000Z", version: target.entry.version + 1 };
       return new HttpResponse(null, { status: 204 });
     }),
   ];

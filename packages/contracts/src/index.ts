@@ -14,6 +14,8 @@ export {
   FinancialBaselineSchema,
   FinancialBaselineWarningSchema,
   HealthResponseSchema,
+  INSTRUMENT_TRANSACTION_TYPES,
+  UNIT_TRANSACTION_TYPES,
   IdempotencyKeySchema,
   MAX_PAGE_SIZE,
   ManualInstrumentSchema,

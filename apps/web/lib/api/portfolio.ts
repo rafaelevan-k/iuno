@@ -1,11 +1,12 @@
 import {
-  MAX_PAGE_SIZE,
   PortfolioSummarySchema,
+  PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
   PortfolioTransactionSchema,
   type CreatePortfolioTransaction,
   type CursorPage,
   type PortfolioTransaction,
+  type PortfolioTransactionQuery,
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
 import { apiRequest, mutationHeaders } from "./client";
@@ -16,11 +17,16 @@ type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
 
 export const getPortfolioSummary = () => apiRequest("/v1/portfolio/summary", PortfolioSummarySchema);
 
-/** The latest ones; with a goal, only what is linked to it. */
-export function getPortfolioTransactions(goalId?: string): Promise<CursorPage<PortfolioTransaction>> {
-  const query = new URLSearchParams({ limit: String(MAX_PAGE_SIZE), ...(goalId === undefined ? {} : { goalId }) });
+type TransactionListQuery = Partial<Omit<PortfolioTransactionQuery, "type"> & { type: PortfolioTransaction["type"] }>;
+
+/** Newest first. The next page starts at the cursor of the one before. */
+export function getPortfolioTransactions(filters: TransactionListQuery): Promise<CursorPage<PortfolioTransaction>> {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) if (value !== undefined) query.set(name, String(value));
   return apiRequest(`${TRANSACTIONS}?${query}`, PortfolioTransactionPageSchema);
 }
+
+export const getPortfolioTransaction = (id: string) => apiRequest(`${TRANSACTIONS}/${id}`, PortfolioTransactionDetailSchema);
 
 export const createPortfolioTransaction = (input: CreatePortfolioTransaction, idempotencyKey: string) =>
   apiRequest(TRANSACTIONS, PortfolioTransactionSchema, { method: "POST", headers: mutationHeaders(idempotencyKey), body: JSON.stringify(input) });

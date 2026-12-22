@@ -1,200 +1,324 @@
 "use client";
 
-import { AssetClassSchema, type AssetClass, type PortfolioInstrument, type PortfolioTransaction } from "@iuno/contracts";
-import { useLayoutEffect, useRef, useState } from "react";
-import { IunoApiError } from "@/lib/api/client";
-import { describeApiError } from "@/lib/api/errors";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { INSTRUMENT_TRANSACTION_TYPES, UNIT_TRANSACTION_TYPES, type PortfolioInstrument, type PortfolioTransaction } from "@iuno/contracts";
+import { QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { DecimalInput, MoneyInput } from "@/components/ui/money-input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { StepActions } from "@/components/ui/step-actions";
+import { Textarea } from "@/components/ui/textarea";
+import { describeApiError, fieldErrorsOf } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
-import { fromJakartaInput, toJakartaInput } from "@/lib/format";
+import { formatMoney, signOf } from "@/lib/format";
+import { findSimilarInstruments } from "@/lib/instrument-search";
+import { useGoals } from "@/lib/queries/goals";
 import { useSaveTransaction } from "@/lib/queries/portfolio";
-import styles from "./portfolio.module.css";
-import { TYPE_LABELS, type TransactionType } from "./transaction-types";
+import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { InstrumentPicker } from "./instrument-picker";
+import { calculate, emptyForm, expectedGross, formOf, toRequest, TRADE_FIELDS, TransactionFormSchema, type TradeField, type TransactionForm } from "./transaction-form";
+import { AMOUNT_LABELS, assetClassesOf, isFundType, transactionButtonId, TYPE_GROUPS, TYPE_LABELS, type TransactionType } from "./transaction-types";
 
-type FormState = {
-  type: TransactionType;
-  instrumentId: string;
-  instrumentMode: "existing" | "manual";
-  instrumentName: string;
-  instrumentSymbol: string;
-  assetClass: Exclude<AssetClass, "cash">;
-  quantity: string;
-  unitPrice: string;
-  grossAmount: string;
-  feeAmount: string;
-  taxAmount: string;
-  occurredAt: string;
-  notes: string;
-};
+/** The form fields that carry the API's names. */
+const API_FIELDS = ["type", "instrumentId", "quantity", "unitPrice", "grossAmount", "feeAmount", "taxAmount", "occurredAt", "goalId", "notes"] as const;
+/** From top to bottom. Fields that appear later are registered later, so the form cannot tell. */
+const VISUAL_ORDER = ["type", "instrumentId", "instrumentName", "instrumentSymbol", "assetClass", "quantity", "unitPrice", "grossAmount", "occurredAt", "feeAmount", "taxAmount", "goalId", "notes"] as const satisfies readonly (keyof TransactionForm)[];
+const NO_GOAL = "none";
+const validate = zodResolver(TransactionFormSchema);
 
-const INVESTABLE = AssetClassSchema.exclude(["cash"]).options;
-const investmentTypes = new Set<TransactionType>(["buy", "sell", "subscription", "redemption", "dividend", "coupon"]);
-const quantityTypes = new Set<TransactionType>(["buy", "sell", "subscription", "redemption"]);
-
-function emptyForm(type: TransactionType = "cash_deposit"): FormState {
-  return {
-    type,
-    instrumentId: "",
-    instrumentMode: "existing",
-    instrumentName: "",
-    instrumentSymbol: "",
-    assetClass: "money_market_fund",
-    quantity: "",
-    unitPrice: "",
-    grossAmount: "",
-    feeAmount: "0",
-    taxAmount: "0",
-    occurredAt: toJakartaInput(new Date()),
-    notes: "",
-  };
-}
-
-const FIELD_LABELS: Record<string, string> = {
-  type: "Jenis transaksi",
-  instrumentId: "Instrumen",
-  instrument: "Instrumen",
-  quantity: "Jumlah unit",
-  unitPrice: "Harga per unit",
-  grossAmount: "Nominal bruto",
-  feeAmount: "Biaya",
-  taxAmount: "Pajak",
-  occurredAt: "Waktu transaksi",
-  notes: "Catatan",
-};
-
-/** Names the fields the API rejected, when it said which. */
-function describeSaveError(error: unknown) {
-  const issues = error instanceof IunoApiError && error.code === "VALIDATION_ERROR" ? error.problem?.errors ?? [] : [];
-  // The only rule of this kind: units × price. The API adds the amount it expected.
-  const mismatch = issues.find(({ path, code }) => path.at(-1) === "grossAmount" && code === "custom");
-  if (mismatch) return `Nominal bruto tidak sesuai dengan jumlah unit × harga per unit. ${mismatch.message}.`;
-  const fields = new Set(issues.flatMap(({ path }) => path.map((part) => FIELD_LABELS[part]).find(Boolean) ?? []));
-  return fields.size > 0 ? `Periksa isian ini: ${[...fields].join(", ")}.` : describeApiError(error);
-}
-
-/** Records one transaction, or corrects `editing`. */
-export function TransactionDialog({
-  editing,
-  instruments,
-  initialType,
-  onClose,
-  onSaved,
-}: {
+type TransactionDialogProps = {
+  /** The entry to correct, or `null` for a new one. */
   editing: PortfolioTransaction | null;
   /** Undefined until the catalog has loaded. */
   instruments: PortfolioInstrument[] | undefined;
   initialType: TransactionType;
+  /** Chosen beforehand, for example because only this goal's entries are on screen. */
+  initialGoalId?: string | undefined;
   onClose: () => void;
   onSaved: (message: string) => void;
-  /** For a message outside the dialog, which already shows it. */
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  // Kept until the form changes, so submitting again cannot record it twice.
-  const submissionKey = useRef<string | null>(null);
-  const [form, setForm] = useState<FormState>(() => editing === null ? emptyForm(initialType) : {
-    ...emptyForm(editing.type),
-    type: editing.type,
-    instrumentId: editing.instrument?.id ?? "",
-    quantity: editing.quantity ?? "",
-    unitPrice: editing.unitPrice ?? "",
-    grossAmount: editing.grossAmount,
-    feeAmount: editing.feeAmount,
-    taxAmount: editing.taxAmount,
-    occurredAt: toJakartaInput(new Date(editing.occurredAt)),
-    notes: editing.notes ?? "",
-  });
-  const save = useSaveTransaction();
-  const saving = save.isPending;
-  const [formError, setFormError] = useState<string | null>(null);
-  const requiresInstrument = investmentTypes.has(form.type);
-  const requiresQuantity = quantityTypes.has(form.type);
+};
 
-  // Closed before it leaves the page: that is when the browser returns the focus to the button that opened it.
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-
-  function update<Key extends keyof FormState>(key: Key, value: FormState[Key]) {
-    submissionKey.current = null;
-    setForm((current) => ({ ...current, [key]: value }));
-    setFormError(null);
-  }
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (requiresInstrument && form.instrumentMode === "existing" && !form.instrumentId) {
-      setFormError("Pilih instrumen atau gunakan opsi instrumen manual.");
-      return;
-    }
-    if (requiresInstrument && form.instrumentMode === "manual" && form.instrumentName.trim().length < 2) {
-      setFormError("Nama instrumen manual perlu diisi.");
-      return;
-    }
-
-    const idempotencyKey = submissionKey.current ??= crypto.randomUUID();
-    const base = {
-      type: form.type,
-      currency: "IDR" as const,
-      grossAmount: form.grossAmount,
-      feeAmount: form.feeAmount || "0",
-      taxAmount: form.taxAmount || "0",
-      occurredAt: fromJakartaInput(form.occurredAt),
-      ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
-      // A correction replaces the whole entry: without this it would no longer count for its goal.
-      ...(editing?.goalId ? { goalId: editing.goalId } : {}),
-      ...(requiresQuantity ? { quantity: form.quantity, unitPrice: form.unitPrice } : {}),
-      ...(requiresInstrument && form.instrumentMode === "existing" ? { instrumentId: form.instrumentId } : {}),
-      ...(requiresInstrument && form.instrumentMode === "manual" ? {
-        instrument: {
-          externalId: `manual:${(form.instrumentSymbol || form.instrumentName).toLowerCase().replace(/[^a-z0-9]+/g, "-")}:${idempotencyKey}`,
-          assetClass: form.assetClass,
-          ...(form.instrumentSymbol.trim() ? { symbol: form.instrumentSymbol.trim().toUpperCase() } : {}),
-          name: form.instrumentName.trim(),
-          issuerOrManager: "Dicatat manual",
-        },
-      } : {}),
-    };
-
-    setFormError(null);
-    try {
-      await save.mutateAsync({ editing, input: base, idempotencyKey });
-      onSaved(editing === null ? "Transaksi ditambahkan ke ledger." : "Koreksi tersimpan dan tetap tercatat di audit trail.");
-    } catch (error) {
-      setFormError(describeSaveError(error));
-    }
-  }
-
+/** Records one transaction, or corrects `editing`. */
+export function TransactionDialog({ onClose, ...form }: TransactionDialogProps) {
+  // Whatever had the focus gets it back: there are several ways to get here.
+  const [opener] = useState(() => typeof document === "undefined" ? null : document.activeElement);
+  const [saving, setSaving] = useState(false);
   return (
-    <dialog ref={dialogRef} className={styles.dialog} onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}>
-      <form onSubmit={submit}>
-        <header>
-          <div><span>Ledger portofolio</span><h2>{editing === null ? "Catat transaksi" : "Koreksi transaksi"}</h2></div>
-          <button type="button" aria-label="Tutup dialog" onClick={onClose} disabled={saving}>×</button>
-        </header>
-        <p className={styles.dialogIntro}>Nominal disimpan dalam IDR. Iuno hanya mencatat keputusanmu dan tidak mengeksekusi transaksi.</p>
-        {formError && <div className={styles.formError} role="alert"><strong>Belum dapat disimpan</strong><span>{formError}</span></div>}
-        <div className={styles.formGrid}>
-          <label className={styles.fullField}>Jenis transaksi<select value={form.type} onChange={(event) => update("type", event.target.value as TransactionType)}>{Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          {requiresInstrument && <>
-            <label className={styles.fullField}>Sumber instrumen<select value={form.instrumentMode} onChange={(event) => update("instrumentMode", event.target.value as FormState["instrumentMode"])}><option value="existing">Pilih dari katalog</option><option value="manual">Catat instrumen baru</option></select></label>
-            {form.instrumentMode === "existing" ? (
-              <label className={styles.fullField}>Instrumen<select required value={form.instrumentId} onChange={(event) => update("instrumentId", event.target.value)}><option value="">Pilih instrumen</option>{instruments?.map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.symbol ? `${instrument.symbol} · ` : ""}{instrument.name}</option>)}</select><small>{instruments === undefined ? "Katalog belum dapat dimuat. Kamu tetap bisa memakai ‘Catat instrumen baru’." : instruments.length === 0 ? "Katalog kosong—pilih ‘Catat instrumen baru’." : "Gunakan instrumen yang sama agar lot dan P/L tetap tersambung."}</small></label>
-            ) : <>
-              <label>Nama instrumen<input required minLength={2} value={form.instrumentName} onChange={(event) => update("instrumentName", event.target.value)} placeholder="Sucorinvest Money Market Fund" /></label>
-              <label>Simbol (opsional)<input value={form.instrumentSymbol} onChange={(event) => update("instrumentSymbol", event.target.value)} placeholder="SMMF" /></label>
-              <label className={styles.fullField}>Kelas aset<select value={form.assetClass} onChange={(event) => update("assetClass", event.target.value as FormState["assetClass"])}>{INVESTABLE.map((value) => <option key={value} value={value}>{ASSET_CLASS_LABELS[value]}</option>)}</select></label>
-            </>}
-          </>}
-          {requiresQuantity && <><label>Jumlah unit<input required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,6})?" value={form.quantity} onChange={(event) => update("quantity", event.target.value.replace(",", "."))} placeholder="0.000000" /></label><label>Harga per unit<input required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" value={form.unitPrice} onChange={(event) => update("unitPrice", event.target.value.replace(",", "."))} placeholder="1523.4567" /><small>Isi NAB lengkap dengan desimalnya.</small></label></>}
-          <label>Nominal bruto<input required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" value={form.grossAmount} onChange={(event) => update("grossAmount", event.target.value.replace(",", "."))} placeholder="250000" /><small>Sebelum biaya dan pajak.</small></label>
-          <label>Waktu transaksi (WIB)<input required type="datetime-local" value={form.occurredAt} onChange={(event) => update("occurredAt", event.target.value)} /></label>
-          <label>Biaya<input required inputMode="decimal" value={form.feeAmount} onChange={(event) => update("feeAmount", event.target.value.replace(",", "."))} /></label>
-          <label>Pajak<input required inputMode="decimal" value={form.taxAmount} onChange={(event) => update("taxAmount", event.target.value.replace(",", "."))} /></label>
-          <label className={styles.fullField}>Catatan (opsional)<textarea maxLength={500} value={form.notes} onChange={(event) => update("notes", event.target.value)} placeholder="Konteks singkat agar mudah ditelusuri nanti." /></label>
-        </div>
-        <footer><button type="button" className={styles.ghostButton} onClick={onClose} disabled={saving}>Batal</button><button type="submit" className={styles.primaryButton} disabled={saving}>{saving ? "Menyimpan…" : editing === null ? "Simpan transaksi" : "Simpan koreksi"}</button></footer>
-      </form>
-    </dialog>
+    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogContent
+        // A click next to the dialog must not throw away what was typed.
+        onInteractOutside={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          // A correction starts in the panel of its row, which has closed by now.
+          const row = form.editing && document.getElementById(transactionButtonId(form.editing.id));
+          (row ?? (opener instanceof HTMLElement ? opener : null))?.focus();
+        }}
+      >
+        <TransactionFields {...form} onSavingChange={setSaving} />
+      </DialogContent>
+    </Dialog>
   );
 }
+
+function TransactionFields({ editing, instruments, initialType, initialGoalId, onSaved, onSavingChange }: Omit<TransactionDialogProps, "onClose"> & { onSavingChange: (saving: boolean) => void }) {
+  const save = useSaveTransaction();
+  const keyFor = useIdempotencyKey();
+  const goals = useGoals().data;
+  const [newInstrumentKey] = useState(() => crypto.randomUUID());
+  const { control, register, handleSubmit, getValues, setValue, setError, clearErrors, setFocus, formState: { errors, isSubmitted } } = useForm<TransactionForm>({
+    defaultValues: editing === null ? emptyForm(initialType, initialGoalId) : formOf(editing),
+    resolver: validate,
+    shouldFocusError: false,
+  });
+  const form = useWatch({ control }) as TransactionForm;
+  const { type } = form;
+  /** The figure that follows from the other two, until someone types it. */
+  const [calculated, setCalculated] = useState<TradeField | null>(null);
+
+  const busy = save.isPending;
+  useEffect(() => onSavingChange(busy), [busy, onSavingChange]);
+  const needsInstrument = INSTRUMENT_TRANSACTION_TYPES.has(type);
+  const needsUnits = UNIT_TRANSACTION_TYPES.has(type);
+  // They change nothing for cash and for a separate fee or tax, but an old entry can have them.
+  const hasDeductions = needsInstrument || [editing?.feeAmount, editing?.taxAmount].some((amount) => signOf(amount) !== 0);
+  const isFund = isFundType(type);
+  const usual = assetClassesOf(type);
+  // The entry's own instrument is known, also while the catalog is not.
+  const catalog = useMemo(() => editing?.instrument && !instruments?.some(({ id }) => id === editing.instrument?.id) ? [editing.instrument, ...(instruments ?? [])] : instruments, [editing, instruments]);
+  const { same, similar } = useMemo(() => form.isNewInstrument ? findSimilarInstruments({ name: form.instrumentName, symbol: form.instrumentSymbol }, catalog ?? []) : { same: undefined, similar: [] }, [form.isNewInstrument, form.instrumentName, form.instrumentSymbol, catalog]);
+  const mismatch = expectedGross(form);
+
+  const sending = useRef(false);
+  const outcome = useRef<HTMLDivElement>(null);
+  const failure = save.error;
+  const generalFailure = failure !== null && fieldErrorsOf(failure, API_FIELDS).length === 0 ? describeApiError(failure) : null;
+  useEffect(() => { if (generalFailure !== null) outcome.current?.scrollIntoView({ block: "nearest" }); }, [generalFailure]);
+
+  function changeType(next: TransactionType) {
+    setValue("type", next);
+    if (!assetClassesOf(next).includes(getValues("assetClass"))) setValue("assetClass", assetClassesOf(next)[0] ?? "equity");
+    clearErrors();
+  }
+
+  /** Two of the figures tell the third, unless that was typed too. */
+  function changeFigure(changed: TradeField, value: string) {
+    setValue(changed, value, { shouldValidate: isSubmitted });
+    if (!needsUnits) return;
+    const follower = TRADE_FIELDS.find((field) => field !== changed && (field === calculated || getValues(field) === ""));
+    const others = TRADE_FIELDS.filter((field) => field !== changed && field !== follower);
+    if (follower === undefined || others.some((field) => getValues(field) === "")) {
+      if (calculated === changed) setCalculated(null);
+      return;
+    }
+    const result = calculate(follower, getValues());
+    setValue(follower, result, { shouldValidate: isSubmitted });
+    setCalculated(result === "" && calculated !== follower ? null : follower);
+  }
+
+  function selectInstrument(id: string) {
+    // The search field only exists while nothing is chosen, and the button that was pressed is gone.
+    flushSync(() => {
+      setValue("isNewInstrument", false);
+      setValue("instrumentId", id);
+      clearErrors(["instrumentId", "instrumentName"]);
+    });
+    if (id === "") setFocus("instrumentId");
+    else document.getElementById(CHOSEN)?.focus();
+  }
+
+  function recordNewInstrument(name: string) {
+    flushSync(() => {
+      setValue("instrumentId", "");
+      setValue("instrumentName", name);
+      setValue("isNewInstrument", true);
+      clearErrors("instrumentId");
+    });
+    setFocus("instrumentName");
+  }
+
+  function submit(values: TransactionForm) {
+    // Checking the form takes a moment, so a second press can come before the button is disabled.
+    if (sending.current) return;
+    if (same) return setError("instrumentName", { message: `Instrumen ini sudah ada di katalog sebagai ${same.name}.` }, { shouldFocus: true });
+    const input = toRequest({ ...values, ...(hasDeductions ? {} : { feeAmount: "", taxAmount: "" }) }, newInstrumentKey);
+    sending.current = true;
+    save.mutate({ editing, input, idempotencyKey: keyFor([editing?.id, editing?.version, input]) }, {
+      onSuccess: () => onSaved(editing === null ? "Transaksi ditambahkan ke ledger." : "Koreksi tersimpan, dan versi sebelumnya tetap ada di riwayat."),
+      onError: (reason) => {
+        const rejected = fieldErrorsOf(reason, API_FIELDS);
+        for (const { name, message } of rejected) setError(name, { message });
+        if (rejected[0]) setFocus(rejected[0].name);
+      },
+      onSettled: () => { sending.current = false; },
+    });
+  }
+
+  const hintOf = (field: TradeField, hint?: string) => needsUnits && calculated === field ? "Dihitung dari dua isian lain. Ubah kalau catatanmu berbeda." : hint;
+  const figure = (name: TradeField, label: string, hint: string | undefined, fractionDigits: number) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <Field label={label} hint={hintOf(name, hint)} error={errors[name]?.message}>
+          {(props) => <DecimalInput {...props} {...field} fractionDigits={fractionDigits} onChange={(value) => changeFigure(name, value)} readOnly={busy} />}
+        </Field>
+      )}
+    />
+  );
+
+  return (
+    <form noValidate className="grid gap-6" onSubmit={(event) => void handleSubmit(submit, (invalid) => {
+      const first = VISUAL_ORDER.find((name) => invalid[name] !== undefined);
+      if (first) setFocus(first);
+    })(event)}>
+      <DialogHeader>
+        <DialogTitle>{editing === null ? "Catat transaksi" : "Koreksi transaksi"}</DialogTitle>
+        <DialogDescription>Catat yang sudah terjadi di bank, broker, atau agen reksa danamu. Iuno tidak menjalankan transaksi.</DialogDescription>
+      </DialogHeader>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Controller
+          control={control}
+          name="type"
+          render={({ field: { value, onBlur, ref } }) => (
+            <Field label="Jenis transaksi" error={errors.type?.message} className="sm:col-span-2">
+              {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
+                <Select value={value} onValueChange={(next) => changeType(next as TransactionType)} disabled={busy}>
+                  <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={describedBy} ref={ref} onBlur={onBlur}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {TYPE_GROUPS.map(({ label, types }) => <SelectGroup key={label}><SelectLabel>{label}</SelectLabel>{types.map((option) => <SelectItem key={option} value={option}>{TYPE_LABELS[option]}</SelectItem>)}</SelectGroup>)}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+          )}
+        />
+
+        {needsInstrument && !form.isNewInstrument && (
+          <Controller
+            control={control}
+            name="instrumentId"
+            render={({ field: { value, ref } }) => (
+              <Field label="Instrumen" error={errors.instrumentId?.message} className="sm:col-span-2">
+                {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
+                  <div id={CHOSEN} tabIndex={-1} className="rounded-md outline-none">
+                    <InstrumentPicker ref={ref} control={{ id, "aria-invalid": invalid, "aria-describedby": describedBy }} instruments={catalog} selected={catalog?.find((item) => item.id === value)} usual={usual} disabled={busy} onSelect={selectInstrument} onNew={recordNewInstrument} />
+                  </div>
+                )}
+              </Field>
+            )}
+          />
+        )}
+
+        {needsInstrument && form.isNewInstrument && (
+          <fieldset className="m-0 grid min-w-0 gap-5 rounded-lg border border-border p-4 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-strong">Instrumen baru</legend>
+            <Field label="Nama instrumen" hint="Tulis lengkap seperti di laporanmu." error={errors.instrumentName?.message} className="sm:col-span-2">
+              {(props) => <Input {...props} maxLength={160} autoComplete="off" readOnly={busy} {...register("instrumentName")} />}
+            </Field>
+            {(same || similar.length > 0) && (
+              <div role="status" className="grid gap-3 rounded-md border border-warning/30 bg-warning/5 p-3 text-sm sm:col-span-2">
+                <p className="m-0">{same ? "Instrumen ini sudah ada di katalog:" : "Mirip dengan yang sudah ada. Pakai yang sama supaya modal dan laba/ruginya tidak terpecah:"}</p>
+                <ul className="m-0 grid list-none gap-2 p-0">{(same ? [same] : similar.slice(0, 3)).map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 wrap-anywhere">{item.name}{item.symbol && ` · ${item.symbol}`}</span><Button variant="secondary" disabled={busy} aria-label={`Pakai ${item.name}`} onClick={() => selectInstrument(item.id)}>Pakai ini</Button></li>
+                ))}</ul>
+              </div>
+            )}
+            <Field optional label="Kode" hint="Misalnya BBCA." error={errors.instrumentSymbol?.message}>
+              {(props) => <Input {...props} maxLength={32} autoComplete="off" className="uppercase" readOnly={busy} {...register("instrumentSymbol")} />}
+            </Field>
+            <Controller
+              control={control}
+              name="assetClass"
+              render={({ field: { value, onChange, onBlur, ref } }) => (
+                <Field label="Kelas aset" hint="Menentukan cara menghitung risikonya." error={errors.assetClass?.message}>
+                  {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
+                    <Select value={value} onValueChange={onChange} disabled={busy}>
+                      <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={describedBy} ref={ref} onBlur={onBlur}><SelectValue /></SelectTrigger>
+                      <SelectContent>{usual.map((option) => <SelectItem key={option} value={option}>{ASSET_CLASS_LABELS[option]}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )}
+                </Field>
+              )}
+            />
+            <Button variant="ghost" disabled={busy} className="justify-self-start sm:col-span-2" onClick={() => selectInstrument("")}>Cari di katalog lagi</Button>
+          </fieldset>
+        )}
+
+        {needsUnits && <>
+          {figure("quantity", "Jumlah unit", undefined, QUANTITY_FRACTION_DIGITS)}
+          {figure("unitPrice", isFund ? "NAB per unit" : "Harga per unit", isFund ? "Lengkap dengan desimalnya." : undefined, UNIT_PRICE_FRACTION_DIGITS)}
+        </>}
+        <Controller
+          control={control}
+          name="grossAmount"
+          render={({ field }) => (
+            <Field label={AMOUNT_LABELS[type]} hint={hintOf("grossAmount", needsInstrument ? "Sebelum biaya dan pajak." : undefined)} error={errors.grossAmount?.message}>
+              {(props) => <>
+                <MoneyInput {...props} {...field} onChange={(value) => changeFigure("grossAmount", value)} readOnly={busy} />
+                {mismatch !== null && (
+                  <div className="grid justify-items-start gap-2 text-sm">
+                    {!errors.grossAmount && <p role="status" className="m-0 text-warning">Unit × harga hasilnya {formatMoney(mismatch)}.</p>}
+                    <Button variant="secondary" disabled={busy} onClick={() => { setValue("grossAmount", mismatch, { shouldValidate: true }); setFocus("grossAmount"); }}>Pakai {formatMoney(mismatch)}</Button>
+                  </div>
+                )}
+              </>}
+            </Field>
+          )}
+        />
+        <Field label="Waktu transaksi (WIB)" error={errors.occurredAt?.message}>
+          {(props) => <Input {...props} type="datetime-local" readOnly={busy} {...register("occurredAt")} />}
+        </Field>
+        {hasDeductions && (["feeAmount", "taxAmount"] as const).map((name) => (
+          <Controller
+            key={name}
+            control={control}
+            name={name}
+            render={({ field }) => (
+              <Field optional label={name === "feeAmount" ? "Biaya" : "Pajak"} error={errors[name]?.message}>
+                {(props) => <MoneyInput {...props} {...field} readOnly={busy} />}
+              </Field>
+            )}
+          />
+        ))}
+        <Controller
+          control={control}
+          name="goalId"
+          render={({ field: { value, onChange, onBlur, ref } }) => (
+            <Field optional label="Untuk tujuan" hint="Transaksi yang ditautkan menambah progres tujuannya." error={errors.goalId?.message} className="sm:col-span-2">
+              {({ id, "aria-invalid": invalid, "aria-describedby": describedBy }) => (
+                <Select value={value || NO_GOAL} onValueChange={(next) => onChange(next === NO_GOAL ? "" : next)} disabled={busy}>
+                  <SelectTrigger id={id} aria-invalid={invalid} aria-describedby={describedBy} ref={ref} onBlur={onBlur}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_GOAL}>Tidak ditautkan</SelectItem>
+                    {value !== "" && !goals?.some((goal) => goal.id === value) && <SelectItem value={value}>{goals === undefined ? "Tujuan yang sekarang" : "Tujuan di arsip"}</SelectItem>}
+                    {goals?.map((goal) => <SelectItem key={goal.id} value={goal.id}>{goal.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+          )}
+        />
+        <Field optional label="Catatan" error={errors.notes?.message} className="sm:col-span-2">
+          {(props) => <Textarea {...props} maxLength={500} readOnly={busy} {...register("notes")} />}
+        </Field>
+      </div>
+
+      <div ref={outcome}>
+        <StepActions pending={busy} error={generalFailure}>
+          <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
+          <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : editing === null ? "Simpan transaksi" : "Simpan koreksi"}</Button>
+        </StepActions>
+      </div>
+    </form>
+  );
+}
+
+const CHOSEN = "chosen-instrument";

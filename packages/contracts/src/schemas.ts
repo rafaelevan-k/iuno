@@ -237,7 +237,8 @@ const TransactionWriteFieldsSchema = z.strictObject({
   notes: z.string().trim().max(500).optional(),
 });
 
-const investmentTypes = new Set<PortfolioTransactionType>([
+/** The types that are about one instrument. */
+export const INSTRUMENT_TRANSACTION_TYPES: ReadonlySet<PortfolioTransactionType> = new Set<PortfolioTransactionType>([
   "buy",
   "sell",
   "subscription",
@@ -245,7 +246,8 @@ const investmentTypes = new Set<PortfolioTransactionType>([
   "dividend",
   "coupon",
 ]);
-const quantityTypes = new Set<PortfolioTransactionType>([
+/** The types that change how many units are held. */
+export const UNIT_TRANSACTION_TYPES: ReadonlySet<PortfolioTransactionType> = new Set<PortfolioTransactionType>([
   "buy",
   "sell",
   "subscription",
@@ -266,7 +268,7 @@ function validateTransactionWrite(
     });
   }
 
-  if (investmentTypes.has(value.type) && !hasInstrument) {
+  if (INSTRUMENT_TRANSACTION_TYPES.has(value.type) && !hasInstrument) {
     context.addIssue({
       code: "custom",
       path: ["instrumentId"],
@@ -274,11 +276,11 @@ function validateTransactionWrite(
     });
   }
 
-  if (quantityTypes.has(value.type) && value.quantity === undefined) {
+  if (UNIT_TRANSACTION_TYPES.has(value.type) && value.quantity === undefined) {
     context.addIssue({ code: "custom", path: ["quantity"], message: "Quantity is required for this transaction type" });
   }
 
-  if (quantityTypes.has(value.type) && value.unitPrice === undefined) {
+  if (UNIT_TRANSACTION_TYPES.has(value.type) && value.unitPrice === undefined) {
     context.addIssue({ code: "custom", path: ["unitPrice"], message: "Unit price is required for this transaction type" });
   }
 }

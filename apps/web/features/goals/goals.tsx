@@ -97,7 +97,7 @@ export default function Goals() {
                   />
                 ))}
               </div>
-              <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan. Memilih tujuan saat mencatat transaksi belum tersedia, jadi transaksi yang kamu catat di web belum menambah angkanya.</p>
+              <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan. Pilih tujuannya saat mencatat, atau koreksi transaksi lama untuk menautkannya.</p>
             </section>
           </>}
         <Archive onRestore={(goal, onRestored) => changeStatus(goal, "active", onRestored)} />

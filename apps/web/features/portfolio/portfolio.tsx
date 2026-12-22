@@ -1,8 +1,8 @@
 "use client";
 
-import { GoalParamsSchema, type PortfolioSummary, type PortfolioTransaction } from "@iuno/contracts";
+import type { PortfolioSummary, PortfolioTransaction } from "@iuno/contracts";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Figure } from "@/components/data/figure";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { describeApiError } from "@/lib/api/errors";
+import { changeAddress } from "@/lib/change-address";
 import { formatDateTime } from "@/lib/format";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
@@ -19,6 +20,7 @@ import { CashIncompleteNotice } from "./cash-incomplete-notice";
 import { HoldingsTab } from "./holdings-tab";
 import { IncomeCostsTab } from "./income-costs-tab";
 import { TransactionDialog } from "./transaction-dialog";
+import { readFilters } from "./transaction-filters";
 import type { TransactionType } from "./transaction-types";
 import { TransactionsTab } from "./transactions-tab";
 
@@ -26,13 +28,6 @@ import { TransactionsTab } from "./transactions-tab";
 const TABS = { holdings: "Kepemilikan", transactions: "Transaksi", income: "Pendapatan & biaya" } as const;
 type Tab = keyof typeof TABS;
 const isTab = (value: string | null): value is Tab => value !== null && Object.hasOwn(TABS, value);
-
-/** Next.js follows this, so the page updates. */
-function changeAddress(change: (url: URL) => void) {
-  const url = new URL(window.location.href);
-  change(url);
-  window.history.replaceState(null, "", url);
-}
 
 /** Hundreds of millions fit next to each other on a phone. */
 const AMOUNT = "text-lead xs:text-base sm:text-lg";
@@ -53,10 +48,10 @@ function Totals({ summary, updating }: { summary: PortfolioSummary; updating: bo
 
 export default function Portfolio() {
   const address = useSearchParams();
-  // The goals page links to the history of one goal with `?goal=`.
-  const goalId = GoalParamsSchema.safeParse({ goalId: address.get("goal") }).data?.goalId;
+  const filters = useMemo(() => readFilters(address), [address]);
+  // The goals page links to the history of one goal with only `?goal=`.
   const named = address.get("tab");
-  const tab: Tab = isTab(named) ? named : goalId === undefined ? "holdings" : "transactions";
+  const tab: Tab = isTab(named) ? named : filters.goalId === undefined ? "holdings" : "transactions";
   const summaryQuery = usePortfolioSummary();
   const instrumentsQuery = useInstruments();
   const queries = [summaryQuery, instrumentsQuery];
@@ -99,15 +94,15 @@ export default function Portfolio() {
           <TabsContent value="holdings"><HoldingsTab summary={summary} /></TabsContent>
           <TabsContent value="transactions">
             <TransactionsTab
-              goalId={goalId}
+              filters={filters}
+              instruments={instrumentsQuery.data}
               onEdit={(transaction) => setDialog({ editing: transaction, type: transaction.type })}
-              onShowAll={() => changeAddress((url) => { url.searchParams.delete("goal"); url.searchParams.set("tab", "transactions"); })}
             />
           </TabsContent>
           <TabsContent value="income"><IncomeCostsTab incomeAndCosts={summary.incomeAndCosts} /></TabsContent>
         </Tabs>
       </>}
-      {dialog && <TransactionDialog editing={dialog.editing} instruments={instrumentsQuery.data} initialType={dialog.type} onClose={closeDialog} onSaved={(message) => { closeDialog(); toast.success("Perubahan tersimpan", message); }} />}
+      {dialog && <TransactionDialog editing={dialog.editing} instruments={instrumentsQuery.data} initialType={dialog.type} initialGoalId={tab === "transactions" ? filters.goalId : undefined} onClose={closeDialog} onSaved={(message) => { closeDialog(); toast.success("Perubahan tersimpan", message); }} />}
     </div>
   );
 }

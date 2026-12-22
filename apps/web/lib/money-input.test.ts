@@ -50,3 +50,18 @@ describe("a pasted amount", () => {
 it("shows a saved amount", () => {
   expect(["", "0", "999", "1000", "2200000.5"].map(formatMoneyInput)).toEqual(["", "0", "999", "1.000", "2.200.000,5"]);
 });
+
+describe("numbers with more decimals", () => {
+  it("are typed with as many as they can have", () => {
+    expect(readTypedMoney("1.523,4567", 8)).toEqual({ value: "1523.4567", text: "1.523,4567" });
+    expect(readTypedMoney("131,2804001", 6)).toBeNull();
+  });
+
+  it.each([["1523.4567", "1523.4567"], ["1.523,4567", "1523.4567"], ["1,523.4567", "1523.4567"], ["131,2804", "131.2804"], ["1.234.567", "1234567"], ["500", "500"]])("reads pasted %s", (text, value) => expect(readPastedMoney(text, 8)).toBe(value));
+
+  it.each(["1.523", "131,280"])("does not guess what %s means", (text) => {
+    expect(readPastedMoney(text, 8)).toBeNull();
+    // An amount of money has no third decimal, so there it is clear.
+    expect(readPastedMoney(text)).toBe(text.replace(/[.,]/, ""));
+  });
+});
