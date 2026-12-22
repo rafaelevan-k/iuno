@@ -8,6 +8,7 @@ const LOCALE = "id-ID";
 const TIME_ZONE = "Asia/Jakarta";
 const JAKARTA_OFFSET = "+07:00";
 const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 
 /** What pages show in place of a missing value. */
@@ -18,6 +19,11 @@ type NumberOptions = {
   /** Adds "+" to gains. Losses always carry "-". */
   signed?: boolean;
 };
+type MoneyOptions = NumberOptions & {
+  currency?: string;
+  /** The most decimals to show. A price per unit has more than an amount. */
+  fractionDigits?: number;
+};
 
 function formatDecimal(value: Input, options: Intl.NumberFormatOptions, signed = false): string | null {
   if (value == null || !DECIMAL.test(value)) return null;
@@ -25,14 +31,20 @@ function formatDecimal(value: Input, options: Intl.NumberFormatOptions, signed =
 }
 
 /** Shows sen only when there are any: "Rp 200.000", "Rp 250.000,50". */
-export function formatMoney(value: Input, { currency = "IDR", signed }: NumberOptions & { currency?: string } = {}) {
-  return formatDecimal(value, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: "stripIfInteger" }, signed);
+export function formatMoney(value: Input, { currency = "IDR", signed, fractionDigits = 2 }: MoneyOptions = {}) {
+  return formatDecimal(value, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: fractionDigits, trailingZeroDisplay: "stripIfInteger" }, signed);
 }
 
 /** Takes percent, not a fraction: "41.46" gives "41,46%". */
 export function formatPercent(value: Input, { signed }: NumberOptions = {}) {
   const number = formatDecimal(value, { maximumFractionDigits: 2 }, signed);
   return number === null ? null : `${number}%`;
+}
+
+/** The difference between two percentages: "12.50" gives "12,5 poin persentase". */
+export function formatPercentPoints(value: Input) {
+  const number = formatDecimal(value, { maximumFractionDigits: 2 });
+  return number === null ? null : `${number} poin persentase`;
 }
 
 /** Units, with every decimal the ledger stores: "131.280400" gives "131,2804". */
@@ -59,6 +71,14 @@ export function formatDateTime(value: Input) {
 /** The day it was in Jakarta: "20 Des 2026". */
 export function formatDate(value: Input) {
   return formatTime(value, { dateStyle: "medium" });
+}
+
+/** How many days ago that was in Jakarta: "hari ini", "3 hari yang lalu". */
+export function formatAge(value: Input, now = new Date()) {
+  const date = new Date(value ?? NaN);
+  if (Number.isNaN(date.getTime())) return null;
+  const dayOf = (moment: Date) => Math.floor((moment.getTime() + JAKARTA_OFFSET_MS) / DAY_MS);
+  return new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" }).format(dayOf(date) - dayOf(now), "day");
 }
 
 /** For `<input type="datetime-local">`, which has no time zone of its own. */

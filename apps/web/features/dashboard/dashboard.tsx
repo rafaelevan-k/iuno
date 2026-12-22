@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { OnboardingReminder } from "@/features/onboarding/onboarding-reminder";
 import { CashIncompleteNotice } from "@/features/portfolio/cash-incomplete-notice";
 import { describeApiError } from "@/lib/api/errors";
-import { formatDateTime, formatPercent, signOf } from "@/lib/format";
+import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { formatDateTime, formatPercent, formatPercentPoints, signOf } from "@/lib/format";
 import { dashboardSnapshot, recommendation } from "@/lib/mock-data";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import styles from "./dashboard.module.css";
@@ -51,6 +52,8 @@ export default function Dashboard() {
     value: item.percent,
     color: ["#f7faff", "#4b8dff", "#183562", "#78d6a2"][index % 4] ?? "#4b8dff",
   })) ?? [];
+  // The API puts the largest one first.
+  const largestDrift = portfolioSummary?.allocationDrift?.items[0];
 
   return (
     <div className={styles.dashboard}>
@@ -119,7 +122,9 @@ export default function Dashboard() {
             ))}
             {allocation.length === 0 && <p>Alokasi muncul setelah transaksi pertama dicatat.</p>}
           </div>
-          <div className={styles.driftNote}><Icon name="shield" /><span><strong>Alokasi masih dalam batas <ExampleTag /></strong><small>Drift tertinggi 3,2% · batas 5%</small></span></div>
+          {allocation.length > 0 && <div className={styles.driftNote}><Icon name="target" /><span>{largestDrift
+            ? <><strong>Selisih terbesar dari target</strong><small>{ASSET_CLASS_LABELS[largestDrift.assetClass]}: {formatPercentPoints(largestDrift.driftPercent.replace(/^-/, ""))} {signOf(largestDrift.driftPercent) < 0 ? "di bawah" : "di atas"} target</small></>
+            : <><strong>Belum ada target pembanding</strong><small>Selisih muncul setelah ada <Link href="/goals">tujuan aktif</Link></small></>}</span></div>}
         </article>
       </section>}
 

@@ -64,6 +64,22 @@ describe("Dashboard", () => {
     expect(screen.getByText(/^Rp\s512\.500$/)).toBeInTheDocument();
   });
 
+  it("names the largest difference from the target, without a limit it does not have", async () => {
+    const drift = (driftPercent: string) => ({ goalCount: 1, maxDriftPercent: "12.5", items: [{ assetClass: "bond_fund", percent: "10", targetPercent: "22.5", driftPercent, driftAmount: "0" }] });
+    server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, allocationDrift: drift("-12.5") })));
+    const { queryClient } = renderPage(<Dashboard />);
+    expect(await screen.findByText("Reksa dana obligasi: 12,5 poin persentase di bawah target")).toBeInTheDocument();
+    server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, allocationDrift: drift("12.5") })));
+    await queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
+    expect(await screen.findByText("Reksa dana obligasi: 12,5 poin persentase di atas target")).toBeInTheDocument();
+  });
+
+  it("does not judge the allocation without a target", async () => {
+    renderPage(<Dashboard />);
+    expect(await screen.findByText("Belum ada target pembanding")).toBeInTheDocument();
+    expect(screen.queryByText(/masih dalam batas/)).toBeNull();
+  });
+
   it("warns that a deposit is missing, without the amount while amounts are hidden", async () => {
     server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.json({ ...summary, cashIncomplete: { missingAmount: "77000", since: "2026-08-02" } })));
     renderPage(<Dashboard />);

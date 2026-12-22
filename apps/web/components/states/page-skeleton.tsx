@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 const block = "rounded-xl";
 const repeat = (count: number, className: string) => Array.from({ length: count }, (_, index) => <Skeleton key={index} className={cn(block, className)} />);
 const columns = "grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(250px,.55fr)]";
+const rows = <div className="grid gap-3">{repeat(5, "h-22")}</div>;
 const stats = <div className="grid gap-3 md:grid-cols-3">{repeat(3, "h-32")}</div>;
 
 const overview = <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.75fr)]">{repeat(2, "h-96")}</div>;
@@ -16,7 +17,8 @@ const SHAPES = {
     <div className="grid gap-4 md:grid-cols-2">{repeat(2, "h-64")}</div>
   </>,
   overview,
-  list: <>{stats}<div className={columns}><div className="grid gap-3">{repeat(5, "h-22")}</div><Skeleton className={cn(block, "h-78")} /></div></>,
+  rows,
+  list: <>{stats}<div className={columns}>{rows}<Skeleton className={cn(block, "h-78")} /></div></>,
   detail: <><Skeleton className={cn(block, "h-56")} /><div className={columns}><div className="grid gap-4">{repeat(3, "h-40")}</div><Skeleton className={cn(block, "h-78")} /></div></>,
   chat: <div className={columns}>{repeat(2, "h-[590px]")}</div>,
 } as const;

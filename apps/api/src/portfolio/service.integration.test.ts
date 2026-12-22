@@ -133,6 +133,8 @@ describe("portfolio API on PostgreSQL", () => {
       latestUnitPrice: "1540.1234",
       currentValue: "302402.61",
       realizedPnl: "1000",
+      priceAsOf: "2026-08-03T10:00:00.000Z",
+      priceSource: "test",
       priceQuality: "valid",
     });
   });
@@ -146,7 +148,7 @@ describe("portfolio API on PostgreSQL", () => {
   it("never values a holding with an invalid or unreadable snapshot", async () => {
     await create(subscription("1.5", "1500")).expect(201);
     await seedMarketSnapshot(database.db, instrumentId, { qualityStatus: "invalid", normalizedValues: { nav: "9999" } });
-    const unavailable = { latestUnitPrice: "1000", currentValue: "1500", priceAsOf: null, priceQuality: "unavailable" };
+    const unavailable = { latestUnitPrice: "1000", currentValue: "1500", priceAsOf: subscription("1.5", "1500").occurredAt, priceSource: null, priceQuality: "unavailable" };
     expect((await summary()).holdings[0]).toMatchObject(unavailable);
 
     await seedMarketSnapshot(database.db, instrumentId, {

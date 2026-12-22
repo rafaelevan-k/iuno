@@ -83,6 +83,7 @@ export type GoalTargetRow = Pick<typeof goals.$inferSelect, "targetAmount" | "ta
 
 export type LatestMarketSnapshotRow = {
   instrumentId: string;
+  source: string;
   asOf: Date;
   qualityStatus: string;
   normalizedValues: Record<string, unknown>;
@@ -370,6 +371,7 @@ export class PortfolioRepository {
     const rows = await this.db
       .select({
         instrumentId: marketSnapshots.instrumentId,
+        source: marketSnapshots.source,
         asOf: marketSnapshots.asOf,
         qualityStatus: marketSnapshots.qualityStatus,
         normalizedValues: marketSnapshots.normalizedValues,

@@ -562,14 +562,14 @@ export class PortfolioService implements PortfolioOperations {
           : null;
         // Without a usable market price the last recorded price is only a
         // placeholder, so it is reported as "unavailable".
-        const latestPrice = snapshotPrice ?? parseUnitPrice(
-          rows.findLast((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null)?.unitPrice ?? "0",
-        );
+        const lastPriced = rows.findLast((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null);
+        const latestPrice = snapshotPrice ?? parseUnitPrice(lastPriced?.unitPrice ?? "0");
         return {
           holding,
           instrument,
           priceSnapshot: snapshotPrice === null ? undefined : snapshot,
           latestPrice,
+          priceAsOf: (snapshotPrice === null ? lastPriced?.occurredAt : snapshot?.asOf)?.toISOString() ?? null,
           currentValue: calculateUnitsValue(holding.quantityMicros, latestPrice),
         };
       });
@@ -581,7 +581,7 @@ export class PortfolioService implements PortfolioOperations {
     const unrealizedPnl = holdingsValue - investedAmount;
     const realizedPnl = costBases.reduce((sum, item) => sum + item.realizedPnlMinor, 0n);
 
-    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, priceSnapshot, latestPrice, currentValue }) => ({
+    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, priceSnapshot, latestPrice, priceAsOf, currentValue }) => ({
       instrument: mapInstrument(instrument),
       quantity: quantityFromMicros(holding.quantityMicros),
       costBasis: moneyFromMinor(holding.costBasisMinor),
@@ -591,7 +591,8 @@ export class PortfolioService implements PortfolioOperations {
       unrealizedPnl: moneyFromMinor(currentValue - holding.costBasisMinor),
       realizedPnl: moneyFromMinor(holding.realizedPnlMinor),
       allocationPercent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
-      priceAsOf: priceSnapshot?.asOf.toISOString() ?? null,
+      priceAsOf,
+      priceSource: priceSnapshot?.source ?? null,
       priceQuality: priceSnapshot === undefined ? "unavailable" : priceSnapshot.qualityStatus as HoldingPriceQuality,
     }));
 

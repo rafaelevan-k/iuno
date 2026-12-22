@@ -16,8 +16,8 @@ const signColor = (value: SignedProps["value"], signed?: boolean) => {
   return sign > 0 ? "text-positive!" : sign < 0 ? "text-negative!" : undefined;
 };
 
-export function Money({ value, currency, signed, className, ...props }: SignedProps & { currency?: string }) {
-  const text = formatMoney(value, { currency, signed });
+export function Money({ value, currency, signed, fractionDigits, className, ...props }: SignedProps & { currency?: string; fractionDigits?: number }) {
+  const text = formatMoney(value, { currency, signed, fractionDigits });
   if (text === null) return <Missing className={className} />;
   return <data value={value ?? ""} className={cn("tabular-nums", signColor(value, signed), className)} {...props}>{text}</data>;
 }

@@ -374,7 +374,10 @@ export const PortfolioHoldingSchema = z.strictObject({
   unrealizedPnl: z.string(),
   realizedPnl: z.string(),
   allocationPercent: z.string(),
+  /** When `latestUnitPrice` applied: a market price, or the transaction it was taken from. */
   priceAsOf: z.iso.datetime({ offset: true }).nullable(),
+  /** Where the market price comes from. Null when the last transaction's price stands in for it. */
+  priceSource: z.string().nullable(),
   priceQuality: z.enum(["valid", "warning", "stale", "unavailable"]),
 });
 

@@ -78,7 +78,6 @@ export function TransactionDialog({
   initialType,
   onClose,
   onSaved,
-  onError,
 }: {
   editing: PortfolioTransaction | null;
   /** Undefined until the catalog has loaded. */
@@ -87,7 +86,6 @@ export function TransactionDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
   /** For a message outside the dialog, which already shows it. */
-  onError?: (message: string) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // Kept until the form changes, so submitting again cannot record it twice.
@@ -163,9 +161,7 @@ export function TransactionDialog({
       await save.mutateAsync({ editing, input: base, idempotencyKey });
       onSaved(editing === null ? "Transaksi ditambahkan ke ledger." : "Koreksi tersimpan dan tetap tercatat di audit trail.");
     } catch (error) {
-      const message = describeSaveError(error);
-      setFormError(message);
-      onError?.(message);
+      setFormError(describeSaveError(error));
     }
   }
 

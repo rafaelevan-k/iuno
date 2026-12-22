@@ -1,38 +1,14 @@
 @reference "../../app/globals.css";
 
-.page { display: grid; gap: 34px; }
-.header { display: flex; align-items: flex-end; justify-content: space-between; gap: --spacing(8); }
-.eyebrow { display: flex; align-items: center; gap: --spacing(2); color: var(--color-iuno-blue-soft); font-family: var(--font-mono); font-size: var(--text-caption); font-weight: 600; letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
-.eyebrow svg { width: 15px; }
-.header h1 { margin: --spacing(3) 0 9px; font-family: var(--font-display); font-size: clamp(36px, 4vw, 50px); font-weight: 400; letter-spacing: var(--tracking-display); }
-.header p { max-width: 680px; margin: 0; color: var(--color-moon-muted); font-size: var(--text-body); line-height: 1.6; }
-.header > button, .primaryButton { display: flex; min-height: 42px; flex: 0 0 auto; align-items: center; gap: --spacing(2); padding: 0 --spacing(4); border: 0; border-radius: var(--radius-md); color: var(--color-on-moon); background: var(--color-moon); font-size: var(--text-detail); font-weight: var(--font-weight-strong); cursor: pointer; }
-.header > button svg { width: 15px; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: --spacing(3); }
-.stats article { display: grid; min-height: 130px; align-content: center; gap: 7px; padding: 22px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--background-image-panel); }
-.stats span, .stats small { color: var(--color-moon-dim); font-size: var(--text-caption); }
-.stats strong { font-family: var(--font-display); font-size: var(--text-figure); font-weight: 400; letter-spacing: var(--tracking-title); }
-.stats small { color: var(--color-iuno-blue-soft); }
-.contentGrid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(250px, .55fr); gap: --spacing(4); }
-.contentGrid main { display: grid; min-width: 0; gap: 30px; }
-.sectionBlock { min-width: 0; }
-.sectionHead { display: flex; min-height: 50px; align-items: flex-end; justify-content: space-between; padding-bottom: 11px; }
-.sectionHead div { display: grid; gap: 5px; }
 .filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: --spacing(3); margin-bottom: --spacing(3); }
 .filter p { margin: 0; font-size: var(--text-sm); }
-.sectionHead span, .contentGrid aside > span { color: var(--color-iuno-blue-soft); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 600; letter-spacing: .13em; text-transform: uppercase; }
-.sectionHead h2 { margin: 0; font-size: var(--text-title); font-weight: 540; }
-.sectionHead small { color: var(--color-moon-dim); font-size: var(--text-micro); }
-.holdings, .transactions { overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--background-image-panel); }
-.holdings article { display: grid; min-height: 88px; grid-template-columns: auto 1fr auto; align-items: center; gap: --spacing(3.5); padding: 15px 19px; border-top: 1px solid var(--color-line); }
-.holdings article:first-child, .transactions article:first-child { border-top: 0; }
-.assetMark { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid --alpha(var(--color-iuno-blue-soft) / 18%); border-radius: 50%; color: var(--color-iuno-blue-soft); background: var(--color-crater); font-family: var(--font-mono); font-size: var(--text-micro); }
-.holdings h3, .transactions h3 { margin: 0; font-size: var(--text-detail); font-weight: 570; }
-.holdings p, .transactions p { margin: 5px 0 0; color: var(--color-moon-muted); font-size: var(--text-caption); }
-.holdings small, .transactions small { display: block; margin-top: --spacing(1); color: var(--color-moon-dim); font-size: var(--text-micro); }
-.holdingValue, .transactionAmount { display: grid; justify-items: end; gap: 5px; }
-.holdingValue strong, .transactionAmount strong { font-size: var(--text-detail); font-weight: 560; }
-.holdingValue span { font-family: var(--font-mono); font-size: var(--text-micro); }
+.transactions { overflow: hidden; border: 1px solid var(--color-line); border-radius: var(--radius-xl); background: var(--background-image-panel); }
+.transactions article:first-child { border-top: 0; }
+.transactions h3 { margin: 0; font-size: var(--text-detail); font-weight: 570; }
+.transactions p { margin: 5px 0 0; color: var(--color-moon-muted); font-size: var(--text-caption); }
+.transactions small { display: block; margin-top: --spacing(1); color: var(--color-moon-dim); font-size: var(--text-micro); }
+.transactionAmount { display: grid; justify-items: end; gap: 5px; }
+.transactionAmount strong { font-size: var(--text-detail); font-weight: 560; }
 .transactions article { display: grid; min-height: 102px; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 18px; padding: 15px 19px; border-top: 1px solid var(--color-line); }
 .transactionMain { min-width: 0; }
 .transactionMain p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -40,14 +16,6 @@
 .rowActions { display: flex; gap: --spacing(1.5); }
 .rowActions button { min-height: 31px; padding: 0 9px; border: 1px solid var(--color-line); border-radius: 7px; color: var(--color-moon-muted); background: transparent; font-size: var(--text-micro); cursor: pointer; }
 .rowActions .dangerAction { color: #ff9ca7; }
-.contentGrid aside { min-height: 310px; align-self: start; padding: 27px; border: 1px solid --alpha(var(--color-iuno-blue) / 16%); border-radius: var(--radius-xl); background: radial-gradient(circle at 0 0, --alpha(var(--color-iuno-blue) / 17%), transparent 52%), rgba(9,16,31,.7); }
-.contentGrid aside > svg { width: 28px; margin-bottom: 29px; color: var(--color-iuno-blue-soft); }
-.contentGrid aside h2 { margin: --spacing(3) 0 --spacing(2.5); font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 400; line-height: 1.15; letter-spacing: -.03em; }
-.contentGrid aside p { margin: 0; color: var(--color-moon-muted); font-size: var(--text-label); line-height: 1.65; }
-.contentGrid dl { display: grid; gap: --spacing(2.5); margin: 25px 0 0; padding-top: 18px; border-top: 1px solid var(--color-line); }
-.contentGrid dl div { display: flex; justify-content: space-between; gap: --spacing(3); }
-.contentGrid dt { color: var(--color-moon-dim); font-size: var(--text-micro); }
-.contentGrid dd { margin: 0; font-size: var(--text-caption); font-weight: 560; }
 .dialog { margin: auto; width: min(680px, calc(100vw - 28px)); max-height: calc(100vh - 32px); padding: 0; overflow: auto; border: 1px solid --alpha(var(--color-iuno-blue-soft) / 22%); border-radius: var(--radius-2xl); color: var(--color-moon); background: var(--color-night-raised); box-shadow: var(--shadow-dialog); }
 .dialog::backdrop { background: rgba(2,7,16,.78); backdrop-filter: blur(7px); }
 .dialog form { padding: 25px; }
@@ -68,28 +36,17 @@
 .formGrid small { color: var(--color-moon-dim); font-size: var(--text-micro); line-height: 1.4; }
 .fullField { grid-column: 1 / -1; }
 .dialog footer { display: flex; justify-content: flex-end; gap: 9px; margin-top: 23px; padding-top: 18px; border-top: 1px solid var(--color-line); }
+.primaryButton { display: flex; min-height: 42px; flex: 0 0 auto; align-items: center; gap: --spacing(2); padding: 0 --spacing(4); border: 0; border-radius: var(--radius-md); color: var(--color-on-moon); background: var(--color-moon); font-size: var(--text-detail); font-weight: var(--font-weight-strong); cursor: pointer; }
 .ghostButton, .dangerButton { min-height: 40px; padding: 0 15px; border: 1px solid var(--color-line); border-radius: 9px; color: var(--color-moon-muted); background: transparent; font-size: var(--text-label); cursor: pointer; }
 .dangerButton { border-color: --alpha(var(--color-negative) / 32%); color: #ffdce0; background: rgba(112,31,48,.32); }
 .dialog button:disabled { cursor: wait; opacity: .58; }
 
 .confirmDialog > div { padding: 27px; }
 .confirmDialog p { margin: --spacing(3.5) 0 0; color: var(--color-moon-muted); font-size: var(--text-label); line-height: 1.65; }
-.toast { position: fixed; z-index: 100; right: 22px; bottom: 22px; display: grid; width: min(410px, calc(100vw - 32px)); grid-template-columns: auto 1fr auto; align-items: start; gap: --spacing(3); padding: 15px; border: 1px solid --alpha(var(--color-positive) / 32%); border-radius: var(--radius-lg); color: var(--color-moon); background: #0d1c27; box-shadow: var(--shadow-toast); }
-.toast > span { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; color: #06140c; background: var(--color-positive); font-size: var(--text-detail); font-weight: 800; }
-.toast strong { font-size: var(--text-label); }
-.toast p { margin: --spacing(1) 0 0; color: var(--color-moon-muted); font-size: var(--text-caption); line-height: 1.45; }
-.toast > button { border: 0; color: var(--color-moon-muted); background: transparent; font-size: var(--text-lg); cursor: pointer; }
-.toast.error { border-color: --alpha(var(--color-negative) / 38%); background: #21131c; }
-.toast.error > span { color: #24070b; background: var(--color-negative); }
-@media (width < theme(--breakpoint-xl)) { .contentGrid { grid-template-columns: 1fr; } .contentGrid aside { min-height: 0; } }
 @media (width < theme(--breakpoint-md)) {
-  .header { align-items: flex-start; flex-direction: column; gap: --spacing(5); }
-  .stats { grid-template-columns: 1fr; }
-  .stats article { min-height: 105px; }
   .transactions article { grid-template-columns: 1fr auto; }
   .rowActions { grid-column: 1 / -1; }
   .formGrid { grid-template-columns: 1fr; }
   .fullField { grid-column: auto; }
   .dialog form { padding: 21px 17px; }
-  .toast { right: 16px; bottom: 16px; }
 }

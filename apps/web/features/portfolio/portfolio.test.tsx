@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast, Toaster } from "@/components/ui/toast";
 import { expectNoAxeViolations } from "@/test/axe";
 import { deposit, moneyMarketFund, subscription, summary } from "@/test/fixtures";
 import { makeGoal } from "@/test/goal-handlers";
@@ -19,6 +20,7 @@ let sent: Sent[];
 let loaded: string[];
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/portfolio?tab=transactions");
   sent = [];
   loaded = [];
   server.events.removeAllListeners();
@@ -34,9 +36,11 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => { act(() => { toast.dismiss(); }); });
+
 async function renderPortfolio() {
   const user = userEvent.setup();
-  const view = renderPage(<Portfolio />);
+  const view = renderPage(<><Portfolio /><Toaster /></>);
   await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
   return { user, ...view };
 }
@@ -308,8 +312,6 @@ describe("loading the page", () => {
   it("shows amounts, units, and times in one format", async () => {
     await renderPortfolio();
     expect(row("Setoran awal").getByText("20 Des 2026, 10.00 WIB")).toBeInTheDocument();
-    expect(screen.getByText("131,2804 unit")).toBeInTheDocument();
-    expect(screen.getByText("Harga 20 Des 2026")).toBeInTheDocument();
     expect(screen.getAllByText(/^\+Rp\s12\.500$/)[0]).toHaveClass("text-positive!");
   });
 
@@ -317,7 +319,6 @@ describe("loading the page", () => {
     server.use(...scenarios.empty());
     await renderPortfolio();
     expect(screen.getByRole("heading", { name: "Ledger masih kosong" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Belum ada kepemilikan" })).toBeInTheDocument();
   });
 
   it("shows no amounts when the API fails, and recovers on retry", async () => {
@@ -336,24 +337,24 @@ describe("loading the page", () => {
 
 describe("links from other pages", () => {
   it.each(["transaction", "contribution"])("open the dialog with ?add=%s, once", async (add) => {
-    window.history.replaceState(null, "", `/portfolio?add=${add}#top`);
+    window.history.replaceState(null, "", `/portfolio?tab=transactions&add=${add}#top`);
     const { user } = await renderPortfolio();
     expect(dialog().getByRole("heading", { name: /Catat transaksi/ })).toBeInTheDocument();
 
     await user.click(dialog().getByRole("button", { name: "Batal" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/portfolio#top");
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/portfolio?tab=transactions#top");
   });
 
   it("open the dialog again when the page is already there, and clean up after saving", async () => {
     const { user } = await renderPortfolio();
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    act(() => window.history.pushState(null, "", "/portfolio?add=transaction"));
+    act(() => window.history.pushState(null, "", "/portfolio?tab=transactions&add=transaction"));
     await user.type(dialog().getByLabelText(/Nominal bruto/), "1000");
     await user.click(dialog().getByRole("button", { name: "Simpan transaksi" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(window.location.search).toBe("");
+    expect(window.location.search).toBe("?tab=transactions");
   });
 
   it("ignore other values", async () => {
@@ -408,7 +409,7 @@ describe("the history of one goal", () => {
 
     await user.click(screen.getByRole("button", { name: "Tampilkan semua transaksi" }));
     await waitFor(() => expect(count()).toHaveTextContent("2 entri"));
-    expect(window.location.search).toBe("");
+    expect(window.location.search).toBe("?tab=transactions");
     expect(screen.queryByRole("button", { name: "Tampilkan semua transaksi" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Transaksi terbaru" })).toHaveFocus();
   });
@@ -433,7 +434,7 @@ describe("the history of one goal", () => {
   });
 
   it("ignores an address that names no goal", async () => {
-    window.history.replaceState(null, "", "/portfolio?goal=laptop");
+    window.history.replaceState(null, "", "/portfolio?tab=transactions&goal=laptop");
     await renderPortfolio();
     expect(count()).toHaveTextContent("2 entri");
   });

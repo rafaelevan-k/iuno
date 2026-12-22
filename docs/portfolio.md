@@ -6,7 +6,7 @@ Dokumen ini menjelaskan cara angka di `/v1/portfolio/summary` dan daftar transak
 
 - Ringkasan selalu memakai **seluruh transaksi aktif**. Transaksi yang dibatalkan tidak dihitung.
 - Transaksi di waktu yang sama dianggap **beli dulu, baru jual**, karena jamnya sering hanya diketahui sampai menit atau hari.
-- Tanpa harga pasar yang bisa dipakai, harga dari transaksi terakhir dipakai dan ditandai `unavailable`.
+- Tanpa harga pasar yang bisa dipakai, harga dari transaksi terakhir dipakai dan ditandai `unavailable`. `priceAsOf` selalu waktu harga yang dipakai, dan `priceSource` kosong kalau harganya dari transaksi.
 
 ## Pendapatan, biaya, dan pajak
 

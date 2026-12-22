@@ -60,8 +60,9 @@
 .driftNote { display: flex; align-items: center; gap: 9px; margin-top: --spacing(4); padding: 11px --spacing(3); border-top: 1px solid var(--color-line); color: var(--color-iuno-blue-soft); }
 .driftNote svg { width: 17px; flex: 0 0 auto; }
 .driftNote span { display: grid; gap: --spacing(0.5); }
-.driftNote strong { color: var(--color-moon-muted); font-size: var(--text-caption); font-weight: 550; }
-.driftNote small { color: var(--color-moon-dim); font-size: var(--text-micro); }
+.driftNote strong { color: var(--color-moon-muted); font-size: var(--text-xs); font-weight: 550; }
+.driftNote small { color: var(--color-moon-muted); font-size: var(--text-xs); line-height: 1.5; }
+.driftNote a { text-decoration: underline; text-underline-offset: 3px; }
 
 .exampleTag { display: inline-block; padding: 2px --spacing(1.5); border: 1px solid --alpha(var(--color-warning) / 35%); border-radius: var(--radius-pill); color: var(--color-warning); background: --alpha(var(--color-warning) / 8%); font-family: var(--font-sans); font-size: var(--text-label); font-weight: 560; letter-spacing: 0; vertical-align: middle; }
 .chartArea .exampleTag { position: absolute; top: 0; left: --spacing(2); }
