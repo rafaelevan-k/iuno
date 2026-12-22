@@ -30,7 +30,11 @@ describe("Iuno API v1", () => {
   });
   const app = createApp({ config: baseTestConfig });
   const signedInApp = (portfolio = {} as PortfolioOperations) => {
-    const services: UserServices = { portfolio, idempotencyStore: createMemoryIdempotencyStore() };
+    const services: UserServices = {
+      portfolio,
+      financialBaselines: {} as UserServices["financialBaselines"],
+      idempotencyStore: createMemoryIdempotencyStore(),
+    };
     return createApp({
       config: baseTestConfig,
       authenticate: signedInAs("7f1f8a55-3a1c-4c53-9d3f-0f6f2ad0b111"),

@@ -18,6 +18,7 @@ import {
 } from "../../http/session.js";
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
 import { createPortfolioRouter } from "./portfolio.js";
+import { createProfileRouter } from "./profile.js";
 
 const READINESS_TIMEOUT_MS = 2_000;
 
@@ -122,6 +123,7 @@ export function createV1Router({
   });
 
   v1Router.use(createPortfolioRouter());
+  v1Router.use(createProfileRouter());
 
   return v1Router;
 }

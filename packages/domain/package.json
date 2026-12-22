@@ -23,6 +23,10 @@
     "./portfolio": {
       "types": "./dist/portfolio/index.d.ts",
       "import": "./dist/portfolio/index.js"
+    },
+    "./profile": {
+      "types": "./dist/profile/index.d.ts",
+      "import": "./dist/profile/index.js"
     }
   },
   "files": [

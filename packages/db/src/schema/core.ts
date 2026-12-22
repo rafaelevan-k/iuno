@@ -70,6 +70,10 @@ export const financialProfiles = pgTable(
     totalDebt: money("total_debt").notNull(),
     emergencyFundCurrent: money("emergency_fund_current").notNull(),
     emergencyFundTarget: money("emergency_fund_target").notNull(),
+    /** The target was calculated because the user did not choose one. */
+    emergencyFundTargetIsDefault: boolean("emergency_fund_target_is_default")
+      .notNull()
+      .default(false),
     investableBudget: money("investable_budget").notNull(),
     liquidityNeed: money("liquidity_need").notNull().default("0"),
     effectiveFrom: instant("effective_from").notNull(),
@@ -85,6 +89,10 @@ export const financialProfiles = pgTable(
       table.userId,
       table.effectiveFrom,
     ),
+    // One open version per user; the others are closed by their successor.
+    uniqueIndex("financial_profiles_user_open_uidx")
+      .on(table.userId)
+      .where(sql`${table.effectiveTo} is null`),
     check("financial_profiles_version_check", sql`${table.version} > 0`),
     check(
       "financial_profiles_currency_check",

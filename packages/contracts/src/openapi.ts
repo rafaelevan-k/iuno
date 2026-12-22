@@ -2,9 +2,15 @@ import { z, type ZodType } from "zod";
 
 import {
   ApiMetadataSchema,
+  CreateFinancialBaselineSchema,
   CreatePortfolioTransactionSchema,
+  CursorTokenSchema,
+  DEFAULT_PAGE_SIZE,
+  FinancialBaselinePageSchema,
+  FinancialBaselineSchema,
   HealthResponseSchema,
   IdempotencyKeySchema,
+  MAX_PAGE_SIZE,
   PortfolioInstrumentListSchema,
   PortfolioSummarySchema,
   PortfolioTransactionListSchema,
@@ -136,6 +142,65 @@ export function createOpenApiDocument() {
                 },
               },
             },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/profile/financial-baselines": {
+        get: {
+          operationId: "listFinancialBaselines",
+          summary: "List every version of the financial baseline, newest first",
+          parameters: [
+            { $ref: "#/components/parameters/Cursor" },
+            { $ref: "#/components/parameters/Limit" },
+          ],
+          responses: {
+            "200": {
+              description: "Financial baseline versions",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialBaselinePage" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+        post: {
+          operationId: "createFinancialBaseline",
+          summary: "Add a version of the financial baseline, which closes the previous one",
+          description: "A budget above the monthly surplus is accepted with a warning. `If-Match` refers to the current version.",
+          parameters: [
+            { $ref: "#/components/parameters/IdempotencyKey" },
+            { $ref: "#/components/parameters/IfMatch" },
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { $ref: "#/components/schemas/CreateFinancialBaseline" } } },
+          },
+          responses: {
+            "201": {
+              description: "Version added",
+              headers: {
+                ETag: { $ref: "#/components/headers/ETag" },
+                "Idempotency-Replayed": { $ref: "#/components/headers/IdempotencyReplayed" },
+              },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialBaseline" } } },
+            },
+            "400": { $ref: "#/components/responses/ValidationProblem" },
+            "409": { $ref: "#/components/responses/ConflictProblem" },
+            "412": { $ref: "#/components/responses/PreconditionProblem" },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
+      "/v1/profile/financial-baselines/current": {
+        get: {
+          operationId: "getCurrentFinancialBaseline",
+          summary: "Get the financial baseline in effect; 404 until the first one is recorded",
+          responses: {
+            "200": {
+              description: "Current version",
+              headers: { ETag: { $ref: "#/components/headers/ETag" } },
+              content: { "application/json": { schema: { $ref: "#/components/schemas/FinancialBaseline" } } },
+            },
+            "404": { $ref: "#/components/responses/Problem" },
             default: { $ref: "#/components/responses/Problem" },
           },
         },
@@ -276,6 +341,19 @@ export function createOpenApiDocument() {
           required: true,
           schema: { type: "string", format: "uuid" },
         },
+        Cursor: {
+          name: "cursor",
+          in: "query",
+          required: false,
+          description: "`pageInfo.nextCursor` of the previous page",
+          schema: toOpenApiSchema(CursorTokenSchema),
+        },
+        Limit: {
+          name: "limit",
+          in: "query",
+          required: false,
+          schema: { type: "integer", minimum: 1, maximum: MAX_PAGE_SIZE, default: DEFAULT_PAGE_SIZE },
+        },
         IdempotencyKey: {
           name: "Idempotency-Key",
           in: "header",
@@ -320,6 +398,9 @@ export function createOpenApiDocument() {
         ReadinessResponse: toOpenApiSchema(ReadinessResponseSchema),
         SignInOptions: toOpenApiSchema(SignInOptionsSchema),
         ProblemDetails: toOpenApiSchema(ProblemDetailsSchema),
+        CreateFinancialBaseline: toOpenApiSchema(CreateFinancialBaselineSchema),
+        FinancialBaseline: toOpenApiSchema(FinancialBaselineSchema),
+        FinancialBaselinePage: toOpenApiSchema(FinancialBaselinePageSchema),
         CreatePortfolioTransaction: toOpenApiSchema(CreatePortfolioTransactionSchema),
         ReplacePortfolioTransaction: toOpenApiSchema(ReplacePortfolioTransactionSchema),
         PortfolioTransaction: toOpenApiSchema(PortfolioTransactionSchema),

@@ -211,7 +211,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tambahkan validasi field dan error message spesifik.
 - [ ] Wajibkan privacy notice dan disclaimer sebelum lanjut.
 - [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
-- [ ] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need.
+- [~] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need. API selesai (BE09); form di FE08.
 - [ ] Tampilkan effective date dan histori perubahan baseline.
 - [ ] Implementasikan risk questionnaire lengkap.
 - [ ] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
@@ -404,7 +404,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Scaffold Express API dengan versioned `/v1` routes.
 - [x] Implementasikan secure cookies, CSRF, rate limit, validation, dan CORS policy. Rate limit per kelas dengan store Redis opsional (BE08).
 - [x] Implementasikan problem+json errors dan stable error codes.
-- [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia; penerapan pada endpoint list menunggu endpoint domain.
+- [~] Implementasikan cursor pagination. Shared contracts dan cursor codec sudah tersedia dan dipakai riwayat baseline (BE09); daftar transaksi menyusul di BE13.
 - [x] Implementasikan Idempotency-Key middleware.
 - [x] Provision PostgreSQL dan Drizzle migrations.
 - [x] Implementasikan seluruh core entities dari PRD.

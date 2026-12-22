@@ -6,7 +6,7 @@ import {
   marketSnapshots,
   transactions,
 } from "../schema/core.js";
-import { withUserTransaction } from "../transaction.js";
+import { withLockedUserTransaction } from "../transaction.js";
 
 export type ManualInstrumentRecord = {
   externalId: string;
@@ -67,27 +67,16 @@ export class PortfolioRepository {
     readonly ownerUserId: string,
   ) {}
 
-  /**
-   * Runs a check-then-write on the ledger as one atomic step. The advisory lock
-   * lets only one such step per user run at a time, so a decision based on the
-   * ledger is still true when it is written. It is released on commit or
-   * rollback, which also suits the transaction pooler.
-   */
-  async withLedgerTransaction<Result>(
+  /** Runs a check-then-write while no other change to this ledger can run. */
+  withLedgerTransaction<Result>(
     context: { traceId: string },
     work: (ledger: PortfolioRepository) => Promise<Result>,
   ): Promise<Result> {
-    return withUserTransaction(
+    return withLockedUserTransaction(
       this.db,
       { userId: this.ownerUserId, actorType: "user", traceId: context.traceId },
-      async (transaction) => {
-        // A separate statement: queries that follow must see what the previous
-        // lock holder committed.
-        await transaction.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${`iuno:ledger:${this.ownerUserId}`}, 0))`,
-        );
-        return work(new PortfolioRepository(transaction, this.ownerUserId));
-      },
+      "ledger",
+      (transaction) => work(new PortfolioRepository(transaction, this.ownerUserId)),
     );
   }
 

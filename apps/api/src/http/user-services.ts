@@ -1,8 +1,17 @@
 import { PROBLEM_CODES } from "@iuno/contracts";
-import { IdempotencyRepository, PortfolioRepository, type IunoDatabase } from "@iuno/db";
+import {
+  FinancialProfileRepository,
+  IdempotencyRepository,
+  PortfolioRepository,
+  type IunoDatabase,
+} from "@iuno/db";
 import type { RequestHandler, Response } from "express";
 
 import { PortfolioService, type PortfolioOperations } from "../portfolio/service.js";
+import {
+  FinancialBaselineService,
+  type FinancialBaselineOperations,
+} from "../profile/financial-baselines.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
 import { getSignedInUser } from "./session.js";
@@ -10,6 +19,7 @@ import { getSignedInUser } from "./session.js";
 /** Everything here can only reach the data of one user. */
 export type UserServices = {
   portfolio: PortfolioOperations;
+  financialBaselines: FinancialBaselineOperations;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -19,6 +29,7 @@ export const createUserServices =
   (db: IunoDatabase): CreateUserServices =>
   (userId) => ({
     portfolio: new PortfolioService(new PortfolioRepository(db, userId)),
+    financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     idempotencyStore: new IdempotencyRepository(db, userId),
   });
 

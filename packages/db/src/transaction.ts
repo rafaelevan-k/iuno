@@ -34,3 +34,25 @@ export function withUserTransaction<Result>(
     return work(transaction);
   });
 }
+
+/**
+ * Runs a check-then-write as one atomic step. The advisory lock lets only one
+ * such step per user and `scope` run at a time, so a decision based on what was
+ * read is still true when it is written. It is released on commit or rollback,
+ * which also suits the transaction pooler.
+ */
+export function withLockedUserTransaction<Result>(
+  db: IunoDatabase,
+  context: UserTransactionContext,
+  scope: "ledger" | "financial-profile",
+  work: (transaction: IunoDatabase) => Promise<Result>,
+): Promise<Result> {
+  return withUserTransaction(db, context, async (transaction) => {
+    // A separate statement: queries that follow must see what the previous
+    // lock holder committed.
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`iuno:${scope}:${context.userId}`}, 0))`,
+    );
+    return work(transaction);
+  });
+}

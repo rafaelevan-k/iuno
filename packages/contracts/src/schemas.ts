@@ -374,3 +374,52 @@ export const PortfolioSummarySchema = z.strictObject({
 });
 
 export type PortfolioSummary = z.infer<typeof PortfolioSummarySchema>;
+
+export const CreateFinancialBaselineSchema = z.strictObject({
+  currency: z.literal("IDR").default("IDR"),
+  monthlyIncome: MoneyAmountSchema,
+  monthlyExpenses: MoneyAmountSchema,
+  totalDebt: MoneyAmountSchema,
+  emergencyFundCurrent: MoneyAmountSchema,
+  /** Leave it out to use three months of expenses. */
+  emergencyFundTarget: MoneyAmountSchema.optional(),
+  /** What can be invested each month. */
+  investableBudget: MoneyAmountSchema,
+  liquidityNeed: MoneyAmountSchema.default("0"),
+  /** After the previous version's and not in the future. Leave it out for now. */
+  effectiveFrom: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type CreateFinancialBaseline = z.infer<typeof CreateFinancialBaselineSchema>;
+
+/** Something to reconsider. Unlike a validation error, it does not stop anything. */
+export const FinancialBaselineWarningSchema = z.strictObject({
+  code: z.enum(["BUDGET_EXCEEDS_SURPLUS"]),
+  field: z.enum(["investableBudget"]),
+  message: z.string().min(1),
+});
+
+/** One version. Its content never changes; a newer version only closes it. */
+export const FinancialBaselineSchema = z.strictObject({
+  id: z.uuid(),
+  version: z.number().int().positive(),
+  currency: z.literal("IDR"),
+  monthlyIncome: z.string(),
+  monthlyExpenses: z.string(),
+  totalDebt: z.string(),
+  emergencyFundCurrent: z.string(),
+  emergencyFundTarget: z.string(),
+  /** The target was calculated because none was given. */
+  emergencyFundTargetIsDefault: z.boolean(),
+  investableBudget: z.string(),
+  liquidityNeed: z.string(),
+  effectiveFrom: z.iso.datetime({ offset: true }),
+  /** Null for the current version. */
+  effectiveTo: z.iso.datetime({ offset: true }).nullable(),
+  recordedAt: z.iso.datetime({ offset: true }),
+  warnings: z.array(FinancialBaselineWarningSchema),
+});
+
+export type FinancialBaseline = z.infer<typeof FinancialBaselineSchema>;
+
+export const FinancialBaselinePageSchema = createCursorPageSchema(FinancialBaselineSchema);

@@ -11,9 +11,12 @@ export {
   deleteExpiredIdempotencyRecords,
   findAccountMethods,
   findUserIdByAccount,
+  FinancialProfileRepository,
   IdempotencyRepository,
   PortfolioRepository,
   resetAccountPassword,
+  type FinancialProfileRecord,
+  type FinancialProfileRow,
   type IdempotencyClaim,
   type IdempotentRequest,
   type LatestMarketSnapshotRow,
@@ -26,6 +29,7 @@ export {
   type TransactionWriteRecord,
 } from "./repositories/index.js";
 export {
+  withLockedUserTransaction,
   withUserTransaction,
   type UserTransactionContext,
 } from "./transaction.js";

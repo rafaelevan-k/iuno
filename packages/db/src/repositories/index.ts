@@ -12,6 +12,11 @@ export type RepositoryContext = {
   db: IunoDatabase;
 };
 export {
+  FinancialProfileRepository,
+  type FinancialProfileRecord,
+  type FinancialProfileRow,
+} from "./financial-profiles.js";
+export {
   deleteExpiredIdempotencyRecords,
   IdempotencyRepository,
   type IdempotencyClaim,

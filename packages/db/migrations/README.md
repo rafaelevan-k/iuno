@@ -12,6 +12,9 @@ to the `system` actor when no request or worker actor context has been set.
 Migration `0004_auth_accounts` adds the sign-in tables (`auth_*`) and the
 `users.auth_user_id` column that connects an account to its financial data.
 
+Migration `0005_financial_baseline_versions` marks calculated emergency-fund
+targets and lets a financial profile version change only by being closed.
+
 Do not place credentials here. Generate a migration only after adding or
 changing a schema under `src/schema`, inspect its SQL, and then apply it using
 the migration connection configured through `DATABASE_MIGRATION_URL`.
