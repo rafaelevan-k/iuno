@@ -19,7 +19,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 - Ringkasan nilai/kas/kepemilikan dan halaman Portofolio sudah membaca ledger API; recommendation, goal, contribution rhythm, dan time-series chart masih memakai preview dari `apps/web/lib/mock-data.ts`.
 - Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
-- Supabase MCP dan runtime Express terverifikasi ke project `jjwthgfjdmzwjgrhxjdr`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
+- Supabase MCP dan runtime Express terverifikasi ke project `your-project-ref`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
 - API memiliki environment validation, security headers, CORS allowlist, per-instance rate limit, request ID, dan structured logging minimal tanpa body/query sensitif.
 - Tidak ada transaksi otomatis. Seluruh fitur saat ini adalah decision-support/prototype UI.
 - Production build dan lint terakhir berhasil pada 3 Agustus 2026.
@@ -568,7 +568,7 @@ Bagian ini tidak boleh dianggap production-ready.
 ### 3 Agustus 2026 — Verifikasi Koneksi Supabase
 
 - Target: menghubungkan workspace dengan project Supabase yang telah diotorisasi melalui plugin dan memverifikasi kondisi database nyata.
-- Yang selesai: menemukan project `rafaelevan-k's Project` (`jjwthgfjdmzwjgrhxjdr`) di region Singapore; memverifikasi status `ACTIVE_HEALTHY`, PostgreSQL 17.6, query SQL remote, daftar tabel `public`, migration history, serta security/performance advisors; mengikat `.env.example` ke project ref, API URL, dan direct database host yang benar.
+- Yang selesai: menemukan project `rafaelevan-k's Project` (`your-project-ref`) di region Singapore; memverifikasi status `ACTIVE_HEALTHY`, PostgreSQL 17.6, query SQL remote, daftar tabel `public`, migration history, serta security/performance advisors; mengikat `.env.example` ke project ref, API URL, dan direct database host yang benar.
 - File utama yang berubah: `.env.example`, `packages/db/README.md`, dan dokumen checklist ini.
 - Verifikasi yang dijalankan: query `current_database/current_user/server_version`, list tabel dan migration melalui Supabase MCP, serta security dan performance advisors. Tidak ada tabel aplikasi, migration, atau advisory issue saat pemeriksaan.
 - Masalah/risiko tersisa: connector tidak mengekspos password Postgres atau connection string runtime; pemilik produk tetap harus menyalin transaction pooler URL dan password dari dashboard ke `.env` lokal sebelum Express dapat membuka koneksi langsung.
@@ -599,7 +599,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - Target: menyelesaikan kelompok database berikutnya dan menerapkan migration tabel yang relasinya mengikuti model data inti PRD.
 - Yang selesai: membuat schema Drizzle untuk seluruh 16 entitas inti serta empat tabel normalisasi (`holding_snapshot_positions`, `calculated_facts`, `recommendation_allocations`, dan `recommendation_fact_links`); menambahkan foreign key dan indeksnya, constraints domain, `NUMERIC` untuk uang/kuantitas, `timestamptz`, updated-at triggers, immutable snapshot/fact/recommendation guards, dan audit event berbasis SHA-256 hash tanpa menyimpan ulang raw financial payload.
-- Deployment Supabase: migration `iuno_core_schema` berhasil diterapkan ke project `jjwthgfjdmzwjgrhxjdr` sebagai version `20260803121933`; migration `register_drizzle_baseline` version `20260803122454` menyelaraskan history Drizzle agar migration awal tidak dijalankan ulang; seluruh 20 tabel memiliki RLS dan privileges `anon`/`authenticated` dicabut sampai ownership/auth model diputuskan.
+- Deployment Supabase: migration `iuno_core_schema` berhasil diterapkan ke project `your-project-ref` sebagai version `20260803121933`; migration `register_drizzle_baseline` version `20260803122454` menyelaraskan history Drizzle agar migration awal tidak dijalankan ulang; seluruh 20 tabel memiliki RLS dan privileges `anon`/`authenticated` dicabut sampai ownership/auth model diputuskan.
 - File utama yang berubah: `packages/db/src/schema/**`, `packages/db/migrations/0000_iuno_core_schema.sql`, metadata Drizzle migration, `packages/db/README.md`, dan dokumen checklist ini.
 - Verifikasi yang dijalankan: lint/type-check dan 6 test package database; `drizzle-kit check`; query remote memastikan 20 tabel, 0 tabel tanpa RLS, 0 floating-point column, 46 `NUMERIC`, 0 timestamp tanpa timezone, 46 `timestamptz`, dan 0 foreign key tanpa indeks; smoke test transaksional membuktikan audit capture dan immutable guard lalu rollback seluruh data uji; final `pnpm run check` lulus 22/22 task workspace.
 - Advisor Supabase: tidak ada warning/error. INFO `rls_enabled_no_policy` disengaja untuk model backend-only deny-by-default; INFO `unused_index` wajar karena seluruh tabel masih kosong.

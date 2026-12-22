@@ -5,7 +5,7 @@ entities. The first migration creates 20 related tables, exact decimal money
 columns, timezone-aware timestamps, immutable point-in-time facts/snapshots,
 and a hash-only audit trail.
 
-The Codex Supabase plugin is connected to project `jjwthgfjdmzwjgrhxjdr` in
+The Codex Supabase plugin is connected to project `your-project-ref` in
 Singapore (`ap-southeast-1`). Migration `iuno_core_schema` was applied on
 3 August 2026 and verified against PostgreSQL 17.6. Plugin access lets Codex
 inspect and migrate the database, but it does not expose the database password
