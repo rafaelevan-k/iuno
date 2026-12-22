@@ -92,7 +92,7 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 | `[x]` | [BE04](#be04) | Transaksi database atomik dengan konteks audit | Must | BE02 |
 | `[~]` | [BE05](#be05) | Idempotency-Key dan kontrol versi untuk semua mutasi | Must | BE04 |
 | `[x]` | [BE06](#be06) | CI GitHub Actions | Must | BE02 |
-| `[ ]` | [FE01](#fe01) | Design token dan komponen dasar | Must | — |
+| `[x]` | [FE01](#fe01) | Design token dan komponen dasar | Must | — |
 | `[ ]` | [FE02](#fe02) | Fondasi test frontend dan mock API | Must | FE01 |
 | `[ ]` | [FE03](#fe03) | Komponen tampilan data dan state halaman | Must | FE01, FE02 |
 | `[ ]` | [FE04](#fe04) | Lapisan data dengan TanStack Query | Must | FE02, FE03, BE05 |
@@ -209,6 +209,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-22 | FE01 | Token desain di `apps/web/app/globals.css`, enam breakpoint bersama, dan 16 komponen dasar di `apps/web/components/ui` (shadcn/ui di atas Radix). Pada 390 dan 1440 px, 23 dari 35 potret identik; sisanya berbeda karena kontras teks diperbaiki dan dialog transaksi kini di tengah. Kontras, keyboard, dan target sentuh 44 px diuji di Edge. | Halaman lama belum memakai komponen baru; itu dilakukan saat tiap halaman dikerjakan. Komponen belum punya test permanen sampai FE02. Banyak teks lama masih 7–9 px dan perlu diperbesar saat halamannya dikerjakan. |
 | 2026-12-22 | BE06 | CI memeriksa setiap push dan pull request: `pnpm check`, `pnpm db:check`, audit dependency produksi, dan pemindaian secret seluruh riwayat. Dependabot berjalan mingguan. Semua perintahnya lulus di salinan bersih pada Windows dan Ubuntu. Next.js, Express, dan Zod dinaikkan untuk menutup 17 kerentanan high/critical. | Workflow baru berjalan di GitHub setelah push pertama. Tersisa kerentanan high/critical pada alat test dan lint, yang tidak ikut ke aplikasi. `next dev` versi baru menambahkan instruksi agen ke `apps/web/AGENTS.md`; perubahan itu sengaja tidak di-commit. |
 | 2026-12-22 | BE05 | Semua mutasi transaksi mewajibkan header `Idempotency-Key`; respons sukses diputar ulang selama 24 jam lalu dihapus otomatis saat start dan tiap jam. `ETag`/`If-Match` memakai kolom `version` dan menolak versi lama dengan 412. Web mengirim keduanya. Ditambah `GET /v1/portfolio/transactions/{id}`. | Migration `0003_idempotency_and_versions` belum diterapkan ke Supabase, dan API versi ini tidak bisa berjalan tanpanya. Setelah `pnpm db:migrate`, ubah status menjadi `[x]`. Permintaan yang gagal tidak disimpan, sehingga kuncinya bisa dipakai lagi. |
 | 2026-12-22 | BE04 | Setiap perubahan ledger berjalan dalam satu transaksi dengan lock per pengguna. Audit mencatat pelaku, ID pelaku, dan `X-Request-Id`. Perhitungan membaca seluruh ledger, dan `GET /v1/ready` memeriksa database. Penulisan bersamaan diuji pada server PostgreSQL 17 sungguhan. | Tidak ada migration baru. Temuan di luar cakupan: API berhenti saat start bila database mati, jadi `/v1/ready` hanya melaporkan 503 kalau database mati setelah API berjalan. |

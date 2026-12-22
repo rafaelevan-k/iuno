@@ -1,0 +1,39 @@
+"use client";
+
+import { toast as sonner, Toaster as SonnerToaster } from "sonner";
+import { Icon } from "@/components/icons";
+
+/** Render once, near the root of the layout that shows toasts. */
+function Toaster() {
+  return (
+    <SonnerToaster
+      position="bottom-right"
+      containerAriaLabel="Notifikasi"
+      icons={{ success: <Icon name="check" className="size-4 text-positive" />, error: <Icon name="activity" className="size-4 text-negative" />, close: <Icon name="close" className="size-4" /> }}
+      toastOptions={{
+        unstyled: true,
+        closeButton: true,
+        closeButtonAriaLabel: "Tutup notifikasi",
+        classNames: {
+          toast: "flex w-[min(410px,calc(100vw-32px))] items-start gap-3 rounded-lg border bg-popover p-4 pr-14 font-sans text-popover-foreground shadow-toast",
+          success: "border-positive/32",
+          error: "border-negative/38",
+          icon: "mt-0.5 shrink-0",
+          content: "grid gap-1",
+          title: "text-sm font-strong",
+          description: "text-body leading-normal text-muted-foreground",
+          closeButton: "absolute top-1.5 right-1.5 grid size-touch cursor-pointer place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:-outline-offset-3",
+        },
+      }}
+    />
+  );
+}
+
+/** Errors stay until dismissed, so they are not missed. */
+const toast = {
+  success: (title: string, description?: string) => sonner.success(title, { description, duration: 5000 }),
+  error: (title: string, description?: string) => sonner.error(title, { description, duration: Infinity }),
+  dismiss: sonner.dismiss,
+};
+
+export { toast, Toaster };

@@ -170,16 +170,16 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C1. Design System dan Shared UI — P0
 
-- [ ] Ekstrak color, typography, spacing, radius, shadow, dan motion menjadi design tokens global.
-- [ ] Buat primitive `Button`, `IconButton`, `Card`, `Badge`, `Input`, `Select`, `Checkbox`, `Dialog`, `Drawer`, `Tabs`, dan `Toast`.
+- [x] Ekstrak color, typography, spacing, radius, shadow, dan motion menjadi design tokens global.
+- [x] Buat primitive `Button`, `IconButton`, `Card`, `Badge`, `Input`, `Select`, `Checkbox`, `Dialog`, `Drawer`, `Tabs`, dan `Toast`.
 - [ ] Buat status component untuk fresh, stale, offline, pending sync, conflict, invalid, dan insufficient data.
 - [ ] Buat reusable currency, percentage, date/time, confidence, dan source/freshness display.
 - [ ] Buat skeleton/loading state per route.
 - [ ] Buat error boundary dan retry UI per route.
 - [ ] Buat empty state yang memberikan action jelas.
 - [ ] Buat global not-found page sesuai identitas Iuno.
-- [ ] Hilangkan duplikasi CSS dan tetapkan aturan responsive breakpoint yang konsisten.
-- [ ] Tentukan apakah shadcn/ui akan digunakan sesuai rekomendasi PRD.
+- [~] Hilangkan duplikasi CSS dan tetapkan aturan responsive breakpoint yang konsisten. Breakpoint sudah satu aturan; duplikasi antar halaman hilang saat halaman memakai komponen dasar.
+- [x] Tentukan apakah shadcn/ui akan digunakan sesuai rekomendasi PRD. Digunakan, dengan tema dari token global.
 
 ### C2. Data Layer Frontend — P0
 

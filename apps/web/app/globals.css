@@ -1,50 +1,179 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #f6f9ff;
-  --foreground: #050814;
-  --font-geist-sans: Inter, "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
-  --font-geist-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+/*
+ * Design tokens. This is the only place raw values are defined.
+ *
+ * - `static` keeps every token in the output, because CSS Modules are compiled
+ *   separately and Tailwind cannot see which tokens they use.
+ * - In a CSS Module, add `@reference` to this file, then use var(--color-*),
+ *   var(--text-*), --spacing(n) and --alpha(var(--color-*) / n%).
+ * - Breakpoints: `@media (width < theme(--breakpoint-md))` for narrower
+ *   screens, matching Tailwind's `max-md:`. Do not write other widths.
+ */
+@theme static {
+  /* Moonlit night: every product screen */
+  --color-night: #050814;
+  --color-night-raised: #0a1426;
+  --color-crater: #101e35;
+  --color-moon: #f8faff;
+  --color-moon-halo: #dce8ff;
+  --color-moon-muted: #a9b4c8;
+  --color-moon-dim: #738097;
+  --color-on-moon: #07101f;
+  --color-iuno-blue: #4b8dff;
+  --color-iuno-blue-soft: #a7c7ff;
+  --color-line: rgba(167, 199, 255, 0.12);
+  --color-positive: #78d6a2;
+  --color-negative: #ff8d9a;
+  --color-warning: #efbd74;
+
+  /* Daylight: landing page */
+  --color-ink: #050814;
+  --color-paper: #f6f9ff;
+  --color-slate: #536078;
+  --color-royal: #276de4;
+  --color-royal-dark: #164b9f;
+  --color-line-day: rgba(5, 8, 20, 0.14);
+  --color-mint: #77d7b3;
+  --color-amber: #e5a34d;
+
+  /* shadcn/ui roles, mapped to the night palette */
+  --color-background: var(--color-night);
+  --color-foreground: var(--color-moon);
+  --color-card: var(--color-night-raised);
+  --color-card-foreground: var(--color-moon);
+  --color-popover: var(--color-night-raised);
+  --color-popover-foreground: var(--color-moon);
+  --color-primary: var(--color-moon);
+  --color-primary-foreground: var(--color-on-moon);
+  --color-secondary: var(--color-crater);
+  --color-secondary-foreground: var(--color-moon);
+  --color-muted: var(--color-crater);
+  --color-muted-foreground: var(--color-moon-muted);
+  --color-accent: rgba(75, 141, 255, 0.16);
+  --color-accent-foreground: var(--color-moon);
+  --color-destructive: var(--color-negative);
+  --color-border: var(--color-line);
+  /* 3:1 against the night palette, as WCAG 1.4.11 asks of control outlines */
+  --color-input: #60708d;
+  --color-ring: #78aaff;
+
+  /* Type: rem, so it follows the reader's browser font size */
+  --font-sans: Inter, "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-display: Georgia, "Times New Roman", serif;
+  --text-micro: 0.5rem;
+  --text-caption: 0.5625rem;
+  --text-label: 0.625rem;
+  --text-detail: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-body: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-lead: 0.9375rem;
+  --text-base: 1rem;
+  --text-title: 1.0625rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-figure: 1.6875rem;
+  --font-weight-strong: 650;
+  --tracking-eyebrow: 0.14em;
+  --tracking-title: -0.035em;
+  --tracking-display: -0.045em;
+
+  --spacing: 4px;
+  --spacing-touch: 44px;
+
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 13px;
+  --radius-xl: 15px;
+  --radius-2xl: 18px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 28px 80px rgba(0, 0, 0, 0.13);
+  --shadow-dialog: 0 35px 120px rgba(0, 0, 0, 0.65);
+  --shadow-toast: 0 22px 70px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 10px var(--color-iuno-blue);
+  --background-image-panel: linear-gradient(145deg, rgba(13, 23, 41, 0.78), rgba(8, 14, 28, 0.68));
+
+  --duration-fast: 160ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+  --duration-reveal: 700ms;
+  --ease-moon: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --breakpoint-*: initial;
+  --breakpoint-xs: 420px;
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 720px;
+  --breakpoint-lg: 860px;
+  --breakpoint-xl: 1040px;
+  --breakpoint-2xl: 1180px;
 }
 
-* {
-  box-sizing: border-box;
+/* In a layer, so utilities can override these. CSS Modules always win. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::selection {
+    color: #ffffff;
+    background: var(--color-royal);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 4px;
+  }
 }
 
-html {
-  scroll-behavior: smooth;
-}
+/*
+ * Touch screens get 44px targets. Components in components/ui carry data-slot
+ * and size their own target. Links inside running text stay inline, so the
+ * minimum does not affect them. A control designed to be taller sets
+ * --touch-min, or this rule would shrink it.
+ */
+@media (pointer: coarse) {
+  a,
+  button:not([data-slot]),
+  select,
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: var(--touch-min, var(--spacing-touch)) !important;
+  }
 
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
-  text-rendering: optimizeLegibility;
-}
-
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
-
-button {
-  font: inherit;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-::selection {
-  color: #ffffff;
-  background: #276de4;
-}
-
-:focus-visible {
-  outline: 3px solid #78aaff;
-  outline-offset: 4px;
+  button:not([data-slot]) {
+    min-width: var(--spacing-touch) !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
