@@ -106,6 +106,22 @@ export class PriceRepository {
       .orderBy(asc(marketSnapshots.asOf), asc(marketSnapshots.receivedAt), asc(marketSnapshots.version), asc(marketSnapshots.id));
   }
 
+  /**
+   * Instruments that the user probably still has. Splits are left out, which is
+   * good enough to decide whose price is asked for first.
+   */
+  async listHeldInstrumentIds(): Promise<string[]> {
+    const heldId = sql<string>`coalesce(${instruments.mergedIntoId}, ${instruments.id})`;
+    const rows = await this.db
+      .select({ id: heldId })
+      .from(transactions)
+      .innerJoin(instruments, eq(instruments.id, transactions.instrumentId))
+      .where(and(eq(transactions.userId, this.ownerUserId), isNull(transactions.voidedAt)))
+      .groupBy(heldId)
+      .having(sql`sum(case when ${transactions.type} in ('buy', 'subscription') then ${transactions.quantity} when ${transactions.type} in ('sell', 'redemption') then -${transactions.quantity} else 0 end) <> 0`);
+    return rows.map(({ id }) => id);
+  }
+
   /** The newest price that the user paid or got, per instrument. */
   async listLastTraded(instrumentIds: string[]): Promise<{ instrumentId: string; occurredAt: Date; unitPrice: string }[]> {
     if (instrumentIds.length === 0) return [];

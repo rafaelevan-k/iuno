@@ -13,6 +13,7 @@ import { createAuth } from "./auth/auth.js";
 import { createAuthenticator } from "./auth/authenticate.js";
 import { createSignInOptions } from "./auth/sign-in-options.js";
 import { createRedisRateLimitStore, createUpstashRateLimitStore } from "./http/redis-rate-limit-store.js";
+import { createPriceSources } from "./data-sources/providers.js";
 import { createUserServices } from "./http/user-services.js";
 import { createJobDefinitions, recurringJobs } from "./jobs/definitions.js";
 import { Jobs } from "./jobs/jobs.js";
@@ -32,9 +33,10 @@ const auth =
 const rateLimitStore =
   config.redisUrl !== undefined ? await createRedisRateLimitStore(config.redisUrl)
   : config.upstashRedis && createUpstashRateLimitStore(config.upstashRedis);
+const priceSources = createPriceSources(config);
 const jobs = new Jobs({
   repository: new JobRepository(database.db),
-  definitions: createJobDefinitions(database.db),
+  definitions: createJobDefinitions(database.db, priceSources),
   recurring: recurringJobs,
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
@@ -46,7 +48,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name) }),
   checkReadiness: () => pingDatabase(database.db),
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
   ...(config.jobs.driver === "qstash" && { jobWorkerRouter: createJobWorkerRouter(config.jobs, jobs) }),

@@ -106,6 +106,8 @@ const ApiEnvironmentSchema = z.object({
   QSTASH_CURRENT_SIGNING_KEY: optional(z.string()),
   QSTASH_NEXT_SIGNING_KEY: optional(z.string()),
   PRICE_MAX_AGE_DAYS: PriceMaxAgeSchema,
+  EODHD_API_KEY: optional(z.string().min(8)),
+  EODHD_CALLS_PER_DAY: integerFromEnvironment(1, 1_000_000).default(20),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -204,6 +206,8 @@ export type ApiConfig = {
   jobs: JobConfig;
   /** Days after which a price is stale, where it differs from the default. */
   priceMaxAgeDays: Partial<Record<PricedAssetClass, number>>;
+  /** Share prices come from people and files without it. */
+  eodhd?: { apiKey: string; callsPerDay: number };
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   requestLogging: boolean;
   trustProxy: false | "loopback" | 1;
@@ -261,6 +265,7 @@ export function readApiConfig(
       ? { driver, token, signingKeys: { current, next }, workerUrl, ...(qstashUrl ? { url: qstashUrl } : {}) }
       : { driver: "local" },
     priceMaxAgeDays: result.data.PRICE_MAX_AGE_DAYS,
+    ...(result.data.EODHD_API_KEY ? { eodhd: { apiKey: result.data.EODHD_API_KEY, callsPerDay: result.data.EODHD_CALLS_PER_DAY } } : {}),
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,
     trustProxy: result.data.TRUST_PROXY,

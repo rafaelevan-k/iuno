@@ -1,8 +1,8 @@
 import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldDataFetches, deleteOldJobs, type IunoDatabase } from "@iuno/db";
 import { z } from "zod";
 
-import { refreshPrices } from "../data-sources/price-refresh.js";
-import { AUTOMATIC_PRICE_PROVIDERS } from "../data-sources/providers.js";
+import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
+import type { PriceSource } from "../data-sources/providers.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { defineJob, type JobDefinition } from "./job.js";
 import type { RecurringJob } from "./jobs.js";
@@ -13,7 +13,7 @@ export const DELETE_EXPIRED_RECORDS = "delete_expired_records";
 export const REFRESH_PRICES = "refresh_prices";
 
 /** Every kind of job this API knows. */
-export const createJobDefinitions = (db: IunoDatabase, priceProviders = AUTOMATIC_PRICE_PROVIDERS): JobDefinition[] => [
+export const createJobDefinitions = (db: IunoDatabase, priceSources: readonly PriceSource[] = []): JobDefinition[] => [
   defineJob({
     type: DELETE_EXPIRED_RECORDS,
     payload: NoPayloadSchema,
@@ -31,24 +31,25 @@ export const createJobDefinitions = (db: IunoDatabase, priceProviders = AUTOMATI
     timeoutMs: 10 * 60_000,
     // A source that fails is recorded where the user can see it, and the next
     // hour asks again, so only a failure of Iuno itself counts as one here.
-    run: async (_payload, { jobId, signal }) => refreshPrices({ db, providers: priceProviders }, { traceId: `job:${jobId}`, signal }),
+    run: async (_payload, { jobId, signal }) => refreshPrices({ db, sources: priceSources }, { traceId: `job:${jobId}`, signal }),
   }),
 ];
 
 /** "2026-12-23T08", in UTC. */
 const hourOf = (now: Date) => now.toISOString().slice(0, 13);
 
-const FIRST_PRICE_HOUR = 17;
+/** Between the two trading sessions. */
+const MIDDAY_HOUR = 12;
 
 /**
- * Hourly from 17.00 until midnight in Jakarta on weekdays, once the exchange has
- * closed. Each hour only asks for what is still missing. Null at other times.
+ * On weekdays at noon and hourly from 17.00 until midnight in Jakarta, once the
+ * exchange has closed. Each run only asks for what is still missing.
  */
 export function pricePeriodOf(now: Date): string | null {
   const date = jakartaDateOf(now);
   const hour = (now.getUTCHours() + 7) % 24;
   const isWeekend = [0, 6].includes(new Date(date).getUTCDay());
-  return isWeekend || hour < FIRST_PRICE_HOUR ? null : `${date}T${hour}`;
+  return isWeekend || (hour !== MIDDAY_HOUR && hour < PRICES_FINAL_HOUR) ? null : `${date}T${hour}`;
 }
 
 export const recurringJobs: RecurringJob[] = [

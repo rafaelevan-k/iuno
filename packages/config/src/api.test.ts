@@ -109,6 +109,20 @@ describe("API configuration", () => {
     }
   });
 
+  it("asks EODHD for prices only with a key, and never repeats the key", () => {
+    expect(readApiConfig({ EODHD_API_KEY: "" }).eodhd).toBeUndefined();
+    expect(readApiConfig({ EODHD_API_KEY: "test-key-123" }).eodhd).toEqual({ apiKey: "test-key-123", callsPerDay: 20 });
+    expect(readApiConfig({ EODHD_API_KEY: "test-key-123", EODHD_CALLS_PER_DAY: "100000" }).eodhd?.callsPerDay).toBe(100_000);
+    let message = "";
+    try {
+      readApiConfig({ EODHD_API_KEY: "short", EODHD_CALLS_PER_DAY: "0" });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain("EODHD_CALLS_PER_DAY");
+    expect(message).not.toContain("short");
+  });
+
   it("rejects invalid origins without echoing unrelated environment values", () => {
     expect(() =>
       readApiConfig({

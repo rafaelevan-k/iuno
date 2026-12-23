@@ -1,45 +1,69 @@
-import { DEFAULT_FETCH_POLICY, fetchFromProvider, pausedUntil, ProviderFetchError, type AutomaticPriceProvider, type FetchPolicy } from "@iuno/data-adapters";
+import { DEFAULT_FETCH_POLICY, fetchFromProvider, pausedUntil, ProviderFetchError, type FetchPolicy } from "@iuno/data-adapters";
 import { DataFetchRepository, findLatestPrices, PriceRepository, type DataFetchRecord, type IunoDatabase } from "@iuno/db";
 import type { PricedAssetClass } from "@iuno/domain/prices";
 
-import { jakartaDateOf } from "../jakarta-time.js";
+import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import { PriceService } from "../prices/service.js";
+import type { PriceSource } from "./providers.js";
+
+/** By now the exchange has closed and delayed sources know the last price, in Jakarta. */
+export const PRICES_FINAL_HOUR = 17;
+const HOUR_MS = 3_600_000;
 
 export type PriceRefreshOptions = {
   db: IunoDatabase;
   /** In order of preference. */
-  providers: readonly AutomaticPriceProvider[];
+  sources: readonly PriceSource[];
   policy?: FetchPolicy;
+  now?: () => Date;
 };
 
 /**
  * Asks the automatic sources for every price that is not from today. Running it
  * again only asks for what is still missing.
  */
-export async function refreshPrices({ db, providers, policy = DEFAULT_FETCH_POLICY }: PriceRefreshOptions, context: { traceId: string; signal: AbortSignal }): Promise<void> {
-  if (providers.length === 0) return;
+export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY, now = () => new Date() }: PriceRefreshOptions, context: { traceId: string; signal: AbortSignal }): Promise<void> {
+  if (sources.length === 0) return;
   const fetches = new DataFetchRepository(db);
   for (const userId of await fetches.listUserIds()) {
     const prices = new PriceRepository(db, userId);
     const service = new PriceService(prices);
     const instruments = (await prices.listPricedInstruments()).filter(({ assetClass }) => assetClass !== "cash");
-    for (const provider of providers) {
-      const today = jakartaDateOf(new Date());
+    const held = new Set(await prices.listHeldInstrumentIds());
+    for (const { provider, callsPerDay } of sources) {
+      const today = jakartaDateOf(now());
       const latest = new Map((await findLatestPrices(db, instruments.map(({ id }) => id))).map(({ instrumentId, asOf }) => [instrumentId, jakartaDateOf(asOf)]));
-      const wanted = instruments.filter(({ id, assetClass }) =>
-        provider.capabilities.assetClasses.includes(assetClass as PricedAssetClass) && (latest.get(id) ?? "") < today);
+      const offered = instruments.filter(({ assetClass }) => provider.capabilities.assetClasses.includes(assetClass as PricedAssetClass));
+      let wanted = offered.filter(({ id }) => (latest.get(id) ?? "") < today);
+      if (callsPerDay !== undefined) {
+        const final = new Date(startOfJakartaDate(today).getTime() + PRICES_FINAL_HOUR * HOUR_MS);
+        const isFinal = now() >= final;
+        const answered = new Set(await fetches.listAnsweredSince(provider.name, isFinal ? final : startOfJakartaDate(today)));
+        const midnight = new Date(now().toISOString().slice(0, 10));
+        // During trading, enough calls stay for the closing prices.
+        const left = callsPerDay - await fetches.countSince(provider.name, midnight) - (isFinal ? 0 : offered.length);
+        wanted = offered
+          .filter(({ id }) => !answered.has(id))
+          .sort((one, other) => Number(held.has(other.id)) - Number(held.has(one.id)))
+          .slice(0, Math.max(left, 0));
+      }
       for (const { id, symbol, name, assetClass } of wanted) {
         if (context.signal.aborted) return;
         // Read each time: the failures of this very run count as well.
         const state = (await fetches.listProviderStates()).find((candidate) => candidate.provider === provider.name);
-        if (pausedUntil(state, new Date()) !== null) break;
-        await fetches.add(await fetchOne(id));
+        if (pausedUntil(state, now()) !== null) break;
+        const results = await fetchOne(id);
+        await fetches.add(results);
+        // The source wants to be left alone; the next one would be refused too.
+        if (results.some(({ reason }) => reason === "RATE_LIMITED")) break;
 
         async function fetchOne(instrumentId: string): Promise<DataFetchRecord[]> {
           const about = { provider: provider.name, instrumentId };
           let records;
           try {
-            records = await fetchFromProvider(provider, { instrumentId, symbol, name, assetClass: assetClass as PricedAssetClass }, policy, context.signal);
+            records = await fetchFromProvider(provider, { instrumentId, symbol, name, assetClass: assetClass as PricedAssetClass },
+              // Each attempt would cost a call, and the next hour tries again anyway.
+              callsPerDay === undefined ? policy : { ...policy, attempts: 1 }, context.signal);
           } catch (error) {
             const failure = error instanceof ProviderFetchError ? error.failure : "UNAVAILABLE";
             // Not knowing one instrument says nothing about the source itself.

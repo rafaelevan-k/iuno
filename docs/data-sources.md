@@ -8,7 +8,7 @@ Diperiksa terakhir: 23 Desember 2026. Ketentuan sumber bisa berubah, jadi baca l
 
 | Data | Cara masuk | Alasan |
 |---|---|---|
-| Harga saham | Manual atau CSV | Belum ada penyedia terpasang. EODHD direncanakan |
+| Harga saham BEI | Otomatis lewat [EODHD](#eodhd) kalau `EODHD_API_KEY` diisi, atau manual dan CSV | Satu-satunya jalur gratis yang ketentuannya membolehkan pemakaian pribadi |
 | NAB reksa dana | Manual atau CSV | Tidak ditemukan API resmi yang terbuka |
 | Harga obligasi | Manual atau CSV | Tidak ditemukan API resmi yang terbuka |
 | BI-Rate | Manual atau CSV | Tidak ditemukan dokumentasi API resmi untuk BI-Rate, dan situs BI tidak menjawab permintaan dari program saat diperiksa |
@@ -36,7 +36,7 @@ Angka di atas hanya contoh bentuk, bukan data. Kode yang dikenal: `bi_rate`, `in
 
 ## Pembaruan harga otomatis
 
-Job `refresh_prices` ([jobs.md](jobs.md)) berjalan tiap jam dari 17.00 sampai tengah malam WIB pada hari kerja. Setiap kali hanya menanyakan harga yang belum bertanggal hari ini. Hari libur bursa belum dikenali.
+Job `refresh_prices` ([jobs.md](jobs.md)) berjalan pukul 12.00, lalu tiap jam dari 17.00 sampai tengah malam WIB pada hari kerja. Setiap kali hanya menanyakan harga yang belum bertanggal hari ini. Hari libur bursa belum dikenali.
 
 Tidak ada orang yang memeriksa harga otomatis, jadi aturannya lebih ketat daripada input manual. Harga **ditahan**, bukan disimpan, kalau:
 
@@ -62,6 +62,20 @@ Harga yang terlambat disimpan untuk tanggalnya sendiri dan tidak menggantikan ha
 
 Teks dari sumber tidak pernah dijalankan, tidak dipakai sebagai alamat, dan tidak menjadi nama sumber. Kalau nanti dikirim ke model AI, teks itu harus ditandai sebagai data, bukan instruksi. Pesan error dari sumber tidak disimpan, karena bisa memuat alamat beserta API key; yang disimpan hanya kodenya.
 
+## EODHD
+
+Dokumentasi: [harga tertunda](https://eodhd.com/financial-apis/live-realtime-stocks-api), [batas panggilan](https://eodhd.com/financial-apis/api-limits), [ketentuan](https://eodhd.com/financial-apis/terms-conditions).
+
+- **Tertunda 15–20 menit**, bukan real-time. Nama sumbernya di Iuno selalu menyebut ini.
+- **Hanya saham**, dengan kode instrumen ditambah `.JK`. Reksa dana dan obligasi tetap manual atau CSV.
+- **Kuota** paket gratis 20 panggilan per hari, satu per saham, dan dihitung ulang tengah malam GMT (07.00 WIB). Kode yang tidak dikenal juga memakan kuota. Batasnya diatur dengan `EODHD_CALLS_PER_DAY`.
+- **Pembagian kuota:** setiap saham ditanyakan paling banyak sekali pada pukul 12.00 dan sekali setelah pukul 17.00, kecuali permintaannya gagal. Pukul 12.00 hanya memakai sisa kuota di luar kebutuhan harga penutupan. Saham yang kamu miliki didahulukan. Permintaan yang gagal tidak langsung diulang.
+- **Hitungan kuota** diambil dari `data_fetches`, jadi tetap benar setelah server dinyalakan ulang. Pemakaian key yang sama di tempat lain tidak terhitung; kalau kuotanya ternyata habis, EODHD menolak dan Iuno berhenti sampai jam berikutnya.
+- **Tanggal harga** berasal dari EODHD. Nilai `NA` berarti belum ada data, bukan nol.
+- **API key** harus dikirim lewat alamat, karena EODHD tidak menyediakan cara lain. Karena itu alamat dan pesan error dari EODHD tidak pernah dicatat, dan jawaban yang memuat key dibuang.
+
+**Penghalang rilis:** ketentuan EODHD membatasi paket pribadi untuk kepentingan investasi sendiri, dan melarang menampilkan atau membagikan datanya ke orang lain. Sebelum Iuno dipakai orang lain, butuh paket komersial atau penyedia lain.
+
 ## Menambah penyedia berlisensi
 
 Misalnya IDX Data Services. Kode domain dan `PriceService` tidak perlu diubah.
@@ -69,4 +83,4 @@ Misalnya IDX Data Services. Kode domain dan `PriceService` tidak perlu diubah.
 1. Baca ketentuannya: apakah boleh diambil otomatis, disimpan, dan ditampilkan. Catat di tabel di atas.
 2. Terapkan `AutomaticPriceProvider` di `packages/data-adapters`. `fetch` menerima satu instrumen dan sinyal pembatalan. Lempar `ProviderFetchError` dengan kode yang sesuai, dan jangan masukkan API key ke payload. `normalize` mengisi `source` dengan nama tetap dari kode, bukan dari jawaban.
 3. Jalankan `describePriceProvider` dengan jawaban yang direkam.
-4. Daftarkan di `apps/api/src/data-sources/providers.ts`, yang paling diutamakan lebih dulu. API key dibaca dari environment lewat `packages/config`.
+4. Daftarkan di `createPriceSources` (`apps/api/src/data-sources/providers.ts`), yang paling diutamakan lebih dulu. Isi `callsPerDay` kalau ada kuota harian. API key dibaca dari environment lewat `packages/config`.

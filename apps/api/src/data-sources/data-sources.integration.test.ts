@@ -2,13 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
 import { DataSourceOverviewSchema, IndicatorHistorySchema, IndicatorOverviewSchema, PROBLEM_CODES } from "@iuno/contracts";
-import { ProviderFetchError, type AutomaticPriceProvider, type LatestPriceRequest, type RawPrice } from "@iuno/data-adapters";
+import { createEodhdProvider, ProviderFetchError, type AutomaticPriceProvider, type LatestPriceRequest, type RawPrice } from "@iuno/data-adapters";
 import { DataFetchRepository, PriceRepository } from "@iuno/db";
 import { auditEvents, dataFetches, marketSnapshots } from "@iuno/db/schema";
 import { createTestDatabase, seedInstrument, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { DEFAULT_PRICE_MAX_AGE_DAYS } from "@iuno/domain/prices";
 import { asc, eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
 import { createUserServices } from "../http/user-services.js";
@@ -16,6 +16,7 @@ import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import { pricePeriodOf } from "../jobs/definitions.js";
 import { browser, signedInAs } from "../testing/browser.js";
 import { refreshPrices } from "./price-refresh.js";
+import { createPriceSources } from "./providers.js";
 import { DataSourceService } from "./service.js";
 
 const DAY_MS = 86_400_000;
@@ -54,7 +55,7 @@ describe("market data sources", () => {
   const gives = (date: string, nav: unknown, change: object = {}) => async ({ instrumentId }: LatestPriceRequest) =>
     [{ recordId: null, payload: { instrumentId, date, nav, ...change } as RawPrice["payload"] }];
   const refresh = () => refreshPrices(
-    { db: database.db, providers: [provider], policy: { timeoutMs: 100, attempts: 1, waitMs: 1 } },
+    { db: database.db, sources: [{ provider }], policy: { timeoutMs: 100, attempts: 1, waitMs: 1 } },
     { traceId: "job:test", signal: new AbortController().signal },
   );
   const stored = () => database.db
@@ -172,13 +173,109 @@ describe("market data sources", () => {
       expect((await overview()).providers[0]).toMatchObject({ status: "working", lastFailure: "UNAVAILABLE" });
     });
 
-    it("runs in the evening of a weekday, once per hour", () => {
+    it("runs at noon and in the evening of a weekday, once per hour", () => {
+      expect(pricePeriodOf(new Date("2026-12-23T04:59:00Z"))).toBeNull();
+      expect(pricePeriodOf(new Date("2026-12-23T05:00:00Z"))).toBe("2026-12-23T12");
+      expect(pricePeriodOf(new Date("2026-12-23T06:00:00Z"))).toBeNull();
       expect(pricePeriodOf(new Date("2026-12-23T09:59:00Z"))).toBeNull();
       expect(pricePeriodOf(new Date("2026-12-23T10:00:00Z"))).toBe("2026-12-23T17");
       expect(pricePeriodOf(new Date("2026-12-23T16:59:00Z"))).toBe("2026-12-23T23");
       expect(pricePeriodOf(new Date("2026-12-23T17:00:00Z"))).toBeNull();
       // Saturday in Jakarta.
       expect(pricePeriodOf(new Date("2026-12-26T12:00:00Z"))).toBeNull();
+    });
+  });
+
+  describe("a source with a daily quota", () => {
+    /** Wednesday 23 December 2026, at this hour in Jakarta. */
+    const at = (hour: number) => new Date(Date.UTC(2026, 11, 23, hour - 7));
+    let clock: Date;
+    const setClock = (now: Date) => {
+      clock = now;
+      vi.setSystemTime(now);
+    };
+    const refreshShares = (callsPerDay: number) => refreshPrices(
+      { db: database.db, sources: [{ provider: shares, callsPerDay }], policy: { timeoutMs: 100, attempts: 3, waitMs: 1 }, now: () => clock },
+      { traceId: "job:test", signal: new AbortController().signal },
+    );
+    const shares: AutomaticPriceProvider = { ...provider, name: "share-feed", capabilities: { automatic: true, assetClasses: ["equity"] } };
+    const seedShares = async (count: number) => {
+      for (let index = 1; index <= count; index += 1) await seedInstrument(database.db, { symbol: `SHR${index}`, name: `Saham ${index}`, assetClass: "equity" });
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      setClock(at(17));
+      answer = gives("2026-12-23", "1500");
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("never asks more than the quota, also after a restart, and starts again at midnight GMT", async () => {
+      await seedShares(5);
+      await refreshShares(3);
+      await refreshShares(3);
+      expect(asked).toHaveLength(3);
+      setClock(new Date("2026-12-24T10:00:00Z"));
+      answer = gives("2026-12-24", "1500");
+      await refreshShares(3);
+      expect(asked).toHaveLength(6);
+    });
+
+    it("asks for shares the user has before the others", async () => {
+      await seedShares(3);
+      const owned = await seedInstrument(database.db, { symbol: "OWN", name: "Zeta Dimiliki", assetClass: "equity" });
+      await send("/v1/portfolio/transactions", { type: "buy", instrumentId: owned.id, occurredAt: "2026-12-01T03:00:00Z", quantity: "100", unitPrice: "1500", grossAmount: "150000", currency: "IDR" }).expect(201);
+      await refreshShares(1);
+      expect(asked).toEqual(["Zeta Dimiliki"]);
+    });
+
+    it("keeps enough calls for the closing prices, and then replaces the price of noon", async () => {
+      await seedShares(2);
+      setClock(at(12));
+      await refreshShares(3);
+      expect(asked).toHaveLength(1);
+      setClock(at(17));
+      answer = gives("2026-12-23", "1510");
+      await refreshShares(3);
+      await refreshShares(3);
+      expect(asked).toHaveLength(3);
+      expect(await stored()).toEqual(expect.arrayContaining(["2026-12-23 1500 Fund feed 1", "2026-12-23 1510 Fund feed 2"]));
+    });
+
+    it("uses EODHD without leaving its key anywhere", async () => {
+      expect(createPriceSources({})).toEqual([]);
+      expect(createPriceSources({ eodhd: { apiKey: "test-key-123", callsPerDay: 20 } })).toMatchObject([{ provider: { name: "eodhd" }, callsPerDay: 20 }]);
+
+      const logged = (["log", "info", "warn", "error"] as const).map((level) => vi.spyOn(console, level));
+      await seedInstrument(database.db, { symbol: "IUNO", name: "Iuno Nusantara", assetClass: "equity" });
+      const refreshWith = (body: object, status: number) => refreshPrices({
+        db: database.db,
+        sources: [{ provider: createEodhdProvider({ apiKey: "test-key-123", request: async () => new Response(JSON.stringify(body), { status }) }), callsPerDay: 20 }],
+        now: () => clock,
+      }, { traceId: "job:test", signal: new AbortController().signal });
+      await refreshWith({ message: "Unauthenticated test-key-123" }, 401);
+      expect(await archive()).toMatchObject([{ provider: "eodhd", outcome: "failed", reason: "UNAUTHORIZED", rawPayload: null }]);
+      await refreshWith({ code: "IUNO.JK", timestamp: "NA", close: "NA" }, 200);
+      expect(await stored()).toEqual([]);
+      setClock(new Date("2026-12-24T10:00:00Z"));
+      await refreshWith({ code: "IUNO.JK", timestamp: Date.UTC(2026, 11, 23, 9) / 1_000, close: 8_175 }, 200);
+      // The day of the quote, not the day it was fetched.
+      expect(await stored()).toEqual(["2026-12-23 8175 EODHD (tertunda 15–20 menit) 1"]);
+      expect(JSON.stringify([await archive(), await database.db.select().from(auditEvents)])).not.toContain("test-key-123");
+      expect(JSON.stringify(logged.flatMap(({ mock }) => mock.calls))).not.toContain("test-key-123");
+      logged.forEach((spy) => spy.mockRestore());
+    });
+
+    it("spends one call on a failure, and stops when the source says the quota is used up", async () => {
+      await seedShares(3);
+      answer = async () => { throw new ProviderFetchError("RATE_LIMITED"); };
+      await refreshShares(20);
+      expect(asked).toHaveLength(1);
+      expect(await stored()).toEqual([]);
+      asked.length = 0;
+      answer = async () => { throw new ProviderFetchError("UNAVAILABLE"); };
+      await refreshShares(20);
+      expect(asked).toHaveLength(2);
     });
   });
 

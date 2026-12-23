@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { dataFetches, instruments, marketSnapshots, users } from "../schema/core.js";
@@ -28,6 +28,20 @@ export class DataFetchRepository {
 
   async add(records: DataFetchRecord[]): Promise<void> {
     if (records.length > 0) await this.db.insert(dataFetches).values(records);
+  }
+
+  /** How often a source was asked since then. A restart does not reset this. */
+  async countSince(provider: string, since: Date): Promise<number> {
+    return this.db.$count(dataFetches, and(eq(dataFetches.provider, provider), gte(dataFetches.receivedAt, since)));
+  }
+
+  /** Instruments about which a source has answered since then, whatever it said. */
+  async listAnsweredSince(provider: string, since: Date): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ id: dataFetches.instrumentId })
+      .from(dataFetches)
+      .where(and(eq(dataFetches.provider, provider), ne(dataFetches.outcome, "failed"), gte(dataFetches.receivedAt, since)));
+    return rows.flatMap(({ id }) => (id === null ? [] : [id]));
   }
 
   async listProviderStates(): Promise<ProviderStateRow[]> {

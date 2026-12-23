@@ -4,7 +4,6 @@ import { findLatestPrices, type DataFetchRepository, type IunoDatabase, type Pri
 import { staleBefore, type PriceMaxAge } from "@iuno/domain/prices";
 
 import { jakartaDateOf } from "../jakarta-time.js";
-import { AUTOMATIC_PRICE_PROVIDERS } from "./providers.js";
 
 export interface DataSourceOperations {
   overview(): Promise<DataSourceOverview>;
@@ -16,7 +15,7 @@ export class DataSourceService implements DataSourceOperations {
     private readonly prices: PriceRepository,
     private readonly fetches: DataFetchRepository,
     private readonly maxAge: PriceMaxAge,
-    private readonly providerNames: readonly string[] = AUTOMATIC_PRICE_PROVIDERS.map(({ name }) => name),
+    private readonly providerNames: readonly string[],
   ) {}
 
   async overview(): Promise<DataSourceOverview> {

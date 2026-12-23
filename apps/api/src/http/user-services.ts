@@ -65,9 +65,11 @@ export type CreateUserServices = (userId: string) => UserServices;
 export type UserServiceOptions = {
   /** Days after which a price is stale; what is left out keeps its default. */
   priceMaxAgeDays?: Partial<PriceMaxAge> | undefined;
+  /** Names of the sources that are asked automatically. */
+  priceProviders?: readonly string[] | undefined;
 };
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays }: UserServiceOptions = {}): CreateUserServices {
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [] }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   return (userId) => ({
     portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
@@ -75,7 +77,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays }: UserSe
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
     corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
     prices: new PriceService(new PriceRepository(db, userId)),
-    dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge),
+    dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),
     indicators: new IndicatorService(new IndicatorRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     riskAssessments: new RiskAssessmentService(

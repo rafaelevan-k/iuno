@@ -9,6 +9,7 @@ export {
   type ProviderFailure,
 } from "./automatic.js";
 export { csvPriceProvider, PRICE_CSV_FIELDS, rowNumberOf, type CsvPriceRequest, type PriceCsvField } from "./csv.js";
+export { createEodhdProvider } from "./eodhd.js";
 export { manualPriceProvider, type ManualPriceRequest } from "./manual.js";
 export {
   ALL_ASSET_CLASSES,

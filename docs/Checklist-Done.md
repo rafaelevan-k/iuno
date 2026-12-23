@@ -484,7 +484,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [!] Berapa batas biaya OpenAI dan market data per bulan?
 - [!] Apakah behavior journal diproses AI secara default atau opt-in per analisis?
 - [x] Pilih auth provider. Better Auth.
-- [!] Pilih market data provider berlisensi.
+- [~] Pilih market data provider berlisensi. EODHD paket gratis untuk pemakaian pribadi; rilis ke orang lain butuh lisensi komersial (`docs/data-sources.md`).
 - [x] Migrasi ke pnpm/Turborepo `apps/web` dilakukan pada fase foundation.
 
 ---
