@@ -7,7 +7,7 @@ import {
 } from "@iuno/contracts";
 
 /** Our own address: `next.config.ts` passes it on, so the session cookie stays first-party. */
-const API_BASE = "/api";
+export const API_BASE = "/api";
 const TIMEOUT_MS = 15_000;
 
 /** The API's own codes, plus what only the browser can notice. */

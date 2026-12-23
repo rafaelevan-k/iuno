@@ -1,8 +1,8 @@
-import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationJobSchema, SettingsSchema, type CreateRecommendationRequest, type RecommendationJob, type Settings } from "@iuno/contracts";
+import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationJobSchema, RecommendationSchema, SettingsSchema, type CreateRecommendationRequest, type Recommendation, type RecommendationJob, type RecommendationJobEvent, type RecommendationStage, type Settings } from "@iuno/contracts";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { fixture } from "./fixtures";
-import { problem, readMutation } from "./problems";
+import { problem, readMutation, rejectMissingKey } from "./problems";
 
 const requestedAt = "2026-12-24T03:00:00.000Z";
 const jobId = (number: number) => `00000000-0000-4000-8000-0000000009${String(number).padStart(2, "0")}`;
@@ -11,9 +11,48 @@ export const makeSettings = (overrides: Partial<Settings> = {}): Settings => fix
 
 export const makeJob = (overrides: Partial<RecommendationJob> = {}): RecommendationJob => fixture(RecommendationJobSchema, { id: jobId(1), status: "pending", requestedAt, completedAt: null, recommendationId: null, events: [], ...overrides });
 
+/** What can happen to a job, before it gets its place in the order. */
+type Happening = RecommendationStage | { [Type in RecommendationJobEvent["type"]]: Omit<Extract<RecommendationJobEvent, { type: Type }>, "sequence" | "at"> }[RecommendationJobEvent["type"]];
+const happenedAt = "2026-12-24T03:00:05.000Z";
+
+/** The events of a job in order, from the first one on. */
+export const jobEvents = (...happenings: Happening[]): RecommendationJobEvent[] => happenings.map((happening, index) =>
+  ({ ...(typeof happening === "string" ? { type: "stage" as const, stage: happening } : happening), sequence: index + 1, at: happenedAt }) as RecommendationJobEvent);
+
+/** The job that these events lead to, as the API would answer. */
+export function jobAfter(events: RecommendationJobEvent[], overrides: Partial<RecommendationJob> = {}): RecommendationJob {
+  const last = events.at(-1);
+  const isOver = last !== undefined && last.type !== "stage" && last.type !== "retrying";
+  return makeJob({
+    events,
+    status: last === undefined || last.type === "retrying" ? "pending" : last.type === "stage" ? "evaluating" : last.type,
+    completedAt: isOver ? last.at : null,
+    recommendationId: last?.type === "completed" ? last.recommendationId : null,
+    ...overrides,
+  });
+}
+
+export const RECOMMENDATION_ID = "00000000-0000-4000-8000-000000000801";
+const factId = "00000000-0000-4000-8000-000000000811";
+const claim = (code: string, text: string) => ({ code, text, factIds: [factId] });
+
+/** Nothing to buy, unless a test says otherwise. */
+export const makeRecommendation = (overrides: Partial<Recommendation> = {}): Recommendation => fixture(RecommendationSchema, {
+  id: RECOMMENDATION_ID, jobId: jobId(1), createdAt: happenedAt, action: "HOLD", summary: "Tidak perlu membeli apa pun sekarang. Simpan uang ini.",
+  request: { goal: null, amount: "200000", confirmedFreeCash: "500000", horizonMonths: 40, assetClasses: null, constraints: { instrumentIds: null, excludedInstrumentIds: [], maxRiskLevel: null, committedPurchases: "0" } },
+  currency: "IDR", investableCash: "200000", remainingCash: "200000", purchases: [], saving: null,
+  reasons: [claim("target_reached", "Porsimu sudah sesuai target.")], risks: [], assumptions: [], alternatives: [], invalidationTriggers: [claim("profile_changed", "Profilmu berubah.")],
+  confidence: { level: "high", reasons: [claim("complete", "Tidak ada data yang kurang.")] },
+  reviewOn: "2027-03-24", freshUntil: null, pricesFrom: null, candidates: [],
+  facts: [{ id: factId, type: "investable_cash", value: "200000", unit: null, instrumentId: null, asOf: requestedAt, receivedAt: requestedAt, formulaVersion: "1", source: null }],
+  versions: { model: null, prompt: null, validator: null, policy: "1", formula: "1", schema: "1", snapshot: "1" },
+  disclaimer: { version: "1", text: "Bukan nasihat keuangan." },
+  ...overrides,
+});
+
 /** Accepts requests as the API does: the same key is the same request. `state` shows what was accepted. */
-export function recommendationHandlers({ settings = makeSettings(), jobs = [] }: { settings?: Settings; jobs?: RecommendationJob[] } = {}) {
-  const state = { settings, jobs: [...jobs], requests: [] as CreateRecommendationRequest[] };
+export function recommendationHandlers({ settings = makeSettings(), jobs = [], recommendations = [] }: { settings?: Settings; jobs?: RecommendationJob[]; recommendations?: Recommendation[] } = {}) {
+  const state = { settings, jobs: [...jobs], recommendations: [...recommendations], requests: [] as CreateRecommendationRequest[] };
   const keys = new Map<string, RecommendationJob>();
   const handlers: HttpHandler[] = [
     http.get("*/v1/settings", () => HttpResponse.json(state.settings)),
@@ -32,6 +71,26 @@ export function recommendationHandlers({ settings = makeSettings(), jobs = [] }:
     http.get("*/v1/recommendation-jobs/:id", ({ request, params }) => {
       const job = state.jobs.find(({ id }) => id === params.id);
       return job ? HttpResponse.json(job) : problem(request, 404, PROBLEM_CODES.resourceNotFound, "Permintaan rekomendasi tidak ditemukan.");
+    }),
+    http.post("*/v1/recommendation-jobs/:id/cancel", ({ request, params }) => {
+      const rejected = rejectMissingKey(request);
+      if (rejected) return rejected;
+      state.jobs = state.jobs.map((job) => job.id !== params.id || job.completedAt !== null ? job
+        : { ...job, status: "cancelled", completedAt: happenedAt, events: [...job.events, { type: "cancelled", sequence: job.events.length + 1, at: happenedAt }] });
+      return HttpResponse.json(state.jobs.find(({ id }) => id === params.id));
+    }),
+    http.post("*/v1/recommendation-jobs/:id/retry", ({ request }) => {
+      const rejected = rejectMissingKey(request);
+      if (rejected) return rejected;
+      const key = request.headers.get("Idempotency-Key")!;
+      const job = keys.get(key) ?? makeJob({ id: jobId(state.jobs.length + 1) });
+      if (!keys.has(key)) state.jobs.push(job);
+      keys.set(key, job);
+      return HttpResponse.json(job, { status: 202 });
+    }),
+    http.get("*/v1/recommendations/:id", ({ request, params }) => {
+      const found = state.recommendations.find(({ id }) => id === params.id);
+      return found ? HttpResponse.json(found) : problem(request, 404, PROBLEM_CODES.resourceNotFound, "Rekomendasi tidak ditemukan.");
     }),
   ];
   return { state, handlers };

@@ -30,6 +30,7 @@ Setiap tahap yang dimulai disimpan sebagai event bernomor urut di `recommendatio
 
 - **Aliran:** `GET /v1/recommendation-jobs/:id/events` mengirim event sebagai SSE. Koneksi ditutup setelah event terakhir, atau setelah 50 detik supaya tidak melewati batas durasi fungsi serverless. Klien menyambung lagi dengan `Last-Event-ID` dan tidak kehilangan apa pun. Jawaban 204 berarti tidak ada lagi yang perlu ditunggu.
 - **Polling:** `GET /v1/recommendation-jobs/:id` berisi semua event yang sama.
+- **Di web:** halaman status memakai aliran itu, dan mengecek ulang tiap 10 detik kalau-kalau ada proxy yang menahannya. Kalau alirannya ditolak atau putus tiga kali berturut-turut, web beralih ke polling tiap 1,5 detik. Permintaan yang ditinggal ke halaman lain tetap diikuti selama Iuno terbuka, lalu ada pemberitahuan saat selesai atau gagal.
 - **Batal:** `POST /v1/recommendation-jobs/:id/cancel`. Pekerjaan berhenti sebelum tahap berikutnya, dan rekomendasi yang dibatalkan tidak pernah terbit. Job yang sudah selesai tetap seperti semula.
 - **Coba lagi:** `POST /v1/recommendation-jobs/:id/retry` membuat permintaan baru dengan isian yang sama, tetapi profil dan harga terbaru. Hanya untuk yang gagal atau dibatalkan.
 

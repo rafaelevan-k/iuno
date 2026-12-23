@@ -1,29 +1,133 @@
-import type { CreateRecommendationRequest } from "@iuno/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CreateRecommendationRequest, RecommendationJob, RecommendationJobEvent } from "@iuno/contracts";
+import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { IunoApiError } from "@/lib/api/client";
-import { getRecommendationJob, requestRecommendation } from "@/lib/api/recommendations";
+import { followJobEvents } from "@/lib/api/job-events";
+import { cancelRecommendationJob, getRecommendation, getRecommendationJob, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
 
 const POLL_MS = 1_500;
+/** While events arrive by themselves: a proxy that holds them back would go unnoticed. */
+const CHECK_MS = 10_000;
 
 export const recommendationKeys = {
+  one: (id: string) => ["recommendations", "one", id] as const,
   job: (id: string) => ["recommendations", "job", id] as const,
+  /** The jobs that are followed from any page. */
+  watched: ["recommendations", "watched"] as const,
 };
 
-/** Asks again until the job is over. */
-export const useRecommendationJob = (id: string) =>
-  useQuery({ queryKey: recommendationKeys.job(id), queryFn: () => getRecommendationJob(id), refetchInterval: ({ state: { data } }) => data?.completedAt === null ? POLL_MS : false });
+export const isRunning = (job: RecommendationJob | undefined) => job !== undefined && job.completedAt === null;
+
+function statusAfter(event: RecommendationJobEvent): RecommendationJob["status"] {
+  switch (event.type) {
+    case "stage": return event.stage === "explanation" ? "synthesizing" : event.stage === "validation" ? "validating" : "evaluating";
+    case "retrying": return "pending";
+    default: return event.type;
+  }
+}
+
+/** The job after this event, or the same job when it is not the next one. */
+function withEvent(job: RecommendationJob, event: RecommendationJobEvent): RecommendationJob {
+  if (event.sequence !== job.events.length + 1) return job;
+  return {
+    ...job,
+    status: statusAfter(event),
+    completedAt: event.type === "stage" || event.type === "retrying" ? null : event.at,
+    recommendationId: event.type === "completed" ? event.recommendationId : null,
+    events: [...job.events, event],
+  };
+}
+
+/** An answer that was under way can be older than what an event told meanwhile. */
+const keepNewest = (known: unknown, answer: unknown) => {
+  const [before, after] = [known, answer] as [RecommendationJob | undefined, RecommendationJob];
+  return before !== undefined && before.events.length > after.events.length ? before : after;
+};
+
+/** A job as it is now. Follows it until it is over, also in a tab that is not on screen. */
+export function useRecommendationJob(id: string) {
+  const queryClient = useQueryClient();
+  const [hasStream, setHasStream] = useState(true);
+  const query = useQuery({
+    queryKey: recommendationKeys.job(id),
+    queryFn: () => getRecommendationJob(id),
+    staleTime: 0,
+    structuralSharing: keepNewest,
+    refetchInterval: ({ state: { data } }) => isRunning(data) && (hasStream ? CHECK_MS : POLL_MS),
+    refetchIntervalInBackground: true,
+  });
+
+  const running = isRunning(query.data);
+  useEffect(() => {
+    if (!running) return;
+    const queryKey = recommendationKeys.job(id);
+    return followJobEvents(id, {
+      onEvent: (event) => {
+        const job = queryClient.getQueryData<RecommendationJob>(queryKey);
+        // The stream starts at the first event, also when some of them are known already.
+        if (job === undefined || event.sequence <= job.events.length) return;
+        const next = withEvent(job, event);
+        if (next === job) void queryClient.invalidateQueries({ queryKey });
+        else queryClient.setQueryData(queryKey, next);
+      },
+      onGiveUp: () => setHasStream(false),
+    });
+  }, [queryClient, id, running]);
+  return query;
+}
+
+export const useRecommendation = (id: string | null) =>
+  useQuery({ queryKey: recommendationKeys.one(id ?? ""), queryFn: id === null ? skipToken : () => getRecommendation(id), staleTime: Infinity });
+
+/** The first thing to do is to complete the profile, so the message comes together with what is missing. */
+function refreshProfile(queryClient: QueryClient, error: unknown) {
+  if (!(error instanceof IunoApiError) || error.code !== "PROFILE_INCOMPLETE") return;
+  return Promise.all([onboardingKeys.progress, riskProfileKeys.current].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+}
 
 export function useRequestRecommendation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ input, idempotencyKey }: { input: CreateRecommendationRequest; idempotencyKey: string }) => requestRecommendation(input, idempotencyKey),
     onSuccess: (job) => queryClient.setQueryData(recommendationKeys.job(job.id), job),
-    onError: (error) => {
-      if (!(error instanceof IunoApiError) || error.code !== "PROFILE_INCOMPLETE") return;
-      // Something was changed elsewhere. Waits, so the message comes together with what is missing.
-      return Promise.all([onboardingKeys.progress, riskProfileKeys.current].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-    },
+    onError: (error) => refreshProfile(queryClient, error),
   });
+}
+
+export function useCancelRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, idempotencyKey }: { id: string; idempotencyKey: string }) => cancelRecommendationJob(id, idempotencyKey),
+    // It may have been over already; then this says how it ended.
+    onSuccess: (job) => queryClient.setQueryData(recommendationKeys.job(job.id), job),
+  });
+}
+
+export function useRetryRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, idempotencyKey }: { id: string; idempotencyKey: string }) => retryRecommendationJob(id, idempotencyKey),
+    onSuccess: (job) => queryClient.setQueryData(recommendationKeys.job(job.id), job),
+    onError: (error) => refreshProfile(queryClient, error),
+  });
+}
+
+/** Only this visit knows them; nothing is asked from the API. */
+export const useWatchedJobs = () => useQuery<readonly string[]>({ queryKey: recommendationKeys.watched, queryFn: skipToken });
+
+const changeWatched = (queryClient: QueryClient, change: (ids: readonly string[]) => readonly string[]) =>
+  queryClient.setQueryData<readonly string[]>(recommendationKeys.watched, (ids = []) => change(ids));
+export const unwatchJob = (queryClient: QueryClient, id: string) => changeWatched(queryClient, (ids) => ids.filter((other) => other !== id));
+
+/** While a page shows this job, nothing else has to follow it. When the user leaves before it is over, something else does. */
+export function useWatchAfterLeaving(id: string) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    unwatchJob(queryClient, id);
+    return () => {
+      if (isRunning(queryClient.getQueryData<RecommendationJob>(recommendationKeys.job(id)))) changeWatched(queryClient, (ids) => [...ids, id]);
+    };
+  }, [queryClient, id]);
 }

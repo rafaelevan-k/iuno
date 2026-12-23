@@ -262,11 +262,11 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Buat form recommendation request: goal, nominal, horizon, asset class, dan constraints.
 - [x] Validasi nominal terhadap budget dan free cash.
-- [ ] Tampilkan eligibility gate progress.
-- [ ] Tampilkan quantitative scoring progress.
-- [ ] Tampilkan nominal optimizer progress.
-- [ ] Tampilkan AI synthesis dan validator progress.
-- [ ] Implementasikan SSE client dengan polling fallback.
+- [x] Tampilkan eligibility gate progress (FE21).
+- [x] Tampilkan quantitative scoring progress (FE21).
+- [x] Tampilkan nominal optimizer progress (FE21).
+- [x] Tampilkan AI synthesis dan validator progress (FE21; penjelasannya masih dari templat sampai BE33).
+- [x] Implementasikan SSE client dengan polling fallback (FE21).
 - [ ] Buat retry, timeout, cancel, failed-job, dan degraded-mode UI.
 - [ ] Pastikan no-buy state terlihat sebagai hasil valid, bukan error.
 
