@@ -20,12 +20,15 @@ import {
 const TODAY = "2026-12-24";
 const NOW = new Date("2026-12-24T10:00:00+07:00");
 const priceOf = (unitPrice: string, date = "2026-12-23") => ({ unitPrice, asOf: new Date(`${date}T00:00:00+07:00`) });
+const FREE = { percent: "0", fixed: "0", minimum: "0" };
 const rupiah = (amount: number) => BigInt(amount) * 100n;
+
+const held = { instrumentId: "held", category: null };
 
 const facts = (changes: Partial<CandidateFacts> = {}): CandidateFacts => ({
   minimumOrder: "10000",
   lotSize: "0.0001",
-  fees: { buy: { percent: "0", fixed: "0", minimum: "0" } },
+  fees: { buy: FREE, sell: FREE },
   riskLevel: 1,
   horizonMonthsMinimum: 0,
   liquidity: { access: "daily", settlementDays: 2, lockUpMonths: 0 },
@@ -43,7 +46,7 @@ const moneyMarket: Candidate = { id: "mm", assetClass: "money_market_fund", symb
 const equityFund: Candidate = { ...moneyMarket, id: "ef", assetClass: "equity_fund", name: "Dana Saham", facts: facts({ riskLevel: 5, horizonMonthsMinimum: 60 }) };
 const share: Candidate = {
   ...moneyMarket, id: "eq", assetClass: "equity", symbol: "CNTH", name: "Bank Contoh", issuer: "PT Bank Contoh",
-  facts: facts({ minimumOrder: "0", lotSize: "100", riskLevel: 6, horizonMonthsMinimum: 60, category: "Keuangan", fees: { buy: { percent: "0.15", fixed: "0", minimum: "0" } } }), price: priceOf("1000"),
+  facts: facts({ minimumOrder: "0", lotSize: "100", riskLevel: 6, horizonMonthsMinimum: 60, category: "Keuangan", fees: { buy: { percent: "0.15", fixed: "0", minimum: "0" }, sell: FREE } }), price: priceOf("1000"),
 };
 const retailBond: Candidate = {
   ...moneyMarket, id: "gb", assetClass: "government_bond", symbol: "ORI026", name: "Obligasi Ritel", issuer: "Pemerintah",
@@ -108,8 +111,8 @@ describe("evaluateEligibility", () => {
     ["not_liquid_in_time", "a bond that ends too late", retailBond, context({ neededBy: "2029-12-20" }), { actual: "2030-03-15", limit: "2029-12-20" }],
     ["matured", "a bond that has ended", retailBond, context(), { actual: TODAY, limit: TODAY }],
     ["below_minimum_purchase", "less money than one lot and its fee", share, context({ cash: { ...context().cash, confirmedFreeCashMinor: rupiah(100_149) }, portfolio: { cashMinor: rupiah(20_000_000), positions: [] } }), { actual: "100149", limit: "100150" }],
-    ["asset_class_exposure", "too much of one class", equityFund, context({ portfolio: { cashMinor: 0n, positions: [{ assetClass: "equity_fund", issuer: null, valueMinor: rupiah(30_000_000) }] } }), { actual: "60.02", limit: "60" }],
-    ["issuer_exposure", "too much of one company", share, context({ portfolio: { cashMinor: rupiah(20_000_000), positions: [{ assetClass: "corporate_bond", issuer: "pt bank contoh", valueMinor: rupiah(2_200_000) }] } }), { actual: "10.37", limit: "10" }],
+    ["asset_class_exposure", "too much of one class", equityFund, context({ portfolio: { cashMinor: 0n, positions: [{ ...held, assetClass: "equity_fund", issuer: null, valueMinor: rupiah(30_000_000) }] } }), { actual: "60.02", limit: "60" }],
+    ["issuer_exposure", "too much of one company", share, context({ portfolio: { cashMinor: rupiah(20_000_000), positions: [{ ...held, assetClass: "corporate_bond", issuer: "pt bank contoh", valueMinor: rupiah(2_200_000) }] } }), { actual: "10.37", limit: "10" }],
   ];
   /** What has to change about the candidate itself, by the description of the case. */
   const changed: Record<string, Partial<Candidate>> = {
@@ -167,26 +170,26 @@ describe("evaluateEligibility", () => {
     expect(judge(moneyMarket, context({ neededBy: "2026-12-31" })).eligible).toBe(true);
     expect(judge(moneyMarket, context({ neededBy: "2026-12-30" })).reasons).toMatchObject([{ code: "not_liquid_in_time" }]);
     // Rp 100.000 of a portfolio of Rp 1.000.000, without a fee.
-    const free = { ...share, facts: { ...share.facts, fees: { buy: { percent: "0", fixed: "0", minimum: "0" } } } };
+    const free = { ...share, facts: { ...share.facts, fees: { buy: FREE, sell: FREE } } };
     expect(judge(free, cash({ confirmedFreeCashMinor: rupiah(1_000_000) })).eligible).toBe(true);
     expect(judge(free, cash({ confirmedFreeCashMinor: rupiah(999_999) })).reasons).toEqual([{ code: "issuer_exposure", actual: "10.01", limit: "10" }]);
   });
 
   it("counts the cash of the ledger, or the money that is ready when that is more", () => {
-    const held = [{ assetClass: "equity_fund", issuer: null, valueMinor: rupiah(30_000_000) }] as const;
-    expect(judge(equityFund, context({ portfolio: { cashMinor: rupiah(40_000_000), positions: held } })).eligible).toBe(true);
-    expect(judge(equityFund, context({ portfolio: { cashMinor: rupiah(-5_000_000), positions: held } })).reasons).toMatchObject([{ code: "asset_class_exposure", actual: "60.02" }]);
+    const positions = [{ ...held, assetClass: "equity_fund", issuer: null, valueMinor: rupiah(30_000_000) }] as const;
+    expect(judge(equityFund, context({ portfolio: { cashMinor: rupiah(40_000_000), positions } })).eligible).toBe(true);
+    expect(judge(equityFund, context({ portfolio: { cashMinor: rupiah(-5_000_000), positions } })).reasons).toMatchObject([{ code: "asset_class_exposure", actual: "60.02" }]);
   });
 
   it("limits the issuer of shares and company bonds only", () => {
-    const all = [{ assetClass: "money_market_fund", issuer: "Manajer Satu", valueMinor: rupiah(50_000_000) }, { assetClass: "government_bond", issuer: "Pemerintah", valueMinor: rupiah(9_000_000) }] as const;
+    const all = [{ ...held, assetClass: "money_market_fund", issuer: "Manajer Satu", valueMinor: rupiah(50_000_000) }, { ...held, assetClass: "government_bond", issuer: "Pemerintah", valueMinor: rupiah(9_000_000) }] as const;
     const given = context({ portfolio: { cashMinor: 0n, positions: all } });
     expect(judge(moneyMarket, given).eligible).toBe(true);
     expect(judge(retailBond, given).eligible).toBe(true);
   });
 
   it("does not limit a class without a limit", () => {
-    expect(judge(equityFund, context({ portfolio: { cashMinor: 0n, positions: [{ assetClass: "equity_fund", issuer: null, valueMinor: rupiah(90_000_000) }] }, limits: { ...DEFAULT_SETTINGS, maxAssetClassExposure: {} } })).eligible).toBe(true);
+    expect(judge(equityFund, context({ portfolio: { cashMinor: 0n, positions: [{ ...held, assetClass: "equity_fund", issuer: null, valueMinor: rupiah(90_000_000) }] }, limits: { ...DEFAULT_SETTINGS, maxAssetClassExposure: {} } })).eligible).toBe(true);
   });
 
   it("follows another policy", () => {
@@ -248,12 +251,12 @@ describe("a candidate that is let through", () => {
         id: pick("a", "b", "c"), assetClass, symbol: pick("ORI026", "FR0100", null), name: "Nama", issuer: mostly(pick(...issuers), null), currency: mostly("IDR", "USD"), status: mostly("active", "suspended", "matured"), verifiedOn: mostly("2026-12-01", null),
         price: mostly(priceOf(String(1 + random(isBond ? 1_100_000 : 5_000)), pick(`2026-12-${20 + random(5)}`, `2026-12-${String(5 + random(21)).padStart(2, "0")}`)), null),
         facts: {
-          minimumOrder: mostly(String(random(4) * 100_000), null), lotSize: isFund ? "0.0001" : isBond ? "1" : "100", fees: mostly({ buy: { percent: pick("0", "0.15", "1"), fixed: pick("0", "2500"), minimum: pick("0", "10000") } }, null),
+          minimumOrder: mostly(String(random(4) * 100_000), null), lotSize: isFund ? "0.0001" : isBond ? "1" : "100", fees: mostly({ buy: { percent: pick("0", "0.15", "1"), fixed: pick("0", "2500"), minimum: pick("0", "10000") }, sell: FREE }, null),
           riskLevel: mostly(1 + random(7), null), horizonMonthsMinimum: mostly(random(48), null), liquidity: mostly({ access: pick("daily", "periodic", "at_maturity"), settlementDays: random(8), lockUpMonths: pick(0, 0, 12, 24) }, null),
           category: "Umum", benchmark: "Acuan", rating: isBond ? "idAA" : null, couponRate: isBond ? "6" : null, couponsPerYear: isBond ? 12 : null, faceValue: isBond ? "1000000" : null, maturityDate: isBond ? mostly(`${2027 + random(8)}-06-15`, "2026-12-24", null) : null,
         },
       };
-      const positions = Array.from({ length: random(7) }, () => ({ assetClass: pick(...classes, "equity", "corporate_bond"), issuer: pick(...issuers.map((name) => name.toUpperCase()), null), valueMinor: rupiah(random(5_000_000)) }));
+      const positions = Array.from({ length: random(7) }, () => ({ ...held, assetClass: pick(...classes, "equity", "corporate_bond"), issuer: pick(...issuers.map((name) => name.toUpperCase()), null), valueMinor: rupiah(random(5_000_000)) }));
       const given = context({
         neededBy: `${2027 + random(7)}-${pick("01", "03", "05", "07", "09", "11")}-10`, goalStatus: mostly("active", null, "paused"), maxInstrumentRiskLevel: 3 + random(5), knowledgeScore: 30 + random(71), portfolio: { cashMinor: rupiah(random(20_000_000) - 2_000_000), positions },
         cash: { periodBudgetMinor: amountOf(9_000_000), confirmedFreeCashMinor: amountOf(9_000_000), upcomingNeedMinor: pick(0n, amountOf(500_000)), committedPurchasesMinor: pick(0n, amountOf(500_000)), requiredCashBufferMinor: pick(0n, amountOf(500_000)), monthlyExpensesMinor: rupiah(4_000_000), emergencyFundCurrentMinor: mostly(rupiah(12_000_000), rupiah(random(12_000_000))), emergencyFundTargetMinor: rupiah(12_000_000) },

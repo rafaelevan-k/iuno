@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -951,6 +952,41 @@ export const recommendationRequests = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * How candidates are judged and scored. A version never changes, so an old
+ * recommendation can be worked out again; only which one is active does.
+ */
+export const recommendationPolicyVersions = pgTable(
+  "recommendation_policy_versions",
+  {
+    id: id(),
+    version: text("version").notNull(),
+    /** Percentages per component of the score. */
+    weights: jsonb("weights").$type<Record<string, unknown>>().notNull(),
+    /** What each component is made of, and between which values it runs. */
+    normalization: jsonb("normalization").$type<Record<string, unknown>>().notNull(),
+    /** Days per asset class after which a price is too old. */
+    staleThresholds: jsonb("stale_thresholds").$type<Record<string, unknown>>().notNull(),
+    /** For users who did not choose their own. */
+    exposureLimits: jsonb("exposure_limits").$type<Record<string, unknown>>().notNull(),
+    eligibility: jsonb("eligibility").$type<Record<string, unknown>>().notNull(),
+    isActive: boolean("is_active").notNull().default(false),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("recommendation_policy_versions_version_uidx").on(table.version),
+    uniqueIndex("recommendation_policy_versions_active_uidx")
+      .on(table.isActive)
+      .where(sql`${table.isActive}`),
+    check("recommendation_policy_versions_version_check", sql`btrim(${table.version}) <> ''`),
+    // Without the coalesce a missing weight would make this unknown, and so accepted.
+    check(
+      "recommendation_policy_versions_weights_check",
+      sql`coalesce((${table.weights} ->> 'goalFit')::numeric + (${table.weights} ->> 'riskFit')::numeric + (${table.weights} ->> 'liquidityFit')::numeric + (${table.weights} ->> 'diversificationBenefit')::numeric + (${table.weights} ->> 'quality')::numeric + (${table.weights} ->> 'costEfficiency')::numeric = 100, false)`,
+    ),
+  ],
+).enableRLS();
+
 export const recommendationCandidates = pgTable(
   "recommendation_candidates",
   {
@@ -976,6 +1012,11 @@ export const recommendationCandidates = pgTable(
     evaluatedAt: instant("evaluated_at").notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "recommendation_candidates_policy_version_fk",
+      columns: [table.policyVersion],
+      foreignColumns: [recommendationPolicyVersions.version],
+    }).onDelete("restrict"),
     uniqueIndex("recommendation_candidates_request_instrument_uidx").on(
       table.recommendationRequestId,
       table.instrumentId,
@@ -1032,6 +1073,11 @@ export const recommendations = pgTable(
     createdAt: instant("created_at").notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "recommendations_policy_version_fk",
+      columns: [table.policyVersion],
+      foreignColumns: [recommendationPolicyVersions.version],
+    }).onDelete("restrict"),
     uniqueIndex("recommendations_request_uidx").on(
       table.recommendationRequestId,
     ),
@@ -1406,6 +1452,7 @@ export const coreTables = [
   holdingSnapshotPositions,
   calculatedFacts,
   recommendationRequests,
+  recommendationPolicyVersions,
   recommendationCandidates,
   recommendations,
   recommendationAllocations,

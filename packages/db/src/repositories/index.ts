@@ -113,3 +113,8 @@ export {
   type RiskAssessmentRow,
 } from "./risk-assessments.js";
 export { MetricRepository, type InstrumentFactRow } from "./metrics.js";
+export {
+  RecommendationPolicyRepository,
+  type RecommendationPolicyRecord,
+  type RecommendationPolicyRow,
+} from "./recommendation-policies.js";

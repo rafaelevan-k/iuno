@@ -134,6 +134,13 @@
       "when": 1798046779865,
       "tag": "0018_candidates_without_price",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798047449284,
+      "tag": "0019_recommendation_policies",
+      "breakpoints": true
     }
   ]
 }

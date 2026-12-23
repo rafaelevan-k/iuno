@@ -38,6 +38,7 @@ describe("core database schema", () => {
       "holding_snapshot_positions",
       "calculated_facts",
       "recommendation_requests",
+      "recommendation_policy_versions",
       "recommendation_candidates",
       "recommendations",
       "recommendation_allocations",

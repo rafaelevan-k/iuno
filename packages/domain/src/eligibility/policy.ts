@@ -6,6 +6,8 @@ import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "../prices/index.js
 /** Like the asset classes, but with the bonds that a private investor is offered apart from the others. */
 export type CandidateKind = Exclude<InstrumentClass, "government_bond"> | "retail_government_bond" | "tradable_government_bond";
 
+export const CANDIDATE_KINDS = ["cash", "money_market_fund", "bond_fund", "equity_fund", "equity", "corporate_bond", "retail_government_bond", "tradable_government_bond"] as const satisfies readonly CandidateKind[];
+
 export type EligibilityPolicy = Readonly<{
   /** Kinds that may be recommended at all. */
   enabledKinds: readonly CandidateKind[];

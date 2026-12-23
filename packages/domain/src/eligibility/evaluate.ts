@@ -11,7 +11,7 @@ import type { EligibilityCode, EligibilityReason } from "./reasons.js";
 export type CandidateFacts = Readonly<Omit<InstrumentFacts, "minimumOrder" | "lotSize" | "fees" | "riskLevel" | "horizonMonthsMinimum" | "liquidity" | "faceValue" | "maturityDate"> & {
   minimumOrder: string | null;
   lotSize: string | null;
-  fees: Readonly<{ buy: OrderFee }> | null;
+  fees: Readonly<{ buy: OrderFee; sell: OrderFee }> | null;
   riskLevel: number | null;
   horizonMonthsMinimum: number | null;
   liquidity: Readonly<{ access: "daily" | "periodic" | "at_maturity"; settlementDays: number; lockUpMonths: number }> | null;
@@ -34,6 +34,14 @@ export type Candidate = Readonly<{
   price: Readonly<{ unitPrice: string; asOf: Date }> | null;
 }>;
 
+export type Position = Readonly<{
+  instrumentId: string;
+  assetClass: InstrumentClass;
+  issuer: string | null;
+  category: string | null;
+  valueMinor: bigint;
+}>;
+
 export type EligibilityContext = Readonly<{
   evaluatedAt: Date;
   /** The same moment as a date in Jakarta. */
@@ -45,7 +53,7 @@ export type EligibilityContext = Readonly<{
   cash: CashGateInput;
   portfolio: Readonly<{
     cashMinor: bigint;
-    positions: readonly Readonly<{ assetClass: InstrumentClass; issuer: string | null; valueMinor: bigint }>[];
+    positions: readonly Position[];
   }>;
   /** From the risk assessment. */
   maxInstrumentRiskLevel: number;
@@ -57,6 +65,13 @@ export type EligibilityContext = Readonly<{
     excludedInstrumentIds: readonly string[];
     excludedIssuers: readonly string[];
   }>;
+}>;
+
+export type EligibilityResult = Readonly<{
+  cash: CashGateResult;
+  /** What every share is a share of. */
+  portfolioValueMinor: bigint;
+  candidates: readonly CandidateAssessment[];
 }>;
 
 export type CandidateAssessment = Readonly<{
@@ -75,7 +90,7 @@ const WHOLE_BPS = 10_000n;
 const WORKING_DAYS_PER_WEEK = 5;
 
 /** One company can fail; a fund keeps its assets with a custodian, and a government bond is only limited as a class. */
-const isSingleCompany = (assetClass: InstrumentClass) => assetClass === "equity" || assetClass === "corporate_bond";
+export const isSingleCompany = (assetClass: InstrumentClass) => assetClass === "equity" || assetClass === "corporate_bond";
 
 const money = (minor: bigint) => formatDecimal(minor, MONEY_FRACTION_DIGITS);
 const later = (one: string, other: string) => one > other ? one : other;
@@ -94,7 +109,7 @@ export function evaluateEligibility(
   context: EligibilityContext,
   candidates: readonly Candidate[],
   policy: EligibilityPolicy = DEFAULT_ELIGIBILITY_POLICY,
-): Readonly<{ cash: CashGateResult; candidates: readonly CandidateAssessment[] }> {
+): EligibilityResult {
   const { today, neededBy, limits, portfolio } = context;
   const cash = evaluateCashBufferGate(context.cash, { floorMonths: policy.emergencyFundFloorMonths });
   const monthsAvailable = wholeMonthsUntil(today, neededBy);
@@ -103,7 +118,7 @@ export function evaluateEligibility(
   // Money that is ready to be invested counts, even when the ledger does not know about it yet.
   const cashMinor = portfolio.cashMinor > cash.availableCashMinor ? portfolio.cashMinor : cash.availableCashMinor;
   const totalMinor = portfolio.positions.reduce((sum, { valueMinor }) => sum + valueMinor, cashMinor);
-  const heldIn = (matches: (position: EligibilityContext["portfolio"]["positions"][number]) => boolean) =>
+  const heldIn = (matches: (position: Position) => boolean) =>
     portfolio.positions.reduce((sum, position) => matches(position) ? sum + position.valueMinor : sum, 0n);
 
   function assess(candidate: Candidate): CandidateAssessment {
@@ -175,5 +190,5 @@ export function evaluateEligibility(
     return { id: candidate.id, eligible: reasons.length === 0, reasons, smallestPurchase };
   }
 
-  return { cash, candidates: candidates.map(assess) };
+  return { cash, portfolioValueMinor: totalMinor, candidates: candidates.map(assess) };
 }

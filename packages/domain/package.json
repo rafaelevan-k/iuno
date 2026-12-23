@@ -20,6 +20,10 @@
       "types": "./dist/eligibility/index.d.ts",
       "import": "./dist/eligibility/index.js"
     },
+    "./scoring": {
+      "types": "./dist/scoring/index.d.ts",
+      "import": "./dist/scoring/index.js"
+    },
     "./gates": {
       "types": "./dist/gates/index.d.ts",
       "import": "./dist/gates/index.js"
