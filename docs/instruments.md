@@ -4,7 +4,7 @@ Satu katalog dipakai bersama oleh semua akun. Kode: `apps/api/src/instruments`, 
 
 ## Yang belum diketahui tetap kosong
 
-Data instrumen (minimum pembelian, lot, biaya, tingkat risiko, jangka waktu, likuiditas, kategori, benchmark, serta kupon, jatuh tempo, dan rating untuk obligasi) hanya dihitung kalau ada **sumber** dan **tanggal pemeriksaan**. Tanpa keduanya, API mengembalikan `null`, bukan 0.
+Data instrumen (minimum pembelian, lot, biaya, tingkat risiko, jangka waktu, likuiditas, kategori, benchmark, serta kupon, jadwal kupon, pokok per unit, jatuh tempo, dan rating untuk obligasi) hanya dihitung kalau ada **sumber** dan **tanggal pemeriksaan**. Tanpa keduanya, API mengembalikan `null`, bukan 0.
 
 Instrumen yang tercatat lewat transaksi atau CSV selalu mulai sebagai `unverified`. Baris lama yang terlanjur berisi minimum 0 dan lot 1 diperlakukan sama: nilainya tidak dipakai sampai ada yang memeriksanya.
 
@@ -14,7 +14,9 @@ Instrumen yang tercatat lewat transaksi atau CSV selalu mulai sebagai `unverifie
 | `partial` | Ada sumbernya, tetapi masih ada data wajib yang kosong (`metadata.missing`) |
 | `complete` | Semua data wajib untuk kelas asetnya terisi |
 
-Data wajib: minimum, lot, biaya, tingkat risiko, jangka waktu minimum, dan likuiditas. Ditambah benchmark untuk reksa dana pendapatan tetap dan saham, kategori untuk saham, kupon dan jatuh tempo untuk obligasi, serta rating untuk obligasi korporasi.
+Data wajib: minimum, lot, biaya, tingkat risiko, jangka waktu minimum, dan likuiditas. Ditambah benchmark untuk reksa dana pendapatan tetap dan saham, kategori untuk saham, kupon, jadwal kupon, pokok per unit, dan jatuh tempo untuk obligasi, serta rating untuk obligasi korporasi.
+
+Pokok per unit harus memakai satuan yang sama dengan harganya, karena yield dihitung dari perbandingan keduanya ([formulas.md](formulas.md)).
 
 ## Minimum pembelian
 

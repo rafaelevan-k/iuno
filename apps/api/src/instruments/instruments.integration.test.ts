@@ -135,18 +135,18 @@ describe("instrument catalog API", () => {
     const partial = (await change({ minimumOrder: "1000000", lotSize: "1", couponRate: "6.75", maturityDate: "2030-06-01", ...VERIFIED }, 1).expect(200)).body;
     expect(partial).toMatchObject({
       version: 2, minimumPurchase: "1000000", couponRate: "6.75", maturityDate: "2030-06-01",
-      metadata: { status: "partial", missing: ["fees", "riskLevel", "horizonMonthsMinimum", "liquidity", "rating"] },
+      metadata: { status: "partial", missing: ["fees", "riskLevel", "horizonMonthsMinimum", "liquidity", "couponsPerYear", "faceValue", "rating"] },
     });
     expect((await change({ rating: "idAA", ...VERIFIED }, 1).expect(412)).body.code).toBe(PROBLEM_CODES.preconditionFailed);
 
-    const complete = (await change({ fees, riskLevel: 3, horizonMonthsMinimum: 36, liquidity, rating: "idAA", metadataSource: "Laman penerbit", metadataVerifiedOn: "2026-12-10" }, 2).expect(200)).body;
-    expect(complete).toMatchObject({ version: 3, couponRate: "6.75", metadata: { status: "complete", missing: [], source: "Laman penerbit", verifiedOn: "2026-12-10" } });
+    const complete = (await change({ fees, couponsPerYear: 4, faceValue: "1000000.00", riskLevel: 3, horizonMonthsMinimum: 36, liquidity, rating: "idAA", metadataSource: "Laman penerbit", metadataVerifiedOn: "2026-12-10" }, 2).expect(200)).body;
+    expect(complete).toMatchObject({ version: 3, couponRate: "6.75", couponsPerYear: 4, faceValue: "1000000", metadata: { status: "complete", missing: [], source: "Laman penerbit", verifiedOn: "2026-12-10" } });
 
     const unknownAgain = (await change({ rating: null, ...VERIFIED }, 3).expect(200)).body;
     expect(unknownAgain).toMatchObject({ rating: null, riskLevel: 3, metadata: { status: "partial", missing: ["rating"] } });
 
     const fundNow = (await change({ assetClass: "bond_fund", name: "Reksa Dana Obligasi Iuno" }, 4).expect(200)).body;
-    expect(fundNow).toMatchObject({ couponRate: null, maturityDate: null, riskLevel: 3, metadata: { status: "partial", missing: ["benchmark"] } });
+    expect(fundNow).toMatchObject({ couponRate: null, couponsPerYear: null, faceValue: null, maturityDate: null, riskLevel: 3, metadata: { status: "partial", missing: ["benchmark"] } });
     expect(await read(id)).toEqual(fundNow);
   });
 
@@ -157,6 +157,8 @@ describe("instrument catalog API", () => {
     [["metadataSource", "metadataVerifiedOn"], VERIFIED],
     [["metadataVerifiedOn"], { minimumOrder: "1", ...VERIFIED, metadataVerifiedOn: jakartaDateOf(new Date(Date.now() + 48 * 3_600_000)) }],
     [["couponRate"], { couponRate: "5", ...VERIFIED }],
+    [["faceValue"], { faceValue: "0", ...VERIFIED }],
+    [["couponsPerYear"], { couponsPerYear: 3, ...VERIFIED }],
     [["fees", "buy", "percent"], { fees: { ...fees, buy: { percent: "100.5" } }, ...VERIFIED }],
   ])("refuses unusable facts at %j", async (path, facts) => {
     const { body } = await send("post", INSTRUMENTS, { assetClass: "equity", name: "Saham", issuerOrManager: "Emiten", ...facts }).expect(400);

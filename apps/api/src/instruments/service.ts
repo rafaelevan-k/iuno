@@ -32,7 +32,7 @@ const PERCENT_FRACTION_DIGITS = 4;
 const FACTS = InstrumentFactSchema.options;
 const NOTHING_KNOWN: InstrumentFacts = {
   minimumOrder: null, lotSize: null, fees: null, riskLevel: null, horizonMonthsMinimum: null, liquidity: null,
-  category: null, benchmark: null, couponRate: null, maturityDate: null, rating: null,
+  category: null, benchmark: null, couponRate: null, couponsPerYear: null, faceValue: null, maturityDate: null, rating: null,
 };
 
 const canonical = (value: string, digits: number) => formatDecimal(parseDecimal(value, digits), digits);
@@ -42,7 +42,7 @@ const invalidField = (field: string, message: string) =>
   new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", field], code: "custom", message }]);
 
 /** Rows that nobody verified hold placeholders, which must not pass as facts. */
-function factsOf(row: CatalogInstrumentRow): InstrumentFacts {
+export function factsOf(row: InstrumentFactsRecord): InstrumentFacts {
   if (row.metadataVerifiedOn === null) return NOTHING_KNOWN;
   return {
     minimumOrder: rewrite(row.minimumOrder, MONEY_FRACTION_DIGITS),
@@ -54,6 +54,8 @@ function factsOf(row: CatalogInstrumentRow): InstrumentFacts {
     category: row.category,
     benchmark: row.benchmark,
     couponRate: rewrite(row.couponRate, PERCENT_FRACTION_DIGITS),
+    couponsPerYear: row.couponsPerYear,
+    faceValue: rewrite(row.faceValue, UNIT_PRICE_FRACTION_DIGITS),
     maturityDate: row.maturityDate,
     rating: row.rating,
   };
@@ -109,7 +111,7 @@ function readFacts(assetClass: AssetClass, input: Partial<Record<keyof Instrumen
   }
   const given = FACTS.filter((fact) => input[fact] !== undefined);
   const foreign = given.find((fact) => input[fact] !== null && !factApplies(fact, assetClass));
-  if (foreign !== undefined) throw invalidField(foreign, "Kupon, jatuh tempo, dan rating hanya untuk obligasi.");
+  if (foreign !== undefined) throw invalidField(foreign, "Kupon, pokok, jatuh tempo, dan rating hanya untuk obligasi.");
   return Object.fromEntries(given.map((fact) => [fact, input[fact]])) as Partial<InstrumentFacts>;
 }
 

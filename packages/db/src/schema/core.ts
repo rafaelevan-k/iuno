@@ -329,6 +329,9 @@ export const instruments = pgTable(
     benchmark: text("benchmark"),
     /** Percent a year. */
     couponRate: numeric("coupon_rate", { precision: 9, scale: 4 }),
+    couponsPerYear: smallint("coupons_per_year").$type<1 | 2 | 4 | 12>(),
+    /** Principal of one unit. */
+    faceValue: unitPrice("face_value"),
     maturityDate: date("maturity_date"),
     rating: text("rating"),
     /** Follows from the facts; stored so that the catalog can filter on it. */
@@ -355,6 +358,8 @@ export const instruments = pgTable(
     index("instruments_merged_into_idx").on(table.mergedIntoId),
     check("instruments_not_merged_into_itself_check", sql`${table.mergedIntoId} <> ${table.id}`),
     check("instruments_coupon_rate_check", sql`${table.couponRate} >= 0`),
+    check("instruments_coupons_per_year_check", sql`${table.couponsPerYear} in (1, 2, 4, 12)`),
+    check("instruments_face_value_check", sql`${table.faceValue} > 0`),
     check(
       "instruments_metadata_check",
       sql`${table.metadataStatus} in ('complete', 'partial', 'unverified') and (${table.metadataStatus} = 'unverified') = (${table.metadataVerifiedOn} is null) and (${table.metadataVerifiedOn} is null) = (${table.metadataSource} is null)`,
@@ -868,6 +873,10 @@ export const calculatedFacts = pgTable(
     ),
     index("calculated_facts_holding_snapshot_idx").on(table.holdingSnapshotId),
     index("calculated_facts_market_snapshot_idx").on(table.marketSnapshotId),
+    // The same inputs give the same fact about an instrument, so it is stored once.
+    uniqueIndex("calculated_facts_instrument_inputs_uidx")
+      .on(table.instrumentId, table.factType, table.formulaVersion, table.snapshotVersion)
+      .where(sql`${table.userId} is null and ${table.instrumentId} is not null`),
     check(
       "calculated_facts_single_value_check",
       sql`num_nonnulls(${table.numericValue}, ${table.textValue}, ${table.jsonValue}) = 1`,

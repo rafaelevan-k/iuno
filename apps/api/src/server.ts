@@ -49,7 +49,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name) }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs }),
   checkReadiness: () => pingDatabase(database.db),
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
   ...(config.jobs.driver === "qstash" && { jobWorkerRouter: createJobWorkerRouter(config.jobs, jobs) }),

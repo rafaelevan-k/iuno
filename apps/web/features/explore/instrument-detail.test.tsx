@@ -32,7 +32,7 @@ const fund = makeInstrument({
   riskLevel: 1, horizonMonthsMinimum: 0, liquidity: { access: "daily", settlementDays: 2, lockUpMonths: 0, notes: "Batas jam 12 siang" }, category: "Pasar uang", benchmark: "Bunga deposito",
   price: priceOn(1, "1618.67"), metadata: checked,
 });
-const bond = makeInstrument({ id: "00000000-0000-4000-8000-000000000203", name: "Obligasi Ritel", symbol: null, assetClass: "government_bond", issuerOrManager: "Pemerintah", couponRate: "6.25", maturityDate: "2030-05-15", metadata: checked });
+const bond = makeInstrument({ id: "00000000-0000-4000-8000-000000000203", name: "Obligasi Ritel", symbol: null, assetClass: "government_bond", issuerOrManager: "Pemerintah", couponRate: "6.25", couponsPerYear: 12, faceValue: "1000000", maturityDate: "2030-05-15", metadata: checked });
 
 async function open(instrument: Instrument, options: Parameters<typeof priceHandlers>[1] = {}) {
   const catalog = instrumentHandlers([instrument]);
@@ -219,6 +219,8 @@ describe("the facts", () => {
   it("shows what belongs to a bond, nothing about funds, and what is unknown", async () => {
     const { container } = await open(bond);
     expect(panel("Obligasi").getByText("6,25%")).toBeInTheDocument();
+    expect(panel("Obligasi").getByText("Setiap bulan")).toBeInTheDocument();
+    expect(panel("Obligasi").getByText("Rp 1.000.000")).toBeInTheDocument();
     expect(panel("Obligasi").getByText("15 Mei 2030")).toBeInTheDocument();
     expect(panel("Obligasi").getByText("Belum diketahui")).toBeInTheDocument();
     expect(screen.queryByText("Pengelolaan per tahun")).toBeNull();

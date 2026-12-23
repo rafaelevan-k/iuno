@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
+import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
@@ -16,6 +17,10 @@ export const DELETE_EXPIRED_RECORDS = "delete_expired_records";
 export const REFRESH_PRICES = "refresh_prices";
 export const RECORD_PORTFOLIO_VALUES = "record_portfolio_values";
 export const CHECK_ALERTS = "check_alerts";
+export const CALCULATE_METRICS = "calculate_metrics";
+
+/** Without IDs it is about the whole catalog. */
+const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).optional() });
 
 /** Every kind of job this API knows. */
 export const createJobDefinitions = (
@@ -43,12 +48,19 @@ export const createJobDefinitions = (
       const context = { traceId: `job:${jobId}`, signal };
       await refreshPrices({ db, sources: priceSources }, context);
       await checkEveryAlert(db, { ...context, maxAge: priceMaxAge });
+      if (priceSources.length > 0) await calculateEveryMetric(db, { signal });
     },
   }),
   defineJob({
     type: CHECK_ALERTS,
     payload: NoPayloadSchema,
     run: async (_payload, { jobId, signal }) => checkEveryAlert(db, { traceId: `job:${jobId}`, signal, maxAge: priceMaxAge }),
+  }),
+  defineJob({
+    type: CALCULATE_METRICS,
+    payload: MetricsPayloadSchema,
+    timeoutMs: 10 * 60_000,
+    run: async ({ instrumentIds }, { signal }) => calculateEveryMetric(db, { instrumentIds, signal }),
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,
@@ -87,4 +99,6 @@ export const recurringJobs: RecurringJob[] = [
   { type: RECORD_PORTFOLIO_VALUES, periodOf: jakartaDateOf },
   // A price gets old and a review falls due without anything new coming in.
   { type: CHECK_ALERTS, periodOf: jakartaDateOf },
+  // For what changed without a new price, such as the fees of a fund or a split.
+  { type: CALCULATE_METRICS, periodOf: jakartaDateOf },
 ];

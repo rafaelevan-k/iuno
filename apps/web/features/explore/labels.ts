@@ -1,4 +1,4 @@
-import type { Instrument, InstrumentFact, LiquidityTerms, MetadataStatus, PriceQuality, TargetDirection } from "@iuno/contracts";
+import type { Instrument, InstrumentFact, InstrumentFacts, LiquidityTerms, MetadataStatus, PriceQuality, TargetDirection } from "@iuno/contracts";
 
 export const INSTRUMENT_STATUSES: Record<Instrument["status"], string> = {
   active: "Aktif",
@@ -24,6 +24,13 @@ export const LIQUIDITY_ACCESS: Record<LiquidityTerms["access"], string> = {
   at_maturity: "Hanya saat jatuh tempo",
 };
 
+export const COUPON_SCHEDULES: Record<NonNullable<InstrumentFacts["couponsPerYear"]>, string> = {
+  1: "Setahun sekali",
+  2: "Setiap 6 bulan",
+  4: "Setiap 3 bulan",
+  12: "Setiap bulan",
+};
+
 export const FACT_LABELS: Record<InstrumentFact, string> = {
   minimumOrder: "minimum pembelian",
   lotSize: "kelipatan unit",
@@ -34,6 +41,8 @@ export const FACT_LABELS: Record<InstrumentFact, string> = {
   category: "kategori",
   benchmark: "tolok ukur",
   couponRate: "kupon",
+  couponsPerYear: "jadwal kupon",
+  faceValue: "pokok per unit",
   maturityDate: "jatuh tempo",
   rating: "rating",
 };

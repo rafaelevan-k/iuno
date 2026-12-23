@@ -45,6 +45,8 @@ export const catalogInstrument = (instrument: PortfolioInstrument): Instrument =
   category: null,
   benchmark: null,
   couponRate: null,
+  couponsPerYear: null,
+  faceValue: null,
   maturityDate: null,
   rating: null,
   metadata: { status: "unverified", missing: ["minimumOrder", "lotSize", "fees", "riskLevel", "horizonMonthsMinimum", "liquidity"], source: null, verifiedOn: null },

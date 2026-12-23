@@ -57,6 +57,9 @@ const factShape = {
   benchmark: z.string().trim().min(1).max(120).nullable(),
   /** Percent a year. */
   couponRate: PercentSchema.nullable(),
+  couponsPerYear: z.literal([1, 2, 4, 12]).nullable(),
+  /** Principal of one unit, which is what its price is compared with. */
+  faceValue: UnitPriceSchema.refine((value) => /[1-9]/.test(value), "The principal must be more than zero").nullable(),
   maturityDate: z.iso.date().nullable(),
   rating: z.string().trim().min(1).max(32).nullable(),
 };

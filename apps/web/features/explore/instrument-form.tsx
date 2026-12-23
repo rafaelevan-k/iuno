@@ -19,7 +19,7 @@ import { todayInJakarta } from "@/lib/format";
 import { useSaveInstrument } from "@/lib/queries/instruments";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { EMPTY_INSTRUMENT, InstrumentFormSchema, PERCENT_FRACTION_DIGITS, toChangeRequest, toCreateRequest, toFormValues, UNKNOWN, type InstrumentFormValues } from "./instrument-form-values";
-import { INSTRUMENT_STATUSES, LIQUIDITY_ACCESS } from "./labels";
+import { COUPON_SCHEDULES, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS } from "./labels";
 
 type Name = keyof InstrumentFormValues;
 type FieldProps = { name: Name; label: string; hint?: string; optional?: boolean; control: Control<InstrumentFormValues>; readOnly: boolean };
@@ -143,6 +143,8 @@ export function InstrumentForm({ instrument, onSaved }: { instrument: Instrument
       <Group title={isBond ? "Obligasi" : "Pembanding"}>
         {isBond && <>
           <NumberField {...common} name="couponRate" kind="percent" label="Kupon per tahun (%)" />
+          <SelectField {...common} name="couponsPerYear" label="Kupon dibayar" optional options={COUPON_SCHEDULES} />
+          <NumberField {...common} name="faceValue" kind="money" label="Pokok per unit" hint="Uang yang kembali saat jatuh tempo untuk satu unit. Pakai satuan yang sama dengan harganya." />
           <TextField {...common} name="maturityDate" type="date" label="Jatuh tempo" optional />
           <TextField {...common} name="rating" label="Rating" hint="Misalnya idAA, dari lembaga pemeringkat." optional maxLength={32} />
         </>}

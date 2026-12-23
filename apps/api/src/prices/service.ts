@@ -95,7 +95,7 @@ export class PriceService implements PriceOperations {
   constructor(
     private readonly prices: PriceRepository,
     /** Runs once new prices are stored for good. It cannot undo them, so it must not fail. */
-    private readonly afterStored: (context: Trace) => Promise<void> = async () => {},
+    private readonly afterStored: (stored: Trace & { instrumentIds: string[] }) => Promise<void> = async () => {},
   ) {}
 
   async record({ acceptWarnings, ...input }: RecordPrice, context: Trace) {
@@ -121,7 +121,7 @@ export class PriceService implements PriceOperations {
       if (added === undefined) throw new Error("The stored price was not returned");
       return { snapshot: mapSnapshot(added, actions), unchanged: false };
     });
-    if (!result.unchanged) await this.afterStored(context);
+    if (!result.unchanged) await this.afterStored({ traceId: context.traceId, instrumentIds: [result.snapshot.instrumentId] });
     return result;
   }
 
@@ -165,7 +165,7 @@ export class PriceService implements PriceOperations {
   }
 
   async commitImport({ skipRows, acceptRows, ...file }: CommitPriceImport, context: Trace) {
-    const result = await this.prices.withPriceTransaction(context, async (prices) => {
+    const { instrumentIds, ...result } = await this.prices.withPriceTransaction(context, async (prices) => {
       const rows = await this.readFile(file, prices);
       const [skipped, accepted] = [new Set(skipRows), new Set(acceptRows)];
       const broken = rows.filter(({ key, status }) => accepted.has(key) && status === "error");
@@ -179,9 +179,10 @@ export class PriceService implements PriceOperations {
       if (chosen.length === 0 && unchangedCount === 0) throw new ApiError(PROBLEM_CODES.validationError, "Tidak ada baris yang dipilih untuk disimpan.");
       const now = new Date();
       await prices.add(chosen.map((row) => toRecord(row, csvPriceProvider.normalizationVersion, now)));
-      return { storedCount: chosen.length, unchangedCount, skippedCount: rows.length - chosen.length - unchangedCount };
+      const instrumentIds = [...new Set(chosen.flatMap(({ instrument }) => instrument === undefined ? [] : [instrument.id]))];
+      return { instrumentIds, storedCount: chosen.length, unchangedCount, skippedCount: rows.length - chosen.length - unchangedCount };
     });
-    if (result.storedCount > 0) await this.afterStored(context);
+    if (result.storedCount > 0) await this.afterStored({ traceId: context.traceId, instrumentIds });
     return result;
   }
 

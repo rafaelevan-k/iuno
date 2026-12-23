@@ -1,7 +1,7 @@
 import { AssetClassSchema, InstrumentFactSchema, PortfolioInstrumentSchema, type CreateInstrument, type FeeSchedule, type Instrument, type InstrumentFacts, type LiquidityTerms, type UpdateInstrument } from "@iuno/contracts";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { factApplies } from "@iuno/domain/instruments";
-import { MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
+import { MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { z } from "zod";
 import { signOf, todayInJakarta } from "@/lib/format";
 import { LIQUIDITY_ACCESS } from "./labels";
@@ -37,6 +37,8 @@ export const InstrumentFormSchema = z.object({
   category: text(120),
   benchmark: text(120),
   couponRate: percent,
+  couponsPerYear: z.string(),
+  faceValue: z.string().refine((value) => value === "" || signOf(value) > 0, "Pokoknya harus lebih dari nol."),
   maturityDate: z.string(),
   rating: text(32),
   metadataSource: text(300),
@@ -86,6 +88,8 @@ function readFacts(form: InstrumentFormValues): Partial<InstrumentFacts> {
     category: orNull(form.category),
     benchmark: orNull(form.benchmark),
     couponRate: orNull(form.couponRate),
+    couponsPerYear: form.couponsPerYear === UNKNOWN ? null : Number(form.couponsPerYear) as NonNullable<InstrumentFacts["couponsPerYear"]>,
+    faceValue: form.faceValue === "" ? null : formatDecimal(parseDecimal(form.faceValue, UNIT_PRICE_FRACTION_DIGITS), UNIT_PRICE_FRACTION_DIGITS),
     maturityDate: orNull(form.maturityDate),
     rating: orNull(form.rating),
   };
@@ -100,7 +104,7 @@ export const EMPTY_INSTRUMENT: InstrumentFormValues = {
   assetClass: "money_market_fund", name: "", symbol: "", issuerOrManager: "", status: "active",
   minimumOrder: "", lotSize: "", buyPercent: "", buyFixed: "", buyMinimum: "", sellPercent: "", sellFixed: "", sellMinimum: "", annualPercent: "",
   riskLevel: UNKNOWN, horizonMonthsMinimum: "", access: UNKNOWN, settlementDays: "", lockUpMonths: "", liquidityNotes: "",
-  category: "", benchmark: "", couponRate: "", maturityDate: "", rating: "", metadataSource: "", metadataVerifiedOn: "",
+  category: "", benchmark: "", couponRate: "", couponsPerYear: UNKNOWN, faceValue: "", maturityDate: "", rating: "", metadataSource: "", metadataVerifiedOn: "",
 };
 
 export const toFormValues = (instrument: Instrument): InstrumentFormValues => ({
@@ -127,6 +131,8 @@ export const toFormValues = (instrument: Instrument): InstrumentFormValues => ({
   category: instrument.category ?? "",
   benchmark: instrument.benchmark ?? "",
   couponRate: instrument.couponRate ?? "",
+  couponsPerYear: instrument.couponsPerYear === null ? UNKNOWN : String(instrument.couponsPerYear),
+  faceValue: instrument.faceValue ?? "",
   maturityDate: instrument.maturityDate ?? "",
   rating: instrument.rating ?? "",
   metadataSource: instrument.metadata.source ?? "",

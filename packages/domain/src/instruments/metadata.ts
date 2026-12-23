@@ -8,6 +8,8 @@ export type InstrumentFacts = {
   category: unknown;
   benchmark: unknown;
   couponRate: unknown;
+  couponsPerYear: unknown;
+  faceValue: unknown;
   maturityDate: unknown;
   rating: unknown;
 };
@@ -24,15 +26,16 @@ const BY_CLASS: Readonly<Record<InstrumentClass, readonly InstrumentFact[]>> = {
   money_market_fund: [],
   bond_fund: ["benchmark"],
   equity_fund: ["benchmark"],
-  government_bond: ["couponRate", "maturityDate"],
-  corporate_bond: ["couponRate", "maturityDate", "rating"],
+  // Without all four there is no yield to maturity.
+  government_bond: ["couponRate", "couponsPerYear", "faceValue", "maturityDate"],
+  corporate_bond: ["couponRate", "couponsPerYear", "faceValue", "maturityDate", "rating"],
   equity: ["category"],
 };
 
-const BOND_FACTS: ReadonlySet<InstrumentFact> = new Set(["couponRate", "maturityDate", "rating"]);
+const BOND_FACTS: ReadonlySet<InstrumentFact> = new Set(["couponRate", "couponsPerYear", "faceValue", "maturityDate", "rating"]);
 const isBond = (assetClass: InstrumentClass) => assetClass === "government_bond" || assetClass === "corporate_bond";
 
-/** Only a bond has a coupon, a maturity, and a rating. */
+/** Only a bond has a coupon, a principal, a maturity, and a rating. */
 export const factApplies = (fact: InstrumentFact, assetClass: InstrumentClass) => isBond(assetClass) || !BOND_FACTS.has(fact);
 
 /** Facts that this kind of instrument needs and that are still unknown. */

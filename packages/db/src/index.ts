@@ -34,6 +34,8 @@ export {
   DataFetchRepository,
   deleteOldDataFetches,
   findLatestPrices,
+  MetricRepository,
+  type InstrumentFactRow,
   IndicatorRepository,
   type DataFetchRecord,
   type HeldFetchRow,

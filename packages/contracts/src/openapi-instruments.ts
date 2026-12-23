@@ -11,6 +11,7 @@ import {
   PriceQualitySchema,
   UpdateInstrumentSchema,
 } from "./instruments.js";
+import { InstrumentMetricsSchema } from "./metrics.js";
 import { AssetClassSchema } from "./schemas.js";
 
 const jsonOf = (name: string) => ({ "application/json": { schema: { $ref: `#/components/schemas/${name}` } } });
@@ -31,6 +32,7 @@ export const instrumentSchemas: Record<string, ZodType> = {
   UpdateInstrument: UpdateInstrumentSchema,
   MergeInstrument: MergeInstrumentSchema,
   InstrumentMerge: InstrumentMergeSchema,
+  InstrumentMetrics: InstrumentMetricsSchema,
 };
 
 export const instrumentPaths = {
@@ -79,6 +81,15 @@ export const instrumentPaths = {
       parameters: [idempotencyKey, ifMatch],
       requestBody: { required: true, content: jsonOf("UpdateInstrument") },
       responses: { "200": { description: "Instrument changed", headers, content: jsonOf("Instrument") }, "400": validationProblem, "404": problem, "409": conflictProblem, "412": preconditionProblem, default: problem },
+    },
+  },
+  "/v1/instruments/{instrumentId}/metrics": {
+    parameters: [{ name: "instrumentId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+    get: {
+      operationId: "getInstrumentMetrics",
+      summary: "Get what can be calculated about an instrument",
+      description: "Which metrics there are depends on the asset class. One that lacks data says why instead of giving 0. Each value has the ID of a stored fact that never changes.",
+      responses: { "200": { description: "Metrics", content: jsonOf("InstrumentMetrics") }, "404": problem, default: problem },
     },
   },
   "/v1/instruments/{instrumentId}/merge": {

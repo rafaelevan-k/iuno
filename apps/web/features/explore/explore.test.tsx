@@ -236,6 +236,8 @@ describe("the form", () => {
     await user.click(screen.getByRole("button", { name: "Lengkapi data Obligasi Ritel" }));
     await user.type(dialog().getByRole("textbox", { name: /^Minimum pembelian/ }), "1000000");
     await user.type(dialog().getByRole("textbox", { name: /^Kupon per tahun/ }), "6,25");
+    await choose(user, /^Kupon dibayar/, "Setiap bulan");
+    await user.type(dialog().getByRole("textbox", { name: /^Pokok per unit/ }), "1000000");
     await user.click(dialog().getByRole("button", { name: "Simpan instrumen" }));
     expect(dialog().getByRole("textbox", { name: /^Sumber/ })).toHaveAccessibleDescription(/Tulis dari mana data ini/);
     expect(dialog().getByLabelText(/^Diperiksa tanggal/)).toHaveAccessibleDescription(/Isi kapan data ini kamu periksa/);
@@ -245,7 +247,7 @@ describe("the form", () => {
     await user.type(dialog().getByLabelText(/^Diperiksa tanggal/), "2026-12-20");
     await user.click(dialog().getByRole("button", { name: "Simpan instrumen" }));
     await waitFor(() => expect(row("Obligasi Ritel").getByText("Rp 1.000.000")).toBeInTheDocument());
-    expect(state.saved).toEqual([expect.objectContaining({ minimumOrder: "1000000", couponRate: "6.25", riskLevel: null, metadataSource: "Memorandum informasi", metadataVerifiedOn: "2026-12-20" })]);
+    expect(state.saved).toEqual([expect.objectContaining({ minimumOrder: "1000000", couponRate: "6.25", couponsPerYear: 12, faceValue: "1000000", riskLevel: null, metadataSource: "Memorandum informasi", metadataVerifiedOn: "2026-12-20" })]);
     expect(state.saved[0]).not.toHaveProperty("name");
     expect(requests.sent[0]?.ifMatch).toBe('"1"');
     expect(screen.getByRole("button", { name: "Lengkapi data Obligasi Ritel" })).toHaveFocus();

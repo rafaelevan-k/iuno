@@ -33,6 +33,11 @@ export function createInstrumentRouter() {
     response.status(200).set("Cache-Control", "no-store").set("ETag", etagOf(instrument)).json(instrument);
   });
 
+  router.get("/instruments/:instrumentId/metrics", validateRequest({ params: InstrumentParamsSchema }), async (_request, response) => {
+    const { params } = getValidatedRequest<Params>(response);
+    response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).metrics.get(params.instrumentId));
+  });
+
   router.post(
     "/instruments",
     validateRequest({ body: CreateInstrumentSchema }),

@@ -120,6 +120,13 @@
       "when": 1798041554213,
       "tag": "0016_watchlist_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798044078134,
+      "tag": "0017_instrument_metrics",
+      "breakpoints": true
     }
   ]
 }

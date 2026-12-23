@@ -112,3 +112,4 @@ export {
   type RiskAssessmentRecord,
   type RiskAssessmentRow,
 } from "./risk-assessments.js";
+export { MetricRepository, type InstrumentFactRow } from "./metrics.js";

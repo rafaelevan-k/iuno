@@ -9,6 +9,7 @@ import {
   ImportRepository,
   IndicatorRepository,
   InstrumentRepository,
+  MetricRepository,
   NotificationRepository,
   OnboardingRepository,
   PortfolioRepository,
@@ -40,7 +41,10 @@ import { SettingsService, type SettingsOperations } from "../profile/settings.js
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
+import { MetricService, type MetricOperations } from "../instruments/metrics.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
+import { CALCULATE_METRICS } from "../jobs/definitions.js";
+import type { JobQueue } from "../jobs/jobs.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
 import { NotificationService, type NotificationOperations } from "../watchlist/notifications.js";
 import { WatchlistService, type WatchlistOperations } from "../watchlist/service.js";
@@ -54,6 +58,7 @@ export type UserServices = {
   performance: PerformanceOperations;
   imports: ImportOperations;
   instruments: InstrumentOperations;
+  metrics: MetricOperations;
   corporateActions: CorporateActionOperations;
   prices: PriceOperations;
   dataSources: DataSourceOperations;
@@ -76,16 +81,23 @@ export type UserServiceOptions = {
   priceMaxAgeDays?: Partial<PriceMaxAge> | undefined;
   /** Names of the sources that are asked automatically. */
   priceProviders?: readonly string[] | undefined;
+  /** Does the work that nobody has to wait for. */
+  jobs?: JobQueue | undefined;
 };
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [] }: UserServiceOptions = {}): CreateUserServices {
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
-  const checkAlertsAfterPrices = async ({ traceId }: { traceId: string }) => {
+  const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
       await checkEveryAlert(db, { traceId, maxAge });
     } catch (error) {
       // The prices are stored; the next check, at the latest tomorrow, makes up for this one.
       console.error(`Alerts could not be checked after new prices: ${error instanceof Error ? error.name : typeof error}`);
+    }
+    try {
+      await jobs?.enqueue({ type: CALCULATE_METRICS, payload: { instrumentIds } });
+    } catch (error) {
+      console.error(`Metrics could not be scheduled after new prices: ${error instanceof Error ? error.name : typeof error}`);
     }
   };
   return (userId) => ({
@@ -93,8 +105,9 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
     performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
+    metrics: new MetricService(new MetricRepository(db)),
     corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
-    prices: new PriceService(new PriceRepository(db, userId), checkAlertsAfterPrices),
+    prices: new PriceService(new PriceRepository(db, userId), updateAfterPrices),
     dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),
     indicators: new IndicatorService(new IndicatorRepository(db, userId)),
     watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),

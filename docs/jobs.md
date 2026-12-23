@@ -58,6 +58,16 @@ Hitungan batas permintaan bisa dibagi antarproses dengan salah satu dari:
 - `REDIS_URL` (`redis://` atau `rediss://`), untuk server yang bisa menjaga koneksi;
 - `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN`, lewat HTTP untuk serverless.
 
+## Job yang ada
+
+| Job | Kapan | Tugas |
+|---|---|---|
+| `delete_expired_records` | Setiap jam | Menghapus data sementara yang masa simpannya habis |
+| `refresh_prices` | Jam bursa ([data-sources.md](data-sources.md)) | Mengambil harga otomatis, lalu memeriksa watchlist dan menghitung metrik |
+| `calculate_metrics` | Setelah harga dicatat atau diimpor, dan sekali setiap hari | Menyimpan [metrik instrumen](formulas.md) |
+| `check_alerts` | Sekali setiap hari | Memeriksa pemberitahuan [watchlist](watchlist.md) |
+| `record_portfolio_values` | Sekali setiap hari | Menyimpan [nilai portofolio](performance.md) hari sebelumnya |
+
 ## Menambah job
 
 1. Buat dengan `defineJob({ type, payload, run })` dan daftarkan di `apps/api/src/jobs/definitions.ts`.

@@ -18,6 +18,8 @@ export type InstrumentFactsRecord = Pick<
   | "category"
   | "benchmark"
   | "couponRate"
+  | "couponsPerYear"
+  | "faceValue"
   | "maturityDate"
   | "rating"
   | "metadataStatus"

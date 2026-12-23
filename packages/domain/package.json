@@ -32,6 +32,10 @@
       "types": "./dist/instruments/index.d.ts",
       "import": "./dist/instruments/index.js"
     },
+    "./metrics": {
+      "types": "./dist/metrics/index.d.ts",
+      "import": "./dist/metrics/index.js"
+    },
     "./portfolio": {
       "types": "./dist/portfolio/index.d.ts",
       "import": "./dist/portfolio/index.js"

@@ -61,6 +61,16 @@ const priceColumns = {
 
 const usable = () => and(ne(marketSnapshots.qualityStatus, "invalid"), isNotNull(marketSnapshots.unitPrice));
 
+/** All versions of all prices of these instruments, oldest first. The last one of a moment is the one that counts. */
+export async function findPrices(db: IunoDatabase, instrumentIds: string[], after?: Date): Promise<PriceRow[]> {
+  if (instrumentIds.length === 0) return [];
+  return db
+    .select(priceColumns)
+    .from(marketSnapshots)
+    .where(and(inArray(pricedInstrumentId, instrumentIds), usable(), after && gt(marketSnapshots.asOf, after)))
+    .orderBy(asc(marketSnapshots.asOf), asc(marketSnapshots.receivedAt), asc(marketSnapshots.version), asc(marketSnapshots.id));
+}
+
 export class PriceRepository {
   constructor(
     private readonly db: IunoDatabase,
@@ -96,14 +106,8 @@ export class PriceRepository {
     return row;
   }
 
-  /** All versions of all prices of these instruments, oldest first. The last one of a moment is the one that counts. */
   async listAll(instrumentIds: string[], after?: Date): Promise<PriceRow[]> {
-    if (instrumentIds.length === 0) return [];
-    return this.db
-      .select(priceColumns)
-      .from(marketSnapshots)
-      .where(and(inArray(pricedInstrumentId, instrumentIds), usable(), after && gt(marketSnapshots.asOf, after)))
-      .orderBy(asc(marketSnapshots.asOf), asc(marketSnapshots.receivedAt), asc(marketSnapshots.version), asc(marketSnapshots.id));
+    return findPrices(this.db, instrumentIds, after);
   }
 
   /**

@@ -38,6 +38,8 @@ function instrument(id: string) {
     category: null,
     benchmark: null,
     couponRate: null,
+    couponsPerYear: null,
+    faceValue: null,
     maturityDate: null,
     rating: null,
     metadataStatus: "unverified",

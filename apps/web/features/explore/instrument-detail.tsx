@@ -25,7 +25,7 @@ import { CorporateActionForm } from "./corporate-action-form";
 import { ACTION_LABELS, actionTypesOf } from "./corporate-action-form-values";
 import { CancelCorporateAction, CorporateActionSection } from "./corporate-action-section";
 import { InstrumentForm } from "./instrument-form";
-import { describeMissing, describeMonths, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS, METADATA_STATUSES } from "./labels";
+import { COUPON_SCHEDULES, describeMissing, describeMonths, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS, METADATA_STATUSES } from "./labels";
 import { PriceForm } from "./price-form";
 import { PriceSection } from "./price-section";
 import { Unknown } from "./unknown";
@@ -140,6 +140,8 @@ function Detail({ instrument }: { instrument: Instrument }) {
           <Panel title="Obligasi">
             <Facts>
               <Fact term="Kupon per tahun">{instrument.couponRate === null ? null : <Percent value={instrument.couponRate} />}</Fact>
+              <Fact term="Kupon dibayar">{instrument.couponsPerYear && COUPON_SCHEDULES[instrument.couponsPerYear]}</Fact>
+              <Fact term="Pokok per unit">{instrument.faceValue === null ? null : <Money value={instrument.faceValue} />}</Fact>
               <Fact term="Jatuh tempo">{instrument.maturityDate === null ? null : <time dateTime={instrument.maturityDate}>{formatDate(instrument.maturityDate)}</time>}</Fact>
               <Fact term="Rating">{instrument.rating}</Fact>
             </Facts>
