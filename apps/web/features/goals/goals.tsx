@@ -17,6 +17,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
+import { requestAddress } from "@/features/recommendations/request-address";
+import { isUsable } from "@/features/recommendations/request-values";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
@@ -91,6 +93,7 @@ export default function Goals() {
                       </Menu>
                     </div>}
                     footer={<>
+                      {isUsable(goal) && <Button asChild variant="secondary"><Link href={requestAddress({ goalId: goal.id })} aria-label={`Minta rekomendasi untuk ${goal.name}`}><Icon name="spark" />Minta rekomendasi</Link></Button>}
                       {goal.status !== "completed" && <Button id={buttonId(goal, "simulate")} variant="outline" aria-label={`Simulasi ${goal.name}`} onClick={() => setOpened({ kind: "simulation", goal, from: buttonId(goal, "simulate") })}><Icon name="trend" />Simulasi</Button>}
                       <Button asChild variant="ghost"><Link href={`/portfolio?goal=${goal.id}#transactions`} aria-label={`Riwayat kontribusi ${goal.name}`}>Riwayat kontribusi<Icon name="arrow" /></Link></Button>
                     </>}

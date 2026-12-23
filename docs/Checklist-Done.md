@@ -260,8 +260,8 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C8. Recommendation Request dan Progress — P0
 
-- [ ] Buat form recommendation request: goal, nominal, horizon, asset class, dan constraints.
-- [ ] Validasi nominal terhadap budget dan free cash.
+- [x] Buat form recommendation request: goal, nominal, horizon, asset class, dan constraints.
+- [x] Validasi nominal terhadap budget dan free cash.
 - [ ] Tampilkan eligibility gate progress.
 - [ ] Tampilkan quantitative scoring progress.
 - [ ] Tampilkan nominal optimizer progress.

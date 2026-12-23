@@ -83,6 +83,13 @@ describe("the watchlist", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("asks for a recommendation about an instrument that can be bought", async () => {
+    useApi({ items: [watchedShare, makeWatched({ ...bond, status: "matured" })] });
+    await renderExplore();
+    expect(within(card("Bank Contoh")).getByRole("link", { name: "Minta rekomendasi untuk Bank Contoh" })).toHaveAttribute("href", `/recommendations/new?instrument=${share.id}`);
+    expect(within(card("Obligasi Ritel")).queryByRole("link", { name: /Minta rekomendasi/ })).toBeNull();
+  });
+
   it("puts what needs attention first, and says what it is", async () => {
     useApi({
       items: [

@@ -5,7 +5,6 @@ import { FinancialBaselineFormSchema, type CreateFinancialBaseline, type Financi
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { budgetExceedsSurplus, DEFAULT_EMERGENCY_FUND_MONTHS, defaultEmergencyFundTarget, emergencyFundCoverageTenths, monthlySurplus } from "@iuno/domain/profile";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch, type Control, type Resolver } from "react-hook-form";
 import { Figure } from "@/components/data/figure";
@@ -19,7 +18,6 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
-import { HOME } from "@/lib/auth/redirect";
 import { formatDate, fromJakartaInput, todayInJakarta } from "@/lib/format";
 import { useFinancialBaseline, useSaveFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -102,6 +100,7 @@ type BaselineStepProps = {
   onBack: (() => void) | undefined;
   /** The baseline is on record; continue with the next step. */
   onSaved: () => void;
+  secondaryAction?: React.ReactNode;
 };
 
 export function BaselineStep(props: BaselineStepProps) {
@@ -114,7 +113,7 @@ export function BaselineStep(props: BaselineStepProps) {
   return <BaselineFields {...props} current={data} onReload={async () => (await refetch()).data} />;
 }
 
-function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, current, onReload }: BaselineStepProps & { current: FinancialBaseline | null; onReload: () => Promise<FinancialBaseline | null | undefined> }) {
+function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secondaryAction, current, onReload }: BaselineStepProps & { current: FinancialBaseline | null; onReload: () => Promise<FinancialBaseline | null | undefined> }) {
   const save = useSaveFinancialBaseline();
   // The version that this form started from. A newer one from elsewhere must not be replaced unnoticed.
   const [basis, setBasis] = useState(current);
@@ -180,7 +179,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, curre
       ))}
       <Summary control={control} />
       <StepActions pending={busy} error={save.error ? describeSaveError(save.error) : error} onBack={onBack}>
-        <Button asChild variant="ghost"><Link href={HOME}>Lanjut nanti</Link></Button>
+        {secondaryAction}
         <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan dan lanjutkan"}</Button>
       </StepActions>
     </form>

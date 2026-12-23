@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
+import { requestAddress } from "@/features/recommendations/request-address";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS, isFund } from "@/lib/asset-classes";
@@ -113,6 +114,7 @@ function Detail({ instrument }: { instrument: Instrument }) {
               <Fact term="Minimum pembelian" note={gap === null ? undefined : `${formatMoney(gap)} di atas budget bulananmu`}>{minimumPurchase === null ? null : <Money value={minimumPurchase} />}</Fact>
               <Fact term="Kelipatan unit">{instrument.lotSize === null ? null : <Quantity value={instrument.lotSize} />}</Fact>
             </Facts>
+            {status === "active" && <Button asChild variant="secondary" className="justify-self-start"><Link href={requestAddress({ instrumentIds: [instrument.id] })}><Icon name="spark" />Minta rekomendasi</Link></Button>}
           </Panel>
         </div>
       </div>

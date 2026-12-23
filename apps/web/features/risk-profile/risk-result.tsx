@@ -8,7 +8,7 @@ import { DIMENSIONS } from "./dimensions";
 
 const HIGHEST_RISK_LEVEL = 7;
 
-const REASONS: Record<RiskAssessment["reassessmentReasons"][number], string> = {
+export const REASSESSMENT_REASONS: Record<RiskAssessment["reassessmentReasons"][number], string> = {
   OLDER_THAN_12_MONTHS: "Penilaian ini sudah lebih dari 12 bulan.",
   BASELINE_CHANGED: "Kondisi keuanganmu berubah besar sejak penilaian ini.",
 };
@@ -38,7 +38,7 @@ export function RiskResult({ assessment, focusTitle }: RiskResultProps) {
       {reassessmentReasons.length > 0 && (
         <p className="m-0 flex items-start gap-3 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">
           <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />
-          <span>{reassessmentReasons.map((reason) => REASONS[reason]).join(" ")} Sebaiknya jawab lagi kuesionernya.</span>
+          <span>{reassessmentReasons.map((reason) => REASSESSMENT_REASONS[reason]).join(" ")} Sebaiknya jawab lagi kuesionernya.</span>
         </p>
       )}
 

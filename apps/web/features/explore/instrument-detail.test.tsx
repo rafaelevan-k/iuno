@@ -230,6 +230,14 @@ describe("the facts", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("asks for a recommendation about an instrument that can be bought", async () => {
+    const { unmount } = await open(fund);
+    expect(panel("Pembelian").getByRole("link", { name: "Minta rekomendasi" })).toHaveAttribute("href", `/recommendations/new?instrument=${fund.id}`);
+    unmount();
+    await open({ ...bond, status: "matured" });
+    expect(screen.queryByRole("link", { name: "Minta rekomendasi" })).toBeNull();
+  });
+
   it("completes the data from here", async () => {
     const { user } = await open(fund);
     await user.click(screen.getByRole("button", { name: "Ubah data" }));

@@ -47,6 +47,8 @@ Setiap tahap yang dimulai disimpan sebagai event bernomor urut di `recommendatio
 
 Persetujuan privasi dan batasan Iuno, kondisi keuangan, profil risiko, dan paling sedikit satu tujuan aktif. Profil risiko yang [perlu dinilai ulang](risk-profile.md) juga menahan permintaan. Semua yang kurang disebut sekaligus dengan kode `PROFILE_INCOMPLETE`.
 
+Formulir di `/recommendations/new` menghitung [uang yang bisa diinvestasikan](eligibility.md) dengan aturan yang sama selagi kamu mengisi. Nominal di atas budget bulanan hanya diperingatkan, sedangkan nominal di atas kas bebas ditolak. Kas bebas selalu kosong di awal, karena harus kamu konfirmasi setiap kali.
+
 Tanpa tujuan tertentu, target semua tujuan aktif digabung dan ditimbang menurut nominalnya. Uangnya dianggap dibutuhkan pada tanggal tujuan, menurut jangka waktu yang kamu isi, atau menurut jawaban kuesioner. Kalau kamu mengisi tujuan dan jangka waktu, yang dipakai adalah yang lebih awal.
 
 ## Aksi

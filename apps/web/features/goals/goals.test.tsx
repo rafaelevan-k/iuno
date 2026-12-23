@@ -98,6 +98,12 @@ describe("the list of goals", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("asks for a recommendation only for a goal that money can still go to", async () => {
+    await open([makeGoal(), makeGoal({ name: "Terlambat sekali", targetDate: "2026-01-31" }, { id: LAPTOP })]);
+    expect(card("Dana pendidikan").getByRole("link", { name: "Minta rekomendasi untuk Dana pendidikan" })).toHaveAttribute("href", `/recommendations/new?goal=${makeGoal().id}`);
+    expect(card("Terlambat sekali").queryByRole("link", { name: /Minta rekomendasi/ })).toBeNull();
+  });
+
   it("says that a goal is reached, also when more than the target is there", async () => {
     await open([makeGoal({}, { fundedAmount: "15000000" })]);
     const pendidikan = card("Dana pendidikan");

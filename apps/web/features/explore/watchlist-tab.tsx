@@ -3,10 +3,12 @@
 import type { FinancialBaseline, WatchlistItem } from "@iuno/contracts";
 import Link from "next/link";
 import { useMemo, useRef } from "react";
+import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requestAddress } from "@/features/recommendations/request-address";
 import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
@@ -43,6 +45,7 @@ function WatchCard({ item, baseline, onEdit, onRemove, removing }: { item: Watch
       <p className="m-0 text-sm leading-relaxed wrap-anywhere">{reason}</p>
       <WatchFacts item={item} baseline={baseline} />
       {note !== null && <p className="m-0 border-t border-border pt-4 text-sm leading-relaxed whitespace-pre-line text-muted-foreground wrap-anywhere">{note}</p>}
+      {status === "active" && <Button asChild variant="outline" className="justify-self-start"><Link href={requestAddress({ instrumentIds: [id] })} aria-label={`Minta rekomendasi untuk ${name}`}><Icon name="spark" />Minta rekomendasi</Link></Button>}
     </li>
   );
 }

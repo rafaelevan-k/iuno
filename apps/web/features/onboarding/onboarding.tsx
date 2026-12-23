@@ -83,6 +83,7 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
   };
   // After saving, the next step is open while `onboarding` may not know it yet; the API checks it.
   const goToNext = () => { if (next) goTo(next); };
+  const later = <Button asChild variant="ghost"><Link href={HOME}>Lanjut nanti</Link></Button>;
 
   return (
     <>
@@ -97,9 +98,9 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
         {current === "consent"
           ? <ConsentStep documents={documents} onSaved={(saved) => setChosen(saved.currentStep)} />
           : current === "baseline"
-            ? <BaselineStep {...navigation} draft={baselineDraft} onLeave={setBaselineDraft} onSaved={goToNext} />
+            ? <BaselineStep {...navigation} draft={baselineDraft} onLeave={setBaselineDraft} onSaved={goToNext} secondaryAction={later} />
             : current === "risk_profile"
-              ? <RiskProfile {...navigation} answers={riskAnswers} onAnswersChange={setRiskAnswers} onContinue={goToNext} secondaryAction={<Button asChild variant="ghost"><Link href={HOME}>Lanjut nanti</Link></Button>} />
+              ? <RiskProfile {...navigation} answers={riskAnswers} onAnswersChange={setRiskAnswers} onContinue={goToNext} secondaryAction={later} />
               : current === "goals"
                 ? <GoalsStep {...navigation} opened={goalForm} onOpenedChange={setGoalForm} onContinue={goToNext} />
                 : current === "portfolio"

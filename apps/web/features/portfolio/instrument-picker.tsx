@@ -23,7 +23,8 @@ type InstrumentPickerProps = {
   usual: readonly PortfolioInstrument["assetClass"][];
   disabled: boolean;
   onSelect: (id: string) => void;
-  onNew: (name: string) => void;
+  /** Left out where only what is in the catalog can be chosen. */
+  onNew?: (name: string) => void;
   control: { id: string; "aria-invalid": boolean; "aria-describedby": string | undefined };
   ref?: React.Ref<HTMLInputElement>;
 };
@@ -60,17 +61,19 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, onSel
       />
       <Command.List label="Instrumen yang cocok" className="max-h-56 overflow-y-auto rounded-md border border-border p-1">
         {found.slice(0, SHOWN).map((instrument) => (
-          <Command.Item key={instrument.id} value={instrument.id} onSelect={() => onSelect(instrument.id)} className={ITEM}>
+          <Command.Item key={instrument.id} value={instrument.id} onSelect={() => { setQuery(""); onSelect(instrument.id); }} className={ITEM}>
             <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{instrument.name}</span><span className="text-xs text-muted-foreground">{describe(instrument)}</span></span>
           </Command.Item>
         ))}
-        <Command.Item value={NEW} onSelect={() => onNew(name)} className={cn(ITEM, "text-iuno-blue-soft")}>
-          <Icon name="plus" className="size-4 shrink-0" /><span className="wrap-anywhere">{name ? `Catat “${name}” sebagai instrumen baru` : "Catat instrumen baru"}</span>
-        </Command.Item>
+        {onNew && (
+          <Command.Item value={NEW} onSelect={() => onNew(name)} className={cn(ITEM, "text-iuno-blue-soft")}>
+            <Icon name="plus" className="size-4 shrink-0" /><span className="wrap-anywhere">{name ? `Catat “${name}” sebagai instrumen baru` : "Catat instrumen baru"}</span>
+          </Command.Item>
+        )}
       </Command.List>
       <p role="status" className="m-0 text-xs text-muted-foreground">
-        {instruments === undefined ? "Katalog belum dapat dimuat. Kamu tetap bisa mencatat instrumen baru."
-          : instruments.length === 0 ? "Katalog masih kosong. Catat instrumen baru untuk memulai."
+        {instruments === undefined ? `Katalog belum dapat dimuat.${onNew ? " Kamu tetap bisa mencatat instrumen baru." : ""}`
+          : instruments.length === 0 ? onNew ? "Katalog masih kosong. Catat instrumen baru untuk memulai." : "Tidak ada instrumen lain di katalog."
           : found.length === 0 ? "Tidak ada yang cocok di katalog."
           : found.length > SHOWN ? `Menampilkan ${SHOWN} dari ${found.length}. Ketik untuk mempersempit.` : `${found.length} instrumen cocok.`}
       </p>
