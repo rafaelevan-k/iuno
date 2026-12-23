@@ -43,6 +43,10 @@
     "./profile": {
       "types": "./dist/profile/index.d.ts",
       "import": "./dist/profile/index.js"
+    },
+    "./watchlist": {
+      "types": "./dist/watchlist/index.d.ts",
+      "import": "./dist/watchlist/index.js"
     }
   },
   "files": [

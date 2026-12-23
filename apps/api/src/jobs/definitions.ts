@@ -6,6 +6,7 @@ import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.
 import type { PriceSource } from "../data-sources/providers.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
+import { checkEveryAlert } from "../watchlist/alerts.js";
 import { defineJob, type JobDefinition } from "./job.js";
 import type { RecurringJob } from "./jobs.js";
 
@@ -14,6 +15,7 @@ const NoPayloadSchema = z.strictObject({});
 export const DELETE_EXPIRED_RECORDS = "delete_expired_records";
 export const REFRESH_PRICES = "refresh_prices";
 export const RECORD_PORTFOLIO_VALUES = "record_portfolio_values";
+export const CHECK_ALERTS = "check_alerts";
 
 /** Every kind of job this API knows. */
 export const createJobDefinitions = (
@@ -37,7 +39,16 @@ export const createJobDefinitions = (
     timeoutMs: 10 * 60_000,
     // A source that fails is recorded where the user can see it, and the next
     // hour asks again, so only a failure of Iuno itself counts as one here.
-    run: async (_payload, { jobId, signal }) => refreshPrices({ db, sources: priceSources }, { traceId: `job:${jobId}`, signal }),
+    run: async (_payload, { jobId, signal }) => {
+      const context = { traceId: `job:${jobId}`, signal };
+      await refreshPrices({ db, sources: priceSources }, context);
+      await checkEveryAlert(db, { ...context, maxAge: priceMaxAge });
+    },
+  }),
+  defineJob({
+    type: CHECK_ALERTS,
+    payload: NoPayloadSchema,
+    run: async (_payload, { jobId, signal }) => checkEveryAlert(db, { traceId: `job:${jobId}`, signal, maxAge: priceMaxAge }),
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,
@@ -74,4 +85,6 @@ export const recurringJobs: RecurringJob[] = [
   { type: REFRESH_PRICES, periodOf: pricePeriodOf },
   // Once the day is over in Jakarta, or when the API starts for the first time that day.
   { type: RECORD_PORTFOLIO_VALUES, periodOf: jakartaDateOf },
+  // A price gets old and a review falls due without anything new coming in.
+  { type: CHECK_ALERTS, periodOf: jakartaDateOf },
 ];

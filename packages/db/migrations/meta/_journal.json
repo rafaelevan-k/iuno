@@ -113,6 +113,13 @@
       "when": 1798039584614,
       "tag": "0015_portfolio_snapshot_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798041554213,
+      "tag": "0016_watchlist_alerts",
+      "breakpoints": true
     }
   ]
 }

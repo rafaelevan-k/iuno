@@ -6,6 +6,7 @@ import { PerformancePeriodSchema, PortfolioPerformanceSchema } from "./performan
 import { dataSourcePaths, dataSourceSchemas } from "./openapi-data-sources.js";
 import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
 import { pricePaths, priceSchemas } from "./openapi-prices.js";
+import { watchlistPaths, watchlistSchemas } from "./openapi-watchlist.js";
 import {
   ApiMetadataSchema,
   CreateFinancialBaselineSchema,
@@ -443,6 +444,7 @@ export function createOpenApiDocument() {
       ...pricePaths,
       ...corporateActionPaths,
       ...dataSourcePaths,
+      ...watchlistPaths,
       "/v1/portfolio/summary": {
         get: {
           operationId: "getPortfolioSummary",
@@ -685,7 +687,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

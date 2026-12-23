@@ -1,5 +1,5 @@
 import { DEFAULT_FETCH_POLICY, fetchFromProvider, pausedUntil, ProviderFetchError, type FetchPolicy } from "@iuno/data-adapters";
-import { DataFetchRepository, findLatestPrices, listUserIds, PriceRepository, type DataFetchRecord, type IunoDatabase } from "@iuno/db";
+import { DataFetchRepository, findLatestPrices, listUserIds, PriceRepository, WatchlistRepository, type DataFetchRecord, type IunoDatabase } from "@iuno/db";
 import type { PricedAssetClass } from "@iuno/domain/prices";
 
 import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
@@ -30,6 +30,8 @@ export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY
     const service = new PriceService(prices);
     const instruments = (await prices.listPricedInstruments()).filter(({ assetClass }) => assetClass !== "cash");
     const held = new Set(await prices.listHeldInstrumentIds());
+    const watched = new Set((await new WatchlistRepository(db, userId).list()).map(({ instrumentId }) => instrumentId));
+    const importanceOf = (id: string) => (held.has(id) ? 2 : watched.has(id) ? 1 : 0);
     for (const { provider, callsPerDay } of sources) {
       const today = jakartaDateOf(now());
       const latest = new Map((await findLatestPrices(db, instruments.map(({ id }) => id))).map(({ instrumentId, asOf }) => [instrumentId, jakartaDateOf(asOf)]));
@@ -44,7 +46,7 @@ export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY
         const left = callsPerDay - await fetches.countSince(provider.name, midnight) - (isFinal ? 0 : offered.length);
         wanted = offered
           .filter(({ id }) => !answered.has(id))
-          .sort((one, other) => Number(held.has(other.id)) - Number(held.has(one.id)))
+          .sort((one, other) => importanceOf(other.id) - importanceOf(one.id))
           .slice(0, Math.max(left, 0));
       }
       for (const { id, symbol, name, assetClass } of wanted) {

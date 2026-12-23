@@ -9,11 +9,13 @@ import {
   ImportRepository,
   IndicatorRepository,
   InstrumentRepository,
+  NotificationRepository,
   OnboardingRepository,
   PortfolioRepository,
   PriceRepository,
   RiskAssessmentRepository,
   UserSettingsRepository,
+  WatchlistRepository,
   type IunoDatabase,
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
@@ -39,6 +41,9 @@ import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
+import { checkEveryAlert } from "../watchlist/alerts.js";
+import { NotificationService, type NotificationOperations } from "../watchlist/notifications.js";
+import { WatchlistService, type WatchlistOperations } from "../watchlist/service.js";
 import { ApiError } from "./errors.js";
 import type { IdempotencyStore } from "./idempotency.js";
 import { getSignedInUser } from "./session.js";
@@ -53,6 +58,8 @@ export type UserServices = {
   prices: PriceOperations;
   dataSources: DataSourceOperations;
   indicators: IndicatorOperations;
+  watchlist: WatchlistOperations;
+  notifications: NotificationOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
@@ -73,15 +80,25 @@ export type UserServiceOptions = {
 
 export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [] }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
+  const checkAlertsAfterPrices = async ({ traceId }: { traceId: string }) => {
+    try {
+      await checkEveryAlert(db, { traceId, maxAge });
+    } catch (error) {
+      // The prices are stored; the next check, at the latest tomorrow, makes up for this one.
+      console.error(`Alerts could not be checked after new prices: ${error instanceof Error ? error.name : typeof error}`);
+    }
+  };
   return (userId) => ({
     portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
     performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
     corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
-    prices: new PriceService(new PriceRepository(db, userId)),
+    prices: new PriceService(new PriceRepository(db, userId), checkAlertsAfterPrices),
     dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),
     indicators: new IndicatorService(new IndicatorRepository(db, userId)),
+    watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),
+    notifications: new NotificationService(new NotificationRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     riskAssessments: new RiskAssessmentService(
       new RiskAssessmentRepository(db, userId),

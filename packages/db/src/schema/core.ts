@@ -475,6 +475,96 @@ export const marketSnapshots = pgTable(
   ],
 ).enableRLS();
 
+const alertTypes = sql.raw("('price_target', 'stale_price', 'review_due')");
+
+/** An instrument that the user follows, and why. */
+export const watchlistItems = pgTable(
+  "watchlist_items",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    targetDirection: text("target_direction"),
+    /** In the units that existed at `targetSetAt`; later splits change what it means. */
+    targetPrice: unitPrice("target_price"),
+    targetSetAt: instant("target_set_at"),
+    /** Percent a year. */
+    targetYield: numeric("target_yield", { precision: 7, scale: 4 }),
+    reviewOn: date("review_on", { mode: "string" }),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("watchlist_items_user_instrument_uidx").on(table.userId, table.instrumentId),
+    index("watchlist_items_instrument_idx").on(table.instrumentId),
+    check("watchlist_items_version_check", sql`${table.version} > 0`),
+    check("watchlist_items_direction_check", sql`${table.targetDirection} in ('below', 'above')`),
+    check(
+      "watchlist_items_target_check",
+      sql`num_nonnulls(${table.targetDirection}, ${table.targetPrice}, ${table.targetSetAt}) in (0, 3) and coalesce(${table.targetPrice} > 0, true)`,
+    ),
+    check("watchlist_items_yield_check", sql`${table.targetYield} > 0 and ${table.targetYield} <= 100`),
+  ],
+).enableRLS();
+
+/**
+ * Where each alert stands. It outlives the watchlist item, so that watching the
+ * instrument again does not tell the same thing twice.
+ */
+export const alerts = pgTable(
+  "alerts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    instrumentId: uuid("instrument_id")
+      .notNull()
+      .references(() => instruments.id, { onDelete: "restrict" }),
+    type: text("type").notNull(),
+    /** The target or date that it is about. */
+    subject: text("subject").notNull(),
+    activeSince: instant("active_since").notNull(),
+    /** Null while it is active. */
+    resolvedAt: instant("resolved_at"),
+    lastNotifiedAt: instant("last_notified_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("alerts_user_instrument_type_uidx").on(table.userId, table.instrumentId, table.type),
+    check("alerts_type_check", sql`${table.type} in ${alertTypes}`),
+    check("alerts_resolved_check", sql`${table.resolvedAt} >= ${table.activeSince}`),
+  ],
+).enableRLS();
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    message: text("message").notNull(),
+    /** What it is about. */
+    instrumentId: uuid("instrument_id").references(() => instruments.id, { onDelete: "restrict" }),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    readAt: instant("read_at"),
+  },
+  (table) => [
+    index("notifications_user_created_idx").on(table.userId, table.createdAt),
+    index("notifications_user_unread_idx").on(table.userId).where(sql`${table.readAt} is null`),
+    check("notifications_type_check", sql`${table.type} in ${alertTypes}`),
+  ],
+).enableRLS();
+
 /** One file of transactions, from its preview until it is taken back. */
 export const importBatches = pgTable(
   "import_batches",
@@ -1291,6 +1381,9 @@ export const coreTables = [
   instruments,
   corporateActions,
   marketSnapshots,
+  watchlistItems,
+  alerts,
+  notifications,
   importBatches,
   importRows,
   importMappings,

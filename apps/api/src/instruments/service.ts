@@ -59,7 +59,7 @@ function factsOf(row: CatalogInstrumentRow): InstrumentFacts {
   };
 }
 
-function toInstrument(row: CatalogInstrumentRow, maxAge?: PriceMaxAge): Instrument {
+export function toInstrument(row: CatalogInstrumentRow, maxAge?: PriceMaxAge): Instrument {
   const facts = factsOf(row);
   const assetClass = row.assetClass as AssetClass;
   return {

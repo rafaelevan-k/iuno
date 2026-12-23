@@ -221,12 +221,14 @@ describe("market data sources", () => {
       expect(asked).toHaveLength(6);
     });
 
-    it("asks for shares the user has before the others", async () => {
+    it("asks for shares the user has before the others, and then for those on the watchlist", async () => {
       await seedShares(3);
+      const watched = await seedInstrument(database.db, { symbol: "EYE", name: "Zeta Dipantau", assetClass: "equity" });
+      await send("/v1/watchlist", { instrumentId: watched.id, reason: "Menunggu harga turun" }).expect(201);
       const owned = await seedInstrument(database.db, { symbol: "OWN", name: "Zeta Dimiliki", assetClass: "equity" });
       await send("/v1/portfolio/transactions", { type: "buy", instrumentId: owned.id, occurredAt: "2026-12-01T03:00:00Z", quantity: "100", unitPrice: "1500", grossAmount: "150000", currency: "IDR" }).expect(201);
-      await refreshShares(1);
-      expect(asked).toEqual(["Zeta Dimiliki"]);
+      await refreshShares(2);
+      expect(asked).toEqual(["Zeta Dimiliki", "Zeta Dipantau"]);
     });
 
     it("keeps enough calls for the closing prices, and then replaces the price of noon", async () => {

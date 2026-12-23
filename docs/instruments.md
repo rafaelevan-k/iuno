@@ -24,7 +24,7 @@ Filter batas (`maxMinimumPurchase`, `maxRiskLevel`, `horizonMonths`) tidak perna
 
 ## Menggabungkan instrumen ganda
 
-`POST /v1/instruments/:id/merge` memindahkan semua transaksi (termasuk yang dibatalkan) dan daftar larangan ke instrumen tujuan dalam satu transaksi database. Total portofolio tidak berubah.
+`POST /v1/instruments/:id/merge` memindahkan semua transaksi (termasuk yang dibatalkan), daftar larangan, dan isi watchlist ke instrumen tujuan dalam satu transaksi database. Total portofolio tidak berubah.
 
 - Kelas aset dan mata uang keduanya harus sama.
 - Ditolak kalau instrumennya juga dipakai akun lain.

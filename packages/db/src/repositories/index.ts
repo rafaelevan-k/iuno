@@ -75,6 +75,18 @@ export {
 } from "./data-fetches.js";
 export { IndicatorRepository, type IndicatorRecord, type IndicatorRow } from "./indicators.js";
 export {
+  listWatchingUserIds,
+  NotificationRepository,
+  WatchlistRepository,
+  type AlertRecord,
+  type AlertRow,
+  type NotificationPosition,
+  type NotificationRecord,
+  type NotificationRow,
+  type WatchlistItemRecord,
+  type WatchlistItemRow,
+} from "./watchlist.js";
+export {
   HoldingSnapshotRepository,
   type HoldingSnapshotPositionRecord,
   type HoldingSnapshotRecord,

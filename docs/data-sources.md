@@ -36,7 +36,7 @@ Angka di atas hanya contoh bentuk, bukan data. Kode yang dikenal: `bi_rate`, `in
 
 ## Pembaruan harga otomatis
 
-Job `refresh_prices` ([jobs.md](jobs.md)) berjalan pukul 12.00, lalu tiap jam dari 17.00 sampai tengah malam WIB pada hari kerja. Setiap kali hanya menanyakan harga yang belum bertanggal hari ini. Hari libur bursa belum dikenali.
+Job `refresh_prices` ([jobs.md](jobs.md)) berjalan pukul 12.00, lalu tiap jam dari 17.00 sampai tengah malam WIB pada hari kerja. Setiap kali hanya menanyakan harga yang belum bertanggal hari ini: instrumen yang dimiliki lebih dulu, lalu yang ada di [watchlist](watchlist.md), lalu sisanya. Hari libur bursa belum dikenali.
 
 Tidak ada orang yang memeriksa harga otomatis, jadi aturannya lebih ketat daripada input manual. Harga **ditahan**, bukan disimpan, kalau:
 

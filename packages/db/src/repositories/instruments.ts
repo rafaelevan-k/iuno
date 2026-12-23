@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, ilike, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
-import { instruments, marketSnapshots, transactions, userSettings } from "../schema/core.js";
+import { instruments, marketSnapshots, transactions, userSettings, watchlistItems } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
 import { findActiveCorporateActions, todaysUnitPrice } from "./corporate-action-queries.js";
 
@@ -130,6 +130,12 @@ export class InstrumentRepository {
     return row && toCatalogRow(row);
   }
 
+  /** In no particular order; an unknown ID is left out. */
+  async getMany(ids: string[]): Promise<CatalogInstrumentRow[]> {
+    if (ids.length === 0) return [];
+    return (await this.catalog().select({}).where(inArray(instruments.id, ids))).map(toCatalogRow);
+  }
+
   async create(record: InstrumentIdentityRecord & InstrumentFactsRecord & { externalId: string }): Promise<string> {
     const [created] = await this.db.insert(instruments).values(record).returning({ id: instruments.id });
     if (created === undefined) throw new Error("The instrument was not returned");
@@ -167,6 +173,12 @@ export class InstrumentRepository {
         version: sql`${userSettings.version} + 1`,
       })
       .where(and(eq(userSettings.userId, this.ownerUserId), sql`${userSettings.excludedInstrumentIds} @> to_jsonb(${sourceId}::text)`));
+    // Whoever watches both keeps the entry of the instrument that remains.
+    const watched = sql`exists (select 1 from ${watchlistItems} as kept where kept.user_id = ${watchlistItems.userId} and kept.instrument_id = ${targetId})`;
+    await this.db.delete(watchlistItems).where(and(eq(watchlistItems.instrumentId, sourceId), watched));
+    await this.db.update(watchlistItems)
+      .set({ instrumentId: targetId, version: sql`${watchlistItems.version} + 1` })
+      .where(eq(watchlistItems.instrumentId, sourceId));
     // Earlier duplicates of the source follow it, so one step always finds the instrument that remains.
     await this.db.update(instruments)
       .set({ mergedIntoId: targetId, version: sql`${instruments.version} + 1` })
