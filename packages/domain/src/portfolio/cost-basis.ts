@@ -124,6 +124,11 @@ function applyToLots(state: InstrumentState, action: UnitAction): void {
   if (last !== undefined) last.costBasisMinor += homelessCost;
 }
 
+/** What one unit cost, with the digits of a unit price. */
+export function averageUnitCost(costBasisMinor: bigint, quantityMicros: bigint): bigint {
+  return roundDivide(costBasisMinor * MICROS_PER_MINOR * QUANTITY_SCALE, quantityMicros);
+}
+
 /** `actions` change the number of units and never what they cost together. */
 export function calculateHoldingsCostBasis(
   transactions: readonly PortfolioTransaction[],
@@ -215,10 +220,7 @@ export function calculateHoldingsCostBasis(
         averageUnitCostMicroMinor:
           quantityMicros === 0n
             ? null
-            : roundDivide(
-                costBasisMinor * MICROS_PER_MINOR * QUANTITY_SCALE,
-                quantityMicros,
-              ),
+            : averageUnitCost(costBasisMinor, quantityMicros),
         realizedPnlMinor: state.realizedPnlMinor,
         openLots: state.lots.map((lot) => ({ ...lot })),
       };

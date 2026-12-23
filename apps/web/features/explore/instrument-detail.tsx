@@ -1,6 +1,6 @@
 "use client";
 
-import type { FeeSchedule, Instrument, PortfolioHolding } from "@iuno/contracts";
+import type { CorporateAction, FeeSchedule, Instrument, PortfolioHolding } from "@iuno/contracts";
 import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
@@ -21,6 +21,9 @@ import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useInstrument } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import { budgetGap } from "./budget-gap";
+import { CorporateActionForm } from "./corporate-action-form";
+import { ACTION_LABELS, actionTypesOf } from "./corporate-action-form-values";
+import { CancelCorporateAction, CorporateActionSection } from "./corporate-action-section";
 import { InstrumentForm } from "./instrument-form";
 import { describeMissing, describeMonths, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS, METADATA_STATUSES } from "./labels";
 import { PriceForm } from "./price-form";
@@ -65,7 +68,7 @@ function Position({ holding }: { holding: PortfolioHolding | undefined }) {
   );
 }
 
-type Form = "price" | "facts";
+type Form = "price" | "facts" | "action" | { cancel: CorporateAction };
 
 function Detail({ instrument }: { instrument: Instrument }) {
   const { name, symbol, assetClass, issuerOrManager, status, fees, liquidity, metadata, minimumPurchase } = instrument;
@@ -117,6 +120,11 @@ function Detail({ instrument }: { instrument: Instrument }) {
       </div>
 
       <div className="grid items-start gap-4 md:grid-cols-2">
+        {actionTypesOf(assetClass).length > 0 && (
+          <Panel title="Aksi korporasi">
+            <CorporateActionSection instrument={instrument} onRecord={() => open("action")} onCancel={(cancel) => open({ cancel })} />
+          </Panel>
+        )}
         <Panel title="Profil">
           <Facts>
             <Fact term="Tingkat risiko" note="1 paling rendah, 7 paling tinggi">{instrument.riskLevel === null ? null : `${instrument.riskLevel} dari 7`}</Fact>
@@ -170,6 +178,10 @@ function Detail({ instrument }: { instrument: Instrument }) {
           >
             {form === "price"
               ? <PriceForm instrument={instrument} onSaved={(price) => { setForm(null); toast.success("Harga tersimpan", `${formatMoney(price.unitPrice, { fractionDigits: 8 })} per ${formatDate(price.date)}`); }} />
+              : form === "action"
+              ? <CorporateActionForm instrument={instrument} onSaved={({ type, effectiveDate }) => { setForm(null); toast.success(`${ACTION_LABELS[type]} tersimpan`, `Berlaku mulai ${formatDate(effectiveDate)}`); }} />
+              : typeof form === "object"
+              ? <CancelCorporateAction action={form.cancel} onDone={() => { setForm(null); toast.success("Aksi korporasi dibatalkan", "Tidak lagi dihitung, dan catatannya tetap terlihat."); }} />
               : <InstrumentForm instrument={instrument} onSaved={() => { setForm(null); toast.success("Data instrumen tersimpan", name); }} />}
           </DialogContent>
         )}

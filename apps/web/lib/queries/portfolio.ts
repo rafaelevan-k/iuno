@@ -16,12 +16,15 @@ import { instrumentKeys } from "./instruments";
 export const portfolioKeys = {
   all: ["portfolio"] as const,
   summary: () => [...portfolioKeys.all, "summary"] as const,
+  summaryAt: (asOf: string | undefined) => [...portfolioKeys.all, "summary-at", asOf] as const,
   recent: (limit: number) => [...portfolioKeys.all, "recent", limit] as const,
   transactions: (filters: TransactionFilters) => [...portfolioKeys.all, "transactions", filters] as const,
   transaction: (id: string) => [...portfolioKeys.all, "transaction", id] as const,
 };
 
-export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summary(), queryFn: getPortfolioSummary });
+export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summary(), queryFn: () => getPortfolioSummary() });
+/** At a moment in the past, or now without one. */
+export const usePortfolioSummaryAt = (asOf: string | undefined, enabled: boolean) => useQuery({ queryKey: portfolioKeys.summaryAt(asOf), queryFn: () => getPortfolioSummary(asOf), enabled });
 export const useRecentTransactions = (limit: number) => useQuery({ queryKey: portfolioKeys.recent(limit), queryFn: () => getPortfolioTransactions({ limit }) });
 
 const PAGE_SIZE = 25;

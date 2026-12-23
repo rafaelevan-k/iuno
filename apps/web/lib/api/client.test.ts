@@ -31,7 +31,7 @@ describe("query retries", () => {
   const attempts = async (respond: () => Response) => {
     let count = 0;
     server.use(http.get("*/v1/portfolio/summary", () => { count += 1; return respond() as HttpResponse<null>; }));
-    await createQueryClient({ retryDelay: 0 }).fetchQuery({ queryKey: ["test"], queryFn: getPortfolioSummary }).catch(() => {});
+    await createQueryClient({ retryDelay: 0 }).fetchQuery({ queryKey: ["test"], queryFn: () => getPortfolioSummary() }).catch(() => {});
     return count;
   };
 

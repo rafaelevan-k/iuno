@@ -15,7 +15,8 @@ const TRANSACTIONS = "/v1/portfolio/transactions";
 
 type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
 
-export const getPortfolioSummary = () => apiRequest("/v1/portfolio/summary", PortfolioSummarySchema);
+/** As it is now, or as it was at `asOf`. */
+export const getPortfolioSummary = (asOf?: string) => apiRequest(`/v1/portfolio/summary${asOf ? `?${new URLSearchParams({ asOf })}` : ""}`, PortfolioSummarySchema);
 
 type TransactionListQuery = Partial<Omit<PortfolioTransactionQuery, "type"> & { type: PortfolioTransaction["type"] }>;
 

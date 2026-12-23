@@ -14,6 +14,7 @@ import {
   type ValidationIssue,
 } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
+import { corporateActionHandlers } from "./corporate-action-handlers";
 import { catalogInstrument, deposit, emptySummary, fixture, moneyMarketFund, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
 import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
@@ -131,6 +132,7 @@ const mutations = (respond: (request: Request) => Response): HttpHandler[] => [
 
 /** The default for every test: a finished onboarding and a ledger with one fund and one deposit. */
 export const handlers = () => [
+  ...corporateActionHandlers().handlers,
   ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,
   ...ledgerHandlers({ summary, transactions: [subscription, deposit], instruments: [moneyMarketFund] }),
 ];
