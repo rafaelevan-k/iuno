@@ -424,9 +424,9 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan stale data gate.
 - [x] Implementasikan emergency-fund dan cash-buffer gate.
 - [x] Implementasikan versioned scoring policy. Aturannya di `docs/scoring.md`.
-- [ ] Implementasikan nominal optimizer dengan min subscription/lot, fee, exposure, dan cash buffer.
-- [ ] Pastikan total allocation tidak melebihi investable cash.
-- [ ] Hasilkan HOLD/ACCUMULATE_CASH saat tidak ada solusi feasible.
+- [x] Implementasikan nominal optimizer dengan min subscription/lot, fee, exposure, dan cash buffer. Aturannya di `docs/allocation.md`.
+- [x] Pastikan total allocation tidak melebihi investable cash.
+- [x] Hasilkan HOLD/ACCUMULATE_CASH saat tidak ada solusi feasible.
 - [ ] Implementasikan scenario analysis.
 
 ### D4. Market Data

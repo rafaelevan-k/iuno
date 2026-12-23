@@ -21,11 +21,17 @@ describe("evaluateCashBufferGate", () => {
       allows: "everything",
       baseCashMinor: 200_000n,
       availableCashMinor: 125_000n,
+      missingCashMinor: 0n,
       investableCashMinor: 125_000n,
+      emergencyFundCurrentMinor: input().emergencyFundCurrentMinor,
       emergencyFundFloorMinor: 2_000_000n,
       emergencyFundGapMinor: 0n,
       reasons: [],
     });
+  });
+
+  it("tells how much is short before anything is left", () => {
+    expect(evaluateCashBufferGate(input({ committedPurchasesMinor: 150_000n, requiredCashBufferMinor: 90_000n }))).toMatchObject({ availableCashMinor: 0n, missingCashMinor: 40_000n });
   });
 
   it("uses confirmed free cash when it is lower than the budget", () => {

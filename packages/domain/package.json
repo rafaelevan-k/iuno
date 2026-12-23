@@ -20,6 +20,10 @@
       "types": "./dist/eligibility/index.d.ts",
       "import": "./dist/eligibility/index.js"
     },
+    "./allocation": {
+      "types": "./dist/allocation/index.d.ts",
+      "import": "./dist/allocation/index.js"
+    },
     "./scoring": {
       "types": "./dist/scoring/index.d.ts",
       "import": "./dist/scoring/index.js"

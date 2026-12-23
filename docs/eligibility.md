@@ -2,7 +2,7 @@
 
 Sebelum diberi skor, setiap instrumen diperiksa terhadap batas milikmu. Yang melanggar satu batas saja tidak bisa direkomendasikan, sebagus apa pun angkanya. Kodenya ada di `packages/domain/src/eligibility` dan `packages/domain/src/gates`, dan test memastikan tabel di bawah sama dengan kodenya.
 
-Aturan di halaman ini adalah keputusan produk Iuno, bukan standar regulator, dan belum ditinjau ahli keuangan. Kalau tidak ada yang lolos, jawabannya adalah tidak membeli.
+Aturan di halaman ini adalah keputusan produk Iuno, bukan standar regulator, dan belum ditinjau ahli keuangan. Kalau tidak ada yang lolos, jawabannya adalah tidak membeli. Yang lolos [diberi skor](scoring.md), lalu uangmu [dibagi](allocation.md).
 
 ## Uang yang bisa diinvestasikan
 

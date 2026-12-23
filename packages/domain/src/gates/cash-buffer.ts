@@ -26,9 +26,13 @@ export type CashGateResult = Readonly<{
   baseCashMinor: bigint;
   /** What is left of it for purchases, whatever the emergency fund allows. */
   availableCashMinor: bigint;
+  /** What is needed before anything is left at all. */
+  missingCashMinor: bigint;
   /** 0 when nothing may be bought. */
   investableCashMinor: bigint;
+  emergencyFundCurrentMinor: bigint;
   emergencyFundFloorMinor: bigint;
+  /** What it is short of its target. */
   emergencyFundGapMinor: bigint;
   reasons: readonly CashGateReason[];
 }>;
@@ -63,7 +67,9 @@ export function evaluateCashBufferGate(
     allows: isBlocked ? "nothing" : emergencyFundGapMinor > 0n ? "money_market" : "everything",
     baseCashMinor,
     availableCashMinor,
+    missingCashMinor: nonNegativeDifference(input.committedPurchasesMinor + input.requiredCashBufferMinor, baseCashMinor),
     investableCashMinor: isBlocked ? 0n : availableCashMinor,
+    emergencyFundCurrentMinor: input.emergencyFundCurrentMinor,
     emergencyFundFloorMinor,
     emergencyFundGapMinor,
     reasons,
