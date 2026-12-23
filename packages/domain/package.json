@@ -60,6 +60,10 @@
       "types": "./dist/profile/index.d.ts",
       "import": "./dist/profile/index.js"
     },
+    "./scenarios": {
+      "types": "./dist/scenarios/index.d.ts",
+      "import": "./dist/scenarios/index.js"
+    },
     "./watchlist": {
       "types": "./dist/watchlist/index.d.ts",
       "import": "./dist/watchlist/index.js"

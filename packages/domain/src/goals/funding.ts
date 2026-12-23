@@ -12,6 +12,12 @@ export type GoalTransaction = {
   units?: Pick<PortfolioTransaction, "instrumentId" | "side" | "quantityMicros" | "grossMinor" | "feeMinor" | "taxMinor"> | undefined;
 };
 
+export type GoalMoney = {
+  cashMinor: bigint;
+  /** What the units that were bought for the goal cost. */
+  holdings: { instrumentId: string; costBasisMinor: bigint }[];
+};
+
 /**
  * Money set aside for the goal: its cash plus what its units cost. Price
  * changes count once they are realized by a sale.
@@ -19,7 +25,7 @@ export type GoalTransaction = {
  * A purchase uses the cash of the goal first. Whatever that does not cover came
  * from elsewhere, so it adds to the goal; the cash never drops below zero.
  */
-export function calculateGoalFunding(transactions: readonly GoalTransaction[], actions: readonly UnitAction[] = []): bigint {
+export function calculateGoalMoney(transactions: readonly GoalTransaction[], actions: readonly UnitAction[] = []): GoalMoney {
   let cashMinor = 0n;
   const openQuantity = new Map<string, bigint>();
   const unitChanges: PortfolioTransaction[] = [];
@@ -51,6 +57,12 @@ export function calculateGoalFunding(transactions: readonly GoalTransaction[], a
     unitChanges.push({ ...units, id, occurredAt, quantityMicros: sold });
   }
 
-  return calculateHoldingsCostBasis(unitChanges, actions)
-    .reduce((total, { costBasisMinor }) => total + costBasisMinor, cashMinor);
+  const holdings = calculateHoldingsCostBasis(unitChanges, actions).map(({ instrumentId, costBasisMinor }) => ({ instrumentId, costBasisMinor }));
+  return { cashMinor, holdings };
+}
+
+/** The cash and the units of the goal together. */
+export function calculateGoalFunding(transactions: readonly GoalTransaction[], actions: readonly UnitAction[] = []): bigint {
+  const { cashMinor, holdings } = calculateGoalMoney(transactions, actions);
+  return holdings.reduce((total, { costBasisMinor }) => total + costBasisMinor, cashMinor);
 }

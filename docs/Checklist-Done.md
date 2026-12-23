@@ -427,7 +427,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan nominal optimizer dengan min subscription/lot, fee, exposure, dan cash buffer. Aturannya di `docs/allocation.md`.
 - [x] Pastikan total allocation tidak melebihi investable cash.
 - [x] Hasilkan HOLD/ACCUMULATE_CASH saat tidak ada solusi feasible.
-- [ ] Implementasikan scenario analysis.
+- [x] Implementasikan scenario analysis. Aturannya di `docs/scenarios.md`.
 
 ### D4. Market Data
 

@@ -47,12 +47,8 @@ function presentValues({ couponPercent, couponsPerYear }: BondTerms, { couponsLe
 
 const total = (values: readonly { value: number }[]) => values.reduce((sum, { value }) => sum + value, 0);
 
-/**
- * `cleanPercent` is the price in percent of the principal, without the interest
- * since the last coupon. The yield is a nominal one that compounds at each
- * coupon, which is how bonds are quoted. Null when no sensible yield fits.
- */
-export function calculateBondFigures(terms: BondTerms, cleanPercent: number, settledOn: string): BondFigures | null {
+/** What the bond yields at this price; null when no sensible yield fits. */
+function solveYield(terms: BondTerms, cleanPercent: number, settledOn: string) {
   if (!(cleanPercent > 0)) throw new RangeError("cleanPercent must be positive");
   if (settledOn >= terms.maturityDate) throw new RangeError("settledOn must be before the maturity date");
   const schedule = findSchedule(terms, settledOn);
@@ -70,9 +66,30 @@ export function calculateBondFigures(terms: BondTerms, cleanPercent: number, set
   }
   const yieldToMaturity = (low + high) / 2;
   const values = presentValues(terms, schedule, yieldToMaturity);
-  return {
-    yieldToMaturity,
-    durationYears: values.reduce((sum, { years, value }) => sum + years * value, 0) / total(values),
-    rateRiseEffect: valueAt(yieldToMaturity + ONE_PERCENTAGE_POINT) / paid - 1,
-  };
+  const durationYears = values.reduce((sum, { years, value }) => sum + years * value, 0) / total(values);
+  return { yieldToMaturity, durationYears, paid, valueAt };
+}
+
+/**
+ * `cleanPercent` is the price in percent of the principal, without the interest
+ * since the last coupon. The yield is a nominal one that compounds at each
+ * coupon, which is how bonds are quoted. Null when no sensible yield fits.
+ */
+export function calculateBondFigures(terms: BondTerms, cleanPercent: number, settledOn: string): BondFigures | null {
+  const solved = solveYield(terms, cleanPercent, settledOn);
+  if (solved === null) return null;
+  const { yieldToMaturity, durationYears, paid, valueAt } = solved;
+  return { yieldToMaturity, durationYears, rateRiseEffect: valueAt(yieldToMaturity + ONE_PERCENTAGE_POINT) / paid - 1 };
+}
+
+/**
+ * How much the clean price changes, as a ratio, when the yield changes by
+ * `rateChange` (0.01 is one percentage point). Every payment is valued again:
+ * the duration alone would be too far off for a large change.
+ */
+export function calculateRateEffect(terms: BondTerms, cleanPercent: number, settledOn: string, rateChange: number): { durationYears: number; change: number } | null {
+  const solved = solveYield(terms, cleanPercent, settledOn);
+  if (solved === null) return null;
+  const { yieldToMaturity, durationYears, paid, valueAt } = solved;
+  return { durationYears, change: rateChange === 0 ? 0 : (valueAt(yieldToMaturity + rateChange) - paid) / cleanPercent };
 }

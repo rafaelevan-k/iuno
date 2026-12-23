@@ -40,6 +40,7 @@ import { OnboardingService, type OnboardingOperations } from "../profile/onboard
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
+import { ScenarioService, type ScenarioOperations } from "../scenarios/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
 import { ComparisonService, type ComparisonOperations } from "../instruments/comparison.js";
 import { MetricService, type MetricOperations } from "../instruments/metrics.js";
@@ -70,6 +71,7 @@ export type UserServices = {
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
+  scenarios: ScenarioOperations;
   consents: ConsentOperations;
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
@@ -124,6 +126,13 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       new GoalRepository(db, userId),
       new RiskAssessmentRepository(db, userId),
     ),
+    scenarios: new ScenarioService({
+      ledger: new PortfolioRepository(db, userId),
+      goals: new GoalRepository(db, userId),
+      financialProfiles: new FinancialProfileRepository(db, userId),
+      settings: new SettingsService(new UserSettingsRepository(db, userId)),
+      priceMaxAge: maxAge,
+    }),
     consents: new ConsentService(new ConsentRepository(db, userId)),
     settings: new SettingsService(new UserSettingsRepository(db, userId)),
     onboarding: new OnboardingService({

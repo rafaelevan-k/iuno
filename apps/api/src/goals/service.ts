@@ -86,7 +86,7 @@ function toRecord(input: CreateGoal, status: GoalRecord["status"]): GoalRecord {
   };
 }
 
-function toGoalTransaction(row: GoalTransactionRow): GoalTransaction {
+export function toGoalTransaction(row: GoalTransactionRow): GoalTransaction {
   const side = row.type === "buy" || row.type === "subscription" ? "buy" as const
     : row.type === "sell" || row.type === "redemption" ? "sell" as const
       : undefined;

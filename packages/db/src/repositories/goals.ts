@@ -40,14 +40,13 @@ export class GoalRepository {
     );
   }
 
-  /** Most important first, then the earliest date. Archived goals only on request. */
-  async list(options: {
+  /** Most important first, then the earliest date. Archived goals only on request, and every goal without a limit. */
+  async list({ status, after, limit }: {
     status?: GoalStatus | undefined;
     after?: GoalPosition | undefined;
-    limit: number;
+    limit?: number | undefined;
   }): Promise<GoalRow[]> {
-    const { status, after } = options;
-    return this.db
+    const query = this.db
       .select()
       .from(goals)
       .where(and(
@@ -57,8 +56,8 @@ export class GoalRepository {
           ? undefined
           : sql`(${goals.priority}, ${goals.targetDate}, ${goals.id}) > (${after.priority}::smallint, ${after.targetDate}::date, ${after.id}::uuid)`,
       ))
-      .orderBy(asc(goals.priority), asc(goals.targetDate), asc(goals.id))
-      .limit(options.limit);
+      .orderBy(asc(goals.priority), asc(goals.targetDate), asc(goals.id));
+    return limit === undefined ? query : query.limit(limit);
   }
 
   async get(id: string): Promise<GoalRow | undefined> {

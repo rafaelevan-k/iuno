@@ -25,7 +25,6 @@ import type {
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
   calculateAllocationDrift,
-  calculateHoldingsCostBasis,
   calculateIncomeAndCosts,
   checkGrossAmount,
   findCashShortfall,
@@ -40,8 +39,8 @@ import type { MutationContext } from "../http/idempotency.js";
 import { toUnitActions } from "../instruments/corporate-actions.js";
 import { endOfJakartaDate, jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import { formatShare, formatUnitPrice, moneyFromMinor, moneyToMinor, parseUnitPrice, quantityFromMicros, quantityToMicros } from "./amounts.js";
-import { asCostBasisTransaction, assertSalesCovered } from "./sales-covered.js";
-import { valueHoldings } from "./valuation.js";
+import { assertSalesCovered } from "./sales-covered.js";
+import { valueLedger } from "./value-ledger.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
 
@@ -448,36 +447,11 @@ export class PortfolioService implements PortfolioOperations {
       const message = "Waktu ringkasan tidak boleh di masa depan.";
       throw new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["query", "asOf"], code: "custom", message }]);
     }
-    const rows = await this.repository.listActiveLedger(until);
-    const investmentRows = rows
-      .map((row) => asCostBasisTransaction(row, row.id))
-      .filter((row) => row !== null);
-    const valuedAt = until ?? new Date();
-    // An action that is announced but not in effect yet changes nothing so far.
-    const corporateActions = (await this.repository.listCorporateActions())
-      .filter(({ effectiveDate }) => startOfJakartaDate(effectiveDate) <= valuedAt);
-    const unitActions = toUnitActions(corporateActions);
-    const costBases = calculateHoldingsCostBasis(investmentRows, unitActions);
-    const snapshots = await this.repository.getLatestMarketSnapshots(costBases.map((holding) => holding.instrumentId), until);
+    const { rows, costBases, positions: holdingDrafts, cashMinor: cashBalance } = await valueLedger(this.repository, { until, priceMaxAge: this.priceMaxAge });
     // Goals only keep their current target, which says nothing about the past.
     const goals = until === undefined ? await this.repository.listActiveGoalTargets() : [];
-    const snapshotByInstrument = new Map(snapshots.map((snapshot) => [snapshot.instrumentId, snapshot]));
-    const instrumentById = new Map(
-      rows.flatMap((row) => row.instrument === null ? [] : [[row.instrument.id, row.instrument] as const]),
-    );
-
-    const holdingDrafts = valueHoldings(costBases, {
-      valuedAt,
-      instruments: instrumentById,
-      corporateActions,
-      unitActions,
-      priceOf: (id) => snapshotByInstrument.get(id),
-      lastTradeOf: (id) => rows.findLast((row) => row.instrument?.id === id && row.unitPrice !== null),
-      priceMaxAge: this.priceMaxAge,
-    });
 
     const holdingsValue = holdingDrafts.reduce((sum, item) => sum + item.currentValue, 0n);
-    const cashBalance = rows.reduce((sum, row) => sum + moneyToMinor(row.cashAmount), 0n);
     const allocationBase = holdingsValue + (cashBalance > 0n ? cashBalance : 0n);
     const investedAmount = holdingDrafts.reduce((sum, item) => sum + item.holding.costBasisMinor, 0n);
     const unrealizedPnl = holdingsValue - investedAmount;
