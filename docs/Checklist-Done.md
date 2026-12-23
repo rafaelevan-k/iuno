@@ -452,8 +452,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tolak instrument ID yang tidak dikenal.
 - [ ] Tolak angka tanpa fact reference.
 - [ ] Tolak allocation yang tidak feasible.
-- [ ] Simpan model, prompt, policy, formula, schema, dan snapshot versions.
-- [ ] Buat insufficient-data fallback.
+- [x] Simpan model, prompt, policy, formula, schema, dan snapshot versions. Model dan prompt kosong selama AI belum dipakai.
+- [x] Buat insufficient-data fallback.
 - [ ] Buat AI evaluation dataset dan release gates.
 
 ### D6. Security, Privacy, dan Compliance
@@ -492,10 +492,10 @@ Bagian ini tidak boleh dianggap production-ready.
 ## F. Definition of Done MVP
 
 - [ ] Onboarding, risk profile, goal, transaction, dan portfolio summary dapat diselesaikan dengan data nyata.
-- [ ] Semua kandidat memiliki source, freshness, quality status, min order, dan point-in-time snapshot.
-- [ ] Pipeline hanya menghasilkan rekomendasi feasible atau explicit no-buy state.
+- [x] Semua kandidat memiliki source, freshness, quality status, min order, dan point-in-time snapshot.
+- [x] Pipeline hanya menghasilkan rekomendasi feasible atau explicit no-buy state. Aturannya di `docs/recommendations.md`.
 - [ ] Seluruh output AI schema-valid dan lulus numeric/evidence validation.
-- [ ] Recommendation dapat direkonstruksi dari snapshot dan version metadata.
+- [x] Recommendation dapat direkonstruksi dari snapshot dan version metadata.
 - [ ] Decision accept/reject/defer tercatat dan dapat ditinjau.
 - [ ] Offline read, draft, sync, retry, dan conflict lulus pengujian.
 - [ ] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus.

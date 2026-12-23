@@ -27,7 +27,7 @@ describe("recommendation_candidates", () => {
   async function store({ priced, ...values }: { priced: boolean; eligible: boolean; reasonCodes: string[] }) {
     const { id: instrumentId } = await seedInstrument(database.db);
     const marketSnapshotId = priced ? (await seedMarketSnapshot(database.db, instrumentId)).id : null;
-    const [row] = await database.db.insert(recommendationCandidates).values({ recommendationRequestId: requestId, instrumentId, marketSnapshotId, metrics: {}, componentScores: {}, policyVersion: "policy-v1", formulaVersion: "test", ...values }).returning();
+    const [row] = await database.db.insert(recommendationCandidates).values({ recommendationRequestId: requestId, instrumentId, marketSnapshotId, metrics: {}, componentScores: {}, reasons: [], policyVersion: "policy-v1", formulaVersion: "test", ...values }).returning();
     return row;
   }
 

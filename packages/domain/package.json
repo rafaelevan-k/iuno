@@ -60,6 +60,10 @@
       "types": "./dist/profile/index.d.ts",
       "import": "./dist/profile/index.js"
     },
+    "./recommendation": {
+      "types": "./dist/recommendation/index.d.ts",
+      "import": "./dist/recommendation/index.js"
+    },
     "./scenarios": {
       "types": "./dist/scenarios/index.d.ts",
       "import": "./dist/scenarios/index.js"

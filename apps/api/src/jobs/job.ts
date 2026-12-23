@@ -19,15 +19,18 @@ export type JobDefinition = {
   maxAttempts: number;
   timeoutMs: number;
   run: (payload: Record<string, unknown>, context: JobContext) => Promise<void>;
+  /** Called once when no attempt is left, so that whoever waits for the job can be told. */
+  onGivenUp: ((payload: Record<string, unknown>, context: Pick<JobContext, "jobId" | "userId">) => Promise<void>) | undefined;
 };
 
-export function defineJob<Payload extends Record<string, unknown>>({ payload: schema, run, ...definition }: {
+export function defineJob<Payload extends Record<string, unknown>>({ payload: schema, run, onGivenUp, ...definition }: {
   type: string;
   /** Identifiers only; everything else is read when the job runs. */
   payload: z.ZodType<Payload>;
   maxAttempts?: number;
   timeoutMs?: number;
   run: (payload: Payload, context: JobContext) => Promise<void>;
+  onGivenUp?: (payload: Payload, context: Pick<JobContext, "jobId" | "userId">) => Promise<void>;
 }): JobDefinition {
   return {
     maxAttempts: 5,
@@ -38,6 +41,10 @@ export function defineJob<Payload extends Record<string, unknown>>({ payload: sc
       if (!parsed.success) throw new JobError("INVALID_PAYLOAD", { retry: false });
       await run(parsed.data, context);
     },
+    onGivenUp: onGivenUp && (async (stored, context) => {
+      const parsed = schema.safeParse(stored);
+      if (parsed.success) await onGivenUp(parsed.data, context);
+    }),
   };
 }
 

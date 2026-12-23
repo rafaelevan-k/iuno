@@ -2,6 +2,8 @@
 
 Setelah kandidat [lolos pemeriksaan](eligibility.md) dan [diberi skor](scoring.md), uangmu dibagi ke pembelian yang benar-benar bisa dilakukan. Kodenya ada di `packages/domain/src/allocation`, dan test memastikan angka di halaman ini sama dengan kodenya.
 
+Bagaimana rencananya menjadi rekomendasi dijelaskan di [recommendations.md](recommendations.md).
+
 Aturan di sini adalah keputusan produk Iuno dan belum ditinjau ahli keuangan. Tidak membeli adalah jawaban yang sah.
 
 ## Batas yang tidak pernah dilanggar

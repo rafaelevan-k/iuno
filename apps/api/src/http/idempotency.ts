@@ -4,6 +4,7 @@ import { IdempotencyKeySchema, PROBLEM_CODES } from "@iuno/contracts";
 import type { IdempotencyRepository, StoredResponse } from "@iuno/db";
 import type { Request, RequestHandler, Response } from "express";
 
+import { canonicalJson } from "../canonical-json.js";
 import { ApiError } from "./errors.js";
 import { getUserServices } from "./user-services.js";
 
@@ -26,14 +27,6 @@ type MutationResult = {
   /** The change itself had already been applied by an earlier request. */
   replayed?: boolean;
 };
-
-/** Serializes with sorted keys, so property order does not change the hash. */
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) =>
-    typeof item === "object" && item !== null && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : item) ?? "";
-}
 
 function readKey(request: Request): string {
   const result = IdempotencyKeySchema.safeParse(request.get("Idempotency-Key"));

@@ -5,7 +5,7 @@ import { QUANTITY_FRACTION_DIGITS } from "../portfolio/index.js";
 import type { CandidateScore } from "../scoring/index.js";
 import { createOrderSizes, type Order, type OrderSizes } from "./orders.js";
 import { ALLOCATION_FORMULA_VERSION, AMOUNT_STEP_MINOR, MAX_MONTHS_OF_SAVING, MAX_OPTIONS_PER_KIND, MAX_PURCHASES, PLAN_WEIGHTS, WORST_FEE_PERCENT, type PlanConstraint } from "./rules.js";
-import { describeSituation, type Situation, type SituationInput, type SizedOrder } from "./situation.js";
+import { describeSituation, targetWhileSaving, type Situation, type SituationInput, type SizedOrder } from "./situation.js";
 
 export type AllocationInput = Omit<SituationInput, "screening"> & Readonly<{
   screening: EligibilityResult;
@@ -271,8 +271,7 @@ function planWithoutPurchases(input: AllocationInput): AllocationPlan {
 export function planAllocation(given: AllocationInput): AllocationPlan {
   assertNonNegative(given.monthlyContributionMinor, "monthlyContributionMinor");
   const { cash } = given.screening;
-  // Until the emergency fund is full, all new money stays within reach.
-  const input: AllocationInput = cash.emergencyFundGapMinor > 0n ? { ...given, targetAllocation: { money_market_fund: "100" } } : given;
+  const input: AllocationInput = { ...given, targetAllocation: targetWhileSaving(cash, given.targetAllocation) };
   if (cash.investableCashMinor === 0n) return planWithoutPurchases(input);
 
   const situation = describeSituation(input);

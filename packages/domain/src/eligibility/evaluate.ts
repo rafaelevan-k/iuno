@@ -1,7 +1,8 @@
-import { formatDecimal, parseDecimal } from "../decimal/index.js";
+import { formatDecimal } from "../decimal/index.js";
 import { evaluateCashBufferGate, evaluateFreshnessGate, type CashGateInput, type CashGateResult } from "../gates/index.js";
 import { calculateSmallestPurchase, findMissingFacts, type InstrumentClass, type InstrumentFacts, type OrderFee, type SmallestPurchase } from "../instruments/index.js";
 import { addDays, addMonths, wholeMonthsUntil } from "../internal/calendar.js";
+import { shareAboveLimit } from "../internal/shares.js";
 import { normalizeWords } from "../internal/words.js";
 import { MONEY_FRACTION_DIGITS } from "../portfolio/index.js";
 import { candidateKindOf, DEFAULT_ELIGIBILITY_POLICY, type EligibilityPolicy } from "./policy.js";
@@ -85,8 +86,6 @@ export type CandidateAssessment = Readonly<{
 
 const CURRENCY = "IDR";
 const DAY_MS = 86_400_000;
-const PERCENT_FRACTION_DIGITS = 2;
-const WHOLE_BPS = 10_000n;
 const WORKING_DAYS_PER_WEEK = 5;
 
 /** One company can fail; a fund keeps its assets with a custodian, and a government bond is only limited as a class. */
@@ -173,12 +172,8 @@ export function evaluateEligibility(
     const shortMinor = smallestPurchase === null || smallestPurchase.totalMinor <= cash.availableCashMinor ? 0n : smallestPurchase.totalMinor - cash.availableCashMinor;
     const wholeMinor = totalMinor + shortMinor - (smallestPurchase?.feeMinor ?? 0n);
     const checkExposure = (code: EligibilityCode, heldMinor: bigint, limit: string) => {
-      const limitBps = parseDecimal(limit, PERCENT_FRACTION_DIGITS);
-      if (limitBps >= WHOLE_BPS) return;
-      const afterMinor = heldMinor + (smallestPurchase?.grossMinor ?? 0n);
-      if (afterMinor * WHOLE_BPS <= limitBps * wholeMinor) return;
-      // Rounded up, so it never reads like the limit itself.
-      add(code, formatDecimal((afterMinor * WHOLE_BPS + wholeMinor - 1n) / wholeMinor, PERCENT_FRACTION_DIGITS), limit);
+      const share = shareAboveLimit(heldMinor + (smallestPurchase?.grossMinor ?? 0n), wholeMinor, limit);
+      if (share !== null) add(code, share, limit);
     };
     const classLimit = limits.maxAssetClassExposure[assetClass];
     if (classLimit !== undefined) checkExposure("asset_class_exposure", heldIn((position) => position.assetClass === assetClass), classLimit);

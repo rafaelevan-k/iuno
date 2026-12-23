@@ -93,6 +93,11 @@ const problemDefinitions = {
     title: "Portfolio conflict",
     defaultDetail: "The portfolio change conflicts with the current ledger.",
   },
+  [PROBLEM_CODES.profileIncomplete]: {
+    status: 409,
+    title: "Profile incomplete",
+    defaultDetail: "Part of the profile is missing or outdated.",
+  },
   [PROBLEM_CODES.serviceUnavailable]: {
     status: 503,
     title: "Service unavailable",

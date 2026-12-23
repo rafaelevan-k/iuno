@@ -31,7 +31,7 @@ export type InstrumentIdentityRecord = Pick<InstrumentRow, "assetClass" | "symbo
 
 export type CatalogInstrumentRow = InstrumentRow & {
   minimumPurchase: string | null;
-  price: { unitPrice: string; asOf: Date; source: string; qualityStatus: string } | null;
+  price: { marketSnapshotId: string; unitPrice: string; asOf: Date; receivedAt: Date; source: string; qualityStatus: string } | null;
 };
 
 export type InstrumentSort = "name" | "minimumPurchase" | "riskLevel";
@@ -138,6 +138,20 @@ export class InstrumentRepository {
     return (await this.catalog().select({}).where(inArray(instruments.id, ids))).map(toCatalogRow);
   }
 
+  /** Everything that could be bought, whether or not it is any good, with its latest usable price. */
+  async listCandidates({ assetClasses, ids }: { assetClasses?: readonly string[] | undefined; ids?: readonly string[] | undefined }): Promise<CatalogInstrumentRow[]> {
+    if (assetClasses?.length === 0 || ids?.length === 0) return [];
+    const rows = await this.catalog().select({})
+      .where(and(
+        isNull(instruments.mergedIntoId),
+        ne(instruments.assetClass, "cash"),
+        assetClasses && inArray(instruments.assetClass, [...assetClasses]),
+        ids && inArray(instruments.id, [...ids]),
+      ))
+      .orderBy(asc(instruments.id));
+    return rows.map(toCatalogRow);
+  }
+
   async create(record: InstrumentIdentityRecord & InstrumentFactsRecord & { externalId: string }): Promise<string> {
     const [created] = await this.db.insert(instruments).values(record).returning({ id: instruments.id });
     if (created === undefined) throw new Error("The instrument was not returned");
@@ -196,9 +210,11 @@ export class InstrumentRepository {
   private catalog() {
     const price = this.db
       .select({
+        marketSnapshotId: marketSnapshots.id,
         // The minimum for a lot has to be in the units that can be bought today.
         unitPrice: todaysUnitPrice.as("todays_unit_price"),
         asOf: marketSnapshots.asOf,
+        receivedAt: marketSnapshots.receivedAt,
         source: marketSnapshots.source,
         qualityStatus: marketSnapshots.qualityStatus,
       })
@@ -216,7 +232,7 @@ export class InstrumentRepository {
       else ceil(greatest(${minimumOrder}, coalesce(${lotValue}, 0)) * 100) / 100
     end`;
     const select = <Extra extends Record<string, SQL>>(extra: Extra) => this.db
-      .select({ instrument: instruments, price: { unitPrice: price.unitPrice, asOf: price.asOf, source: price.source, qualityStatus: price.qualityStatus }, minimumPurchase, ...extra })
+      .select({ instrument: instruments, price: { marketSnapshotId: price.marketSnapshotId, unitPrice: price.unitPrice, asOf: price.asOf, receivedAt: price.receivedAt, source: price.source, qualityStatus: price.qualityStatus }, minimumPurchase, ...extra })
       .from(instruments)
       .leftJoinLateral(price, sql`true`);
     return { price, minimumPurchase, select };
@@ -226,15 +242,15 @@ export class InstrumentRepository {
 type SelectedRow = {
   instrument: InstrumentRow;
   minimumPurchase: string | null;
-  price: { unitPrice: string | null; asOf: Date | null; source: string | null; qualityStatus: string | null } | null;
+  price: { marketSnapshotId: string | null; unitPrice: string | null; asOf: Date | null; receivedAt: Date | null; source: string | null; qualityStatus: string | null } | null;
 };
 
 function toCatalogRow({ instrument, minimumPurchase, price }: SelectedRow): CatalogInstrumentRow {
-  const { unitPrice = null, asOf = null, source = null, qualityStatus = null } = price ?? {};
+  const { marketSnapshotId = null, unitPrice = null, asOf = null, receivedAt = null, source = null, qualityStatus = null } = price ?? {};
   return {
     ...instrument,
     minimumPurchase,
-    price: unitPrice === null || asOf === null || source === null || qualityStatus === null ? null : { unitPrice, asOf, source, qualityStatus },
+    price: marketSnapshotId === null || unitPrice === null || asOf === null || receivedAt === null || source === null || qualityStatus === null ? null : { marketSnapshotId, unitPrice, asOf, receivedAt, source, qualityStatus },
   };
 }
 

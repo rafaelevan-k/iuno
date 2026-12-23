@@ -15,6 +15,8 @@ export type NewJob = {
 
 export type ClaimedJob = { id: string; type: string; payload: Record<string, unknown>; userId: string | null; attempt: number; maxAttempts: number };
 
+export type LostJob = Omit<ClaimedJob, "attempt" | "maxAttempts">;
+
 /** The worker stopped without saying how it ended, such as after a restart. */
 export const WORKER_LOST = "WORKER_LOST";
 
@@ -93,7 +95,7 @@ export class JobRepository {
   }
 
   /** Gives up workers that are over their time. Answers the jobs that may start again. */
-  async recoverLost(): Promise<string[]> {
+  async recoverLost(): Promise<{ queued: string[]; dead: LostJob[] }> {
     return this.db.transaction(async (transaction) => {
       const mayRetry = sql`${jobs.attempts} < ${jobs.maxAttempts}`;
       const recovered = await transaction
@@ -106,13 +108,16 @@ export class JobRepository {
           finishedAt: sql`case when ${mayRetry} then null else now() end`,
         })
         .where(and(eq(jobs.status, "running"), sql`${jobs.lockedUntil} < now()`))
-        .returning({ id: jobs.id, status: jobs.status });
-      if (recovered.length === 0) return [];
+        .returning({ id: jobs.id, status: jobs.status, type: jobs.type, payload: jobs.payload, userId: jobs.userId });
+      if (recovered.length === 0) return { queued: [], dead: [] };
       await transaction
         .update(jobAttempts)
         .set({ status: "lost", errorCode: WORKER_LOST, finishedAt: sql`now()` })
         .where(and(inArray(jobAttempts.jobId, recovered.map(({ id }) => id)), eq(jobAttempts.status, "running")));
-      return recovered.filter(({ status }) => status === "queued").map(({ id }) => id);
+      return {
+        queued: recovered.filter(({ status }) => status === "queued").map(({ id }) => id),
+        dead: recovered.filter(({ status }) => status === "dead").map(({ id, type, payload, userId }) => ({ id, type, payload, userId })),
+      };
     });
   }
 

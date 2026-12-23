@@ -20,6 +20,10 @@ const sumOf = <Item>(items: Iterable<Item>, value: (item: Item) => bigint) => {
   return sum;
 };
 
+/** Until the emergency fund is full, all new money stays within reach. */
+export const targetWhileSaving = ({ emergencyFundGapMinor }: Pick<EligibilityResult["cash"], "emergencyFundGapMinor">, target: TargetAllocation): TargetAllocation =>
+  emergencyFundGapMinor > 0n ? { money_market_fund: "100" } : target;
+
 /** The money and the holdings against which a plan is measured. */
 export type Situation = Readonly<{
   cashMinor: bigint;

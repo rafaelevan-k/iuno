@@ -24,7 +24,7 @@ import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
 import { listLatestConsents } from "./consents.js";
 
-const MISSING_MESSAGES: Record<MissingProfileField["field"], string> = {
+export const MISSING_MESSAGES: Record<MissingProfileField["field"], string> = {
   privacy_notice: "Pemberitahuan privasi versi terbaru belum disetujui.",
   disclaimer: "Batasan Iuno versi terbaru belum disetujui.",
   financial_baseline: "Kondisi keuangan belum diisi.",

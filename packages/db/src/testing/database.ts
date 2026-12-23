@@ -29,7 +29,7 @@ export const SUPABASE_PREREQUISITES = `
 
 export type TestDatabase = {
   db: IunoDatabase;
-  /** Empties every application table while keeping the migrated schema. */
+  /** Empties every application table, but keeps the migrated schema and the policies that came with it. */
   reset: () => Promise<void>;
   /** Applies the migrations that have not run yet. */
   migrate: () => Promise<void>;
@@ -56,7 +56,7 @@ export async function createTestDatabase(
       reset: async () => {
         const tables = await db.execute<{ name: string }>(sql`
           select format('%I.%I', schemaname, tablename) as name
-          from pg_tables where schemaname = 'public'
+          from pg_tables where schemaname = 'public' and tablename <> 'recommendation_policy_versions'
         `);
         const names = tables.rows.map(({ name }) => name).join(", ");
         // TRUNCATE does not fire the row-level immutability triggers.

@@ -1,0 +1,66 @@
+# Rekomendasi
+
+Halaman ini menjelaskan bagaimana satu permintaan menjadi satu keputusan. Semuanya dihitung dengan aturan tetap, tanpa AI. Keputusannya ada di `packages/domain/src/recommendation`, sedangkan penjelasan dan penyimpanannya di `apps/api/src/recommendations`. Test memastikan angka di halaman ini sama dengan kodenya.
+
+Aturan di sini adalah keputusan produk Iuno dan belum ditinjau ahli keuangan. Iuno tidak pernah membeli apa pun untukmu.
+
+## Alurnya
+
+1. `POST /v1/recommendation-requests` memeriksa kelengkapan profil dan menyimpan permintaan. Jawabannya 202 dengan ID job.
+2. Job membaca semua data pada satu saat, lalu membekukannya sebagai *snapshot* yang tidak bisa diubah.
+3. Dari snapshot itu, kandidat [diperiksa kelayakannya](eligibility.md), [diberi skor](scoring.md), dan [uangnya dibagi](allocation.md).
+4. Aksi dipilih, penjelasannya disusun, dan semuanya disimpan dalam satu transaksi database: rekomendasi, kandidat, alokasi, fakta, dan tautan antara fakta dan kalimatnya.
+5. `GET /v1/recommendation-jobs/:id` memberi tahu ID rekomendasinya setelah selesai.
+
+Mengulang job tidak membuat rekomendasi kedua. Percobaan berikutnya memakai snapshot yang sudah ada, dan hanya yang pertama selesai yang diterbitkan. Setelah 3 percobaan gagal, permintaannya berstatus `failed`.
+
+## Yang harus lengkap dulu
+
+Persetujuan privasi dan batasan Iuno, kondisi keuangan, profil risiko, dan paling sedikit satu tujuan aktif. Profil risiko yang [perlu dinilai ulang](risk-profile.md) juga menahan permintaan. Semua yang kurang disebut sekaligus dengan kode `PROFILE_INCOMPLETE`.
+
+Tanpa tujuan tertentu, target semua tujuan aktif digabung dan ditimbang menurut nominalnya. Uangnya dianggap dibutuhkan pada tanggal tujuan, menurut jangka waktu yang kamu isi, atau menurut jawaban kuesioner. Kalau kamu mengisi tujuan dan jangka waktu, yang dipakai adalah yang lebih awal.
+
+## Aksi
+
+Diperiksa dari atas ke bawah; yang pertama cocok dipakai.
+
+| Aksi | Kapan | Ditinjau lagi |
+|---|---|---|
+| `CONSIDER_BUY` | Ada pembelian yang lolos semua batas dan datanya cukup | 3 bulan |
+| `WATCH` | Ada yang cocok, tetapi datanya terlalu sedikit untuk membeli | 1 bulan |
+| `ACCUMULATE_CASH` | Dana darurat didahulukan, atau pembelian terdekat terjangkau dengan menabung | 3 bulan |
+| `INSUFFICIENT_DATA` | Tidak ada kandidat yang bisa dinilai karena datanya kurang | 1 bulan |
+| `REVIEW` | Tidak ada pembelian, dan ada kepemilikan yang melanggar batas atau pokoknya sudah kembali | 1 bulan |
+| `WATCH` | Ada yang cocok, tetapi menabungnya lebih lama dari batas rencana | 1 bulan |
+| `HOLD` | Target tercapai, targetnya tidak punya tempat, atau tidak ada yang lolos | 3 bulan |
+
+Kepemilikan yang perlu ditinjau disebut di penjelasan apa pun aksinya. Tinjauan bisa lebih awal kalau tabungannya cukup sebelum itu.
+
+## Kepercayaan
+
+Kepercayaan menunjukkan kelengkapan data, bukan peluang untung. Nilai awalnya `high`, lalu turun ke yang terendah dari yang berlaku:
+
+| Alasan | Paling tinggi | Arti |
+|---|---|---|
+| `score_incomplete` | menurut skornya | Sebagian [data skor](scoring.md) instrumen yang dipilih tidak ada |
+| `price_flagged` | `medium` | Harganya berubah tidak biasa |
+| `candidates_unjudged` | `medium` | Tidak membeli, padahal ada kandidat yang belum bisa dinilai. `low` untuk `INSUFFICIENT_DATA` |
+| `holdings_without_price` | `medium` | Ada kepemilikan tanpa harga terbaru |
+| `cash_incomplete` | `medium` | Catatan setoran kurang |
+| `baseline_old` | `medium` | Kondisi keuangan lebih lama dari 12 bulan |
+| `complete` | `high` | Tidak ada yang kurang |
+
+## Penjelasan
+
+Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber harganya. Di kalimat, skor dibulatkan ke 1 desimal dan penurunan harga ke 2 desimal.
+
+- **Alternatif:** paling banyak 3, dan semuanya lolos kelayakan.
+- **Kandidat yang ditolak** disimpan dengan semua alasannya, nilai yang ditemukan, dan batasnya.
+- **`freshUntil`:** setelah waktu ini, harga yang dipakai dianggap terlalu lama.
+- **Versi:** kebijakan, rumus, skema, dan snapshot tercatat. Model, prompt, dan validator kosong selama AI tidak dipakai.
+
+## Rekonstruksi
+
+`reconstruct(db, userId, recommendationId)` menghitung ulang keputusan dari snapshot dan kebijakan yang tersimpan, lalu membandingkannya dengan yang diterbitkan. Harga, profil, atau katalog yang berubah sesudahnya tidak berpengaruh. Snapshot yang isinya tidak cocok dengan sidik jarinya ditolak.
+
+Kalau rumus berubah, versinya harus naik. Rekonstruksi rekomendasi lama lalu melaporkan `formula` sebagai perbedaan, dan tidak diam-diam menganggapnya sama.

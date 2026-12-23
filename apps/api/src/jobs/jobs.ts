@@ -1,4 +1,4 @@
-import type { JobRepository, NewJob } from "@iuno/db";
+import type { JobRepository, LostJob, NewJob } from "@iuno/db";
 
 import { JobError, retryDelayMs, type JobDefinition } from "./job.js";
 
@@ -73,6 +73,7 @@ export class Jobs implements JobQueue {
       if (!await repository.fail(job.id, job.attempt, known ? error.code : "UNEXPECTED", retryInMs)) return "superseded";
       if (retryInMs === undefined) {
         console.error(`Job ${job.type} ${job.id} is given up after ${job.attempt} attempts`);
+        await this.giveUp(job);
         return "dead";
       }
       await this.dispatch(job.id, retryInMs);
@@ -84,7 +85,9 @@ export class Jobs implements JobQueue {
   /** Picks up what got stuck and starts what is due. Call it regularly; calling it twice does no harm. */
   async tick(now = new Date()): Promise<void> {
     const { repository, recurring = [] } = this.options;
-    for (const id of new Set([...await repository.recoverLost(), ...await repository.findOverdue(OVERDUE_MS)])) await this.dispatch(id, 0);
+    const { queued, dead } = await repository.recoverLost();
+    for (const job of dead) await this.giveUp(job);
+    for (const id of new Set([...queued, ...await repository.findOverdue(OVERDUE_MS)])) await this.dispatch(id, 0);
     for (const { type, periodOf } of recurring) {
       const period = periodOf(now);
       if (period !== null) await this.enqueue({ type, dedupeKey: period });
@@ -111,6 +114,14 @@ export class Jobs implements JobQueue {
       await Promise.race([definition.run(payload, { jobId, attempt, userId, signal: controller.signal }), expired]);
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  private async giveUp({ id: jobId, type, payload, userId }: LostJob) {
+    try {
+      await this.definitions.get(type)?.onGivenUp?.(payload, { jobId, userId });
+    } catch (error) {
+      console.error(`Giving up job ${type} ${jobId} could not be reported: ${error instanceof Error ? error.name : typeof error}`);
     }
   }
 

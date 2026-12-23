@@ -14,6 +14,7 @@ import {
   OnboardingRepository,
   PortfolioRepository,
   PriceRepository,
+  RecommendationRepository,
   RiskAssessmentRepository,
   UserSettingsRepository,
   WatchlistRepository,
@@ -40,6 +41,7 @@ import { OnboardingService, type OnboardingOperations } from "../profile/onboard
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
+import { RecommendationService, type RecommendationOperations } from "../recommendations/service.js";
 import { ScenarioService, type ScenarioOperations } from "../scenarios/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
 import { ComparisonService, type ComparisonOperations } from "../instruments/comparison.js";
@@ -72,6 +74,7 @@ export type UserServices = {
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
   scenarios: ScenarioOperations;
+  recommendations: RecommendationOperations;
   consents: ConsentOperations;
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
@@ -104,47 +107,59 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       console.error(`Metrics could not be scheduled after new prices: ${error instanceof Error ? error.name : typeof error}`);
     }
   };
-  return (userId) => ({
-    portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
-    performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
-    imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
-    instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
-    metrics: new MetricService(new MetricRepository(db)),
-    comparison: new ComparisonService(new InstrumentRepository(db, userId), new MetricService(new MetricRepository(db)), maxAge),
-    corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
-    prices: new PriceService(new PriceRepository(db, userId), updateAfterPrices),
-    dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),
-    indicators: new IndicatorService(new IndicatorRepository(db, userId)),
-    watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),
-    notifications: new NotificationService(new NotificationRepository(db, userId)),
-    financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
-    riskAssessments: new RiskAssessmentService(
-      new RiskAssessmentRepository(db, userId),
-      new FinancialProfileRepository(db, userId),
-    ),
-    goals: new GoalService(
-      new GoalRepository(db, userId),
-      new RiskAssessmentRepository(db, userId),
-    ),
-    scenarios: new ScenarioService({
-      ledger: new PortfolioRepository(db, userId),
-      goals: new GoalRepository(db, userId),
-      financialProfiles: new FinancialProfileRepository(db, userId),
-      settings: new SettingsService(new UserSettingsRepository(db, userId)),
-      priceMaxAge: maxAge,
-    }),
-    consents: new ConsentService(new ConsentRepository(db, userId)),
-    settings: new SettingsService(new UserSettingsRepository(db, userId)),
-    onboarding: new OnboardingService({
+  return (userId) => {
+    const riskAssessments = new RiskAssessmentService(new RiskAssessmentRepository(db, userId), new FinancialProfileRepository(db, userId));
+    const onboarding = new OnboardingService({
       onboarding: new OnboardingRepository(db, userId),
       consents: new ConsentRepository(db, userId),
       financialProfiles: new FinancialProfileRepository(db, userId),
       riskAssessments: new RiskAssessmentRepository(db, userId),
       goals: new GoalRepository(db, userId),
       portfolio: new PortfolioRepository(db, userId),
-    }),
-    idempotencyStore: new IdempotencyRepository(db, userId),
-  });
+    });
+    return {
+      portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
+      performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
+      imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
+      instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
+      metrics: new MetricService(new MetricRepository(db)),
+      comparison: new ComparisonService(new InstrumentRepository(db, userId), new MetricService(new MetricRepository(db)), maxAge),
+      corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
+      prices: new PriceService(new PriceRepository(db, userId), updateAfterPrices),
+      dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),
+      indicators: new IndicatorService(new IndicatorRepository(db, userId)),
+      watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),
+      notifications: new NotificationService(new NotificationRepository(db, userId)),
+      financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
+      riskAssessments,
+      goals: new GoalService(
+        new GoalRepository(db, userId),
+        new RiskAssessmentRepository(db, userId),
+      ),
+      scenarios: new ScenarioService({
+        ledger: new PortfolioRepository(db, userId),
+        goals: new GoalRepository(db, userId),
+        financialProfiles: new FinancialProfileRepository(db, userId),
+        settings: new SettingsService(new UserSettingsRepository(db, userId)),
+        priceMaxAge: maxAge,
+      }),
+      consents: new ConsentService(new ConsentRepository(db, userId)),
+      settings: new SettingsService(new UserSettingsRepository(db, userId)),
+      onboarding,
+      recommendations: new RecommendationService({
+        userId,
+        recommendations: new RecommendationRepository(db, userId),
+        onboarding,
+        riskAssessments,
+        profiles: new FinancialProfileRepository(db, userId),
+        assessments: new RiskAssessmentRepository(db, userId),
+        goals: new GoalRepository(db, userId),
+        settings: new UserSettingsRepository(db, userId),
+        jobs,
+      }),
+      idempotencyStore: new IdempotencyRepository(db, userId),
+    };
+  };
 }
 
 /** Routes get their services here, so none can choose another user. */

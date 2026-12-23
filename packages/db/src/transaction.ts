@@ -57,6 +57,10 @@ export function withLockedUserTransaction<Result>(
   });
 }
 
+/** Everything that `work` reads is from one moment, whatever others change meanwhile. */
+export const readAtOneMoment = <Result>(db: IunoDatabase, work: (transaction: IunoDatabase) => Promise<Result>): Promise<Result> =>
+  db.transaction(work, { isolationLevel: "repeatable read", accessMode: "read only" });
+
 /** The database's own clock, so that API processes agree on the order. */
 export async function readDatabaseClock(db: IunoDatabase): Promise<Date> {
   const [row] = await db

@@ -6,6 +6,7 @@ import { PerformancePeriodSchema, PortfolioPerformanceSchema } from "./performan
 import { dataSourcePaths, dataSourceSchemas } from "./openapi-data-sources.js";
 import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
 import { pricePaths, priceSchemas } from "./openapi-prices.js";
+import { recommendationPaths, recommendationSchemas } from "./openapi-recommendations.js";
 import { scenarioPaths, scenarioSchemas } from "./openapi-scenarios.js";
 import { watchlistPaths, watchlistSchemas } from "./openapi-watchlist.js";
 import {
@@ -447,6 +448,7 @@ export function createOpenApiDocument() {
       ...dataSourcePaths,
       ...watchlistPaths,
       ...scenarioPaths,
+      ...recommendationPaths,
       "/v1/portfolio/summary": {
         get: {
           operationId: "getPortfolioSummary",
@@ -644,7 +646,7 @@ export function createOpenApiDocument() {
       },
       responses: {
         ValidationProblem: problemResponse("VALIDATION_ERROR: a field or the Idempotency-Key header is missing or invalid"),
-        ConflictProblem: problemResponse("IDEMPOTENCY_CONFLICT: the key was used for a different request. IDEMPOTENCY_IN_PROGRESS: the first request is still running; retry after `Retry-After` seconds. PORTFOLIO_CONFLICT: the ledger does not allow the change"),
+        ConflictProblem: problemResponse("IDEMPOTENCY_CONFLICT: the key was used for a different request. IDEMPOTENCY_IN_PROGRESS: the first request is still running; retry after `Retry-After` seconds. PORTFOLIO_CONFLICT: the ledger does not allow the change. PROFILE_INCOMPLETE: `errors` names every part of the profile that is missing or outdated"),
         PreconditionProblem: problemResponse("PRECONDITION_FAILED: `If-Match` does not match the current version"),
         Problem: {
           description: "The request could not be completed",
@@ -689,7 +691,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

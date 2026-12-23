@@ -22,6 +22,7 @@ Setiap percobaan tercatat di `job_attempts`.
 
 - **Percobaan ulang:** bawaannya 5 kali. Jedanya 30 detik, lalu berlipat dua sampai paling lama 1 jam. Separuh jedanya acak, supaya job yang gagal bersamaan tidak kembali bersamaan.
 - **Batas waktu:** bawaannya 60 detik per percobaan. Setelah itu `signal` dibatalkan dan percobaan dihitung gagal.
+- **`onGivenUp`:** dipanggil sekali saat job menjadi `dead`, supaya yang menunggu hasilnya diberi tahu.
 - **`dedupeKey`:** pekerjaan yang sama hanya diterima sekali per kunci, selama barisnya masih ada.
 
 ## Pemulihan (`tick`)
@@ -62,6 +63,7 @@ Hitungan batas permintaan bisa dibagi antarproses dengan salah satu dari:
 
 | Job | Kapan | Tugas |
 |---|---|---|
+| `create_recommendation` | Saat rekomendasi diminta | Menyusun [rekomendasi](recommendations.md) |
 | `delete_expired_records` | Setiap jam | Menghapus data sementara yang masa simpannya habis |
 | `refresh_prices` | Jam bursa ([data-sources.md](data-sources.md)) | Mengambil harga otomatis, lalu memeriksa watchlist dan menghitung metrik |
 | `calculate_metrics` | Setelah harga dicatat atau diimpor, dan sekali setiap hari | Menyimpan [metrik instrumen](formulas.md) |

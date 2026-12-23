@@ -7,8 +7,10 @@ import type { PriceSource } from "../data-sources/providers.js";
 import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
+import { createRecommendation, giveUpRecommendation } from "../recommendations/create.js";
+import { CREATE_RECOMMENDATION } from "../recommendations/service.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
-import { defineJob, type JobDefinition } from "./job.js";
+import { defineJob, JobError, type JobDefinition } from "./job.js";
 import type { RecurringJob } from "./jobs.js";
 
 const NoPayloadSchema = z.strictObject({});
@@ -21,6 +23,13 @@ export const CALCULATE_METRICS = "calculate_metrics";
 
 /** Without IDs it is about the whole catalog. */
 const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).optional() });
+
+const RecommendationPayloadSchema = z.strictObject({ requestId: z.uuid() });
+
+function ownerOf(userId: string | null): string {
+  if (userId === null) throw new JobError("NO_OWNER", { retry: false });
+  return userId;
+}
 
 /** Every kind of job this API knows. */
 export const createJobDefinitions = (
@@ -61,6 +70,14 @@ export const createJobDefinitions = (
     payload: MetricsPayloadSchema,
     timeoutMs: 10 * 60_000,
     run: async ({ instrumentIds }, { signal }) => calculateEveryMetric(db, { instrumentIds, signal }),
+  }),
+  defineJob({
+    type: CREATE_RECOMMENDATION,
+    payload: RecommendationPayloadSchema,
+    maxAttempts: 3,
+    timeoutMs: 2 * 60_000,
+    run: async ({ requestId }, { jobId, userId }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge }),
+    onGivenUp: async ({ requestId }, { jobId, userId }) => giveUpRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }),
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,

@@ -168,6 +168,36 @@ describe("jobs", () => {
     expect(sent).toEqual([]);
   });
 
+  it("tells the job once that nothing more will be tried, whichever way it ended", async () => {
+    const onGivenUp = vi.fn().mockResolvedValue(undefined);
+    const jobs = createJobs({ definitions: [{ ...definition, onGivenUp }] });
+    const user = await seedUser(database.db);
+    const enqueue = async () => (await jobs.enqueue({ type: "greet", payload: { name: "Iuno" }, userId: user.id })).id;
+
+    work.mockRejectedValue(new Error("not now"));
+    const failed = await enqueue();
+    for (const outcome of ["retrying", "retrying", "dead"]) {
+      expect(onGivenUp).not.toHaveBeenCalled();
+      await makeDue(failed);
+      expect(await jobs.run(failed)).toBe(outcome);
+    }
+    expect(onGivenUp.mock.calls).toEqual([[{ name: "Iuno" }, { jobId: failed, userId: user.id }]]);
+
+    const lost = await enqueue();
+    await change(lost, { status: "running", attempts: 3, lockedUntil: sql`now() - interval '1 second'` });
+    await jobs.tick();
+    await jobs.tick();
+    expect(onGivenUp.mock.calls.slice(1)).toEqual([[{ name: "Iuno" }, { jobId: lost, userId: user.id }]]);
+  });
+
+  it("stays given up when telling so fails", async () => {
+    const jobs = createJobs({ definitions: [{ ...definition, onGivenUp: vi.fn().mockRejectedValue(new Error("no connection")) }] });
+    work.mockRejectedValue(new JobError("USELESS", { retry: false }));
+    const { id } = await jobs.enqueue({ type: "greet", payload: { name: "Iuno" } });
+    expect(await jobs.run(id)).toBe("dead");
+    expect(await stored(id)).toMatchObject({ status: "dead", errorCode: "USELESS" });
+  });
+
   it("sends a message again when the first one never arrived", async () => {
     dispatch = async () => { throw new Error("no connection"); };
     const jobs = createJobs();

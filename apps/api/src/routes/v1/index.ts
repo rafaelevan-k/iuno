@@ -26,6 +26,7 @@ import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
 import { createPriceRouter, PRICE_IMPORT_PATHS } from "./prices.js";
 import { createProfileRouter } from "./profile.js";
+import { createRecommendationRouter } from "./recommendations.js";
 import { createScenarioRouter } from "./scenarios.js";
 import { createWatchlistRouter } from "./watchlist.js";
 
@@ -143,6 +144,7 @@ export function createV1Router({
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
   v1Router.use(createScenarioRouter());
+  v1Router.use(createRecommendationRouter());
   v1Router.use(createPreferencesRouter());
 
   return v1Router;

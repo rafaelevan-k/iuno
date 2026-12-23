@@ -38,6 +38,11 @@ export class FinancialProfileRepository {
     return readDatabaseClock(this.db);
   }
 
+  async find(id: string): Promise<FinancialProfileRow | undefined> {
+    const [row] = await this.db.select().from(financialProfiles).where(and(eq(financialProfiles.id, id), eq(financialProfiles.userId, this.ownerUserId))).limit(1);
+    return row;
+  }
+
   async getLatest(): Promise<FinancialProfileRow | undefined> {
     const [latest] = await this.db
       .select()

@@ -65,7 +65,7 @@ export {
   type PriceRecord,
   type PriceRow,
 } from "./prices.js";
-export { deleteOldJobs, JobRepository, WORKER_LOST, type ClaimedJob, type NewJob } from "./jobs.js";
+export { deleteOldJobs, JobRepository, WORKER_LOST, type ClaimedJob, type LostJob, type NewJob } from "./jobs.js";
 export {
   DataFetchRepository,
   deleteOldDataFetches,
@@ -118,3 +118,19 @@ export {
   type RecommendationPolicyRecord,
   type RecommendationPolicyRow,
 } from "./recommendation-policies.js";
+export {
+  RecommendationRepository,
+  type PersonalFactRecord,
+  type RecommendationAllocationRow,
+  type RecommendationCandidateRow,
+  type RecommendationDetailRow,
+  type RecommendationFactLink,
+  type RecommendationFactRow,
+  type RecommendationListRow,
+  type RecommendationPosition,
+  type RecommendationRecord,
+  type RecommendationRequestRecord,
+  type RecommendationRequestRow,
+  type RecommendationRequestStatus,
+  type RecommendationSnapshotRow,
+} from "./recommendations.js";

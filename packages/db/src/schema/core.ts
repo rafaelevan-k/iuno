@@ -941,9 +941,10 @@ export const recommendationRequests = pgTable(
       "recommendation_requests_amounts_check",
       sql`${table.budgetAmount} >= 0 and ${table.confirmedFreeCash} >= 0`,
     ),
+    // 0 for money that is needed within a month.
     check(
       "recommendation_requests_horizon_check",
-      sql`${table.horizonMonths} > 0`,
+      sql`${table.horizonMonths} >= 0`,
     ),
     check(
       "recommendation_requests_status_check",
@@ -987,6 +988,27 @@ export const recommendationPolicyVersions = pgTable(
   ],
 ).enableRLS();
 
+/** Everything that one request was judged with. Goals, settings, and facts change; this does not. */
+export const recommendationSnapshots = pgTable(
+  "recommendation_snapshots",
+  {
+    recommendationRequestId: uuid("recommendation_request_id").primaryKey(),
+    version: text("version").notNull(),
+    input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    /** SHA-256 of the input with its keys in alphabetical order. */
+    fingerprint: text("fingerprint").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "recommendation_snapshots_request_fk",
+      columns: [table.recommendationRequestId],
+      foreignColumns: [recommendationRequests.id],
+    }).onDelete("cascade"),
+    check("recommendation_snapshots_fingerprint_check", sql`${table.fingerprint} ~ '^[0-9a-f]{64}$'`),
+  ],
+).enableRLS();
+
 export const recommendationCandidates = pgTable(
   "recommendation_candidates",
   {
@@ -1002,6 +1024,8 @@ export const recommendationCandidates = pgTable(
       .references(() => marketSnapshots.id, { onDelete: "restrict" }),
     eligible: boolean("eligible").notNull(),
     reasonCodes: text("reason_codes").array().notNull(),
+    /** The same reasons, each with the value that was found and its limit. */
+    reasons: jsonb("reasons").$type<unknown[]>().notNull(),
     metrics: jsonb("metrics").$type<Record<string, unknown>>().notNull(),
     componentScores: jsonb("component_scores")
       .$type<Record<string, string>>()
@@ -1061,8 +1085,9 @@ export const recommendations = pgTable(
     investableCash: money("investable_cash").notNull(),
     unallocatedCash: money("unallocated_cash").notNull(),
     feasibilityGap: money("feasibility_gap").notNull().default("0"),
-    dataAsOfOldest: instant("data_as_of_oldest").notNull(),
-    dataAsOfNewest: instant("data_as_of_newest").notNull(),
+    /** Both are null when no price was used. */
+    dataAsOfOldest: instant("data_as_of_oldest"),
+    dataAsOfNewest: instant("data_as_of_newest"),
     modelVersion: text("model_version").notNull(),
     promptVersion: text("prompt_version").notNull(),
     policyVersion: text("policy_version").notNull(),
@@ -1096,7 +1121,7 @@ export const recommendations = pgTable(
     ),
     check(
       "recommendations_data_range_check",
-      sql`${table.dataAsOfNewest} >= ${table.dataAsOfOldest}`,
+      sql`num_nonnulls(${table.dataAsOfOldest}, ${table.dataAsOfNewest}) in (0, 2) and coalesce(${table.dataAsOfNewest} >= ${table.dataAsOfOldest}, true)`,
     ),
     check(
       "recommendations_alternatives_check",
@@ -1117,6 +1142,10 @@ export const recommendationAllocations = pgTable(
     amount: money("amount").notNull(),
     quantity: quantity("quantity").notNull(),
     feeAmount: money("fee_amount").notNull().default("0"),
+    /** Set apart in case the price rises before the order is carried out. */
+    priceBufferAmount: money("price_buffer_amount").notNull(),
+    unitPrice: unitPrice("unit_price").notNull(),
+    limitedBy: text("limited_by").notNull(),
     minimumOrder: money("minimum_order").notNull(),
     lotSize: quantity("lot_size").notNull(),
     createdAt: instant("created_at").notNull().defaultNow(),
@@ -1129,7 +1158,7 @@ export const recommendationAllocations = pgTable(
     index("recommendation_allocations_instrument_idx").on(table.instrumentId),
     check(
       "recommendation_allocations_values_check",
-      sql`${table.amount} > 0 and ${table.quantity} > 0 and ${table.feeAmount} >= 0 and ${table.minimumOrder} >= 0 and ${table.lotSize} > 0`,
+      sql`${table.amount} > 0 and ${table.quantity} > 0 and ${table.feeAmount} >= 0 and ${table.priceBufferAmount} >= 0 and ${table.unitPrice} > 0 and ${table.minimumOrder} >= 0 and ${table.lotSize} > 0`,
     ),
   ],
 ).enableRLS();
@@ -1159,7 +1188,7 @@ export const recommendationFactLinks = pgTable(
     index("recommendation_fact_links_fact_idx").on(table.factId),
     check(
       "recommendation_fact_links_context_check",
-      sql`${table.contextType} in ('reason', 'risk', 'allocation', 'confidence', 'alternative', 'invalidation')`,
+      sql`${table.contextType} in ('reason', 'risk', 'assumption', 'allocation', 'confidence', 'alternative', 'invalidation', 'candidate')`,
     ),
   ],
 ).enableRLS();
@@ -1453,6 +1482,7 @@ export const coreTables = [
   calculatedFacts,
   recommendationRequests,
   recommendationPolicyVersions,
+  recommendationSnapshots,
   recommendationCandidates,
   recommendations,
   recommendationAllocations,
