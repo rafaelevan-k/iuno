@@ -4,8 +4,7 @@ import {
 } from "@iuno/config";
 import {
   createDatabaseClient,
-  deleteExpiredIdempotencyRecords,
-  deleteExpiredImportPreviews,
+  JobRepository,
   pingDatabase,
 } from "@iuno/db";
 
@@ -13,8 +12,12 @@ import { createApp } from "./app.js";
 import { createAuth } from "./auth/auth.js";
 import { createAuthenticator } from "./auth/authenticate.js";
 import { createSignInOptions } from "./auth/sign-in-options.js";
-import { createRedisRateLimitStore } from "./http/redis-rate-limit-store.js";
+import { createRedisRateLimitStore, createUpstashRateLimitStore } from "./http/redis-rate-limit-store.js";
 import { createUserServices } from "./http/user-services.js";
+import { createJobDefinitions, recurringJobs } from "./jobs/definitions.js";
+import { Jobs } from "./jobs/jobs.js";
+import { createLocalDispatcher } from "./jobs/local-dispatcher.js";
+import { createJobWorkerRouter, createQStashDispatcher } from "./jobs/qstash.js";
 
 loadEnvironmentFileIfPresent(new URL("../../../.env", import.meta.url));
 
@@ -27,7 +30,14 @@ if (authConfig === undefined) {
 const auth =
   authConfig && createAuth({ config: { ...config, auth: authConfig }, db: database.db });
 const rateLimitStore =
-  config.redisUrl === undefined ? undefined : await createRedisRateLimitStore(config.redisUrl);
+  config.redisUrl !== undefined ? await createRedisRateLimitStore(config.redisUrl)
+  : config.upstashRedis && createUpstashRateLimitStore(config.upstashRedis);
+const jobs = new Jobs({
+  repository: new JobRepository(database.db),
+  definitions: createJobDefinitions(database.db),
+  recurring: recurringJobs,
+  createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
+});
 
 const server = createApp({
   config,
@@ -39,26 +49,28 @@ const server = createApp({
   createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays }),
   checkReadiness: () => pingDatabase(database.db),
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
+  ...(config.jobs.driver === "qstash" && { jobWorkerRouter: createJobWorkerRouter(config.jobs, jobs) }),
 }).listen(config.port);
 
-// These contain financial data, so they must not outlive their use.
-const HOUR_MS = 3_600_000;
-const deleteExpiredRecords = () =>
-  Promise.all([
-    deleteExpiredIdempotencyRecords(database.db),
-    deleteExpiredImportPreviews(database.db),
-  ]).catch(() => {
-    console.error("Expired stored responses or import previews were not deleted; retrying in an hour");
-  });
-void deleteExpiredRecords();
-const cleanup = setInterval(deleteExpiredRecords, HOUR_MS);
+// With QStash, a schedule at Upstash calls the API for this instead.
+const TICK_MS = 60_000;
+let ticking = false;
+async function tick() {
+  if (ticking) return;
+  ticking = true;
+  await jobs.tick().catch(() => console.error("Jobs could not be checked; retrying in a minute"));
+  ticking = false;
+}
+const ticker = config.jobs.driver === "local" ? setInterval(tick, TICK_MS) : undefined;
+if (ticker) void tick();
 
 let shuttingDown = false;
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  clearInterval(cleanup);
+  clearInterval(ticker);
   server.close(async () => {
+    await jobs.close();
     rateLimitStore?.close();
     await database.close();
     process.exitCode = 0;

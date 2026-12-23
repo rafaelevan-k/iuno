@@ -1169,6 +1169,62 @@ export const auditEvents = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Work that runs outside a request. The row decides whether a job may run, so
+ * a message that arrives twice does nothing the second time.
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: id(),
+    type: text("type").notNull(),
+    /** Identifiers only. Whatever else the work needs is read when it runs. */
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    /** Whose data it works on; null for the data that everyone shares. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("queued"),
+    /** The same work is accepted once per key. */
+    dedupeKey: text("dedupe_key"),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull(),
+    runAfter: instant("run_after").notNull().defaultNow(),
+    /** While running: after this the worker counts as lost. */
+    lockedUntil: instant("locked_until"),
+    /** Why the last attempt failed. A code, never a message, which could hold data. */
+    errorCode: text("error_code"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    finishedAt: instant("finished_at"),
+  },
+  (table) => [
+    uniqueIndex("jobs_type_dedupe_key_uidx").on(table.type, table.dedupeKey),
+    index("jobs_status_run_after_idx").on(table.status, table.runAfter),
+    index("jobs_user_idx").on(table.userId),
+    check("jobs_status_check", sql`${table.status} in ('queued', 'running', 'succeeded', 'dead')`),
+    check("jobs_attempts_check", sql`${table.attempts} between 0 and ${table.maxAttempts} and ${table.maxAttempts} > 0`),
+    check("jobs_running_check", sql`(${table.status} = 'running') = (${table.lockedUntil} is not null)`),
+    check("jobs_finished_check", sql`(${table.status} in ('succeeded', 'dead')) = (${table.finishedAt} is not null)`),
+  ],
+).enableRLS();
+
+export const jobAttempts = pgTable(
+  "job_attempts",
+  {
+    id: id(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    status: text("status").notNull().default("running"),
+    errorCode: text("error_code"),
+    startedAt: instant("started_at").notNull().defaultNow(),
+    finishedAt: instant("finished_at"),
+  },
+  (table) => [
+    uniqueIndex("job_attempts_job_number_uidx").on(table.jobId, table.number),
+    check("job_attempts_status_check", sql`${table.status} in ('running', 'succeeded', 'failed', 'lost')`),
+  ],
+).enableRLS();
+
 export const coreTables = [
   users,
   financialProfiles,
@@ -1198,4 +1254,6 @@ export const coreTables = [
   journalEntries,
   syncOperations,
   auditEvents,
+  jobs,
+  jobAttempts,
 ] as const;

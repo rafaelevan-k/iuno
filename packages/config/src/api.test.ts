@@ -20,6 +20,16 @@ describe("API configuration", () => {
     ).toEqual({ clientId: "id", clientSecret: "google-secret" });
   });
 
+  it("runs jobs in the process itself unless QStash is chosen", () => {
+    expect(readApiConfig({}).jobs).toEqual({ driver: "local" });
+    expect(readApiConfig({
+      JOB_DRIVER: "qstash", JOB_WORKER_URL: "https://api.example.com", QSTASH_TOKEN: "token",
+      QSTASH_CURRENT_SIGNING_KEY: "current", QSTASH_NEXT_SIGNING_KEY: "next", QSTASH_URL: "",
+    }).jobs).toEqual({
+      driver: "qstash", token: "token", signingKeys: { current: "current", next: "next" }, workerUrl: "https://api.example.com",
+    });
+  });
+
   it("treats empty values as missing", () => {
     expect(
       readApiConfig({ IUNO_OWNER_EMAIL: "", BETTER_AUTH_SECRET: "", BETTER_AUTH_URL: "", GOOGLE_CLIENT_ID: "" }).auth,
@@ -34,6 +44,9 @@ describe("API configuration", () => {
     ["a short secret", { ...authEnvironment, BETTER_AUTH_SECRET: "hunter2-short" }, "at least 32 characters"],
     ["a URL with a path", { ...authEnvironment, BETTER_AUTH_URL: "http://localhost:3001/api" }, "without a path"],
     ["a Redis URL of another kind", { ...authEnvironment, REDIS_URL: "https://user:hunter2@cache.example" }, "redis://"],
+    ["QStash without its keys", { ...authEnvironment, JOB_DRIVER: "qstash", QSTASH_TOKEN: "hunter2-token" }, "QSTASH_CURRENT_SIGNING_KEY: Required when JOB_DRIVER is qstash"],
+    ["half of the Upstash credentials", { ...authEnvironment, UPSTASH_REDIS_REST_TOKEN: "hunter2-token" }, "UPSTASH_REDIS_REST_URL"],
+    ["two places for the rate limits", { ...authEnvironment, REDIS_URL: "redis://cache.example", UPSTASH_REDIS_REST_URL: "https://cache.example", UPSTASH_REDIS_REST_TOKEN: "hunter2-token" }, "not both"],
     ["half of the Google credentials", { ...authEnvironment, GOOGLE_CLIENT_SECRET: "google-secret" }, "GOOGLE_CLIENT_ID"],
   ])("rejects %s without echoing values", (_name, environment, message) => {
     const read = () => readApiConfig(environment);
@@ -48,6 +61,7 @@ describe("API configuration", () => {
       corsAllowedOrigins: ["http://localhost:3000"],
       rateLimitWindowMs: 900_000,
       rateLimits: { read: 1_000, mutation: 200, auth: 30, ai: 20 },
+      jobs: { driver: "local" },
       priceMaxAgeDays: {},
       logLevel: "info",
       requestLogging: true,

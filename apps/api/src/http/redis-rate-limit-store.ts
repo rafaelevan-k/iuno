@@ -1,6 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
 
-import { RedisStore } from "rate-limit-redis";
+import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { createClient } from "redis";
 
 import type { CreateRateLimitStore } from "./rate-limits.js";
@@ -35,5 +35,31 @@ export async function createRedisRateLimitStore(url: string): Promise<{
         sendCommand: (...command) => client.sendCommand(command),
       }),
     close: () => client.destroy(),
+  };
+}
+
+const REQUEST_TIMEOUT_MS = 2_000;
+
+/** The same over the REST API of Upstash, which needs no open connection. */
+export function createUpstashRateLimitStore({ url, token }: { url: string; token: string }): {
+  createStore: CreateRateLimitStore;
+  close: () => void;
+} {
+  const sendCommand = async (...command: string[]): Promise<RedisReply> => {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const { result, error } = (await response.json()) as { result?: RedisReply; error?: string };
+    // The store reads this message: after NOSCRIPT it sends its script again.
+    if (!response.ok || result === undefined) throw new Error(error ?? `Upstash answered ${response.status}`);
+    return result;
+  };
+
+  return {
+    createStore: (name) => new RedisStore({ prefix: `iuno:rate-limit:${name}:`, sendCommand }),
+    close: () => undefined,
   };
 }

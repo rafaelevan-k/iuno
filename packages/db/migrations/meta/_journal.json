@@ -92,6 +92,13 @@
       "when": 1797976038481,
       "tag": "0012_corporate_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797985674054,
+      "tag": "0013_jobs",
+      "breakpoints": true
     }
   ]
 }

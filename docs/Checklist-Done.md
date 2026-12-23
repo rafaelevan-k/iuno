@@ -412,8 +412,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Simpan timestamp UTC dan tampilkan Asia/Jakarta. Seluruh timestamp database sudah `timestamptz` dan default profil `Asia/Jakarta`; rendering data nyata menunggu integrasi API/frontend.
 - [x] Buat immutable facts dan point-in-time snapshots.
 - [x] Buat audit trail.
-- [ ] Provision Redis/QStash/Workflow.
-- [ ] Implementasikan job retry, dedupe, reconciliation, dan DLQ.
+- [ ] Provision Redis/QStash/Workflow. Driver QStash dan Redis sudah siap di kode; akunnya belum ada.
+- [x] Implementasikan job retry, dedupe, reconciliation, dan DLQ.
 
 ### D3. Domain dan Analytics Engine
 

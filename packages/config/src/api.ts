@@ -97,6 +97,14 @@ const ApiEnvironmentSchema = z.object({
       message: "Must be a redis:// or rediss:// URL",
     }),
   ),
+  UPSTASH_REDIS_REST_URL: optional(OriginSchema),
+  UPSTASH_REDIS_REST_TOKEN: optional(z.string()),
+  JOB_DRIVER: z.enum(["local", "qstash"]).default("local"),
+  JOB_WORKER_URL: optional(OriginSchema),
+  QSTASH_URL: optional(OriginSchema),
+  QSTASH_TOKEN: optional(z.string()),
+  QSTASH_CURRENT_SIGNING_KEY: optional(z.string()),
+  QSTASH_NEXT_SIGNING_KEY: optional(z.string()),
   PRICE_MAX_AGE_DAYS: PriceMaxAgeSchema,
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
@@ -143,6 +151,15 @@ const ApiEnvironmentSchema = z.object({
   } else if (environment.IUNO_OWNER_EMAIL !== undefined) {
     require("BETTER_AUTH_SECRET", "Required when IUNO_OWNER_EMAIL is set");
   }
+  if (environment.JOB_DRIVER === "qstash") {
+    for (const name of ["JOB_WORKER_URL", "QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"] as const) require(name, "Required when JOB_DRIVER is qstash");
+  }
+  if (environment.UPSTASH_REDIS_REST_URL !== undefined || environment.UPSTASH_REDIS_REST_TOKEN !== undefined) {
+    const message = "The Upstash REST API needs both the URL and the token";
+    require("UPSTASH_REDIS_REST_URL", message);
+    require("UPSTASH_REDIS_REST_TOKEN", message);
+    if (environment.REDIS_URL !== undefined) context.addIssue({ code: "custom", path: ["REDIS_URL"], message: "Set either REDIS_URL or the Upstash REST API, not both" });
+  }
   if (environment.GOOGLE_CLIENT_ID !== undefined || environment.GOOGLE_CLIENT_SECRET !== undefined) {
     const message = "Google sign-in needs both the client ID and the secret";
     require("GOOGLE_CLIENT_ID", message);
@@ -159,6 +176,20 @@ export type AuthConfig = {
   google?: { clientId: string; clientSecret: string };
 };
 
+/** How work outside requests gets started. */
+export type JobConfig =
+  | { driver: "local" }
+  | {
+      driver: "qstash";
+      token: string;
+      /** The address of the QStash region; the SDK's default without it. */
+      url?: string;
+      /** Two, so a key can be replaced without refusing messages in between. */
+      signingKeys: { current: string; next: string };
+      /** The public origin of this API, where QStash delivers. */
+      workerUrl: string;
+    };
+
 export type ApiConfig = {
   nodeEnv: "development" | "test" | "production";
   port: number;
@@ -168,6 +199,9 @@ export type ApiConfig = {
   rateLimits: { read: number; mutation: number; auth: number; ai: number };
   /** Shares the rate limit counts between processes. */
   redisUrl?: string;
+  /** The same over HTTP, for hosts that keep no connections open. */
+  upstashRedis?: { url: string; token: string };
+  jobs: JobConfig;
   /** Days after which a price is stale, where it differs from the default. */
   priceMaxAgeDays: Partial<Record<PricedAssetClass, number>>;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
@@ -199,6 +233,14 @@ export function readApiConfig(
     BETTER_AUTH_URL: url = result.data.CORS_ALLOWED_ORIGINS[0] ?? "",
     GOOGLE_CLIENT_ID: clientId,
     GOOGLE_CLIENT_SECRET: clientSecret,
+    UPSTASH_REDIS_REST_URL: upstashUrl,
+    UPSTASH_REDIS_REST_TOKEN: upstashToken,
+    JOB_DRIVER: driver,
+    JOB_WORKER_URL: workerUrl,
+    QSTASH_URL: qstashUrl,
+    QSTASH_TOKEN: token,
+    QSTASH_CURRENT_SIGNING_KEY: current,
+    QSTASH_NEXT_SIGNING_KEY: next,
   } = result.data;
   const google = clientId && clientSecret ? { google: { clientId, clientSecret } } : {};
 
@@ -214,6 +256,10 @@ export function readApiConfig(
       ai: result.data.RATE_LIMIT_AI_MAX,
     },
     ...(result.data.REDIS_URL ? { redisUrl: result.data.REDIS_URL } : {}),
+    ...(upstashUrl && upstashToken ? { upstashRedis: { url: upstashUrl, token: upstashToken } } : {}),
+    jobs: driver === "qstash" && token && current && next && workerUrl
+      ? { driver, token, signingKeys: { current, next }, workerUrl, ...(qstashUrl ? { url: qstashUrl } : {}) }
+      : { driver: "local" },
     priceMaxAgeDays: result.data.PRICE_MAX_AGE_DAYS,
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,

@@ -64,6 +64,7 @@ export {
   type PriceRecord,
   type PriceRow,
 } from "./prices.js";
+export { deleteOldJobs, JobRepository, WORKER_LOST, type ClaimedJob, type NewJob } from "./jobs.js";
 export { ConsentRepository, type ConsentEntry, type ConsentRow } from "./consents.js";
 export { OnboardingRepository, type OnboardingProgressRow } from "./onboarding.js";
 export {

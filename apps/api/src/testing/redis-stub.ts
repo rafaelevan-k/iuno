@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createServer as createHttpServer } from "node:http";
 import { createServer, type Socket } from "node:net";
 
 /**
@@ -66,6 +67,39 @@ export async function createRedisStub() {
     url: `redis://127.0.0.1:${port}`,
     close: () => new Promise<void>((resolve) => {
       for (const socket of sockets) socket.destroy();
+      server.close(() => resolve());
+    }),
+  };
+}
+
+/** The REST API of Upstash, which takes a command as a JSON array. */
+export async function createUpstashStub() {
+  const token = "test-token";
+  const scripts = new Set<string>();
+  const counts = new Map<string, number>();
+  const server = createHttpServer(async (request, response) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const [name = "", ...rest] = JSON.parse(Buffer.concat(chunks).toString()) as string[];
+    const reply = (status: number, body: object) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+    if (request.headers.authorization !== `Bearer ${token}`) return reply(401, { error: "Unauthorized" });
+    if (name === "SCRIPT") {
+      const sha = createHash("sha1").update(rest[1] ?? "").digest("hex");
+      scripts.add(sha);
+      return reply(200, { result: sha });
+    }
+    const [sha = "", , key = "", windowMs = "0"] = rest;
+    if (name !== "EVALSHA" || !scripts.has(sha)) return reply(400, { error: "NOSCRIPT No matching script." });
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return reply(200, { result: [counts.get(key), Number(windowMs)] });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  return {
+    url: `http://127.0.0.1:${port}`,
+    token,
+    close: () => new Promise<void>((resolve) => {
+      server.closeAllConnections();
       server.close(() => resolve());
     }),
   };

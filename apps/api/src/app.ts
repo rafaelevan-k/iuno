@@ -1,5 +1,5 @@
 import { readApiConfig, type ApiConfig } from "@iuno/config";
-import express, { type Express } from "express";
+import express, { type Express, type Router } from "express";
 
 import type { Auth } from "./auth/auth.js";
 import { createAuthRouter } from "./auth/routes.js";
@@ -23,6 +23,8 @@ export type CreateAppOptions = {
   checkReadiness?: ReadinessCheck;
   /** Rate limits are counted per process without it. */
   createRateLimitStore?: CreateRateLimitStore;
+  /** Receives work from outside. It checks who is calling by itself. */
+  jobWorkerRouter?: Router;
 };
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -35,6 +37,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createRequestLogger(config));
   configureSecurityMiddleware(app, config);
   app.use(createAuthRouter(limits.signIn, options.auth));
+  if (options.jobWorkerRouter) app.use(options.jobWorkerRouter);
   app.use("/v1", createV1Router({
     limits,
     trustedOrigins: config.corsAllowedOrigins,

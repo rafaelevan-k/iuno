@@ -7,11 +7,11 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
-import { createRedisStub } from "../testing/redis-stub.js";
+import { createRedisStub, createUpstashStub } from "../testing/redis-stub.js";
 import { WEB_ORIGIN } from "../testing/browser.js";
 import { errorHandler } from "./errors.js";
 import { createRateLimits, type CreateRateLimitStore } from "./rate-limits.js";
-import { createRedisRateLimitStore } from "./redis-rate-limit-store.js";
+import { createRedisRateLimitStore, createUpstashRateLimitStore } from "./redis-rate-limit-store.js";
 import type { UserServices } from "./user-services.js";
 
 const config = readApiConfig({
@@ -120,6 +120,21 @@ describe("rate limits in Redis", () => {
     expect(await second.statuses(3, "get", SUMMARY, user)).toEqual([200, 200, 429]);
     expect(await first.statuses(1, "get", SUMMARY, user)).toEqual([429]);
     expect(await first.statuses(1, "post", LEDGER, user)).toEqual([400]);
+  });
+
+  it("shares the counts over the REST API of Upstash", async () => {
+    const stub = await createUpstashStub();
+    closers.push(stub.close);
+    const connected = () => start(createUpstashRateLimitStore({ url: stub.url, token: stub.token }).createStore);
+    const [first, second] = [connected(), connected()];
+    expect(await first.statuses(3, "get", SUMMARY, "a")).toEqual([200, 200, 200]);
+    expect(await second.statuses(2, "get", SUMMARY, "a")).toEqual([200, 429]);
+
+    // A wrong token must not open what has to stay limited.
+    const refused = start(createUpstashRateLimitStore({ url: stub.url, token: "wrong" }).createStore);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await refused.send("post", SIGN_IN).expect(500);
+    await refused.send("get", SUMMARY, "a").expect(200);
   });
 
   it("keeps data readable but refuses sign-in attempts while Redis is down", async () => {
