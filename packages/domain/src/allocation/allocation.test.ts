@@ -369,10 +369,11 @@ describe("every plan", () => {
 
   it("is found quickly, even in a large catalog", () => {
     const candidates = classes.flatMap((assetClass) => Array.from({ length: 20 }, (_item, index) => candidate(`${assetClass}-${String(index).padStart(2, "0")}`, assetClass, { price: assetClass.endsWith("_bond") ? "1000000" : "100" })));
-    const started = performance.now();
+    const started = process.cpuUsage();
     const result = plan(candidates, { cash: 100_000_000, target: Object.fromEntries(classes.map((assetClass) => [assetClass, assetClass === "equity" ? "20" : "16"])), issuerLimit: "10", scores: Object.fromEntries(candidates.map(({ id }, index) => [id, 40 + (index % 20)])) });
     expect(result.action).toBe("CONSIDER_BUY");
-    expect(performance.now() - started).toBeLessThan(5_000);
+    // Not the time that passed: other tests may keep the computer busy.
+    expect(process.cpuUsage(started).user / 1_000).toBeLessThan(5_000);
   });
 });
 

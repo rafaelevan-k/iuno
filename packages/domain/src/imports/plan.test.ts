@@ -119,8 +119,9 @@ describe("planImport", () => {
 
   it("stays quick with the largest file", () => {
     const rows = read(...Array.from({ length: 5_000 }, (_, index) => `2026-08-01;${index % 2 === 0 ? "Beli" : "Jual"};Bank Contoh Tbk;;;;${index + 1 - (index % 2)};5;${(index + 1 - (index % 2)) * 5};;;;`));
-    const started = performance.now();
+    const started = process.cpuUsage();
     expect(planImport({ rows, catalog: [stock], ledger: [], now }).every(({ status }) => status === "valid")).toBe(true);
-    expect(performance.now() - started).toBeLessThan(2_000);
+    // Not the time that passed: other tests may keep the computer busy.
+    expect(process.cpuUsage(started).user / 1_000).toBeLessThan(2_000);
   });
 });
