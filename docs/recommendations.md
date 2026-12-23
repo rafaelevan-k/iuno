@@ -10,9 +10,38 @@ Aturan di sini adalah keputusan produk Iuno dan belum ditinjau ahli keuangan. Iu
 2. Job membaca semua data pada satu saat, lalu membekukannya sebagai *snapshot* yang tidak bisa diubah.
 3. Dari snapshot itu, kandidat [diperiksa kelayakannya](eligibility.md), [diberi skor](scoring.md), dan [uangnya dibagi](allocation.md).
 4. Aksi dipilih, penjelasannya disusun, dan semuanya disimpan dalam satu transaksi database: rekomendasi, kandidat, alokasi, fakta, dan tautan antara fakta dan kalimatnya.
-5. `GET /v1/recommendation-jobs/:id` memberi tahu ID rekomendasinya setelah selesai.
+5. Hasilnya diperiksa sebelum diterbitkan: aksinya cocok dengan pembeliannya, semua yang disebut lolos kelayakan, dan jumlah uangnya pas. Hasil yang bertentangan tidak pernah tampil.
 
 Mengulang job tidak membuat rekomendasi kedua. Percobaan berikutnya memakai snapshot yang sudah ada, dan hanya yang pertama selesai yang diterbitkan. Setelah 3 percobaan gagal, permintaannya berstatus `failed`.
+
+## Progres
+
+Setiap tahap yang dimulai disimpan sebagai event bernomor urut di `recommendation_job_events`. Event hanya menyebut tahapnya, tidak pernah isi hasilnya.
+
+| Event | Arti | Status job |
+|---|---|---|
+| `stage` | Tahap `data`, `eligibility`, `scoring`, atau `allocation` dimulai | `evaluating` |
+| `stage` | Tahap `explanation` dimulai | `synthesizing` |
+| `stage` | Tahap `validation` dimulai | `validating` |
+| `retrying` | Percobaan gagal, yang berikutnya dimulai sendiri dari `data` | `pending` |
+| `completed` | Rekomendasinya terbit | `completed` |
+| `failed` | Tidak dicoba lagi; `reason` berisi `timeout` atau `error` | `failed` |
+| `cancelled` | Dibatalkan pengguna | `cancelled` |
+
+- **Aliran:** `GET /v1/recommendation-jobs/:id/events` mengirim event sebagai SSE. Koneksi ditutup setelah event terakhir, atau setelah 50 detik supaya tidak melewati batas durasi fungsi serverless. Klien menyambung lagi dengan `Last-Event-ID` dan tidak kehilangan apa pun. Jawaban 204 berarti tidak ada lagi yang perlu ditunggu.
+- **Polling:** `GET /v1/recommendation-jobs/:id` berisi semua event yang sama.
+- **Batal:** `POST /v1/recommendation-jobs/:id/cancel`. Pekerjaan berhenti sebelum tahap berikutnya, dan rekomendasi yang dibatalkan tidak pernah terbit. Job yang sudah selesai tetap seperti semula.
+- **Coba lagi:** `POST /v1/recommendation-jobs/:id/retry` membuat permintaan baru dengan isian yang sama, tetapi profil dan harga terbaru. Hanya untuk yang gagal atau dibatalkan.
+
+### Batas waktu
+
+| Bagian | Batas |
+|---|---|
+| `data` | 30 detik |
+| `eligibility`, `scoring`, `allocation`, `validation` | 15 detik per tahap |
+| `explanation` | 60 detik |
+| Satu percobaan | 2 menit |
+| Semua percobaan sejak diminta | 10 menit |
 
 ## Yang harus lengkap dulu
 

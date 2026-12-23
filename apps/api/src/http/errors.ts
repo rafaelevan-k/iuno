@@ -98,6 +98,11 @@ const problemDefinitions = {
     title: "Profile incomplete",
     defaultDetail: "Part of the profile is missing or outdated.",
   },
+  [PROBLEM_CODES.jobConflict]: {
+    status: 409,
+    title: "Job conflict",
+    defaultDetail: "The state of the job does not allow this.",
+  },
   [PROBLEM_CODES.serviceUnavailable]: {
     status: 503,
     title: "Service unavailable",

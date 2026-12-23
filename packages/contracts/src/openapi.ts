@@ -646,7 +646,7 @@ export function createOpenApiDocument() {
       },
       responses: {
         ValidationProblem: problemResponse("VALIDATION_ERROR: a field or the Idempotency-Key header is missing or invalid"),
-        ConflictProblem: problemResponse("IDEMPOTENCY_CONFLICT: the key was used for a different request. IDEMPOTENCY_IN_PROGRESS: the first request is still running; retry after `Retry-After` seconds. PORTFOLIO_CONFLICT: the ledger does not allow the change. PROFILE_INCOMPLETE: `errors` names every part of the profile that is missing or outdated"),
+        ConflictProblem: problemResponse("IDEMPOTENCY_CONFLICT: the key was used for a different request. IDEMPOTENCY_IN_PROGRESS: the first request is still running; retry after `Retry-After` seconds. PORTFOLIO_CONFLICT: the ledger does not allow the change. PROFILE_INCOMPLETE: `errors` names every part of the profile that is missing or outdated. JOB_CONFLICT: the state of the job does not allow this"),
         PreconditionProblem: problemResponse("PRECONDITION_FAILED: `If-Match` does not match the current version"),
         Problem: {
           description: "The request could not be completed",

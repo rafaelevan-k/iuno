@@ -1009,6 +1009,41 @@ export const recommendationSnapshots = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * How far a request has come, one row per step. The number counts up per
+ * request, so a client that lost its connection can ask for what came after.
+ */
+export const recommendationJobEvents = pgTable(
+  "recommendation_job_events",
+  {
+    recommendationRequestId: uuid("recommendation_request_id").notNull(),
+    sequence: integer("sequence").notNull(),
+    type: text("type").notNull(),
+    stage: text("stage"),
+    /** Why an attempt failed; a kind, never a message. */
+    reason: text("reason"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "recommendation_job_events_pk", columns: [table.recommendationRequestId, table.sequence] }),
+    foreignKey({
+      name: "recommendation_job_events_request_fk",
+      columns: [table.recommendationRequestId],
+      foreignColumns: [recommendationRequests.id],
+    }).onDelete("cascade"),
+    check("recommendation_job_events_sequence_check", sql`${table.sequence} > 0`),
+    check("recommendation_job_events_type_check", sql`${table.type} in ('stage', 'retrying', 'completed', 'failed', 'cancelled')`),
+    check(
+      "recommendation_job_events_stage_check",
+      sql`(${table.type} = 'stage') = (${table.stage} is not null) and coalesce(${table.stage} in ('data', 'eligibility', 'scoring', 'allocation', 'explanation', 'validation'), true)`,
+    ),
+    check(
+      "recommendation_job_events_reason_check",
+      sql`(${table.type} in ('retrying', 'failed')) = (${table.reason} is not null) and coalesce(${table.reason} in ('timeout', 'error'), true)`,
+    ),
+  ],
+).enableRLS();
+
 export const recommendationCandidates = pgTable(
   "recommendation_candidates",
   {
@@ -1483,6 +1518,7 @@ export const coreTables = [
   recommendationRequests,
   recommendationPolicyVersions,
   recommendationSnapshots,
+  recommendationJobEvents,
   recommendationCandidates,
   recommendations,
   recommendationAllocations,

@@ -40,6 +40,29 @@ export type CreateRecommendationRequest = z.infer<typeof CreateRecommendationReq
 export const RecommendationJobStatusSchema = z.enum(["pending", "evaluating", "synthesizing", "validating", "completed", "failed", "cancelled"]);
 export type RecommendationJobStatus = z.infer<typeof RecommendationJobStatusSchema>;
 
+/** In this order. A new attempt starts again at the first. */
+export const RecommendationStageSchema = z.enum(["data", "eligibility", "scoring", "allocation", "explanation", "validation"]);
+export type RecommendationStage = z.infer<typeof RecommendationStageSchema>;
+
+export const RecommendationFailureSchema = z.enum(["timeout", "error"]);
+export type RecommendationFailure = z.infer<typeof RecommendationFailureSchema>;
+
+/** Counts up from 1 per job, without gaps. */
+const sequence = z.number().int().positive();
+const at = z.iso.datetime();
+
+/** Something that happened to a job. It never says what the outcome may be. */
+export const RecommendationJobEventSchema = z.discriminatedUnion("type", [
+  /** The stage that begins. */
+  z.strictObject({ type: z.literal("stage"), sequence, at, stage: RecommendationStageSchema }),
+  /** An attempt failed; the next one starts by itself. */
+  z.strictObject({ type: z.literal("retrying"), sequence, at, reason: RecommendationFailureSchema }),
+  z.strictObject({ type: z.literal("completed"), sequence, at, recommendationId: z.uuid() }),
+  z.strictObject({ type: z.literal("failed"), sequence, at, reason: RecommendationFailureSchema }),
+  z.strictObject({ type: z.literal("cancelled"), sequence, at }),
+]);
+export type RecommendationJobEvent = z.infer<typeof RecommendationJobEventSchema>;
+
 export const RecommendationJobSchema = z.strictObject({
   id: z.uuid(),
   status: RecommendationJobStatusSchema,
@@ -47,6 +70,8 @@ export const RecommendationJobSchema = z.strictObject({
   completedAt: z.iso.datetime().nullable(),
   /** Set once the job is completed. */
   recommendationId: z.uuid().nullable(),
+  /** All of them so far, the same as the event stream sends. */
+  events: z.array(RecommendationJobEventSchema),
 });
 export type RecommendationJob = z.infer<typeof RecommendationJobSchema>;
 

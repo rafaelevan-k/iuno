@@ -131,6 +131,10 @@ export {
   type RecommendationRecord,
   type RecommendationRequestRecord,
   type RecommendationRequestRow,
+  type RecommendationFailure,
+  type RecommendationJobEventRow,
+  type RecommendationProgress,
   type RecommendationRequestStatus,
   type RecommendationSnapshotRow,
+  type RecommendationStage,
 } from "./recommendations.js";

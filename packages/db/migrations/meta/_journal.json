@@ -148,6 +148,13 @@
       "when": 1798055239324,
       "tag": "0020_recommendation_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798056374251,
+      "tag": "0021_recommendation_job_events",
+      "breakpoints": true
     }
   ]
 }

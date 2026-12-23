@@ -42,6 +42,7 @@ const jobs = new Jobs({
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
 
+const stopping = new AbortController();
 const server = createApp({
   config,
   ...(auth && {
@@ -51,6 +52,7 @@ const server = createApp({
   }),
   createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs }),
   checkReadiness: () => pingDatabase(database.db),
+  eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
   ...(config.jobs.driver === "qstash" && { jobWorkerRouter: createJobWorkerRouter(config.jobs, jobs) }),
 }).listen(config.port);
@@ -72,6 +74,7 @@ async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
   clearInterval(ticker);
+  stopping.abort();
   server.close(async () => {
     await jobs.close();
     rateLimitStore?.close();

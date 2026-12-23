@@ -10,6 +10,12 @@ export type JobContext = {
   signal: AbortSignal;
 };
 
+export type JobFailure = Pick<JobContext, "jobId" | "userId"> & {
+  /** Such as TIMEOUT; UNEXPECTED for an error that is not a JobError. */
+  code: string;
+  willRetry: boolean;
+};
+
 /**
  * One kind of work. `run` may happen again after a crash, even when it was
  * nearly done, so doing it twice must have the same result as doing it once.
@@ -19,18 +25,18 @@ export type JobDefinition = {
   maxAttempts: number;
   timeoutMs: number;
   run: (payload: Record<string, unknown>, context: JobContext) => Promise<void>;
-  /** Called once when no attempt is left, so that whoever waits for the job can be told. */
-  onGivenUp: ((payload: Record<string, unknown>, context: Pick<JobContext, "jobId" | "userId">) => Promise<void>) | undefined;
+  /** Called after each attempt that failed, so that whoever waits for the job can be told. */
+  onFailure: ((payload: Record<string, unknown>, failure: JobFailure) => Promise<void>) | undefined;
 };
 
-export function defineJob<Payload extends Record<string, unknown>>({ payload: schema, run, onGivenUp, ...definition }: {
+export function defineJob<Payload extends Record<string, unknown>>({ payload: schema, run, onFailure, ...definition }: {
   type: string;
   /** Identifiers only; everything else is read when the job runs. */
   payload: z.ZodType<Payload>;
   maxAttempts?: number;
   timeoutMs?: number;
   run: (payload: Payload, context: JobContext) => Promise<void>;
-  onGivenUp?: (payload: Payload, context: Pick<JobContext, "jobId" | "userId">) => Promise<void>;
+  onFailure?: (payload: Payload, failure: JobFailure) => Promise<void>;
 }): JobDefinition {
   return {
     maxAttempts: 5,
@@ -41,9 +47,9 @@ export function defineJob<Payload extends Record<string, unknown>>({ payload: sc
       if (!parsed.success) throw new JobError("INVALID_PAYLOAD", { retry: false });
       await run(parsed.data, context);
     },
-    onGivenUp: onGivenUp && (async (stored, context) => {
+    onFailure: onFailure && (async (stored, failure) => {
       const parsed = schema.safeParse(stored);
-      if (parsed.success) await onGivenUp(parsed.data, context);
+      if (parsed.success) await onFailure(parsed.data, failure);
     }),
   };
 }
@@ -66,4 +72,21 @@ const LONGEST_RETRY_MS = 3_600_000;
 export function retryDelayMs(attempt: number, random: () => number = Math.random): number {
   const longest = Math.min(FIRST_RETRY_MS * 2 ** (attempt - 1), LONGEST_RETRY_MS);
   return Math.round(longest / 2 + (random() * longest) / 2);
+}
+
+/** Fails with TIMEOUT when the work takes longer. The work itself goes on unless `onExpired` stops it. */
+export async function withinTime<Result>(limitMs: number, work: () => Promise<Result>, onExpired?: (error: JobError) => void): Promise<Result> {
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new JobError("TIMEOUT");
+      onExpired?.(error);
+      reject(error);
+    }, limitMs);
+  });
+  try {
+    return await Promise.race([work(), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

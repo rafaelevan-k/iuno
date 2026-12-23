@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -9,11 +9,12 @@ import {
   recommendationAllocations,
   recommendationCandidates,
   recommendationFactLinks,
+  recommendationJobEvents,
   recommendationRequests,
   recommendations,
   recommendationSnapshots,
 } from "../schema/core.js";
-import { withUserTransaction } from "../transaction.js";
+import { readAtOneMoment, withUserTransaction } from "../transaction.js";
 
 export type RecommendationRequestRow = typeof recommendationRequests.$inferSelect;
 export type RecommendationRequestStatus = "pending" | "evaluating" | "synthesizing" | "validating" | "completed" | "failed" | "cancelled";
@@ -41,6 +42,20 @@ export type RecommendationRecord = {
   facts: PersonalFactRecord[];
   factLinks: RecommendationFactLink[];
 };
+
+export type RecommendationStage = "data" | "eligibility" | "scoring" | "allocation" | "explanation" | "validation";
+export type RecommendationFailure = "timeout" | "error";
+/** Something that happened to a request. It never says what the outcome may be. */
+export type RecommendationProgress =
+  | { type: "stage"; stage: RecommendationStage }
+  | { type: "retrying" | "failed"; reason: RecommendationFailure }
+  | { type: "completed" | "cancelled" };
+export type RecommendationJobEventRow = { sequence: number; type: string; stage: string | null; reason: string | null; createdAt: Date; recommendationId: string | null };
+
+const STATUS_OF_STAGE = {
+  data: "evaluating", eligibility: "evaluating", scoring: "evaluating", allocation: "evaluating", explanation: "synthesizing", validation: "validating",
+} as const satisfies Record<RecommendationStage, RecommendationRequestStatus>;
+const UNFINISHED: RecommendationRequestStatus[] = ["pending", "evaluating", "synthesizing", "validating"];
 
 type InstrumentLabel = { id: string; assetClass: string; symbol: string | null; name: string };
 
@@ -95,6 +110,17 @@ export class RecommendationRepository {
     return row && { ...row.request, recommendationId: row.recommendationId };
   }
 
+  /** A request and all of its events, as they were at one moment. */
+  async findJob(id: string): Promise<{ request: RecommendationRequestRow; recommendationId: string | null; events: RecommendationJobEventRow[] } | undefined> {
+    return readAtOneMoment(this.db, async (moment) => {
+      const own = new RecommendationRepository(moment, this.ownerUserId);
+      const found = await own.findRequest(id);
+      if (found === undefined) return undefined;
+      const { recommendationId, ...request } = found;
+      return { request, recommendationId, events: await own.listEvents(id) };
+    });
+  }
+
   /** Gives the request that was stored before under the same key, or stores this one. */
   async addRequest(record: RecommendationRequestRecord): Promise<RecommendationRequestRow> {
     const [added] = await this.db.insert(recommendationRequests).values({ ...record, userId: this.ownerUserId })
@@ -107,14 +133,42 @@ export class RecommendationRepository {
     return existing;
   }
 
-  /** Changes nothing, and answers false, unless the request is in one of the states `from`. */
-  async moveRequest(id: string, from: readonly RecommendationRequestStatus[], to: RecommendationRequestStatus): Promise<boolean> {
-    const isOver = to === "completed" || to === "failed" || to === "cancelled";
+  /**
+   * Call inside `withRequestTransaction`. Changes nothing, and answers false,
+   * when the request is over: it was completed, failed, or cancelled before.
+   */
+  async reportProgress(id: string, progress: RecommendationProgress): Promise<boolean> {
+    const status = progress.type === "stage" ? STATUS_OF_STAGE[progress.stage] : progress.type === "retrying" ? "pending" : progress.type;
     const moved = await this.db.update(recommendationRequests)
-      .set({ status: to, completedAt: isOver ? sql`now()` : null })
-      .where(and(this.isOwnRequest(id), inArray(recommendationRequests.status, [...from])))
+      .set({ status, completedAt: UNFINISHED.includes(status) ? null : sql`now()` })
+      .where(and(this.isOwnRequest(id), inArray(recommendationRequests.status, UNFINISHED)))
       .returning({ id: recommendationRequests.id });
-    return moved.length > 0;
+    if (moved.length === 0) return false;
+    // The update above locks the request, so nobody else takes the same number.
+    const [last] = await this.db.select({ sequence: sql<number>`coalesce(max(${recommendationJobEvents.sequence}), 0)`.mapWith(Number) }).from(recommendationJobEvents)
+      .where(eq(recommendationJobEvents.recommendationRequestId, id));
+    await this.db.insert(recommendationJobEvents).values({
+      recommendationRequestId: id,
+      sequence: last!.sequence + 1,
+      type: progress.type,
+      stage: "stage" in progress ? progress.stage : null,
+      reason: "reason" in progress ? progress.reason : null,
+      // Not the start of the transaction, which may have waited for another one.
+      createdAt: sql`clock_timestamp()`,
+    });
+    return true;
+  }
+
+  /** What happened to a request after the event with number `after`, the oldest first. */
+  async listEvents(requestId: string, after = 0): Promise<RecommendationJobEventRow[]> {
+    return this.db.select({
+      sequence: recommendationJobEvents.sequence, type: recommendationJobEvents.type, stage: recommendationJobEvents.stage, reason: recommendationJobEvents.reason,
+      createdAt: recommendationJobEvents.createdAt, recommendationId: recommendations.id,
+    }).from(recommendationJobEvents)
+      .innerJoin(recommendationRequests, eq(recommendationRequests.id, recommendationJobEvents.recommendationRequestId))
+      .leftJoin(recommendations, eq(recommendations.recommendationRequestId, recommendationRequests.id))
+      .where(and(this.isOwnRequest(requestId), gt(recommendationJobEvents.sequence, after)))
+      .orderBy(asc(recommendationJobEvents.sequence));
   }
 
   async findSnapshot(requestId: string): Promise<RecommendationSnapshotRow | undefined> {
@@ -134,7 +188,7 @@ export class RecommendationRepository {
     return stored;
   }
 
-  /** Call inside `withRequestTransaction`, after the request was moved to completed. */
+  /** Call inside `withRequestTransaction`, after the request was reported as completed. */
   async publish(requestId: string, { recommendation, candidates, allocations, facts, factLinks }: RecommendationRecord): Promise<string> {
     const [added] = await this.db.insert(recommendations)
       .values({ ...recommendation, recommendationRequestId: requestId, userId: this.ownerUserId })

@@ -9,6 +9,7 @@ import { json, Router } from "express";
 
 import type { GetSignInOptions } from "../../auth/sign-in-options.js";
 import { ApiError } from "../../http/errors.js";
+import type { EventStreamOptions } from "../../http/event-stream.js";
 import type { RateLimits } from "../../http/rate-limits.js";
 import {
   identifyUser,
@@ -54,6 +55,7 @@ export type V1RouterOptions = {
   getSignInOptions?: GetSignInOptions | undefined;
   createUserServices?: CreateUserServices | undefined;
   checkReadiness?: ReadinessCheck | undefined;
+  eventStream?: Partial<EventStreamOptions> | undefined;
 };
 
 export function createV1Router({
@@ -63,6 +65,7 @@ export function createV1Router({
   getSignInOptions,
   createUserServices,
   checkReadiness,
+  eventStream,
 }: V1RouterOptions) {
   const v1Router = Router();
 
@@ -144,7 +147,7 @@ export function createV1Router({
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
   v1Router.use(createScenarioRouter());
-  v1Router.use(createRecommendationRouter());
+  v1Router.use(createRecommendationRouter(eventStream));
   v1Router.use(createPreferencesRouter());
 
   return v1Router;

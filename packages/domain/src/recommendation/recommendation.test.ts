@@ -7,7 +7,7 @@ import type { InstrumentClass } from "../instruments/index.js";
 import type { MetricType } from "../metrics/index.js";
 import { combineTargets } from "../portfolio/index.js";
 import { RECOMMENDATION_POLICY_V1, type RecommendationPolicy, type ScoringMetric } from "../scoring/index.js";
-import { BASELINE_VALID_MONTHS, decide, MAX_ALTERNATIVES, RECOMMENDATION_ACTIONS, REVIEW_AFTER_MONTHS, type DecisionCandidate, type DecisionInput, type Holding } from "./index.js";
+import { BASELINE_VALID_MONTHS, decide, decideInStages, MAX_ALTERNATIVES, RECOMMENDATION_ACTIONS, REVIEW_AFTER_MONTHS, type DecisionCandidate, type DecisionInput, type Holding } from "./index.js";
 
 const FREE = { percent: "0", fixed: "0", minimum: "0" };
 const rupiah = (amount: number) => BigInt(Math.round(amount * 100));
@@ -40,7 +40,11 @@ type Situation = {
   cash?: number; target?: TargetAllocation; holdings?: Holding[]; limits?: Record<string, string>; issuerLimit?: string; monthly?: number; emergencyFund?: number; maxRisk?: number;
   unmeasured?: string[]; assetClasses?: InstrumentClass[]; baselineSince?: string; isCashIncomplete?: boolean; policy?: RecommendationPolicy;
 };
-function decideFor(candidates: DecisionCandidate[], { cash = 200_000, target = { bond_fund: "100" }, holdings = [], limits = {}, issuerLimit = "100", monthly = 200_000, emergencyFund = 30_000_000, maxRisk = 5, unmeasured = [], assetClasses, baselineSince = "2026-12-01", isCashIncomplete = false, policy = RECOMMENDATION_POLICY_V1 }: Situation = {}) {
+function decideFor(candidates: DecisionCandidate[], situation?: Situation) {
+  const { input, policy } = inputFor(candidates, situation);
+  return decide(input, policy);
+}
+function inputFor(candidates: DecisionCandidate[], { cash = 200_000, target = { bond_fund: "100" }, holdings = [], limits = {}, issuerLimit = "100", monthly = 200_000, emergencyFund = 30_000_000, maxRisk = 5, unmeasured = [], assetClasses, baselineSince = "2026-12-01", isCashIncomplete = false, policy = RECOMMENDATION_POLICY_V1 }: Situation = {}) {
   const input: DecisionInput = {
     context: {
       evaluatedAt: NOW, today: "2026-12-24", neededBy: "2040-01-01", goalStatus: "active",
@@ -53,7 +57,7 @@ function decideFor(candidates: DecisionCandidate[], { cash = 200_000, target = {
     metrics: new Map(candidates.map(({ id }) => [id, new Map(unmeasured.includes(id) ? [] : Object.entries(EVERY_METRIC) as [MetricType, ScoringMetric][])])),
     targetAllocation: target, monthlyContributionMinor: rupiah(monthly), isCashIncomplete, baselineSince,
   };
-  return decide(input, policy);
+  return { input, policy };
 }
 
 const bonds = candidate("obligasi", "bond_fund");
@@ -192,6 +196,16 @@ describe("what comes with the action", () => {
 });
 
 describe("combineTargets", () => {
+  it("names each stage before it starts, and decides the same", () => {
+    const { input, policy } = inputFor([bonds]);
+    const stages = decideInStages(input, policy);
+    const named: string[] = [];
+    let step = stages.next();
+    for (; !step.done; step = stages.next()) named.push(step.value);
+    expect(named).toEqual(["eligibility", "scoring", "allocation"]);
+    expect(step.value).toEqual(decide(input, policy));
+  });
+
   it("weighs every goal by its amount", () => {
     const goals = [
       { targetMinor: 300n, sharesBps: new Map([["bond_fund", 10_000n]]) },

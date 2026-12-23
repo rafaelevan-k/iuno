@@ -7,7 +7,7 @@ import type { PriceSource } from "../data-sources/providers.js";
 import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
-import { createRecommendation, giveUpRecommendation } from "../recommendations/create.js";
+import { createRecommendation, reportFailedAttempt } from "../recommendations/create.js";
 import { CREATE_RECOMMENDATION } from "../recommendations/service.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
 import { defineJob, JobError, type JobDefinition } from "./job.js";
@@ -76,8 +76,8 @@ export const createJobDefinitions = (
     payload: RecommendationPayloadSchema,
     maxAttempts: 3,
     timeoutMs: 2 * 60_000,
-    run: async ({ requestId }, { jobId, userId }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge }),
-    onGivenUp: async ({ requestId }, { jobId, userId }) => giveUpRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }),
+    run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, signal }),
+    onFailure: async ({ requestId }, { jobId, userId, ...failure }) => reportFailedAttempt(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,

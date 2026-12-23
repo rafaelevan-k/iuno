@@ -94,8 +94,8 @@ export class JobRepository {
     });
   }
 
-  /** Gives up workers that are over their time. Answers the jobs that may start again. */
-  async recoverLost(): Promise<{ queued: string[]; dead: LostJob[] }> {
+  /** Gives up workers that are over their time. Answers the jobs that may start again, and those that may not. */
+  async recoverLost(): Promise<{ queued: LostJob[]; dead: LostJob[] }> {
     return this.db.transaction(async (transaction) => {
       const mayRetry = sql`${jobs.attempts} < ${jobs.maxAttempts}`;
       const recovered = await transaction
@@ -114,10 +114,8 @@ export class JobRepository {
         .update(jobAttempts)
         .set({ status: "lost", errorCode: WORKER_LOST, finishedAt: sql`now()` })
         .where(and(inArray(jobAttempts.jobId, recovered.map(({ id }) => id)), eq(jobAttempts.status, "running")));
-      return {
-        queued: recovered.filter(({ status }) => status === "queued").map(({ id }) => id),
-        dead: recovered.filter(({ status }) => status === "dead").map(({ id, type, payload, userId }) => ({ id, type, payload, userId })),
-      };
+      const withStatus = (wanted: string) => recovered.filter(({ status }) => status === wanted).map(({ id, type, payload, userId }) => ({ id, type, payload, userId }));
+      return { queued: withStatus("queued"), dead: withStatus("dead") };
     });
   }
 

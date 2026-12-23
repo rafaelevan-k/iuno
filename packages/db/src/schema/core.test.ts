@@ -40,6 +40,7 @@ describe("core database schema", () => {
       "recommendation_requests",
       "recommendation_policy_versions",
       "recommendation_snapshots",
+      "recommendation_job_events",
       "recommendation_candidates",
       "recommendations",
       "recommendation_allocations",

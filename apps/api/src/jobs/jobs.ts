@@ -1,6 +1,6 @@
-import type { JobRepository, LostJob, NewJob } from "@iuno/db";
+import { WORKER_LOST, type JobRepository, type LostJob, type NewJob } from "@iuno/db";
 
-import { JobError, retryDelayMs, type JobDefinition } from "./job.js";
+import { JobError, retryDelayMs, withinTime, type JobDefinition } from "./job.js";
 
 /** Sees to it that `run(jobId)` is called after the delay. It may be called twice, or never when a message is lost. */
 export type JobDispatcher = {
@@ -69,11 +69,12 @@ export class Jobs implements JobQueue {
       const known = error instanceof JobError;
       // The cause may quote data, so only its kind is logged.
       if (!known) console.error(`Job ${job.type} ${job.id} failed unexpectedly: ${error instanceof Error ? error.name : typeof error}`);
+      const code = known ? error.code : "UNEXPECTED";
       const retryInMs = (!known || error.retry) && job.attempt < job.maxAttempts ? retryDelayMs(job.attempt, random) : undefined;
-      if (!await repository.fail(job.id, job.attempt, known ? error.code : "UNEXPECTED", retryInMs)) return "superseded";
+      if (!await repository.fail(job.id, job.attempt, code, retryInMs)) return "superseded";
+      await this.reportFailure(job, code, retryInMs !== undefined);
       if (retryInMs === undefined) {
         console.error(`Job ${job.type} ${job.id} is given up after ${job.attempt} attempts`);
-        await this.giveUp(job);
         return "dead";
       }
       await this.dispatch(job.id, retryInMs);
@@ -86,8 +87,9 @@ export class Jobs implements JobQueue {
   async tick(now = new Date()): Promise<void> {
     const { repository, recurring = [] } = this.options;
     const { queued, dead } = await repository.recoverLost();
-    for (const job of dead) await this.giveUp(job);
-    for (const id of new Set([...queued, ...await repository.findOverdue(OVERDUE_MS)])) await this.dispatch(id, 0);
+    for (const job of queued) await this.reportFailure(job, WORKER_LOST, true);
+    for (const job of dead) await this.reportFailure(job, WORKER_LOST, false);
+    for (const id of new Set([...queued.map((job) => job.id), ...await repository.findOverdue(OVERDUE_MS)])) await this.dispatch(id, 0);
     for (const { type, periodOf } of recurring) {
       const period = periodOf(now);
       if (period !== null) await this.enqueue({ type, dedupeKey: period });
@@ -102,26 +104,14 @@ export class Jobs implements JobQueue {
     const definition = this.definitions.get(type);
     if (definition === undefined) throw new JobError("UNKNOWN_TYPE", { retry: false });
     const controller = new AbortController();
-    let timer: NodeJS.Timeout | undefined;
-    const expired = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        const error = new JobError("TIMEOUT");
-        controller.abort(error);
-        reject(error);
-      }, definition.timeoutMs);
-    });
-    try {
-      await Promise.race([definition.run(payload, { jobId, attempt, userId, signal: controller.signal }), expired]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await withinTime(definition.timeoutMs, () => definition.run(payload, { jobId, attempt, userId, signal: controller.signal }), (error) => controller.abort(error));
   }
 
-  private async giveUp({ id: jobId, type, payload, userId }: LostJob) {
+  private async reportFailure({ id: jobId, type, payload, userId }: LostJob, code: string, willRetry: boolean) {
     try {
-      await this.definitions.get(type)?.onGivenUp?.(payload, { jobId, userId });
+      await this.definitions.get(type)?.onFailure?.(payload, { jobId, userId, code, willRetry });
     } catch (error) {
-      console.error(`Giving up job ${type} ${jobId} could not be reported: ${error instanceof Error ? error.name : typeof error}`);
+      console.error(`The failure of job ${type} ${jobId} could not be reported: ${error instanceof Error ? error.name : typeof error}`);
     }
   }
 

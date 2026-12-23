@@ -22,7 +22,7 @@ Setiap percobaan tercatat di `job_attempts`.
 
 - **Percobaan ulang:** bawaannya 5 kali. Jedanya 30 detik, lalu berlipat dua sampai paling lama 1 jam. Separuh jedanya acak, supaya job yang gagal bersamaan tidak kembali bersamaan.
 - **Batas waktu:** bawaannya 60 detik per percobaan. Setelah itu `signal` dibatalkan dan percobaan dihitung gagal.
-- **`onGivenUp`:** dipanggil sekali saat job menjadi `dead`, supaya yang menunggu hasilnya diberi tahu.
+- **`onFailure`:** dipanggil setelah setiap percobaan yang gagal, dengan kode kesalahannya dan apakah akan dicoba lagi, supaya yang menunggu hasilnya diberi tahu.
 - **`dedupeKey`:** pekerjaan yang sama hanya diterima sekali per kunci, selama barisnya masih ada.
 
 ## Pemulihan (`tick`)

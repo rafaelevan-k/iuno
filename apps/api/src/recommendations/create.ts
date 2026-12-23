@@ -1,42 +1,92 @@
-import { RecommendationRepository, type IunoDatabase } from "@iuno/db";
+import { RecommendationRepository, type IunoDatabase, type RecommendationStage } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
-import { decide, toDecisionInput } from "@iuno/domain/recommendation";
+import { decideInStages, toDecisionInput } from "@iuno/domain/recommendation";
 
-import { JobError } from "../jobs/job.js";
+import { JobError, withinTime, type JobFailure } from "../jobs/job.js";
 import { explain } from "./explanation.js";
 import { loadActivePolicy, loadPolicy } from "./policy.js";
 import { readSnapshot, toRecord, toSnapshotRow } from "./record.js";
 import { takeSnapshot } from "./snapshot.js";
+import { assertPublishable } from "./validate.js";
 
 export type RecommendationWork = { requestId: string; userId: string; traceId: string };
 
-const UNFINISHED = ["pending", "evaluating"] as const;
+/** How long each stage of one attempt may take. The attempt as a whole has the limit of its job. */
+export const STAGE_LIMITS_MS: Readonly<Record<RecommendationStage, number>> = {
+  data: 30_000,
+  eligibility: 15_000,
+  scoring: 15_000,
+  allocation: 15_000,
+  explanation: 60_000,
+  validation: 15_000,
+};
+/** From the request until the answer, all attempts and the time between them included. */
+export const TOTAL_LIMIT_MS = 10 * 60_000;
+
+type Options = {
+  priceMaxAge?: PriceMaxAge | undefined;
+  /** Aborted when the job is over its time. */
+  signal?: AbortSignal;
+  stageLimitsMs?: Partial<Record<RecommendationStage, number>>;
+};
+
+/** The request was cancelled, or somebody else finished it. */
+class RequestOver extends Error {}
 
 /**
  * Works a request out. Everything is decided on the stored snapshot, so doing
  * this again after a crash gives the same answer, and only the first one that
  * finishes is published.
  */
-export async function createRecommendation(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { priceMaxAge }: { priceMaxAge?: PriceMaxAge | undefined } = {}): Promise<void> {
+export async function createRecommendation(db: IunoDatabase, work: RecommendationWork, options: Options = {}): Promise<void> {
+  try {
+    await workOut(db, work, options);
+  } catch (error) {
+    if (!(error instanceof RequestOver)) throw error;
+  }
+}
+
+async function workOut(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { priceMaxAge, signal, stageLimitsMs }: Options) {
   const recommendations = new RecommendationRepository(db, userId);
   const context = { traceId, actorType: "worker" } as const;
   const request = await recommendations.findRequest(requestId);
   if (request === undefined) throw new JobError("REQUEST_NOT_FOUND", { retry: false });
-  if (!await recommendations.withRequestTransaction(context, (own) => own.moveRequest(requestId, UNFINISHED, "evaluating"))) return;
+  const deadline = request.requestedAt.getTime() + TOTAL_LIMIT_MS;
 
-  const frozen = await recommendations.findSnapshot(requestId)
-    ?? await recommendations.freeze(requestId, toSnapshotRow(await takeSnapshot(request, { db, userId, policy: await loadActivePolicy(db), priceMaxAge })));
-  const snapshot = readSnapshot(frozen);
-  const decision = decide(toDecisionInput(snapshot), await loadPolicy(db, snapshot.policyVersion));
-  const record = toRecord(snapshot, decision, explain(snapshot, decision), new Date());
+  /** Between two stages is where a request can be stopped. */
+  async function inStage<Result>(stage: RecommendationStage, perform: () => Result | Promise<Result>): Promise<Result> {
+    signal?.throwIfAborted();
+    if (Date.now() > deadline) throw new JobError("TIMEOUT", { retry: false });
+    if (!await recommendations.withRequestTransaction(context, (own) => own.reportProgress(requestId, { type: "stage", stage }))) throw new RequestOver();
+    return withinTime(stageLimitsMs?.[stage] ?? STAGE_LIMITS_MS[stage], async () => perform());
+  }
 
+  const { snapshot, policy } = await inStage("data", async () => {
+    const frozen = await recommendations.findSnapshot(requestId)
+      ?? await recommendations.freeze(requestId, toSnapshotRow(await takeSnapshot(request, { db, userId, policy: await loadActivePolicy(db), priceMaxAge })));
+    const stored = readSnapshot(frozen);
+    return { snapshot: stored, policy: await loadPolicy(db, stored.policyVersion) };
+  });
+  const stages = decideInStages(toDecisionInput(snapshot), policy);
+  let step = stages.next();
+  while (!step.done) step = await inStage(step.value, () => stages.next());
+  const decision = step.value;
+  const explanation = await inStage("explanation", () => explain(snapshot, decision));
+  const record = await inStage("validation", () => {
+    const outcome = toRecord(snapshot, decision, explanation, new Date());
+    assertPublishable(outcome);
+    return outcome;
+  });
+
+  signal?.throwIfAborted();
   await recommendations.withRequestTransaction(context, async (own) => {
-    // Somebody else may have finished or cancelled it by now.
-    if (await own.moveRequest(requestId, UNFINISHED, "completed")) await own.publish(requestId, record);
+    // It may have been cancelled during the last stage.
+    if (await own.reportProgress(requestId, { type: "completed" })) await own.publish(requestId, record);
   });
 }
 
-/** Tells whoever waits that no recommendation is coming. */
-export async function giveUpRecommendation(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork): Promise<void> {
-  await new RecommendationRepository(db, userId).withRequestTransaction({ traceId, actorType: "worker" }, (own) => own.moveRequest(requestId, UNFINISHED, "failed"));
+/** Tells whoever waits that it takes longer, or that no recommendation is coming. */
+export async function reportFailedAttempt(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { code, willRetry }: Pick<JobFailure, "code" | "willRetry">): Promise<void> {
+  await new RecommendationRepository(db, userId).withRequestTransaction({ traceId, actorType: "worker" }, (own) =>
+    own.reportProgress(requestId, { type: willRetry ? "retrying" : "failed", reason: code === "TIMEOUT" ? "timeout" : "error" }));
 }

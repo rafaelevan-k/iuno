@@ -2,10 +2,12 @@ import {
   CandidateScoreSchema,
   PROBLEM_CODES,
   RecommendationConstraintsSchema,
+  RecommendationJobEventSchema,
   type AssetClass,
   type CreateRecommendationRequest,
   type Recommendation,
   type RecommendationJob,
+  type RecommendationJobEvent,
   type RecommendationListItem,
   type RecommendationPage,
   type RecommendationQuery,
@@ -18,6 +20,7 @@ import type {
   GoalRepository,
   GoalRow,
   RecommendationDetailRow,
+  RecommendationJobEventRow,
   RecommendationListRow,
   RecommendationPosition,
   RecommendationRepository,
@@ -55,10 +58,16 @@ const canonicalFact = (value: string) => formatDecimal(parseDecimal(value, FACT_
 const usedVersion = (version: string) => version === NOT_USED ? null : version;
 const invalid = (path: string[], message: string) => new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", ...path], code: "custom", message }]);
 const notFound = (message: string) => new ApiError(PROBLEM_CODES.resourceNotFound, message);
+const requestNotFound = () => notFound("Permintaan rekomendasi tidak ditemukan.");
 const goalOf = ({ goalId, goalName }: { goalId: string | null; goalName: string | null }) => goalId === null || goalName === null ? null : { id: goalId, name: goalName };
 
-const toJob = ({ id, status, requestedAt, completedAt, recommendationId }: RecommendationRequestRow & { recommendationId: string | null }): RecommendationJob =>
-  ({ id, status: status as RecommendationJob["status"], requestedAt: requestedAt.toISOString(), completedAt: completedAt?.toISOString() ?? null, recommendationId });
+const toEvent = ({ type, sequence, createdAt, stage, reason, recommendationId }: RecommendationJobEventRow): RecommendationJobEvent => RecommendationJobEventSchema.parse({
+  type, sequence, at: createdAt.toISOString(),
+  ...(type === "stage" ? { stage } : type === "completed" ? { recommendationId } : type === "cancelled" ? {} : { reason }),
+});
+
+const toJob = ({ id, status, requestedAt, completedAt }: RecommendationRequestRow, recommendationId: string | null, events: readonly RecommendationJobEventRow[]): RecommendationJob =>
+  ({ id, status: status as RecommendationJob["status"], requestedAt: requestedAt.toISOString(), completedAt: completedAt?.toISOString() ?? null, recommendationId, events: events.map(toEvent) });
 
 const toListItem = (row: RecommendationListRow): RecommendationListItem => ({
   id: row.id,
@@ -206,13 +215,40 @@ export class RecommendationService {
     }));
     // When this fails, sending the same request again finds the stored one and starts it.
     await jobs.enqueue({ type: CREATE_RECOMMENDATION, payload: { requestId: request.id }, dedupeKey: request.id, userId });
-    return toJob({ ...request, recommendationId: null });
+    return this.getJob(request.id);
   }
 
   async getJob(id: string): Promise<RecommendationJob> {
-    const request = await this.sources.recommendations.findRequest(id);
-    if (request === undefined) throw notFound("Permintaan rekomendasi tidak ditemukan.");
-    return toJob(request);
+    const job = await this.sources.recommendations.findJob(id);
+    if (job === undefined) throw requestNotFound();
+    return toJob(job.request, job.recommendationId, job.events);
+  }
+
+  /** What happened after the event with number `after`. */
+  async listJobEvents(id: string, after: number): Promise<RecommendationJobEvent[]> {
+    return (await this.sources.recommendations.listEvents(id, after)).map(toEvent);
+  }
+
+  /** Whatever is being worked out is thrown away. A job that was over already stays as it is. */
+  async cancel(id: string, { traceId }: Pick<MutationContext, "traceId">): Promise<RecommendationJob> {
+    await this.sources.recommendations.withRequestTransaction({ traceId, actorType: "user" }, (own) => own.reportProgress(id, { type: "cancelled" }));
+    return this.getJob(id);
+  }
+
+  /** Asks the same again, for the profile and the prices as they are now. */
+  async retry(id: string, context: MutationContext): Promise<RecommendationJob> {
+    const earlier = await this.sources.recommendations.findRequest(id);
+    if (earlier === undefined) throw requestNotFound();
+    if (earlier.status !== "failed" && earlier.status !== "cancelled") throw new ApiError(PROBLEM_CODES.jobConflict, "Hanya permintaan yang gagal atau dibatalkan yang bisa dicoba lagi.");
+    const { assetClasses, isHorizonGiven, ...constraints } = earlier.constraints as StoredConstraints;
+    return this.request({
+      goalId: earlier.goalId,
+      amount: canonicalMoney(earlier.budgetAmount),
+      confirmedFreeCash: canonicalMoney(earlier.confirmedFreeCash),
+      ...(isHorizonGiven && { horizonMonths: earlier.horizonMonths }),
+      assetClasses,
+      constraints,
+    }, context);
   }
 
   async get(id: string): Promise<Recommendation> {
@@ -259,4 +295,4 @@ export class RecommendationService {
   }
 }
 
-export type RecommendationOperations = Pick<RecommendationService, "request" | "getJob" | "get" | "list">;
+export type RecommendationOperations = Pick<RecommendationService, "request" | "getJob" | "listJobEvents" | "cancel" | "retry" | "get" | "list">;

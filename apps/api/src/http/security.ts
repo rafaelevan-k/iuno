@@ -46,6 +46,7 @@ export function configureSecurityMiddleware(
         "Content-Type",
         "Idempotency-Key",
         "If-Match",
+        "Last-Event-ID",
         "X-Request-Id",
       ],
       exposedHeaders: [

@@ -101,14 +101,19 @@ function planPurchases(input: DecisionInput, screening: EligibilityResult, score
   return { plan: certain, doubtful: certain.action === "CONSIDER_BUY" ? [] : doubtful };
 }
 
+export type DecisionStage = "eligibility" | "scoring" | "allocation";
+
 /**
  * Turns everything that is known into one of six actions. `docs/recommendations.md`
  * explains the order in which they are considered. The same input always gives
  * the same decision, which is how an old one can be checked.
+ *
+ * Names each stage before it starts, so the caller can tell how far it is.
  */
-export function decide(input: DecisionInput, policy: RecommendationPolicy): Decision {
+export function* decideInStages(input: DecisionInput, policy: RecommendationPolicy): Generator<DecisionStage, Decision, void> {
   const { context, candidates, metrics } = input;
   const { today, neededBy, portfolio: { positions }, limits, maxInstrumentRiskLevel } = context;
+  yield "eligibility";
   const screening = evaluateEligibility(context, candidates, policy.eligibility);
   const { cash, portfolioValueMinor } = screening;
   const targetAllocation = targetWhileSaving(cash, input.targetAllocation);
@@ -116,11 +121,13 @@ export function decide(input: DecisionInput, policy: RecommendationPolicy): Deci
   const isWanted = (assetClass: InstrumentClass) => parseDecimal(targetAllocation[assetClass] ?? "0", TARGET_FRACTION_DIGITS) > 0n;
   const isWantedCandidate = (id: string) => isWanted(byId.get(id)!.assetClass);
 
+  yield "scoring";
   const scores = scoreCandidates(
     screening.candidates.filter(({ eligible }) => eligible).map((assessment) => ({ candidate: byId.get(assessment.id)!, assessment, metrics: metrics.get(assessment.id) ?? new Map() })),
     { today, neededBy, targetAllocation, portfolioValueMinor, investableCashMinor: cash.investableCashMinor, positions, maxInstrumentRiskLevel },
     policy,
   );
+  yield "allocation";
   const { plan, doubtful } = planPurchases(input, screening, scores, targetAllocation);
   const reviews = reviewHoldings(positions, { portfolioValueMinor, limits, maxInstrumentRiskLevel });
   const unjudged = screening.candidates
@@ -204,4 +211,12 @@ export function decide(input: DecisionInput, policy: RecommendationPolicy): Deci
     pricesFrom: rangeOf([...usedPrices.map(({ asOf }) => asOf), ...positions.flatMap(({ pricedAt }) => pricedAt === null ? [] : [pricedAt])]),
     formulaVersion: DECISION_FORMULA_VERSION,
   };
+}
+
+/** All stages at once. */
+export function decide(input: DecisionInput, policy: RecommendationPolicy): Decision {
+  const stages = decideInStages(input, policy);
+  let step = stages.next();
+  while (!step.done) step = stages.next();
+  return step.value;
 }

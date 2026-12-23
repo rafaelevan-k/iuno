@@ -23,7 +23,7 @@ import { jakartaDateOf } from "../jakarta-time.js";
 import { createJobDefinitions } from "../jobs/definitions.js";
 import { Jobs } from "../jobs/jobs.js";
 import { browser, signedInAs } from "../testing/browser.js";
-import { createRecommendation, giveUpRecommendation } from "./create.js";
+import { createRecommendation, reportFailedAttempt } from "./create.js";
 import { reconstruct } from "./reconstruct.js";
 import { CREATE_RECOMMENDATION } from "./service.js";
 
@@ -269,10 +269,8 @@ describe("recommendations", () => {
     });
 
     it("asks for another assessment when the finances changed since", async () => {
-      await completeProfile();
-      await post("/v1/profile/financial-baselines", { monthlyIncome: "3000000", monthlyExpenses: "2900000", totalDebt: "50000000", emergencyFundCurrent: "0", investableBudget: "100000", effectiveFrom: today() }).then(({ status }) => status);
-      const { body: current } = await browser(app).get("/v1/risk-assessments/current").expect(200);
-      if (current.reassessmentReasons.length === 0) return;
+      await completeProfile({ baseline: { effectiveFrom: new Date(Date.now() - 60 * DAY_MS).toISOString() } });
+      await post("/v1/profile/financial-baselines", { monthlyIncome: "3000000", monthlyExpenses: "2900000", totalDebt: "50000000", emergencyFundCurrent: "0", investableBudget: "100000" }).expect(201);
       const { body } = await post("/v1/recommendation-requests", { amount: "200000", confirmedFreeCash: "200000" }).expect(409);
       expect(body.errors).toEqual([expect.objectContaining({ path: ["profile", "risk_assessment"], code: "BASELINE_CHANGED" })]);
     });
@@ -347,7 +345,7 @@ describe("recommendations", () => {
       const publish = vi.spyOn(RecommendationRepository.prototype, "publish").mockRejectedValueOnce(new Error("connection lost"));
       const jobId = await only();
       expect(await jobs.run(jobId)).toBe("retrying");
-      expect(await readJob(id)).toMatchObject({ status: "evaluating", recommendationId: null });
+      expect(await readJob(id)).toMatchObject({ status: "pending", recommendationId: null });
       expect(await database.db.select().from(recommendations)).toEqual([]);
 
       await database.db.insert(marketSnapshots).values({ instrumentId: fund.id, source: "test", asOf: new Date(), receivedAt: new Date(), qualityStatus: "valid", qualityIssues: [], rawPayload: {}, unitPrice: "9000", normalizedValues: {}, normalizationVersion: "test-v1" });
@@ -376,7 +374,7 @@ describe("recommendations", () => {
       await completeProfile();
       const { id } = await ask();
       await work();
-      await giveUpRecommendation(database.db, { requestId: id, userId, traceId: "job:test" });
+      await reportFailedAttempt(database.db, { requestId: id, userId, traceId: "job:test" }, { code: "UNEXPECTED", willRetry: false });
       expect(await readJob(id)).toMatchObject({ status: "completed", recommendationId: expect.any(String) });
     });
   });
