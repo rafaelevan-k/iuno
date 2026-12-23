@@ -33,6 +33,12 @@ Element.prototype.scrollIntoView ??= () => {};
 // axe asks for a canvas to measure text, which jsdom does not draw.
 HTMLCanvasElement.prototype.getContext = () => null;
 
+// A toast starts invisible to fade in. On a busy machine a test can find it before that.
+beforeAll(() => {
+  const style = document.createElement("style");
+  style.textContent = "[data-sonner-toast][data-mounted=false] { opacity: 1 }";
+  document.head.append(style);
+});
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
