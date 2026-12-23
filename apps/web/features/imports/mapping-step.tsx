@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { useDeleteImportMapping, useImportMappings, usePreviewImport, useSaveImportMapping } from "@/lib/queries/imports";
+import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import type { CsvFile } from "./files";
 import { FormatFields, headersOf, type FormatChoice } from "./format-fields";
 
@@ -54,6 +55,7 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
   const [problems, setProblems] = useState<readonly ImportIssue[]>([]);
   const [dateMissing, setDateMissing] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const focusAfterRender = useFocusAfterRender();
   const chosen = mappings.find(({ id }) => id === mappingId);
 
   const problemOf = (field: ImportField) => problems.find((problem) => problem.field === field)?.message;
@@ -74,7 +76,7 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
 
   function showProblems(found: readonly ImportIssue[]) {
     setProblems(found);
-    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+    focusAfterRender(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']"));
   }
 
   function check() {

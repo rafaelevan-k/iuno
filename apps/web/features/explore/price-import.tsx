@@ -18,6 +18,7 @@ import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { useInstrument } from "@/lib/queries/instruments";
 import { usePreviewPriceImport } from "@/lib/queries/prices";
+import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { PriceImportReview } from "./price-import-review";
 
 const FIELDS = [
@@ -49,10 +50,11 @@ function FormatStep({ file, instrumentId, initial, onBack, onChecked }: FormatSt
   const [problems, setProblems] = useState<Problems>({});
   const preview = usePreviewPriceImport();
   const form = useRef<HTMLFormElement>(null);
+  const focusAfterRender = useFocusAfterRender();
 
   function show(found: Problems) {
     setProblems(found);
-    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+    focusAfterRender(() => form.current?.querySelector<HTMLElement>("[aria-invalid='true']"));
   }
   function check() {
     const { columns, dateFormat, numberFormat } = choice;

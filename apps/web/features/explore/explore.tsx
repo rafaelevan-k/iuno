@@ -22,6 +22,7 @@ import { changeAddress } from "@/lib/change-address";
 import { formatAge, formatDate } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useCatalog } from "@/lib/queries/instruments";
+import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { cn } from "@/lib/utils";
 import { budgetGap } from "./budget-gap";
 import { CatalogFilterBar } from "./catalog-filter-bar";
@@ -78,12 +79,13 @@ export default function Explore() {
   const change = useCallback((changes: Partial<CatalogFilters>) => changeAddress((url) => writeCatalogFilters(url, changes)), []);
   const add = (from: string) => setOpened({ instrument: null, from });
 
+  const focusAfterRender = useFocusAfterRender();
   async function loadMore() {
     const before = instruments?.length ?? 0;
     const { data: loaded } = await fetchNextPage();
     const next = loaded?.pages.flatMap((page) => page.items)[before];
     // Where the reading goes on; the button may be gone.
-    if (next) requestAnimationFrame(() => document.getElementById(editButtonId(next.id))?.focus());
+    if (next) focusAfterRender(() => document.getElementById(editButtonId(next.id)));
   }
 
   return (

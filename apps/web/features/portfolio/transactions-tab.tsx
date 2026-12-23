@@ -15,6 +15,7 @@ import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
 import { useTransactionList, useVoidTransaction } from "@/lib/queries/portfolio";
+import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { cn } from "@/lib/utils";
 import { TransactionDetails } from "./transaction-drawer";
 import { TransactionFilterBar } from "./transaction-filter-bar";
@@ -108,12 +109,13 @@ export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTa
     writeFilters(url, changes);
   }), []);
 
+  const focusAfterRender = useFocusAfterRender();
   async function loadMore() {
     const before = items?.length ?? 0;
     const { data: loaded } = await fetchNextPage();
     const next = loaded?.pages.flatMap((page) => page.items)[before];
     // Where the reading goes on; the button may be gone.
-    if (next) requestAnimationFrame(() => document.getElementById(transactionButtonId(next.id))?.focus());
+    if (next) focusAfterRender(() => document.getElementById(transactionButtonId(next.id)));
   }
 
   function handOver(open: () => void) {
