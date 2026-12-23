@@ -1,3 +1,4 @@
+import type { Notification } from "@iuno/contracts";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -10,6 +11,7 @@ import { moneyMarketFund } from "@/test/fixtures";
 import { scenarios } from "@/test/handlers";
 import { renderPage } from "@/test/render";
 import { server } from "@/test/server";
+import { makeNotification, watchlistHandlers } from "@/test/watchlist-handlers";
 import { AppShell } from "./app-shell";
 import { initialsOf } from "./profile-menu";
 
@@ -228,7 +230,7 @@ describe("search", () => {
 describe("notifications", () => {
   it("are honestly empty, without an unread mark", async () => {
     const { user } = await renderShell();
-    expect(button("Notifikasi").querySelector("i")).toBeNull();
+    expect(button("Notifikasi").querySelector("[data-slot='unread']")).toBeNull();
     await user.click(button("Notifikasi"));
     const panel = await screen.findByRole("dialog", { name: "Notifikasi" });
     expect(panel).toHaveTextContent("Belum ada notifikasi");
@@ -237,6 +239,72 @@ describe("notifications", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(button("Notifikasi")).toHaveFocus();
+  });
+
+  const instrumentId = "00000000-0000-4000-8000-000000000301";
+  const minutesAgo = (minutes: number) => new Date(Date.parse("2026-12-22T10:00:00.000Z") - minutes * 60_000).toISOString();
+  const list = () => within(within(screen.getByRole("dialog", { name: "Notifikasi" })).getByRole("list"));
+  async function openPanel(notifications: Notification[]) {
+    const api = watchlistHandlers({ notifications });
+    server.use(...api.handlers);
+    const { user } = await renderShell();
+    await user.click(await screen.findByRole("button", { name: /^Notifikasi/ }));
+    await screen.findByRole("dialog", { name: "Notifikasi" });
+    return { user, state: api.state };
+  }
+
+  it("shows the newest first and counts what is unread", async () => {
+    const { user } = await openPanel([makeNotification({ instrumentId }), makeNotification({ title: "Saatnya meninjau", type: "review_due", createdAt: minutesAgo(5), readAt: minutesAgo(1) })]);
+    expect(button("Notifikasi, 1 belum dibaca")).toHaveTextContent("1");
+    const [first, second] = list().getAllByRole("listitem");
+    expect(first).toHaveTextContent("Target harga tercapai, belum dibacaHarga Bank Contoh Rp8.900 pada 22 Desember 2026. Targetmu Rp9.000 atau kurang.22 Des 2026, 17.00 WIB");
+    expect(second).toHaveTextContent(/^Saatnya meninjauHarga/);
+    await expectNoAxeViolations(screen.getByRole("dialog"));
+
+    await user.click(list().getByRole("link"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(button("Notifikasi").querySelector("[data-slot='unread']")).toBeNull());
+  });
+
+  it("links to the instrument it is about", async () => {
+    await openPanel([makeNotification({ instrumentId }), makeNotification({ createdAt: minutesAgo(5) })]);
+    expect(list().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/explore/${instrumentId}`]);
+  });
+
+  it("marks everything up to the newest one on screen as read", async () => {
+    const { user, state } = await openPanel([makeNotification(), makeNotification({ createdAt: minutesAgo(5) })]);
+    await screen.findByRole("button", { name: "Notifikasi, 2 belum dibaca" });
+    // This one arrives while the user is reading.
+    state.notifications.unshift(makeNotification({ title: "Baru saja", createdAt: minutesAgo(-5) }));
+    await user.click(button("Tandai semua dibaca"));
+    expect(await screen.findByRole("button", { name: "Notifikasi, 1 belum dibaca" })).toBeInTheDocument();
+    expect(list().getAllByText(/belum dibaca/)).toHaveLength(1);
+    expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Baru saja, belum dibaca");
+  });
+
+  it("loads older ones on request, and shortens a large count", async () => {
+    const { user } = await openPanel(Array.from({ length: 12 }, (_, index) => makeNotification({ createdAt: minutesAgo(index) })));
+    expect(await screen.findByRole("button", { name: "Notifikasi, 12 belum dibaca" })).toHaveTextContent("9+");
+    expect(list().getAllByRole("listitem")).toHaveLength(10);
+    await user.click(button("Muat yang lebih lama"));
+    await waitFor(() => expect(list().getAllByRole("listitem")).toHaveLength(12));
+    expect(screen.queryByRole("button", { name: "Muat yang lebih lama" })).toBeNull();
+  });
+
+  it("says that it could not load or mark them", async () => {
+    server.use(http.get("*/v1/notifications", () => HttpResponse.error()));
+    const { user } = await renderShell();
+    await user.click(button("Notifikasi"));
+    expect(await screen.findByText("Notifikasi belum dapat dimuat")).toBeInTheDocument();
+    expect(screen.queryByText("Belum ada notifikasi")).toBeNull();
+
+    server.use(...watchlistHandlers({ notifications: [makeNotification()] }).handlers);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Coba lagi" }));
+    await screen.findByRole("button", { name: "Notifikasi, 1 belum dibaca" });
+    server.use(http.post("*/v1/notifications/read", () => HttpResponse.error()));
+    await user.click(button("Tandai semua dibaca"));
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("Belum ditandai dibaca.");
+    expect(button("Notifikasi, 1 belum dibaca")).toBeInTheDocument();
   });
 });
 

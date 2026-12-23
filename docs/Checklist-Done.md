@@ -254,8 +254,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tampilkan source, as-of, received-at, dan freshness pada setiap instrumen. Semua kecuali received-at sudah tampil (FE15).
 - [x] Buat instrument detail page dengan riwayat harga, input harga, dan impor CSV harga (FE16).
 - [ ] Buat compare flow untuk instrumen sekelas/horizon sepadan.
-- [ ] Buat watchlist CRUD. API selesai (BE22); halamannya di FE18.
-- [ ] Buat target/alert dan alasan pemantauan. API selesai (BE22); halamannya di FE18.
+- [x] Buat watchlist CRUD (BE22, FE18).
+- [x] Buat target/alert dan alasan pemantauan (BE22, FE18).
 - [x] Buat stale-data dan insufficient-data states (FE15).
 
 ### C8. Recommendation Request dan Progress — P0

@@ -11,10 +11,24 @@ hanya bisa dipantau sekali, paling banyak 200 instrumen.
 | Catatan | Tidak | Hal lain yang ingin diingat |
 | Target harga | Tidak | Alert saat harga turun sampai target (untuk membeli) atau naik sampai target (untuk menjual) |
 | Target imbal hasil | Tidak | Catatan saja. Belum ada sumber data imbal hasil, jadi tidak dibandingkan dengan apa pun |
-| Tanggal tinjau | Tidak | Alert mulai hari itu sampai tanggalnya diganti |
+| Tanggal tinjau | Tidak | Alert mulai hari itu sampai tanggalnya diganti. Tanggal yang sudah lewat langsung jatuh tempo |
 
 Target harga dihitung dalam unit hari ini. Setelah stock split 1:5, target
 Rp9.000 menjadi Rp1.800.
+
+## Di halaman web
+
+- **Tab Watchlist** di Jelajahi (`/explore?tab=watchlist`) menampilkan yang perlu
+  perhatian lebih dulu, lalu menurut nama.
+- **Jarak ke target** adalah perubahan harga yang masih dibutuhkan, dihitung dari
+  harga terbaru. Kalau harganya usang atau tidak wajar, itu ikut ditulis.
+- **Terbeli dengan budget** membandingkan pembelian paling sedikit dengan budget
+  investasi per bulan di kondisi keuanganmu, bukan dengan saldo kas.
+- **Hapus** langsung berlaku. "Urungkan" muncul selama 15 detik dan memulihkan
+  semua isian, juga kalau tanggal tinjaunya sudah lewat.
+- **Panel notifikasi** diperbarui tiap 5 menit dan setelah kamu mencatat harga.
+  Membuka notifikasi menandainya sudah dibaca. "Tandai semua dibaca" tidak
+  menyentuh notifikasi yang datang setelah daftarnya dimuat.
 
 ## Kapan alert muncul
 

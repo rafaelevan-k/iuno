@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { toQuery, type CatalogFilters } from "@/features/explore/catalog-filters";
 import { createInstrument, getInstrument, getInstrumentPage, getInstruments, updateInstrument } from "@/lib/api/instruments";
 import { portfolioKeys } from "./portfolio";
+import { refreshAlerts } from "./watchlist";
 
 export const instrumentKeys = {
   all: ["instruments"] as const,
@@ -27,10 +28,11 @@ export const useCatalog = (filters: CatalogFilters) =>
     placeholderData: keepPreviousData,
   });
 
-/** The portfolio shows names, asset classes, and prices from the catalog. */
+/** The portfolio and the watchlist show names, asset classes, and prices from the catalog. */
 function refreshCatalog(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: instrumentKeys.all });
   void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
+  refreshAlerts(queryClient);
 }
 
 /** `change` is for an instrument that exists; `create` for a new one. */

@@ -4,6 +4,7 @@ import { cancelCorporateAction, getCorporateActions, recordCorporateAction } fro
 import { instrumentKeys } from "./instruments";
 import { ledgerMayDiffer, refreshLedger } from "./portfolio";
 import { priceKeys } from "./prices";
+import { refreshAlerts } from "./watchlist";
 
 export const corporateActionKeys = {
   all: ["corporate-actions"] as const,
@@ -18,6 +19,7 @@ function useRefreshAfterAction() {
   return () => {
     for (const { all } of [corporateActionKeys, priceKeys, instrumentKeys]) void queryClient.invalidateQueries({ queryKey: all });
     refreshLedger(queryClient);
+    refreshAlerts(queryClient);
   };
 }
 

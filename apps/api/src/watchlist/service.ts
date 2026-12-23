@@ -18,7 +18,6 @@ import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
 import { toUnitActions } from "../instruments/corporate-actions.js";
 import { toInstrument } from "../instruments/service.js";
-import { jakartaDateOf } from "../jakarta-time.js";
 import { checkAlerts, readTarget } from "./alerts.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
@@ -28,11 +27,7 @@ const canonical = (value: string, digits: number) => formatDecimal(parseDecimal(
 const invalidField = (field: string, message: string) =>
   new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", field], code: "custom", message }]);
 
-function toRecord({ reason, note, targetPrice, targetYield, reviewOn }: ReplaceWatchlistItem, before: WatchlistItemRow | undefined, now: Date): WatchlistItemRecord {
-  // An overdue item can still be changed without choosing another date.
-  if (reviewOn !== null && reviewOn !== before?.reviewOn && reviewOn < jakartaDateOf(now)) {
-    throw invalidField("reviewOn", "Tanggal tinjau tidak boleh sudah lewat.");
-  }
+function toRecord({ reason, note, targetPrice, targetYield, reviewOn }: ReplaceWatchlistItem, now: Date): WatchlistItemRecord {
   return {
     reason,
     note,
@@ -41,6 +36,7 @@ function toRecord({ reason, note, targetPrice, targetYield, reviewOn }: ReplaceW
     // What the user sends is in the units that they see today.
     targetSetAt: targetPrice === null ? null : now,
     targetYield,
+    // One that has passed is due at once. That lets an overdue instrument be removed and put back.
     reviewOn,
   };
 }
@@ -76,7 +72,7 @@ export class WatchlistService {
 
   async create({ instrumentId, ...input }: CreateWatchlistItem, context: MutationContext): Promise<WatchlistItem> {
     const now = new Date();
-    const record = toRecord(input, undefined, now);
+    const record = toRecord(input, now);
     const created = await this.watchlist.withWatchlistTransaction(context, async (repositories) => {
       const { watchlist, catalog } = repositories;
       const instrument = await catalog.get(instrumentId);
@@ -96,7 +92,7 @@ export class WatchlistService {
     const updated = await this.watchlist.withWatchlistTransaction(context, async (repositories) => {
       const existing = await this.find(repositories.watchlist, id);
       assertIfMatch(context.ifMatch, existing);
-      const item = await repositories.watchlist.replace(id, toRecord(input, existing, now));
+      const item = await repositories.watchlist.replace(id, toRecord(input, now));
       await checkAlerts(repositories, { maxAge: this.priceMaxAge, now });
       return item;
     });

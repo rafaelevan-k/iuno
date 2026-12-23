@@ -1,6 +1,6 @@
 "use client";
 
-import type { CorporateAction, FeeSchedule, Instrument, PortfolioHolding } from "@iuno/contracts";
+import type { CorporateAction, FeeSchedule, Instrument, PortfolioHolding, WatchlistItem } from "@iuno/contracts";
 import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
@@ -29,6 +29,8 @@ import { describeMissing, describeMonths, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS,
 import { PriceForm } from "./price-form";
 import { PriceSection } from "./price-section";
 import { Unknown } from "./unknown";
+import { WatchForm } from "./watch-form";
+import { WatchPanel } from "./watch-panel";
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   const id = useId();
@@ -68,7 +70,7 @@ function Position({ holding }: { holding: PortfolioHolding | undefined }) {
   );
 }
 
-type Form = "price" | "facts" | "action" | { cancel: CorporateAction };
+type Form = "price" | "facts" | "action" | { cancel: CorporateAction } | { watch: WatchlistItem | null };
 
 function Detail({ instrument }: { instrument: Instrument }) {
   const { name, symbol, assetClass, issuerOrManager, status, fees, liquidity, metadata, minimumPurchase } = instrument;
@@ -110,6 +112,7 @@ function Detail({ instrument }: { instrument: Instrument }) {
               : summary.isError ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Kepemilikanmu belum dapat dimuat. {describeApiError(summary.error)}</p>
               : <p role="status" className="m-0 text-sm text-muted-foreground">Memuat kepemilikan…</p>}
           </Panel>
+          <Panel title="Watchlist"><WatchPanel instrument={instrument} onEdit={(watch) => open({ watch })} /></Panel>
           <Panel title="Pembelian">
             <Facts>
               <Fact term="Minimum pembelian" note={gap === null ? undefined : `${formatMoney(gap)} di atas budget bulananmu`}>{minimumPurchase === null ? null : <Money value={minimumPurchase} />}</Fact>
@@ -180,6 +183,8 @@ function Detail({ instrument }: { instrument: Instrument }) {
               ? <PriceForm instrument={instrument} onSaved={(price) => { setForm(null); toast.success("Harga tersimpan", `${formatMoney(price.unitPrice, { fractionDigits: 8 })} per ${formatDate(price.date)}`); }} />
               : form === "action"
               ? <CorporateActionForm instrument={instrument} onSaved={({ type, effectiveDate }) => { setForm(null); toast.success(`${ACTION_LABELS[type]} tersimpan`, `Berlaku mulai ${formatDate(effectiveDate)}`); }} />
+              : typeof form === "object" && "watch" in form
+              ? <WatchForm instrument={instrument} item={form.watch} onSaved={() => { setForm(null); toast.success(form.watch ? "Pantauan tersimpan" : "Mulai dipantau", name); }} />
               : typeof form === "object"
               ? <CancelCorporateAction action={form.cancel} onDone={() => { setForm(null); toast.success("Aksi korporasi dibatalkan", "Tidak lagi dihitung, dan catatannya tetap terlihat."); }} />
               : <InstrumentForm instrument={instrument} onSaved={() => { setForm(null); toast.success("Data instrumen tersimpan", name); }} />}

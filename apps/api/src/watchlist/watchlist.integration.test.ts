@@ -92,7 +92,7 @@ describe("watchlist API", () => {
       ["targetPrice", waitFor("0.00")],
       ["targetPrice", { targetPrice: { direction: "sideways", unitPrice: "1" } }],
       ["targetYield", { targetYield: "0" }],
-      ["reviewOn", { reviewOn: "2026-12-20" }],
+      ["reviewOn", { reviewOn: "20 Desember 2026" }],
       ["instrumentId", { instrumentId: randomUUID() }],
     ])("refuses an impossible %s", async (field, change) => {
       const { body } = await send("post", WATCHLIST, { instrumentId: shareId, reason: REASON, ...change }).expect(400);
@@ -111,11 +111,13 @@ describe("watchlist API", () => {
       await browser(app).get(`${WATCHLIST}/${id}`).expect(404);
     });
 
-    it("lets an overdue item be changed without another date", async () => {
+    it("lets an overdue item be changed, and be put back after it was removed", async () => {
       const { id } = await watch({ reviewOn: "2026-12-21" });
       setClock(23);
       await send("put", `${WATCHLIST}/${id}`, { reason: "Alasan baru", reviewOn: "2026-12-21" }).expect(200);
-      await send("put", `${WATCHLIST}/${id}`, { reason: "Alasan baru", reviewOn: "2026-12-22" }).expect(400);
+      await send("delete", `${WATCHLIST}/${id}`).expect(204);
+      expect(await watch({ reviewOn: "2026-12-21" })).toMatchObject({ alerts: [{ type: "review_due" }] });
+      expect((await notifications()).items).toHaveLength(1);
     });
 
     it("belongs to one account, with its notifications", async () => {

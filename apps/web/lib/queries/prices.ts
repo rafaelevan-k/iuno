@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { commitPriceImport, getPriceHistory, previewPriceImport, recordPrice } from "@/lib/api/prices";
 import { instrumentKeys } from "./instruments";
 import { portfolioKeys } from "./portfolio";
+import { refreshAlerts } from "./watchlist";
 
 export const priceKeys = {
   all: ["prices"] as const,
@@ -15,7 +16,10 @@ export const usePriceHistory = (instrumentId: string, from: string | undefined) 
 /** A new price changes the catalog and what the portfolio is worth. */
 function useRefreshPrices() {
   const queryClient = useQueryClient();
-  return () => { for (const { all } of [priceKeys, instrumentKeys, portfolioKeys]) void queryClient.invalidateQueries({ queryKey: all }); };
+  return () => {
+    for (const { all } of [priceKeys, instrumentKeys, portfolioKeys]) void queryClient.invalidateQueries({ queryKey: all });
+    refreshAlerts(queryClient);
+  };
 }
 
 /** One key per intended change: keep it when sending the same change again. */

@@ -1,4 +1,4 @@
-import type { Instrument, InstrumentFact, LiquidityTerms, MetadataStatus, PriceQuality } from "@iuno/contracts";
+import type { Instrument, InstrumentFact, LiquidityTerms, MetadataStatus, PriceQuality, TargetDirection } from "@iuno/contracts";
 
 export const INSTRUMENT_STATUSES: Record<Instrument["status"], string> = {
   active: "Aktif",
@@ -11,6 +11,12 @@ export const INSTRUMENT_STATUSES: Record<Instrument["status"], string> = {
 export const METADATA_STATUSES: Record<MetadataStatus, string> = { complete: "Lengkap", partial: "Belum lengkap", unverified: "Belum diperiksa" };
 
 export const PRICE_QUALITIES: Record<PriceQuality, string> = { valid: "Terkini", warning: "Perlu dicek", stale: "Kedaluwarsa", unavailable: "Belum ada harga pasar" };
+
+/** `change` follows what is watched: "Harga turun sampai target". `limit` follows the target: "Rp 9.000 atau kurang". */
+export const TARGET_DIRECTIONS: Record<TargetDirection, { change: string; limit: string }> = {
+  below: { change: "turun sampai target", limit: "atau kurang" },
+  above: { change: "naik sampai target", limit: "atau lebih" },
+};
 
 export const LIQUIDITY_ACCESS: Record<LiquidityTerms["access"], string> = {
   daily: "Setiap hari bursa",

@@ -26,6 +26,7 @@ function Toaster() {
           content: "grid gap-1",
           title: "text-sm font-strong",
           description: "text-body leading-normal text-muted-foreground",
+          actionButton: "ml-auto min-h-touch shrink-0 cursor-pointer self-center rounded-md px-3 text-sm font-strong text-iuno-blue-soft hover:text-foreground focus-visible:-outline-offset-3",
           closeButton: "absolute top-1.5 right-1.5 grid size-touch cursor-pointer place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:-outline-offset-3",
         },
       }}
@@ -33,10 +34,12 @@ function Toaster() {
   );
 }
 
-/** Errors stay until dismissed, so they are not missed. */
+type Action = { label: string; onClick: () => void };
+
+/** Errors stay until dismissed, so they are not missed. A message with an action stays longer. */
 const toast = {
-  success: (title: string, description?: string) => sonner.success(title, { description, duration: 5000 }),
-  error: (title: string, description?: string) => sonner.error(title, { description, duration: Infinity }),
+  success: (title: string, description?: string, action?: Action) => sonner.success(title, { description, duration: action ? 15_000 : 5000, action }),
+  error: (title: string, description?: string, action?: Action) => sonner.error(title, { description, duration: Infinity, action }),
   dismiss: sonner.dismiss,
 };
 

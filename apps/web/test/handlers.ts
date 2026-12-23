@@ -19,6 +19,7 @@ import { corporateActionHandlers } from "./corporate-action-handlers";
 import { catalogInstrument, deposit, emptyPerformance, emptySummary, fixture, moneyMarketFund, performance, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
 import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
+import { watchlistHandlers } from "./watchlist-handlers";
 
 type Ledger = { summary: PortfolioSummary; performance?: PortfolioPerformance; transactions: PortfolioTransaction[]; instruments: PortfolioInstrument[] };
 
@@ -135,6 +136,7 @@ const mutations = (respond: (request: Request) => Response): HttpHandler[] => [
 /** The default for every test: a finished onboarding and a ledger with one fund and one deposit. */
 export const handlers = () => [
   ...corporateActionHandlers().handlers,
+  ...watchlistHandlers().handlers,
   ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,
   ...ledgerHandlers({ summary, transactions: [subscription, deposit], instruments: [moneyMarketFund] }),
 ];
