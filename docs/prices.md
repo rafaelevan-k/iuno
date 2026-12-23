@@ -56,3 +56,5 @@ Impor harga tidak bisa ditarik kembali sekaligus seperti impor transaksi. Harga 
 1. Terapkan `PriceProvider`: `fetch` mengambil data mentah dan boleh gagal; `normalize` tidak menyentuh jaringan dan menjelaskan setiap nilai yang tidak bisa dibaca.
 2. Jalankan `describePriceProvider` dari `packages/data-adapters/src/testing/contract.ts` dengan contoh respons yang direkam. Semua penyedia lulus test yang sama.
 3. Naikkan `normalizationVersion` setiap kali cara membacanya berubah. Data mentahnya tersimpan bersama harga, jadi hasil lama bisa ditelusuri.
+
+Untuk sumber yang diambil otomatis, ikuti juga [data-sources.md](data-sources.md).

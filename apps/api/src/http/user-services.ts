@@ -2,10 +2,12 @@ import { PROBLEM_CODES } from "@iuno/contracts";
 import {
   ConsentRepository,
   CorporateActionRepository,
+  DataFetchRepository,
   FinancialProfileRepository,
   GoalRepository,
   IdempotencyRepository,
   ImportRepository,
+  IndicatorRepository,
   InstrumentRepository,
   OnboardingRepository,
   PortfolioRepository,
@@ -17,6 +19,8 @@ import {
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
 import type { RequestHandler, Response } from "express";
 
+import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
+import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
 import { PortfolioService, type PortfolioOperations } from "../portfolio/service.js";
 import {
@@ -45,6 +49,8 @@ export type UserServices = {
   instruments: InstrumentOperations;
   corporateActions: CorporateActionOperations;
   prices: PriceOperations;
+  dataSources: DataSourceOperations;
+  indicators: IndicatorOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
@@ -69,6 +75,8 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays }: UserSe
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
     corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
     prices: new PriceService(new PriceRepository(db, userId)),
+    dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge),
+    indicators: new IndicatorService(new IndicatorRepository(db, userId)),
     financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
     riskAssessments: new RiskAssessmentService(
       new RiskAssessmentRepository(db, userId),

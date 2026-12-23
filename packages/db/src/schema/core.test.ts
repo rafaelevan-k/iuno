@@ -44,6 +44,8 @@ describe("core database schema", () => {
       "journal_entries",
       "sync_operations",
       "audit_events",
+      "indicator_values",
+      "data_fetches",
       "jobs",
       "job_attempts",
     ]);

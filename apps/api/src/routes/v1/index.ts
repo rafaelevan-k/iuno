@@ -18,6 +18,7 @@ import {
 } from "../../http/session.js";
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
 import { createCorporateActionRouter } from "./corporate-actions.js";
+import { createDataSourceRouter } from "./data-sources.js";
 import { createGoalRouter } from "./goals.js";
 import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } from "./imports.js";
 import { createInstrumentRouter } from "./instruments.js";
@@ -135,6 +136,7 @@ export function createV1Router({
   v1Router.use(createImportRouter());
   v1Router.use(createInstrumentRouter());
   v1Router.use(createCorporateActionRouter());
+  v1Router.use(createDataSourceRouter());
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
   v1Router.use(createPreferencesRouter());

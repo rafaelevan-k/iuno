@@ -1170,6 +1170,49 @@ export const auditEvents = pgTable(
 ).enableRLS();
 
 /**
+ * Figures about the economy, in percent a year. Everyone shares them, and a
+ * correction is a new version.
+ */
+export const indicatorValues = pgTable(
+  "indicator_values",
+  {
+    id: id(),
+    indicator: text("indicator").notNull(),
+    /** The day it applies from, or the last day of the period it describes. */
+    asOf: date("as_of").notNull(),
+    version: integer("version").notNull().default(1),
+    value: numeric("value", { precision: 9, scale: 4 }).notNull(),
+    source: text("source").notNull(),
+    receivedAt: instant("received_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("indicator_values_version_uidx").on(table.indicator, table.asOf, table.version)],
+).enableRLS();
+
+/**
+ * Every answer of a source that is asked automatically, as it came. It also
+ * tells whether a source is down, so that this survives a restart.
+ */
+export const dataFetches = pgTable(
+  "data_fetches",
+  {
+    id: id(),
+    provider: text("provider").notNull(),
+    instrumentId: uuid("instrument_id").references(() => instruments.id, { onDelete: "restrict" }),
+    outcome: text("outcome").notNull(),
+    /** Why it failed or was not used. A code, never the text of the source. */
+    reason: text("reason"),
+    rawPayload: jsonb("raw_payload").$type<unknown>(),
+    receivedAt: instant("received_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("data_fetches_provider_received_idx").on(table.provider, table.receivedAt),
+    index("data_fetches_instrument_received_idx").on(table.instrumentId, table.receivedAt),
+    check("data_fetches_outcome_check", sql`${table.outcome} in ('stored', 'unchanged', 'held', 'failed')`),
+    check("data_fetches_reason_check", sql`(${table.outcome} in ('held', 'failed')) = (${table.reason} is not null)`),
+  ],
+).enableRLS();
+
+/**
  * Work that runs outside a request. The row decides whether a job may run, so
  * a message that arrives twice does nothing the second time.
  */
@@ -1254,6 +1297,8 @@ export const coreTables = [
   journalEntries,
   syncOperations,
   auditEvents,
+  indicatorValues,
+  dataFetches,
   jobs,
   jobAttempts,
 ] as const;

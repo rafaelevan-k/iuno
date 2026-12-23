@@ -43,6 +43,8 @@ type Incoming = { key: number; raw: RawPrice; normalized: NormalizedPrice; instr
 
 type Judged = Pick<PriceImportRow, "status" | "issues" | "replaces"> & Incoming & {
   warnings: readonly PriceWarning[];
+  /** Who gave the price that it would replace. */
+  replacesSource: string | null;
   /** Where it goes in the history of its source. */
   version: number;
 };
@@ -89,13 +91,18 @@ export interface PriceOperations {
   history(instrumentId: string, query: PriceHistoryQuery): Promise<PriceSnapshotPage>;
 }
 
+/** What became of a price that nobody looked at. */
+export type FetchedPriceOutcome =
+  | { outcome: "stored" | "unchanged"; reason: null }
+  | { outcome: "held"; reason: "UNREADABLE" | "OTHER_INSTRUMENT" | "OTHER_SOURCE" | "UNUSUAL_CHANGE" | "WEEKEND" };
+
 /** The one way in for prices: whatever the source is, it is judged and stored here. */
 export class PriceService implements PriceOperations {
   constructor(private readonly prices: PriceRepository) {}
 
   async record({ acceptWarnings, ...input }: RecordPrice, context: Trace) {
     return this.prices.withPriceTransaction(context, async (prices) => {
-      const [incoming] = await this.collect(manualPriceProvider, input, prices);
+      const [incoming] = await this.collect(manualPriceProvider, await manualPriceProvider.fetch(input), prices);
       if (incoming === undefined) throw new Error("The manual provider gave no price");
       if (incoming.instrument === undefined) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Instrumen tidak ditemukan.");
       const [judged] = await this.judge([incoming], prices);
@@ -115,6 +122,27 @@ export class PriceService implements PriceOperations {
       const [added] = await prices.add([toRecord(judged, manualPriceProvider.normalizationVersion, new Date())]);
       if (added === undefined) throw new Error("The stored price was not returned");
       return { snapshot: mapSnapshot(added, actions), unchanged: false };
+    });
+  }
+
+  /**
+   * Stores what a source sent by itself. Nobody can confirm it, so whatever
+   * looks wrong is left out, and a price from elsewhere is never replaced.
+   */
+  async storeFetched<Request>(provider: PriceProvider<Request>, instrumentId: string, records: readonly RawPrice[], context: Trace): Promise<FetchedPriceOutcome[]> {
+    return this.prices.withPriceTransaction({ ...context, actorType: "provider" }, async (prices) => {
+      const judged = await this.judge(await this.collect(provider, records, prices), prices);
+      const outcomes = judged.map((row): FetchedPriceOutcome => {
+        if (row.instrument !== undefined && row.instrument.id !== instrumentId) return { outcome: "held", reason: "OTHER_INSTRUMENT" };
+        if (row.status === "error") return { outcome: "held", reason: "UNREADABLE" };
+        if (row.status === "unchanged") return { outcome: "unchanged", reason: null };
+        if (row.replacesSource !== null && row.replacesSource !== row.normalized.source) return { outcome: "held", reason: "OTHER_SOURCE" };
+        if (row.status === "warning") return { outcome: "held", reason: row.warnings.includes("unusual_change") ? "UNUSUAL_CHANGE" : "WEEKEND" };
+        return { outcome: "stored", reason: null };
+      });
+      const now = new Date();
+      await prices.add(judged.filter((_row, index) => outcomes[index]?.outcome === "stored").map((row) => toRecord(row, provider.normalizationVersion, now)));
+      return outcomes;
     });
   }
 
@@ -180,7 +208,7 @@ export class PriceService implements PriceOperations {
 
   private async readFile({ content, source, instrumentId, format }: PreviewPriceImport, prices: PriceRepository) {
     try {
-      return await this.judge(await this.collect(csvPriceProvider, { content, source, instrumentId: instrumentId ?? null, format }, prices), prices);
+      return await this.judge(await this.collect(csvPriceProvider, await csvPriceProvider.fetch({ content, source, instrumentId: instrumentId ?? null, format }), prices), prices);
     } catch (error) {
       if (!(error instanceof ProviderRequestError)) throw error;
       throw new ApiError(PROBLEM_CODES.validationError, error.message, error.problems.map(({ field, message }) => ({
@@ -189,8 +217,7 @@ export class PriceService implements PriceOperations {
     }
   }
 
-  private async collect<Request>(provider: PriceProvider<Request>, request: Request, prices: PriceRepository): Promise<Incoming[]> {
-    const records = await provider.fetch(request);
+  private async collect<Request>(provider: PriceProvider<Request>, records: readonly RawPrice[], prices: PriceRepository): Promise<Incoming[]> {
     const catalog = await prices.listPricedInstruments();
     const byId = new Map(catalog.map((instrument) => [instrument.id, instrument]));
     const byName = new InstrumentIndex(catalog);
@@ -234,7 +261,7 @@ export class PriceService implements PriceOperations {
       const issues: Issue[] = [...readIssues];
       if (instrument === undefined && !issues.some(({ field }) => field === "instrument" || field === null)) issues.push({ field: "instrument", message: "Instrumen ini belum ada di katalog. Tambahkan dulu, atau periksa kode dan namanya." });
       if (asOf !== null && jakartaDateOf(new Date(asOf)) > today) issues.push({ field: "date", message: "Tanggal ini belum terjadi." });
-      const result = { ...item, issues, warnings: [], replaces: null, version: 1 };
+      const result = { ...item, issues, warnings: [], replaces: null, replacesSource: null, version: 1 };
       if (issues.length > 0 || instrument === undefined || asOf === null || unitPrice === null) return { ...result, status: "error" };
 
       const moment = momentKey(instrument.id, asOf);
@@ -247,7 +274,7 @@ export class PriceService implements PriceOperations {
       inFile.set(moment, item);
       const stored = current.get(moment);
       if (stored !== undefined && inUnits(stored.unitPrice) === inUnits(unitPrice)) return { ...result, status: "unchanged" };
-      return { ...result, status: "valid", replaces: stored === undefined ? null : canonical(stored.unitPrice), version: (versions.get(momentKey(instrument.id, asOf, source)) ?? 0) + 1 };
+      return { ...result, status: "valid", replaces: stored === undefined ? null : canonical(stored.unitPrice), replacesSource: stored?.source ?? null, version: (versions.get(momentKey(instrument.id, asOf, source)) ?? 0) + 1 };
     });
 
     for (const id of ids) {

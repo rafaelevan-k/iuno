@@ -1,3 +1,13 @@
+export {
+  DEFAULT_FETCH_POLICY,
+  fetchFromProvider,
+  pausedUntil,
+  ProviderFetchError,
+  type AutomaticPriceProvider,
+  type FetchPolicy,
+  type LatestPriceRequest,
+  type ProviderFailure,
+} from "./automatic.js";
 export { csvPriceProvider, PRICE_CSV_FIELDS, rowNumberOf, type CsvPriceRequest, type PriceCsvField } from "./csv.js";
 export { manualPriceProvider, type ManualPriceRequest } from "./manual.js";
 export {

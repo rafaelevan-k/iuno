@@ -436,7 +436,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat provider adapter interface. Input manual dan CSV memakainya; aturannya di `docs/prices.md`.
 - [x] Implementasikan raw dan normalized market snapshots.
 - [x] Validasi timestamp, completeness, outlier, dan corporate actions. Aturan aksi korporasi di `docs/corporate-actions.md`.
-- [ ] Integrasikan publikasi resmi BI/OJK/BPS.
+- [~] Integrasikan publikasi resmi BI/OJK/BPS. Dicatat manual atau lewat CSV; alasannya di `docs/data-sources.md`.
 - [x] Implementasikan source, as-of, received-at, dan quality status.
 - [ ] Buat provider failure/degraded-mode runbook.
 

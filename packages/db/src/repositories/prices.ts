@@ -68,10 +68,10 @@ export class PriceRepository {
   ) {}
 
   /** Holds the same lock as the catalog, so an instrument cannot be merged in between. */
-  withPriceTransaction<Result>(context: { traceId: string }, work: (prices: PriceRepository) => Promise<Result>): Promise<Result> {
+  withPriceTransaction<Result>(context: { traceId: string; actorType?: "user" | "provider" }, work: (prices: PriceRepository) => Promise<Result>): Promise<Result> {
     return withLockedUserTransaction(
       this.db,
-      { userId: this.ownerUserId, actorType: "user", traceId: context.traceId },
+      { userId: this.ownerUserId, actorType: "user", ...context },
       "ledger",
       (transaction) => work(new PriceRepository(transaction, this.ownerUserId)),
     );
