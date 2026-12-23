@@ -45,7 +45,7 @@ afterEach(() => vi.useRealTimers());
 describe("the tabs", () => {
   it("start with the holdings and keep the choice in the address", async () => {
     const { user } = await renderPortfolio();
-    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Kepemilikan", "Transaksi", "Pendapatan & biaya"]);
+    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Kepemilikan", "Kinerja", "Transaksi", "Pendapatan & biaya"]);
     expect(screen.getByRole("tab", { name: "Kepemilikan" })).toHaveAttribute("aria-selected", "true");
 
     await user.click(screen.getByRole("tab", { name: "Transaksi" }));

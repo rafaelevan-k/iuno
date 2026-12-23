@@ -16,7 +16,7 @@ import { recordRequests } from "@/test/requests";
 import { server } from "@/test/server";
 import InstrumentDetail from "./instrument-detail";
 
-vi.mock("./price-chart", () => ({ default: ({ points }: { points: { price: number }[] }) => <div role="img" aria-label="Grafik">{points.map(({ price }) => price).join(" ")}</div> }));
+vi.mock("@/components/charts/time-chart", () => ({ default: ({ points }: { points: { price: number }[] }) => <div role="img" aria-label="Grafik">{points.map(({ price }) => price).join(" ")}</div> }));
 
 const requests = recordRequests();
 const splitDay = shiftDate(-10);

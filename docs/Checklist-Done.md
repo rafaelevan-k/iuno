@@ -233,8 +233,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Holdings table memakai data ledger production dan empty/error state, dengan sorting, filter kelas aset, serta detail instrumen (FE12). Semua kepemilikan tampil sekaligus, tanpa pagination.
 - [x] Quantity, cost basis, average cost, value, realized/unrealized P&L, serta income, fee, dan tax terpisah tersedia di API (BE13) dan UI (FE12).
 - [x] Allocation breakdown tersedia di portfolio summary API dan orbit Ringkasan; target drift tersedia di API (BE13), Portofolio, dan orbit Ringkasan (FE12).
-- [ ] Buat performance chart multi-periode.
-- [ ] Sediakan tabel alternatif untuk setiap chart.
+- [x] Buat performance chart multi-periode.
+- [x] Sediakan tabel alternatif untuk setiap chart.
 - [x] Riwayat transaksi berhalaman dengan filter dan pencarian, drawer read-only dengan jejak audit, dialog tambah/koreksi, serta konfirmasi void (BE13, FE13).
 
 ### C6. Goals — P0

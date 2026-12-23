@@ -19,7 +19,7 @@ import InstrumentDetail from "./instrument-detail";
 import { toPoints } from "./price-history";
 
 // The drawing itself has no size here; it is checked in a real browser.
-vi.mock("./price-chart", () => ({ default: ({ points, label }: { points: unknown[]; label: string }) => <div role="img" aria-label={label}>{points.length} titik</div> }));
+vi.mock("@/components/charts/time-chart", () => ({ default: ({ points, label }: { points: unknown[]; label: string }) => <div role="img" aria-label={label}>{points.length} titik</div> }));
 
 const requests = recordRequests();
 const checked = { source: "Prospektus 2026", verifiedOn: "2026-12-01" };

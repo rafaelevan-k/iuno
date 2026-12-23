@@ -1,9 +1,10 @@
-import type { CreatePortfolioTransaction, PortfolioTransaction } from "@iuno/contracts";
+import type { CreatePortfolioTransaction, PerformancePeriod, PortfolioTransaction } from "@iuno/contracts";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TransactionFilters } from "@/features/portfolio/transaction-filters";
 import { IunoApiError } from "@/lib/api/client";
 import {
   createPortfolioTransaction,
+  getPortfolioPerformance,
   getPortfolioSummary,
   getPortfolioTransaction,
   getPortfolioTransactions,
@@ -17,6 +18,7 @@ export const portfolioKeys = {
   all: ["portfolio"] as const,
   summary: () => [...portfolioKeys.all, "summary"] as const,
   summaryAt: (asOf: string | undefined) => [...portfolioKeys.all, "summary-at", asOf] as const,
+  performance: (period: PerformancePeriod) => [...portfolioKeys.all, "performance", period] as const,
   recent: (limit: number) => [...portfolioKeys.all, "recent", limit] as const,
   transactions: (filters: TransactionFilters) => [...portfolioKeys.all, "transactions", filters] as const,
   transaction: (id: string) => [...portfolioKeys.all, "transaction", id] as const,
@@ -25,6 +27,7 @@ export const portfolioKeys = {
 export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summary(), queryFn: () => getPortfolioSummary() });
 /** At a moment in the past, or now without one. */
 export const usePortfolioSummaryAt = (asOf: string | undefined, enabled: boolean) => useQuery({ queryKey: portfolioKeys.summaryAt(asOf), queryFn: () => getPortfolioSummary(asOf), enabled });
+export const usePortfolioPerformance = (period: PerformancePeriod) => useQuery({ queryKey: portfolioKeys.performance(period), queryFn: () => getPortfolioPerformance(period), placeholderData: keepPreviousData });
 export const useRecentTransactions = (limit: number) => useQuery({ queryKey: portfolioKeys.recent(limit), queryFn: () => getPortfolioTransactions({ limit }) });
 
 const PAGE_SIZE = 25;

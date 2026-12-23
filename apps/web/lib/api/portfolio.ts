@@ -1,10 +1,12 @@
 import {
+  PortfolioPerformanceSchema,
   PortfolioSummarySchema,
   PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
   PortfolioTransactionSchema,
   type CreatePortfolioTransaction,
   type CursorPage,
+  type PerformancePeriod,
   type PortfolioTransaction,
   type PortfolioTransactionQuery,
   type ReplacePortfolioTransaction,
@@ -17,6 +19,9 @@ type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
 
 /** As it is now, or as it was at `asOf`. */
 export const getPortfolioSummary = (asOf?: string) => apiRequest(`/v1/portfolio/summary${asOf ? `?${new URLSearchParams({ asOf })}` : ""}`, PortfolioSummarySchema);
+
+/** The value of every day of the period, and what it earned without the deposits. */
+export const getPortfolioPerformance = (period: PerformancePeriod) => apiRequest(`/v1/portfolio/performance?${new URLSearchParams({ period })}`, PortfolioPerformanceSchema);
 
 type TransactionListQuery = Partial<Omit<PortfolioTransactionQuery, "type"> & { type: PortfolioTransaction["type"] }>;
 

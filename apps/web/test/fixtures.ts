@@ -2,11 +2,13 @@ import {
   FinancialBaselineSchema,
   InstrumentSchema,
   PortfolioInstrumentSchema,
+  PortfolioPerformanceSchema,
   PortfolioSummarySchema,
   PortfolioTransactionSchema,
   type FinancialBaseline,
   type Instrument,
   type PortfolioInstrument,
+  type PortfolioPerformance,
   type PortfolioSummary,
   type PortfolioTransaction,
 } from "@iuno/contracts";
@@ -133,6 +135,43 @@ export const emptySummary: PortfolioSummary = fixture(PortfolioSummarySchema, {
   incomeAndCosts: { dividends: "0", coupons: "0", fees: "0", taxes: "0", byInstrument: [] },
   cashIncomplete: null,
   allocationDrift: null,
+});
+
+/** What the summary above grew from, with a price for every day. */
+export const performance: PortfolioPerformance = fixture(PortfolioPerformanceSchema, {
+  currency: "IDR",
+  period: "all",
+  from: "2026-12-18",
+  to: "2026-12-20",
+  interval: "day",
+  points: [
+    { date: "2026-12-18", value: "500000", netDeposits: "500000", priceCoverage: "complete" },
+    { date: "2026-12-19", value: "506250.5", netDeposits: "500000", priceCoverage: "complete" },
+    { date: "2026-12-20", value: "512500", netDeposits: "500000", priceCoverage: "complete" },
+  ],
+  openingValue: "0",
+  closingValue: "512500",
+  netDeposits: "500000",
+  gain: "12500",
+  returnPercent: "2.5",
+  annualizedReturnPercent: null,
+  dailyVolatilityPercent: null,
+  annualizedVolatilityPercent: null,
+  maxDrawdown: { percent: "0", peakDate: "2026-12-18", troughDate: "2026-12-18" },
+  priceCoverage: { status: "complete", completeDays: 3, totalDays: 3, incomplete: [] },
+  assumedDeposits: "0",
+});
+
+export const emptyPerformance: PortfolioPerformance = fixture(PortfolioPerformanceSchema, {
+  ...performance,
+  from: null,
+  points: [],
+  closingValue: "0",
+  netDeposits: "0",
+  gain: "0",
+  returnPercent: null,
+  maxDrawdown: null,
+  priceCoverage: { status: "complete", completeDays: 0, totalDays: 0, incomplete: [] },
 });
 
 export const baseline: FinancialBaseline = fixture(FinancialBaselineSchema, {

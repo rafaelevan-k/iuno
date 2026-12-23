@@ -20,13 +20,13 @@ import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import { CashIncompleteNotice } from "./cash-incomplete-notice";
 import { HoldingsTab } from "./holdings-tab";
 import { IncomeCostsTab } from "./income-costs-tab";
+import { PerformanceTab } from "./performance-tab";
 import { TransactionDialog } from "./transaction-dialog";
 import { readFilters } from "./transaction-filters";
 import type { TransactionType } from "./transaction-types";
 import { TransactionsTab } from "./transactions-tab";
 
-/** "Kinerja" joins once the API keeps the value of earlier days. */
-const TABS = { holdings: "Kepemilikan", transactions: "Transaksi", income: "Pendapatan & biaya" } as const;
+const TABS = { holdings: "Kepemilikan", performance: "Kinerja", transactions: "Transaksi", income: "Pendapatan & biaya" } as const;
 type Tab = keyof typeof TABS;
 const isTab = (value: string | null): value is Tab => value !== null && Object.hasOwn(TABS, value);
 
@@ -96,6 +96,7 @@ export default function Portfolio() {
         <Tabs value={tab} onValueChange={openTab} className="gap-6">
           <TabsList aria-label="Bagian portofolio">{Object.entries(TABS).map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}</TabsList>
           <TabsContent value="holdings"><HoldingsTab summary={summary} /></TabsContent>
+          <TabsContent value="performance"><PerformanceTab summary={summary} /></TabsContent>
           <TabsContent value="transactions">
             <TransactionsTab
               filters={filters}

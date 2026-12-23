@@ -1,8 +1,8 @@
 "use client";
 
 import type { Instrument } from "@iuno/contracts";
-import dynamic from "next/dynamic";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { ChartTable } from "@/components/charts/chart-table";
 import { PriceQualityBadge } from "@/components/data/price-quality";
 import { Money } from "@/components/data/values";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
@@ -14,12 +14,8 @@ import { isFund } from "@/lib/asset-classes";
 import { formatAge, formatDate, formatMoney, todayInJakarta } from "@/lib/format";
 import { usePriceHistory } from "@/lib/queries/prices";
 import { cn } from "@/lib/utils";
+import { PriceChart } from "./price-chart";
 import { PRICE_RANGES, rangeStart, toPoints, type PriceRange } from "./price-history";
-
-// The chart library is large, and most pages do without it.
-const PriceChart = dynamic(() => import("./price-chart"), { ssr: false, loading: () => <Skeleton className="h-72 rounded-xl" /> });
-
-const ROWS = 30;
 
 /** The latest price with its source, and the prices before it as a chart or a table. */
 export function PriceSection({ instrument, onRecord }: { instrument: Instrument; onRecord: () => void }) {
@@ -27,7 +23,6 @@ export function PriceSection({ instrument, onRecord }: { instrument: Instrument;
   const term = isFund(assetClass) ? "NAB per unit" : "Harga per unit";
   const [range, setRange] = useState<PriceRange>("12");
   const [asTable, setAsTable] = useState(false);
-  const [all, setAll] = useState(false);
   const history = usePriceHistory(id, rangeStart(range, todayInJakarta()));
   const prices = history.data;
 
@@ -58,26 +53,22 @@ export function PriceSection({ instrument, onRecord }: { instrument: Instrument;
             {prices.length === 1 && <p className="m-0 text-sm text-muted-foreground">Baru ada satu harga dalam rentang ini. Grafiknya muncul setelah ada harga di tanggal lain.</p>}
             {prices.length > 1 && !asTable && <PriceChart points={toPoints(prices)} label={`${term} ${name}, ${formatDate(prices.at(-1)!.date)} sampai ${formatDate(prices[0]!.date)}, terakhir ${formatMoney(prices[0]!.unitPrice, { fractionDigits: 8 })}`} />}
             {(prices.length === 1 || asTable) && (
-              <>
-                <div className="overflow-x-auto rounded-xl border border-border">
-                  <table className="w-full border-collapse text-sm" aria-label="Riwayat harga">
-                    <thead><tr className="text-xs text-muted-foreground"><th scope="col" className="px-4 py-3 text-left font-normal">Tanggal</th><th scope="col" className="px-4 py-3 text-right font-normal">{term}</th><th scope="col" className="px-4 py-3 text-left font-normal">Sumber</th></tr></thead>
-                    <tbody>
-                      {(all ? prices : prices.slice(0, ROWS)).map((item) => (
-                        <tr key={item.id} className="border-t border-border">
-                          <th scope="row" className="px-4 py-3 text-left font-normal whitespace-nowrap"><time dateTime={item.date}>{formatDate(item.date)}</time></th>
-                          <td className="px-4 py-3 text-right">
-                            <Money value={item.unitPrice} fractionDigits={8} />
-                            {item.adjustedUnitPrice !== item.unitPrice && <span className="block text-xs text-muted-foreground">setara <Money value={item.adjustedUnitPrice} fractionDigits={8} /> sekarang</span>}
-                          </td>
-                          <td className="min-w-40 px-4 py-3 wrap-anywhere">{item.source}{item.quality === "warning" && <Badge variant="warning" className="ml-2">Perlu dicek</Badge>}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!all && prices.length > ROWS && <Button variant="secondary" className="justify-self-center" onClick={() => setAll(true)}>Tampilkan semua {prices.length} harga</Button>}
-              </>
+              <ChartTable
+                label="Riwayat harga"
+                noun="harga"
+                columns={[{ name: "Tanggal" }, { name: term, align: "right" }, { name: "Sumber" }]}
+                rows={prices.map((item) => ({
+                  key: item.id,
+                  cells: [
+                    <time key="date" dateTime={item.date}>{formatDate(item.date)}</time>,
+                    <Fragment key="price">
+                      <Money value={item.unitPrice} fractionDigits={8} />
+                      {item.adjustedUnitPrice !== item.unitPrice && <span className="block text-xs text-muted-foreground">setara <Money value={item.adjustedUnitPrice} fractionDigits={8} /> sekarang</span>}
+                    </Fragment>,
+                    <span key="source" className="block min-w-32 wrap-anywhere">{item.source}{item.quality === "warning" && <Badge variant="warning" className="ml-2">Perlu dicek</Badge>}</span>,
+                  ],
+                }))}
+              />
             )}
           </div>
         )}

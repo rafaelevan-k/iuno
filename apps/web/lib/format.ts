@@ -86,6 +86,9 @@ export function toJakartaInput(date: Date) {
   return new Date(date.getTime() + JAKARTA_OFFSET_MS).toISOString().slice(0, 16);
 }
 
+/** The last moment of a date in Jakarta. */
+export const endOfJakartaDate = (date: string) => new Date(`${date}T23:59:59.999${JAKARTA_OFFSET}`).toISOString();
+
 /** The date in Jakarta, for `<input type="date">`. */
 export const todayInJakarta = () => toJakartaInput(new Date()).slice(0, 10);
 

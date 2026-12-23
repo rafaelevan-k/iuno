@@ -9,17 +9,18 @@ import {
   ReadinessResponseSchema,
   type CreatePortfolioTransaction,
   type PortfolioInstrument,
+  type PortfolioPerformance,
   type PortfolioSummary,
   type PortfolioTransaction,
   type ValidationIssue,
 } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { corporateActionHandlers } from "./corporate-action-handlers";
-import { catalogInstrument, deposit, emptySummary, fixture, moneyMarketFund, subscription, summary } from "./fixtures";
+import { catalogInstrument, deposit, emptyPerformance, emptySummary, fixture, moneyMarketFund, performance, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
 import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
 
-type Ledger = { summary: PortfolioSummary; transactions: PortfolioTransaction[]; instruments: PortfolioInstrument[] };
+type Ledger = { summary: PortfolioSummary; performance?: PortfolioPerformance; transactions: PortfolioTransaction[]; instruments: PortfolioInstrument[] };
 
 const TRANSACTIONS = "*/v1/portfolio/transactions";
 const TRANSACTION = `${TRANSACTIONS}/:id`;
@@ -66,6 +67,7 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
   return [
     http.get("*/v1/ready", () => HttpResponse.json(fixture(ReadinessResponseSchema, { status: "ready", service: "iuno-api", apiVersion: "v1", timestamp: "2026-12-22T03:00:00.000Z" }))),
     http.get("*/v1/portfolio/summary", () => HttpResponse.json(ledger.summary)),
+    http.get("*/v1/portfolio/performance", () => HttpResponse.json(ledger.performance ?? performance)),
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(InstrumentPageSchema, { items: ledger.instruments.map(catalogInstrument), pageInfo: { nextCursor: null, hasNextPage: false } }))),
     http.get(TRANSACTIONS, ({ request }) => {
       const { type, instrumentId, goalId, from, to, status, search, cursor, limit } = PortfolioTransactionQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
@@ -144,7 +146,7 @@ export const handlers = () => [
  */
 export const scenarios = {
   success: handlers,
-  empty: () => ledgerHandlers({ summary: emptySummary, transactions: [], instruments: [] }),
+  empty: () => ledgerHandlers({ summary: emptySummary, performance: emptyPerformance, transactions: [], instruments: [] }),
   unauthenticated: () => every((request) => problem(request, 401, PROBLEM_CODES.authenticationRequired, "Sign in to use this resource.")),
   conflict: () => mutations((request) => problem(request, 409, PROBLEM_CODES.portfolioConflict, "Jumlah penjualan atau pencairan melebihi unit yang tercatat.")),
   outdated: () => mutations((request) => problem(request, 412, PROBLEM_CODES.preconditionFailed, "The resource changed since the version in If-Match.")),
