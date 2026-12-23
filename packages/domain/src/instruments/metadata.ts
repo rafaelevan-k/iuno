@@ -16,7 +16,7 @@ export type InstrumentFacts = {
 
 export type InstrumentFact = keyof InstrumentFacts;
 
-type InstrumentClass = "cash" | "money_market_fund" | "bond_fund" | "equity_fund" | "government_bond" | "corporate_bond" | "equity";
+export type InstrumentClass = "cash" | "money_market_fund" | "bond_fund" | "equity_fund" | "government_bond" | "corporate_bond" | "equity";
 
 const ALWAYS: readonly InstrumentFact[] = ["minimumOrder", "lotSize", "fees", "riskLevel", "horizonMonthsMinimum", "liquidity"];
 

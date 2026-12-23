@@ -45,8 +45,13 @@ function toFact(instrument: Instrument, metric: MetricValue, prices: readonly Da
   };
 }
 
+export type MetricOptions = {
+  /** Ends every period on this day instead of at the latest price. */
+  through?: string | null;
+};
+
 export interface MetricOperations {
-  get(instrumentId: string): Promise<InstrumentMetrics>;
+  get(instrumentId: string, options?: MetricOptions): Promise<InstrumentMetrics>;
 }
 
 /**
@@ -59,7 +64,7 @@ export class MetricService implements MetricOperations {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async get(instrumentId: string): Promise<InstrumentMetrics> {
+  async get(instrumentId: string, { through }: MetricOptions = {}): Promise<InstrumentMetrics> {
     const instrument = await this.repository.getInstrument(instrumentId);
     if (instrument === undefined) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Instrumen tidak ditemukan.");
     const now = this.now();
@@ -76,6 +81,7 @@ export class MetricService implements MetricOperations {
     const metrics = calculateMetrics({
       assetClass,
       prices,
+      through: through ?? undefined,
       benchmark: benchmarkId === undefined ? noBenchmark : toDailyPrices(benchmarkId, rows, actions, now),
       facts: { ...facts, verifiedOn: instrument.metadataVerifiedOn },
       matured: instrument.status === "matured"

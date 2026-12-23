@@ -8,6 +8,7 @@ import {
   calculatePositiveMonths,
   calculatePriceMetrics,
   formatMetricValue,
+  readHistory,
   type BondTerms,
   type Metric,
   type MetricFacts,
@@ -34,48 +35,52 @@ const valueOf = (metrics: readonly Metric[], type: string) => {
 // method in 50-digit decimals for bonds. See docs/formulas.md.
 const WAVES = weekly(170, (week) => Number((1000 + 2 * week + 25 * Math.sin(week) + (week % 5 === 0 ? 8 : 0)).toFixed(4)));
 
+const priceMetrics = (points: readonly PricePoint[], through?: string) => calculatePriceMetrics(readHistory(points, through));
+const positiveMonths = (points: readonly PricePoint[], through?: string) => calculatePositiveMonths(readHistory(points, through));
+const excessReturns = (points: readonly PricePoint[], benchmark: Parameters<typeof calculateExcessReturns>[1]) => calculateExcessReturns(readHistory(points), benchmark);
+
 describe("price metrics", () => {
   it("match the reference", () => {
-    const metrics = calculatePriceMetrics(WAVES);
+    const metrics = priceMetrics(WAVES);
     expect(find(metrics, "return_1y")).toMatchObject({ value: "11.3103", from: "2025-12-16", asOf: END });
     expect(find(metrics, "return_3y")).toMatchObject({ value: "9.3582", from: "2023-12-19", asOf: END });
     expect(find(metrics, "volatility_1y")).toMatchObject({ value: "10.1895" });
     expect(find(metrics, "volatility_3y")).toMatchObject({ value: "11.0041" });
     expect(find(metrics, "max_drawdown_1y")).toMatchObject({ value: "-3.9211" });
     expect(find(metrics, "max_drawdown_3y")).toMatchObject({ value: "-4.2938" });
-    expect(calculatePositiveMonths(WAVES)).toMatchObject({ value: "52.7778", from: "2023-11-28", asOf: "2026-11-24" });
+    expect(positiveMonths(WAVES)).toMatchObject({ value: "52.7778", from: "2023-11-28", asOf: "2026-11-24" });
   });
 
   it("count a return per year over the real number of days", () => {
     // 21% in two years of 730 days, with one price a year: 1.1 ^ (365.2425 / 365) a year.
-    const metrics = calculatePriceMetrics([point("2023-12-22", 1000), point("2025-12-22", 1000), point(END, 1100)]);
+    const metrics = priceMetrics([point("2023-12-22", 1000), point("2025-12-22", 1000), point(END, 1100)]);
     expect(valueOf(metrics, "return_1y")).toBeCloseTo(10.007, 3);
     expect(valueOf(metrics, "return_3y")).toBeCloseTo((1.1 ** (365.2425 / 1096) - 1) * 100, 4);
   });
 
   it("do not move for a steady price, and never show less than nothing lost", () => {
-    const metrics = calculatePriceMetrics(weekly(60, () => 1500));
+    const metrics = priceMetrics(weekly(60, () => 1500));
     expect(["return_1y", "volatility_1y", "max_drawdown_1y"].map((type) => valueOf(metrics, type))).toEqual([0, 0, 0]);
-    expect(valueOf(calculatePriceMetrics(weekly(60, (week) => 1000 + week)), "max_drawdown_1y")).toBe(0);
+    expect(valueOf(priceMetrics(weekly(60, (week) => 1000 + week)), "max_drawdown_1y")).toBe(0);
   });
 
   it("count the fall from the highest price before it", () => {
     const prices = weekly(60, (week) => ({ 20: 2000, 30: 1500, 40: 1800, 50: 1200 })[week] ?? 1600);
     // 2000 -> 1200, although 1800 was in between.
-    expect(valueOf(calculatePriceMetrics(prices), "max_drawdown_1y")).toBe(-40);
+    expect(valueOf(priceMetrics(prices), "max_drawdown_1y")).toBe(-40);
   });
 
   it("say what is missing instead of guessing", () => {
-    expect(calculatePriceMetrics([]).every((metric) => "gap" in metric && metric.gap.code === "no_price")).toBe(true);
-    const short = calculatePriceMetrics(weekly(51, () => 1500));
+    expect(priceMetrics([]).every((metric) => "gap" in metric && metric.gap.code === "no_price")).toBe(true);
+    const short = priceMetrics(weekly(51, () => 1500));
     expect(find(short, "return_1y")).toEqual({ type: "return_1y", gap: { code: "short_history", neededFrom: "2025-12-22", firstPriceOn: "2025-12-30" } });
-    expect(find(calculatePriceMetrics(WAVES), "return_5y")).toMatchObject({ gap: { code: "short_history", neededFrom: "2021-12-22" } });
+    expect(find(priceMetrics(WAVES), "return_5y")).toMatchObject({ gap: { code: "short_history", neededFrom: "2021-12-22" } });
     // There are prices, but the nearest one is weeks away from the day the period starts.
-    expect(find(calculatePriceMetrics([point("2025-11-30", 1000), ...weekly(40, () => 1500)]), "return_1y")).toMatchObject({ gap: { code: "sparse_prices" } });
+    expect(find(priceMetrics([point("2025-11-30", 1000), ...weekly(40, () => 1500)]), "return_1y")).toMatchObject({ gap: { code: "sparse_prices" } });
   });
 
   it("need a price in nine of ten weeks for the ups and downs, but not for the return", () => {
-    const without = (weeks: number[]) => calculatePriceMetrics(weekly(60, (week) => 1000 + week).filter((_, week) => !weeks.includes(week)));
+    const without = (weeks: number[]) => priceMetrics(weekly(60, (week) => 1000 + week).filter((_, week) => !weeks.includes(week)));
     expect(valueOf(without([20, 25, 30, 35, 40]), "volatility_1y")).toBeTypeOf("number");
     const sparse = without([20, 25, 30, 35, 40, 45]);
     expect(find(sparse, "volatility_1y")).toMatchObject({ gap: { code: "sparse_prices" } });
@@ -86,10 +91,10 @@ describe("price metrics", () => {
   it("need a price in every month for the share of positive months", () => {
     const monthly = (skip?: string) => Array.from({ length: 40 }, (_, back) => addMonths("2026-12-15", back - 39)).filter((date) => !date.startsWith(skip ?? "none"))
       .map((date, index) => point(date, 1000 + index));
-    expect(calculatePositiveMonths(monthly())).toMatchObject({ value: "100", from: "2023-11-15", asOf: "2026-11-15" });
-    expect(calculatePositiveMonths(monthly("2025-04"))).toMatchObject({ gap: { code: "sparse_prices" } });
-    expect(calculatePositiveMonths(monthly().slice(3))).toMatchObject({ gap: { code: "short_history", neededFrom: "2023-11-01", firstPriceOn: "2023-12-15" } });
-    expect(calculatePositiveMonths([])).toMatchObject({ gap: { code: "no_price" } });
+    expect(positiveMonths(monthly())).toMatchObject({ value: "100", from: "2023-11-15", asOf: "2026-11-15" });
+    expect(positiveMonths(monthly("2025-04"))).toMatchObject({ gap: { code: "sparse_prices" } });
+    expect(positiveMonths(monthly().slice(3))).toMatchObject({ gap: { code: "short_history", neededFrom: "2023-11-01", firstPriceOn: "2023-12-15" } });
+    expect(positiveMonths([])).toMatchObject({ gap: { code: "no_price" } });
   });
 
   it("compare with a benchmark over the same days", () => {
@@ -97,15 +102,33 @@ describe("price metrics", () => {
     const index = [point("2025-12-19", 7000), point("2026-06-01", 1), point("2026-12-21", 7350), point("2026-12-23", 9999)];
     // (1.12 - 1.05) in 367 days, each a year.
     const expected = (1.12 ** (365.2425 / 367) - 1.05 ** (365.2425 / 367)) * 100;
-    expect(valueOf(calculateExcessReturns(fund, index), "excess_return_1y")).toBeCloseTo(expected, 4);
-    expect(find(calculateExcessReturns(fund, { code: "unknown_benchmark" }), "excess_return_1y")).toMatchObject({ gap: { code: "unknown_benchmark" } });
-    expect(find(calculateExcessReturns(fund, []), "excess_return_1y")).toMatchObject({ gap: { code: "no_price" } });
-    expect(find(calculateExcessReturns(fund, [point("2026-01-01", 7000)]), "excess_return_1y")).toMatchObject({ gap: { code: "short_history" } });
-    expect(find(calculateExcessReturns(fund, [point("2025-12-19", 7000)]), "excess_return_1y")).toMatchObject({ gap: { code: "sparse_prices" } });
+    expect(valueOf(excessReturns(fund, index), "excess_return_1y")).toBeCloseTo(expected, 4);
+    expect(find(excessReturns(fund, { code: "unknown_benchmark" }), "excess_return_1y")).toMatchObject({ gap: { code: "unknown_benchmark" } });
+    expect(find(excessReturns(fund, []), "excess_return_1y")).toMatchObject({ gap: { code: "no_price" } });
+    expect(find(excessReturns(fund, [point("2026-01-01", 7000)]), "excess_return_1y")).toMatchObject({ gap: { code: "short_history" } });
+    expect(find(excessReturns(fund, [point("2025-12-19", 7000)]), "excess_return_1y")).toMatchObject({ gap: { code: "sparse_prices" } });
+  });
+
+  it("end on a chosen day, so that instruments can be compared", () => {
+    const later = [...WAVES, point("2026-12-29", 9_999)];
+    expect(priceMetrics(later, END)).toEqual(priceMetrics(WAVES));
+    expect(positiveMonths(later, END)).toEqual(positiveMonths(WAVES));
+
+    // The last price is from the 22nd, but every period ends on the 28th.
+    const steady = weekly(60, (week) => 1000 + week);
+    const metrics = priceMetrics(steady, "2026-12-28");
+    expect(find(metrics, "return_1y")).toMatchObject({ from: "2025-12-23", asOf: END });
+    expect(find(priceMetrics(weekly(180, () => 1500, "2026-11-28"), "2026-12-02"), "volatility_1y")).toMatchObject({ value: "0", asOf: "2026-11-28" });
+    // December counts as the month that is not over, although the last price is from November.
+    expect(positiveMonths(weekly(180, (week) => 1000 + week, "2026-11-28"), "2026-12-02")).toMatchObject({ value: "100", asOf: "2026-11-28" });
+
+    expect(find(priceMetrics(steady, "2027-01-01"), "return_1y")).toHaveProperty("value");
+    expect(find(priceMetrics(steady, "2027-01-02"), "return_1y")).toEqual({ type: "return_1y", gap: { code: "sparse_prices", neededFrom: END } });
+    expect(find(priceMetrics([point(END, 1000)], "2026-12-01"), "return_1y")).toEqual({ type: "return_1y", gap: { code: "short_history", neededFrom: "2026-12-01", firstPriceOn: END } });
   });
 
   it("keep the inputs, so another price gives other inputs", () => {
-    const [before, after] = [WAVES, [...WAVES.slice(0, -10), point(WAVES.at(-10)!.date, 999), ...WAVES.slice(-9)]].map(calculatePriceMetrics);
+    const [before, after] = [WAVES, [...WAVES.slice(0, -10), point(WAVES.at(-10)!.date, 999), ...WAVES.slice(-9)]].map((points) => priceMetrics(points));
     const inputs = (metrics: readonly Metric[], type: string) => { const metric = find(metrics, type); return "gap" in metric ? null : metric.inputs; };
     expect(inputs(after!, "volatility_1y")).not.toEqual(inputs(before!, "volatility_1y"));
     // A price in the middle does not change a return.
@@ -182,6 +205,12 @@ describe("metrics per asset class", () => {
     expect(find(metrics, "rate_rise_effect")).toMatchObject({ value: "-2.5327" });
     // 6.25 / 98.5
     expect(find(metrics, "current_yield")).toMatchObject({ value: "6.3452" });
+  });
+
+  it("values a bond on a chosen day", () => {
+    const prices = [point("2026-11-20", 985_000), point(END, 1_010_000)];
+    expect(find(calculate({ prices, through: "2026-11-25" }), "current_yield")).toMatchObject({ value: "6.3452", asOf: "2026-11-20" });
+    expect(gaps(calculate({ prices, through: "2026-12-10" }))).toMatchObject({ current_yield: { code: "sparse_prices" }, yield_to_maturity: { code: "sparse_prices", neededFrom: "2026-11-20" } });
   });
 
   it("names every fact that is missing", () => {

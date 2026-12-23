@@ -23,8 +23,8 @@ export function Money({ value, currency, signed, fractionDigits, className, ...p
 }
 
 /** Takes percent, not a fraction. */
-export function Percent({ value, signed, className, ...props }: SignedProps) {
-  const text = formatPercent(value, { signed });
+export function Percent({ value, signed, fractionDigits, className, ...props }: SignedProps & { fractionDigits?: number }) {
+  const text = formatPercent(value, { signed, fractionDigits });
   if (text === null) return <Missing className={className} />;
   return <data value={value ?? ""} className={cn("tabular-nums", signColor(value, signed), className)} {...props}>{text}</data>;
 }

@@ -1,7 +1,7 @@
 import type { CreateInstrument, Instrument, UpdateInstrument } from "@iuno/contracts";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toQuery, type CatalogFilters } from "@/features/explore/catalog-filters";
-import { createInstrument, getInstrument, getInstrumentPage, getInstruments, updateInstrument } from "@/lib/api/instruments";
+import { compareInstruments, createInstrument, getInstrument, getInstrumentPage, getInstruments, updateInstrument } from "@/lib/api/instruments";
 import { portfolioKeys } from "./portfolio";
 import { refreshAlerts } from "./watchlist";
 
@@ -9,6 +9,7 @@ export const instrumentKeys = {
   all: ["instruments"] as const,
   active: () => [...instrumentKeys.all, "active"] as const,
   detail: (id: string) => [...instrumentKeys.all, "detail", id] as const,
+  comparison: (ids: readonly string[]) => [...instrumentKeys.all, "comparison", ids] as const,
   catalog: (filters: CatalogFilters) => [...instrumentKeys.all, "catalog", filters] as const,
 };
 
@@ -16,6 +17,10 @@ export const instrumentKeys = {
 export const useInstruments = () => useQuery({ queryKey: instrumentKeys.active(), queryFn: getInstruments });
 
 export const useInstrument = (id: string, { enabled = true } = {}) => useQuery({ queryKey: instrumentKeys.detail(id), queryFn: () => getInstrument(id), enabled });
+
+/** Keeps showing the ones before while another instrument is added or left out. */
+export const useComparison = (ids: readonly string[], { enabled = true } = {}) =>
+  useQuery({ queryKey: instrumentKeys.comparison(ids), queryFn: () => compareInstruments(ids), enabled, placeholderData: keepPreviousData });
 
 const PAGE_SIZE = 25;
 

@@ -1,4 +1,5 @@
-import type { Instrument, InstrumentFact, InstrumentFacts, LiquidityTerms, MetadataStatus, PriceQuality, TargetDirection } from "@iuno/contracts";
+import type { FeeSchedule, Instrument, InstrumentFact, InstrumentFacts, LiquidityTerms, MetadataStatus, PriceQuality, TargetDirection } from "@iuno/contracts";
+import { formatMoney, formatPercent, signOf } from "@/lib/format";
 
 export const INSTRUMENT_STATUSES: Record<Instrument["status"], string> = {
   active: "Aktif",
@@ -48,8 +49,20 @@ export const FACT_LABELS: Record<InstrumentFact, string> = {
 };
 
 const listFormat = new Intl.ListFormat("id-ID");
+export const listNames = (names: readonly string[]) => listFormat.format(names);
 /** "Kurang biaya, likuiditas, dan kategori", or null when nothing is missing. */
 export const describeMissing = (missing: readonly InstrumentFact[]) => missing.length === 0 ? null : `Kurang ${listFormat.format(missing.map((fact) => FACT_LABELS[fact]))}`;
 
 /** "1 tahun", "18 bulan". */
 export const describeMonths = (months: number) => months > 0 && months % 12 === 0 ? `${months / 12} tahun` : `${months} bulan`;
+
+export const describeHorizon = (months: number) => months === 0 ? "Tidak ada" : describeMonths(months);
+export const describeSettlement = ({ settlementDays }: LiquidityTerms) => settlementDays === 0 ? "Hari yang sama" : `${settlementDays} hari kerja`;
+export const describeLockUp = ({ lockUpMonths }: LiquidityTerms) => lockUpMonths === 0 ? "Tidak ada masa tunggu" : describeMonths(lockUpMonths);
+
+/** "0,15%, paling sedikit Rp 5.000". */
+export function describeFee({ percent, fixed, minimum }: FeeSchedule["buy"]): string {
+  if ([percent, fixed, minimum].every((part) => signOf(part) === 0)) return "Gratis";
+  const parts = [signOf(percent) === 0 && signOf(fixed) > 0 ? null : formatPercent(percent), signOf(fixed) > 0 ? formatMoney(fixed) : null].filter(Boolean).join(" + ");
+  return signOf(minimum) > 0 ? `${parts}, paling sedikit ${formatMoney(minimum)}` : parts;
+}

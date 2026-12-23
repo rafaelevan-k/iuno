@@ -1,6 +1,6 @@
 "use client";
 
-import type { CorporateAction, FeeSchedule, Instrument, PortfolioHolding, WatchlistItem } from "@iuno/contracts";
+import type { CorporateAction, Instrument, PortfolioHolding, WatchlistItem } from "@iuno/contracts";
 import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
@@ -16,16 +16,17 @@ import { toast } from "@/components/ui/toast";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS, isFund } from "@/lib/asset-classes";
-import { formatDate, formatMoney, formatPercent, signOf } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useInstrument } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import { budgetGap } from "./budget-gap";
+import { compareAddress } from "./compared-ids";
 import { CorporateActionForm } from "./corporate-action-form";
 import { ACTION_LABELS, actionTypesOf } from "./corporate-action-form-values";
 import { CancelCorporateAction, CorporateActionSection } from "./corporate-action-section";
 import { InstrumentForm } from "./instrument-form";
-import { COUPON_SCHEDULES, describeMissing, describeMonths, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS, METADATA_STATUSES } from "./labels";
+import { COUPON_SCHEDULES, describeFee, describeHorizon, describeLockUp, describeMissing, describeSettlement, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS, METADATA_STATUSES } from "./labels";
 import { PriceForm } from "./price-form";
 import { PriceSection } from "./price-section";
 import { Unknown } from "./unknown";
@@ -47,13 +48,6 @@ const Facts = ({ children }: { children: React.ReactNode }) => <dl className="m-
 /** A fact with its name. `null` is unknown, which is not the same as nothing. */
 const Fact = ({ term, note, children }: { term: string; note?: string | undefined; children: React.ReactNode }) =>
   <Figure term={term} className="text-base" {...(note && children !== null ? { note } : {})}>{children ?? <Unknown />}</Figure>;
-
-/** "0,15%, paling sedikit Rp 5.000". */
-function describeFee({ percent, fixed, minimum }: FeeSchedule["buy"]): string {
-  if ([percent, fixed, minimum].every((part) => signOf(part) === 0)) return "Gratis";
-  const parts = [signOf(percent) === 0 && signOf(fixed) > 0 ? null : formatPercent(percent), signOf(fixed) > 0 ? formatMoney(fixed) : null].filter(Boolean).join(" + ");
-  return signOf(minimum) > 0 ? `${parts}, paling sedikit ${formatMoney(minimum)}` : parts;
-}
 
 function Position({ holding }: { holding: PortfolioHolding | undefined }) {
   if (!holding) return <p className="m-0 text-sm leading-relaxed text-muted-foreground">Kamu belum memiliki instrumen ini.</p>;
@@ -95,6 +89,7 @@ function Detail({ instrument }: { instrument: Instrument }) {
             {status !== "active" && <Badge variant="warning" className="justify-self-start">{INSTRUMENT_STATUSES[status]}</Badge>}
           </div>
           <div className="flex flex-wrap gap-3 md:shrink-0 md:flex-nowrap">
+            <Button asChild variant="secondary"><Link href={compareAddress([instrument.id])}>Bandingkan</Link></Button>
             <Button variant="secondary" onClick={() => open("facts")}>{metadata.status === "complete" ? "Ubah data" : "Lengkapi data"}</Button>
             <Button onClick={() => open("price")}><Icon name="plus" />Catat {isFund(assetClass) ? "NAB" : "harga"}</Button>
           </div>
@@ -131,7 +126,7 @@ function Detail({ instrument }: { instrument: Instrument }) {
         <Panel title="Profil">
           <Facts>
             <Fact term="Tingkat risiko" note="1 paling rendah, 7 paling tinggi">{instrument.riskLevel === null ? null : `${instrument.riskLevel} dari 7`}</Fact>
-            <Fact term="Jangka waktu minimum">{instrument.horizonMonthsMinimum === null ? null : instrument.horizonMonthsMinimum === 0 ? "Tidak ada" : describeMonths(instrument.horizonMonthsMinimum)}</Fact>
+            <Fact term="Jangka waktu minimum">{instrument.horizonMonthsMinimum === null ? null : describeHorizon(instrument.horizonMonthsMinimum)}</Fact>
             <Fact term={assetClass === "equity" ? "Sektor" : "Kategori"}>{instrument.category}</Fact>
             <Fact term="Tolok ukur">{instrument.benchmark}</Fact>
           </Facts>
@@ -139,7 +134,7 @@ function Detail({ instrument }: { instrument: Instrument }) {
         {isBond && (
           <Panel title="Obligasi">
             <Facts>
-              <Fact term="Kupon per tahun">{instrument.couponRate === null ? null : <Percent value={instrument.couponRate} />}</Fact>
+              <Fact term="Kupon per tahun">{instrument.couponRate === null ? null : <Percent value={instrument.couponRate} fractionDigits={6} />}</Fact>
               <Fact term="Kupon dibayar">{instrument.couponsPerYear && COUPON_SCHEDULES[instrument.couponsPerYear]}</Fact>
               <Fact term="Pokok per unit">{instrument.faceValue === null ? null : <Money value={instrument.faceValue} />}</Fact>
               <Fact term="Jatuh tempo">{instrument.maturityDate === null ? null : <time dateTime={instrument.maturityDate}>{formatDate(instrument.maturityDate)}</time>}</Fact>
@@ -157,8 +152,8 @@ function Detail({ instrument }: { instrument: Instrument }) {
         <Panel title="Likuiditas">
           <Facts>
             <Fact term="Bisa dijual">{liquidity && LIQUIDITY_ACCESS[liquidity.access]}</Fact>
-            <Fact term="Uang diterima">{liquidity && (liquidity.settlementDays === 0 ? "Hari yang sama" : `${liquidity.settlementDays} hari kerja`)}</Fact>
-            <Fact term="Tidak bisa dijual selama">{liquidity && (liquidity.lockUpMonths === 0 ? "Tidak ada masa tunggu" : describeMonths(liquidity.lockUpMonths))}</Fact>
+            <Fact term="Uang diterima">{liquidity && describeSettlement(liquidity)}</Fact>
+            <Fact term="Tidak bisa dijual selama">{liquidity && describeLockUp(liquidity)}</Fact>
           </Facts>
           {liquidity?.notes && <p className="m-0 text-sm leading-relaxed text-muted-foreground wrap-anywhere">{liquidity.notes}</p>}
         </Panel>

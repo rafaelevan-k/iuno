@@ -32,3 +32,23 @@ Filter batas (`maxMinimumPurchase`, `maxRiskLevel`, `horizonMonths`) tidak perna
 - Ditolak kalau instrumennya juga dipakai akun lain.
 - Instrumen ganda hilang dari katalog dan **tidak bisa dikembalikan**. Barisnya tetap ada dan menunjuk ke penggantinya, karena snapshot dan rekomendasi lama tidak boleh berubah.
 - Harga yang tercatat untuk instrumen ganda ikut dihitung sebagai harga penggantinya.
+
+## Membandingkan instrumen
+
+`GET /v1/instruments/compare?ids=a,b` dan halaman `/explore/compare?ids=a,b` menaruh 2 sampai 4 instrumen berdampingan, dengan urutan sesuai alamatnya. Tidak ada peringkat, warna, atau label yang menandai salah satu lebih baik.
+
+**Yang ditolak:** kelas aset yang berbeda, termasuk obligasi negara dengan obligasi korporasi. Angkanya berarti hal yang berbeda, jadi tidak ada tabel.
+
+**Yang diperingatkan, tetapi tetap ditampilkan:**
+
+| Kode | Kapan muncul |
+|---|---|
+| `category`, `benchmark` | Kategori (sektor untuk saham) atau tolok ukurnya berbeda. Tidak berlaku untuk reksa dana pasar uang dan obligasi |
+| `horizon` | Jangka waktu terpanjang lebih dari 2 kali yang terpendek **dan** selisihnya lebih dari 12 bulan. Untuk obligasi, yang dibandingkan adalah sisa waktu sampai jatuh tempo |
+| `unknown` | Data untuk pemeriksaan di atas belum diisi, jadi kesepadanannya belum bisa dipastikan |
+| `price_dates` | Harga terakhirnya tidak di tanggal yang sama |
+| `not_found`, `merged` | Instrumen di tautan sudah tidak ada, atau dua di antaranya sudah digabung |
+
+**Rentang waktu disamakan.** Semua metrik berakhir di hari terakhir yang harganya dimiliki semua instrumen (`pricesThrough`). Harga yang lebih baru diabaikan. Instrumen tanpa harga sama sekali tidak ikut menentukan tanggal itu.
+
+Batas 2 kali dan 12 bulan adalah keputusan Iuno, bukan standar industri, dan belum ditinjau ahli keuangan.

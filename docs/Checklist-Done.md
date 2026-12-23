@@ -253,7 +253,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tambahkan filter minimum buy, fee, risk, horizon, liquidity, issuer/manager, dan quality status. Minimum, risiko, jangka waktu, dan status harga selesai (FE15); penerbit lewat pencarian. Biaya dan likuiditas belum.
 - [ ] Tampilkan source, as-of, received-at, dan freshness pada setiap instrumen. Semua kecuali received-at sudah tampil (FE15).
 - [x] Buat instrument detail page dengan riwayat harga, input harga, dan impor CSV harga (FE16).
-- [ ] Buat compare flow untuk instrumen sekelas/horizon sepadan.
+- [x] Buat compare flow untuk instrumen sekelas/horizon sepadan.
 - [x] Buat watchlist CRUD (BE22, FE18).
 - [x] Buat target/alert dan alasan pemantauan (BE22, FE18).
 - [x] Buat stale-data dan insufficient-data states (FE15).

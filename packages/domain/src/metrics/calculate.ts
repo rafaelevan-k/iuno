@@ -1,7 +1,7 @@
 import { parseDecimal } from "../decimal/index.js";
 import { calculateBondFigures, type BondTerms } from "./bonds.js";
 import { formatMetricValue, type Metric, type MetricFact, type MetricGap, type MetricType } from "./metric.js";
-import { calculateExcessReturns, calculatePositiveMonths, calculatePriceMetrics, type PricePoint } from "./prices.js";
+import { calculateExcessReturns, calculatePositiveMonths, calculatePriceMetrics, isGap, readHistory, type PricePoint } from "./prices.js";
 
 type Fee = Readonly<{ percent: string; fixed: string; minimum: string }>;
 
@@ -27,6 +27,8 @@ export type MetricInput = Readonly<{
   facts: MetricFacts;
   /** The principal was paid back. */
   matured: boolean;
+  /** Ends every period on this day instead of at the latest price, so that instruments can be compared. */
+  through?: string | undefined;
 }>;
 
 export const METRIC_PRICE_FRACTION_DIGITS = 8;
@@ -53,10 +55,12 @@ function calculateAnnualCost({ fees, verifiedOn }: MetricFacts): Metric {
   return { type, value: formatMetricValue(Number(fees.annualPercent)), from: null, asOf: verifiedOn, basedOn: "facts", inputs: [fees.annualPercent] };
 }
 
-function calculateBondMetrics({ prices, facts, matured }: MetricInput): Metric[] {
+function calculateBondMetrics({ prices, facts, matured, through }: MetricInput): Metric[] {
   const { couponRate, couponsPerYear, maturityDate, faceValue } = facts;
   const all = (gap: MetricGap, types: readonly MetricType[] = BOND_METRICS) => types.map((type): Metric => ({ type, gap }));
-  const last = prices.at(-1);
+  const history = readHistory(prices, through);
+  const last = isGap(history) ? undefined : history.points.at(-1);
+  const noPrice = isGap(history) ? history : null;
   if (matured || (maturityDate !== null && last !== undefined && last.date >= maturityDate)) return all({ code: "matured" });
 
   const missing = (needed: Partial<Record<MetricFact, unknown>>) => Object.entries(needed).flatMap(([fact, value]) => value === null ? [fact as MetricFact] : []);
@@ -67,13 +71,13 @@ function calculateBondMetrics({ prices, facts, matured }: MetricInput): Metric[]
   const price = last && [last.date, String(last.unitPrice)];
 
   if (missingForCurrent.length > 0) metrics.push(...all({ code: "missing_facts", facts: missingForCurrent }, ["current_yield"]));
-  else if (cleanPercent === null) metrics.push(...all({ code: "no_price" }, ["current_yield"]));
-  else metrics.push({ type: "current_yield", value: formatMetricValue((Number(couponRate) / cleanPercent) * 100), from: null, asOf: last!.date, basedOn: "prices", inputs: [price, couponRate, faceValue] });
+  else if (noPrice !== null) metrics.push(...all(noPrice, ["current_yield"]));
+  else metrics.push({ type: "current_yield", value: formatMetricValue((Number(couponRate) / cleanPercent!) * 100), from: null, asOf: last!.date, basedOn: "prices", inputs: [price, couponRate, faceValue] });
 
   const rest = ["yield_to_maturity", "duration", "rate_rise_effect"] as const;
   if (missingForYield.length > 0) return [...metrics, ...all({ code: "missing_facts", facts: missingForYield }, rest)];
-  if (cleanPercent === null) return [...metrics, ...all({ code: "no_price" }, rest)];
-  const figures = calculateBondFigures({ couponPercent: Number(couponRate), couponsPerYear: couponsPerYear!, maturityDate: maturityDate! }, cleanPercent, last!.date);
+  if (noPrice !== null) return [...metrics, ...all(noPrice, rest)];
+  const figures = calculateBondFigures({ couponPercent: Number(couponRate), couponsPerYear: couponsPerYear!, maturityDate: maturityDate! }, cleanPercent!, last!.date);
   if (figures === null) return [...metrics, ...all({ code: "not_calculable" }, rest)];
   const values = { yield_to_maturity: figures.yieldToMaturity * 100, duration: figures.durationYears, rate_rise_effect: figures.rateRiseEffect * 100 };
   return [...metrics, ...rest.map((type): Metric => ({ type, value: formatMetricValue(values[type]), from: null, asOf: last!.date, basedOn: "prices", inputs: [price, couponRate, couponsPerYear, maturityDate, faceValue] }))];
@@ -81,18 +85,19 @@ function calculateBondMetrics({ prices, facts, matured }: MetricInput): Metric[]
 
 /** Every metric that suits the asset class, each with a value or with the reason why there is none. */
 export function calculateMetrics(input: MetricInput): Metric[] {
-  const { assetClass, prices, benchmark, facts } = input;
+  const { assetClass, benchmark, facts } = input;
+  const history = readHistory(input.prices, input.through);
   switch (assetClass) {
     case "cash":
       return [];
     case "money_market_fund":
     case "bond_fund":
     case "equity_fund":
-      return [...calculatePriceMetrics(prices), calculatePositiveMonths(prices), ...calculateExcessReturns(prices, benchmark), calculateAnnualCost(facts), calculateTradingCost(facts)];
+      return [...calculatePriceMetrics(history), calculatePositiveMonths(history), ...calculateExcessReturns(history, benchmark), calculateAnnualCost(facts), calculateTradingCost(facts)];
     case "government_bond":
     case "corporate_bond":
       return [...calculateBondMetrics(input), calculateTradingCost(facts)];
     case "equity":
-      return [...calculatePriceMetrics(prices), ...COMPANY_METRICS.map((type): Metric => ({ type, gap: { code: "no_source" } })), calculateTradingCost(facts)];
+      return [...calculatePriceMetrics(history), ...COMPANY_METRICS.map((type): Metric => ({ type, gap: { code: "no_source" } })), calculateTradingCost(facts)];
   }
 }

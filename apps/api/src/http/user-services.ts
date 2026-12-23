@@ -41,6 +41,7 @@ import { SettingsService, type SettingsOperations } from "../profile/settings.js
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
+import { ComparisonService, type ComparisonOperations } from "../instruments/comparison.js";
 import { MetricService, type MetricOperations } from "../instruments/metrics.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
 import { CALCULATE_METRICS } from "../jobs/definitions.js";
@@ -59,6 +60,7 @@ export type UserServices = {
   imports: ImportOperations;
   instruments: InstrumentOperations;
   metrics: MetricOperations;
+  comparison: ComparisonOperations;
   corporateActions: CorporateActionOperations;
   prices: PriceOperations;
   dataSources: DataSourceOperations;
@@ -106,6 +108,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
     metrics: new MetricService(new MetricRepository(db)),
+    comparison: new ComparisonService(new InstrumentRepository(db, userId), new MetricService(new MetricRepository(db)), maxAge),
     corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
     prices: new PriceService(new PriceRepository(db, userId), updateAfterPrices),
     dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),

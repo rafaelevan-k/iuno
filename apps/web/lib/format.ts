@@ -19,6 +19,10 @@ type NumberOptions = {
   /** Adds "+" to gains. Losses always carry "-". */
   signed?: boolean;
 };
+type PercentOptions = NumberOptions & {
+  /** The most decimals to show. A coupon of 6.625% needs three. */
+  fractionDigits?: number;
+};
 type MoneyOptions = NumberOptions & {
   currency?: string;
   /** The most decimals to show. A price per unit has more than an amount. */
@@ -36,15 +40,20 @@ export function formatMoney(value: Input, { currency = "IDR", signed, fractionDi
 }
 
 /** Takes percent, not a fraction: "41.46" gives "41,46%". */
-export function formatPercent(value: Input, { signed }: NumberOptions = {}) {
-  const number = formatDecimal(value, { maximumFractionDigits: 2 }, signed);
+export function formatPercent(value: Input, { signed, fractionDigits = 2 }: PercentOptions = {}) {
+  const number = formatDecimal(value, { maximumFractionDigits: fractionDigits }, signed);
   return number === null ? null : `${number}%`;
 }
 
 /** The difference between two percentages: "12.50" gives "12,5 poin persentase". */
-export function formatPercentPoints(value: Input) {
-  const number = formatDecimal(value, { maximumFractionDigits: 2 });
+export function formatPercentPoints(value: Input, { signed }: NumberOptions = {}) {
+  const number = formatDecimal(value, { maximumFractionDigits: 2 }, signed);
   return number === null ? null : `${number} poin persentase`;
+}
+
+/** "2.5802" gives "2,58". */
+export function formatNumber(value: Input) {
+  return formatDecimal(value, { maximumFractionDigits: 2 });
 }
 
 /** Units, with every decimal the ledger stores: "131.280400" gives "131,2804". */

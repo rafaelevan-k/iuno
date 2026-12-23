@@ -3,7 +3,7 @@
 import type { Instrument } from "@iuno/contracts";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { PriceQualityBadge } from "@/components/data/price-quality";
 import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
 import { Money } from "@/components/data/values";
@@ -12,6 +12,7 @@ import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { budgetGap } from "./budget-gap";
 import { CatalogFilterBar } from "./catalog-filter-bar";
 import { countCatalogFilters, NO_CATALOG_FILTERS, readCatalogFilters, writeCatalogFilters, type CatalogFilters } from "./catalog-filters";
+import { canCompare, CompareBar } from "./compare-bar";
 import type { OpenForm } from "./explore-dialog";
 import { describeMissing, INSTRUMENT_STATUSES, METADATA_STATUSES } from "./labels";
 import { Unknown } from "./unknown";
@@ -34,7 +36,9 @@ const COLUMNS = ["Instrumen", "Minimum pembelian", "Harga terakhir", "Tanggal ha
 const HEADING = "catalog-heading";
 const editButtonId = (id: string) => `instrument-${id}-edit`;
 
-function InstrumentRow({ instrument, gap, watch, onEdit }: { instrument: Instrument; gap: string | null; watch: React.ReactNode; onEdit: () => void }) {
+type Comparing = { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
+
+function InstrumentRow({ instrument, gap, comparing, watch, onEdit }: { instrument: Instrument; gap: string | null; comparing: Comparing; watch: React.ReactNode; onEdit: () => void }) {
   const { name, symbol, assetClass, price, metadata, minimumPurchase, status } = instrument;
   return (
     <StackedRow>
@@ -42,6 +46,9 @@ function InstrumentRow({ instrument, gap, watch, onEdit }: { instrument: Instrum
         <Link href={`/explore/${instrument.id}`} className="block text-base font-strong wrap-anywhere text-foreground underline-offset-4 hover:underline xl:text-sm">{name}</Link>
         <span className="mt-1 block text-xs text-muted-foreground">{ASSET_CLASS_LABELS[assetClass]}{symbol && ` · ${symbol}`}</span>
         {status !== "active" && <Badge variant="neutral" className="mt-2">{INSTRUMENT_STATUSES[status]}</Badge>}
+        <label className="mt-2 flex min-h-touch w-max cursor-pointer items-center gap-3 text-xs text-muted-foreground has-disabled:cursor-not-allowed has-disabled:opacity-55">
+          <Checkbox aria-label={`Bandingkan ${name}`} checked={comparing.checked} disabled={comparing.disabled} onCheckedChange={(checked) => comparing.onChange(checked === true)} />Bandingkan
+        </label>
       </StackedRowHeader>
       <StackedCell label="Minimum pembelian">
         {minimumPurchase === null ? <Unknown /> : <Money value={minimumPurchase} className="font-strong" />}
@@ -70,6 +77,8 @@ export function CatalogTab({ onOpen, onAdd }: { onOpen: OpenForm; onAdd: () => v
   const { data: baseline } = useFinancialBaseline();
   const instruments = data?.pages.flatMap((page) => page.items);
   const filtered = countCatalogFilters(filters) > 0;
+  // Kept while the filters change, so that the choice can come from several searches.
+  const [chosen, setChosen] = useState<Instrument[]>([]);
 
   const change = useCallback((changes: Partial<CatalogFilters>) => changeAddress((url) => writeCatalogFilters(url, changes)), []);
 
@@ -103,6 +112,11 @@ export function CatalogTab({ onOpen, onAdd }: { onOpen: OpenForm; onAdd: () => v
                     key={instrument.id}
                     instrument={instrument}
                     gap={budgetGap(instrument, baseline)}
+                    comparing={{
+                      checked: chosen.some(({ id }) => id === instrument.id),
+                      disabled: !chosen.some(({ id }) => id === instrument.id) && !canCompare(instrument, chosen),
+                      onChange: (checked) => setChosen((before) => checked ? [...before, instrument] : before.filter(({ id }) => id !== instrument.id)),
+                    }}
                     watch={<WatchButton instrument={instrument} onOpen={onOpen} />}
                     onEdit={() => onOpen({ kind: "instrument", instrument, from: editButtonId(instrument.id) })}
                   />
@@ -112,6 +126,7 @@ export function CatalogTab({ onOpen, onAdd }: { onOpen: OpenForm; onAdd: () => v
         )}
       {isFetchNextPageError && <ErrorState as="h3" title="Instrumen berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
       {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <Button variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</Button>}
+      <CompareBar chosen={chosen} onClear={() => { setChosen([]); document.getElementById(HEADING)?.focus(); }} />
     </section>
   );
 }

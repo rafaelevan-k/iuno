@@ -11,6 +11,7 @@ import {
   PriceQualitySchema,
   UpdateInstrumentSchema,
 } from "./instruments.js";
+import { InstrumentComparisonSchema, MAXIMUM_COMPARED, MINIMUM_COMPARED } from "./comparison.js";
 import { InstrumentMetricsSchema } from "./metrics.js";
 import { AssetClassSchema } from "./schemas.js";
 
@@ -33,6 +34,7 @@ export const instrumentSchemas: Record<string, ZodType> = {
   MergeInstrument: MergeInstrumentSchema,
   InstrumentMerge: InstrumentMergeSchema,
   InstrumentMetrics: InstrumentMetricsSchema,
+  InstrumentComparison: InstrumentComparisonSchema,
 };
 
 export const instrumentPaths = {
@@ -81,6 +83,18 @@ export const instrumentPaths = {
       parameters: [idempotencyKey, ifMatch],
       requestBody: { required: true, content: jsonOf("UpdateInstrument") },
       responses: { "200": { description: "Instrument changed", headers, content: jsonOf("Instrument") }, "400": validationProblem, "404": problem, "409": conflictProblem, "412": preconditionProblem, default: problem },
+    },
+  },
+  "/v1/instruments/compare": {
+    get: {
+      operationId: "compareInstruments",
+      summary: "Put two to four instruments next to each other",
+      description: "Every period ends on the last day for which all of them have a price. Different asset classes are not compared; other differences come back as issues. Nothing says which one is better.",
+      parameters: [{
+        name: "ids", in: "query", required: true, style: "form", explode: false,
+        schema: { type: "array", items: { type: "string", format: "uuid" }, minItems: MINIMUM_COMPARED, maxItems: MAXIMUM_COMPARED, uniqueItems: true },
+      }],
+      responses: { "200": { description: "Comparison", content: jsonOf("InstrumentComparison") }, "400": validationProblem, default: problem },
     },
   },
   "/v1/instruments/{instrumentId}/metrics": {

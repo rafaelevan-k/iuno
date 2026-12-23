@@ -1,10 +1,12 @@
 import {
   CreateInstrumentSchema,
+  InstrumentComparisonQuerySchema,
   InstrumentListQuerySchema,
   InstrumentParamsSchema,
   MergeInstrumentSchema,
   UpdateInstrumentSchema,
   type CreateInstrument,
+  type InstrumentComparisonQuery,
   type InstrumentListQuery,
   type MergeInstrument,
   type UpdateInstrument,
@@ -25,6 +27,11 @@ export function createInstrumentRouter() {
   router.get("/instruments", validateRequest({ query: InstrumentListQuerySchema }), async (_request, response) => {
     const { query } = getValidatedRequest<{ query: InstrumentListQuery }>(response);
     response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).instruments.list(query));
+  });
+
+  router.get("/instruments/compare", validateRequest({ query: InstrumentComparisonQuerySchema }), async (_request, response) => {
+    const { query } = getValidatedRequest<{ query: InstrumentComparisonQuery }>(response);
+    response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).comparison.compare(query.ids));
   });
 
   router.get("/instruments/:instrumentId", validateRequest({ params: InstrumentParamsSchema }), async (_request, response) => {

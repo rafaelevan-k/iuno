@@ -124,6 +124,7 @@ export {
 } from "./openapi.js";
 export * from "./imports.js";
 export * from "./instruments.js";
+export * from "./comparison.js";
 export * from "./metrics.js";
 export * from "./prices.js";
 export * from "./corporate-actions.js";

@@ -1,4 +1,4 @@
-import { InstrumentPageSchema, InstrumentSchema, type CreateInstrument, type Instrument, type InstrumentListQuery, type InstrumentPage, type UpdateInstrument } from "@iuno/contracts";
+import { InstrumentComparisonSchema, InstrumentPageSchema, InstrumentSchema, type CreateInstrument, type Instrument, type InstrumentListQuery, type InstrumentPage, type UpdateInstrument } from "@iuno/contracts";
 import { apiRequest, mutationHeaders } from "./client";
 
 const INSTRUMENTS = "/v1/instruments";
@@ -12,6 +12,8 @@ export function getInstrumentPage(filters: InstrumentQuery): Promise<InstrumentP
 }
 
 export const getInstrument = (id: string) => apiRequest(`${INSTRUMENTS}/${id}`, InstrumentSchema);
+
+export const compareInstruments = (ids: readonly string[]) => apiRequest(`${INSTRUMENTS}/compare?ids=${ids.join(",")}`, InstrumentComparisonSchema);
 
 /** The whole active catalog, for pickers that search in it while you type. */
 export async function getInstruments(): Promise<Instrument[]> {

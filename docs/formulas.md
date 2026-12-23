@@ -26,7 +26,7 @@ Iuno belum punya sumber laporan keuangan dan volume transaksi, jadi PER, PBV, RO
 
 ## Metrik dari harga
 
-Harga dipakai satu per hari WIB: yang terakhir pada hari itu. Harga sebelum stock split diubah dulu ke satuan sekarang ([corporate-actions.md](corporate-actions.md)). Periode selalu berakhir di harga terbaru, dan mulai dari harga terakhir pada atau sebelum tanggal yang sama 1, 3, atau 5 tahun lalu.
+Harga dipakai satu per hari WIB: yang terakhir pada hari itu. Harga sebelum stock split diubah dulu ke satuan sekarang ([corporate-actions.md](corporate-actions.md)). Periode berakhir di harga terbaru, atau di hari yang sama untuk semua instrumen saat [dibandingkan](instruments.md#membandingkan-instrumen), dan mulai dari harga terakhir pada atau sebelum tanggal yang sama 1, 3, atau 5 tahun lalu.
 
 **Dividen tidak ada di dalam harga**, jadi return saham di sini belum termasuk dividen.
 
