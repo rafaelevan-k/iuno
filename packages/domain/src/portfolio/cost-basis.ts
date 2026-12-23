@@ -129,56 +129,85 @@ export function averageUnitCost(costBasisMinor: bigint, quantityMicros: bigint):
   return roundDivide(costBasisMinor * MICROS_PER_MINOR * QUANTITY_SCALE, quantityMicros);
 }
 
-/** `actions` change the number of units and never what they cost together. */
-export function calculateHoldingsCostBasis(
-  transactions: readonly PortfolioTransaction[],
-  actions: readonly UnitAction[] = [],
-): readonly HoldingCostBasis[] {
-  const seenTransactionIds = new Set<string>();
-  const states = new Map<string, InstrumentState>();
+/** Goes through the transactions in order and can be asked for the holdings on the way. */
+class Replay {
+  private readonly states = new Map<string, InstrumentState>();
+  private readonly pendingTransactions: { transaction: PortfolioTransaction; timestamp: number }[];
+  private readonly pendingActions: { action: UnitAction; timestamp: number }[];
+  /** Undefined after a change. */
+  private described: readonly HoldingCostBasis[] | undefined;
 
-  const orderedTransactions = transactions
-    .map((transaction, index) => {
-      validateTransaction(transaction);
-      return {
-        transaction,
-        index,
-        timestamp: parseInstant(transaction.occurredAt, "transaction.occurredAt"),
-      };
-    })
-    // Times are often only known to the minute or the day, so at the same moment
-    // units count as bought before they are sold.
-    .sort((left, right) => left.timestamp - right.timestamp
-      || Number(left.transaction.side === "sell") - Number(right.transaction.side === "sell")
-      || left.index - right.index);
+  constructor(transactions: readonly PortfolioTransaction[], actions: readonly UnitAction[]) {
+    const seenTransactionIds = new Set<string>();
+    this.pendingTransactions = transactions
+      .map((transaction, index) => {
+        validateTransaction(transaction);
+        if (seenTransactionIds.has(transaction.id)) {
+          throw new RangeError(`duplicate transaction id: ${transaction.id}`);
+        }
+        seenTransactionIds.add(transaction.id);
+        return {
+          transaction,
+          index,
+          timestamp: parseInstant(transaction.occurredAt, "transaction.occurredAt"),
+        };
+      })
+      // Times are often only known to the minute or the day, so at the same moment
+      // units count as bought before they are sold. The last comes first, to be popped.
+      .sort((left, right) => right.timestamp - left.timestamp
+        || Number(right.transaction.side === "sell") - Number(left.transaction.side === "sell")
+        || right.index - left.index);
+    this.pendingActions = actions
+      .map((action, index) => {
+        validateUnitAction(action);
+        return { action, index, timestamp: parseInstant(action.effectiveAt, "action.effectiveAt") };
+      })
+      .sort((left, right) => right.timestamp - left.timestamp || right.index - left.index);
+  }
 
-  const pendingActions = actions
-    .map((action) => {
-      validateUnitAction(action);
-      return { action, timestamp: parseInstant(action.effectiveAt, "action.effectiveAt") };
-    })
-    .sort((left, right) => left.timestamp - right.timestamp);
-  /** An action comes before everything else at its moment. */
-  const applyActionsUntil = (timestamp: number) => {
-    while (pendingActions[0] !== undefined && pendingActions[0].timestamp <= timestamp) {
-      const { action } = pendingActions.shift() as (typeof pendingActions)[number];
-      const state = states.get(action.instrumentId);
-      if (state !== undefined && state.lots.length > 0) applyToLots(state, action);
+  /** Includes what happens at that very moment. */
+  advanceTo(moment: number): void {
+    for (let next = this.pendingTransactions.at(-1); next !== undefined && next.timestamp <= moment; next = this.pendingTransactions.at(-1)) {
+      // An action comes before everything else at its moment.
+      this.applyActionsUntil(next.timestamp);
+      this.pendingTransactions.pop();
+      this.applyTransaction(next.transaction);
     }
-  };
+    this.applyActionsUntil(moment);
+  }
 
-  for (const { transaction, timestamp } of orderedTransactions) {
-    applyActionsUntil(timestamp);
-    if (seenTransactionIds.has(transaction.id)) {
-      throw new RangeError(`duplicate transaction id: ${transaction.id}`);
+  describe(): readonly HoldingCostBasis[] {
+    this.described ??= [...this.states.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([instrumentId, state]) => {
+        const quantityMicros = state.lots.reduce((total, lot) => total + lot.quantityMicros, 0n);
+        const costBasisMinor = state.lots.reduce((total, lot) => total + lot.costBasisMinor, 0n);
+        return {
+          instrumentId,
+          quantityMicros,
+          costBasisMinor,
+          averageUnitCostMicroMinor: quantityMicros === 0n ? null : averageUnitCost(costBasisMinor, quantityMicros),
+          realizedPnlMinor: state.realizedPnlMinor,
+          openLots: state.lots.map((lot) => ({ ...lot })),
+        };
+      });
+    return this.described;
+  }
+
+  private applyActionsUntil(moment: number): void {
+    for (let next = this.pendingActions.at(-1); next !== undefined && next.timestamp <= moment; next = this.pendingActions.at(-1)) {
+      this.pendingActions.pop();
+      const state = this.states.get(next.action.instrumentId);
+      if (state === undefined || state.lots.length === 0) continue;
+      applyToLots(state, next.action);
+      this.described = undefined;
     }
-    seenTransactionIds.add(transaction.id);
+  }
 
-    const state = states.get(transaction.instrumentId) ?? {
-      lots: [],
-      realizedPnlMinor: 0n,
-    };
-    states.set(transaction.instrumentId, state);
+  private applyTransaction(transaction: PortfolioTransaction): void {
+    this.described = undefined;
+    const state = this.states.get(transaction.instrumentId) ?? { lots: [], realizedPnlMinor: 0n };
+    this.states.set(transaction.instrumentId, state);
 
     const feeMinor = transaction.feeMinor ?? 0n;
     const taxMinor = transaction.taxMinor ?? 0n;
@@ -191,38 +220,42 @@ export function calculateHoldingsCostBasis(
         quantityMicros: transaction.quantityMicros,
         costBasisMinor: grossMinor + feeMinor + taxMinor,
       });
-      continue;
+      return;
     }
 
     const consumedCost = consumeLots(state, transaction);
     const netProceeds = grossMinor - feeMinor - taxMinor;
     state.realizedPnlMinor += netProceeds - consumedCost;
   }
+}
 
-  applyActionsUntil(Infinity);
+/** `actions` change the number of units and never what they cost together. */
+export function calculateHoldingsCostBasis(
+  transactions: readonly PortfolioTransaction[],
+  actions: readonly UnitAction[] = [],
+): readonly HoldingCostBasis[] {
+  const replay = new Replay(transactions, actions);
+  replay.advanceTo(Infinity);
+  return replay.describe();
+}
 
-  return [...states.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([instrumentId, state]) => {
-      const quantityMicros = state.lots.reduce(
-        (total, lot) => total + lot.quantityMicros,
-        0n,
-      );
-      const costBasisMinor = state.lots.reduce(
-        (total, lot) => total + lot.costBasisMinor,
-        0n,
-      );
-
-      return {
-        instrumentId,
-        quantityMicros,
-        costBasisMinor,
-        averageUnitCostMicroMinor:
-          quantityMicros === 0n
-            ? null
-            : averageUnitCost(costBasisMinor, quantityMicros),
-        realizedPnlMinor: state.realizedPnlMinor,
-        openLots: state.lots.map((lot) => ({ ...lot })),
-      };
-    });
+/**
+ * The holdings at each of these moments, which go from early to late. What
+ * happens at a moment counts for it. Going through the transactions once makes
+ * a value for every day of many years affordable.
+ */
+export function calculateHoldingsAt(
+  transactions: readonly PortfolioTransaction[],
+  actions: readonly UnitAction[],
+  moments: readonly Date[],
+): readonly (readonly HoldingCostBasis[])[] {
+  const replay = new Replay(transactions, actions);
+  let previous = -Infinity;
+  return moments.map((moment) => {
+    const timestamp = parseInstant(moment, "moment");
+    if (timestamp < previous) throw new RangeError("moments must go from early to late");
+    previous = timestamp;
+    replay.advanceTo(timestamp);
+    return replay.describe();
+  });
 }

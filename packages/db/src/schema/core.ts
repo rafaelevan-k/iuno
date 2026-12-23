@@ -12,6 +12,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -656,6 +657,7 @@ export const idempotencyRecords = pgTable(
   ],
 ).enableRLS();
 
+/** What the portfolio was worth at the end of a day. A correction adds a version. */
 export const holdingSnapshots = pgTable(
   "holding_snapshots",
   {
@@ -665,6 +667,7 @@ export const holdingSnapshots = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
     asOf: instant("as_of").notNull(),
+    version: integer("version").notNull().default(1),
     transactionCutoffAt: instant("transaction_cutoff_at").notNull(),
     currency: text("currency").notNull().default("IDR"),
     totalCost: money("total_cost").notNull(),
@@ -672,22 +675,27 @@ export const holdingSnapshots = pgTable(
     cashBalance: money("cash_balance").notNull(),
     realizedPnl: money("realized_pnl").notNull(),
     unrealizedPnl: money("unrealized_pnl").notNull(),
+    /** Of that day only. */
+    deposits: money("deposits").notNull(),
+    withdrawals: money("withdrawals").notNull(),
+    priceCoverage: text("price_coverage").notNull(),
     formulaVersion: text("formula_version").notNull(),
+    /** Of everything in the snapshot and its positions; equal means that nothing changed. */
+    fingerprint: text("fingerprint").notNull(),
     createdAt: instant("created_at").notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("holding_snapshots_user_goal_as_of_uidx").on(
-      table.userId,
-      table.goalId,
-      table.asOf,
-    ),
+    // Without a goal it is the whole portfolio, which also has one version of each number.
+    unique("holding_snapshots_version_unique").on(table.userId, table.goalId, table.asOf, table.version).nullsNotDistinct(),
     index("holding_snapshots_user_as_of_idx").on(table.userId, table.asOf),
     index("holding_snapshots_goal_idx").on(table.goalId),
     check("holding_snapshots_currency_check", sql`${table.currency} ~ '^[A-Z]{3}$'`),
     check(
       "holding_snapshots_values_check",
-      sql`${table.totalCost} >= 0 and ${table.totalValue} >= 0 and ${table.cashBalance} >= 0`,
+      // Cash, and with it the total, is below zero while a deposit is missing.
+      sql`${table.totalCost} >= 0 and ${table.deposits} >= 0 and ${table.withdrawals} >= 0 and ${table.version} > 0`,
     ),
+    check("holding_snapshots_price_coverage_check", sql`${table.priceCoverage} in ('complete', 'partial', 'none')`),
   ],
 ).enableRLS();
 
@@ -706,6 +714,9 @@ export const holdingSnapshotPositions = pgTable(
     ),
     quantity: quantity("quantity").notNull(),
     averageCost: unitPrice("average_cost").notNull(),
+    unitPrice: unitPrice("unit_price").notNull(),
+    priceAsOf: instant("price_as_of"),
+    priceQuality: text("price_quality").notNull(),
     costBasis: money("cost_basis").notNull(),
     marketValue: money("market_value").notNull(),
     realizedPnl: money("realized_pnl").notNull(),
@@ -726,8 +737,9 @@ export const holdingSnapshotPositions = pgTable(
     ),
     check(
       "holding_snapshot_positions_values_check",
-      sql`${table.quantity} >= 0 and ${table.averageCost} >= 0 and ${table.costBasis} >= 0 and ${table.marketValue} >= 0 and ${table.incomeAmount} >= 0 and ${table.feeAmount} >= 0 and ${table.taxAmount} >= 0 and ${table.allocation} between 0 and 1`,
+      sql`${table.quantity} >= 0 and ${table.averageCost} >= 0 and ${table.unitPrice} >= 0 and ${table.costBasis} >= 0 and ${table.marketValue} >= 0 and ${table.incomeAmount} >= 0 and ${table.feeAmount} >= 0 and ${table.taxAmount} >= 0 and ${table.allocation} between 0 and 1`,
     ),
+    check("holding_snapshot_positions_price_quality_check", sql`${table.priceQuality} in ('valid', 'warning', 'stale', 'unavailable')`),
   ],
 ).enableRLS();
 

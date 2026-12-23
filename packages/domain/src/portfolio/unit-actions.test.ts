@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { calculatePortfolioPerformance } from "../analytics/index.js";
 import { calculateGoalFunding } from "../goals/index.js";
-import { calculateHoldingsCostBasis, type PortfolioTransaction } from "./cost-basis.js";
+import { calculateHoldingsAt, calculateHoldingsCostBasis, type PortfolioTransaction } from "./cost-basis.js";
 import { adjustUnitPrice, applyUnitAction, unitsNeededBefore, type FractionRule, type UnitAction } from "./unit-actions.js";
 import { calculateUnitsValue } from "./unit-price.js";
 import { findUncoveredSales } from "./unit-sequence.js";
@@ -98,6 +98,31 @@ describe("holdings with corporate actions", () => {
     }
   });
 
+  it("gives the same holdings along the way as a replay up to each moment", () => {
+    const random = randomizer(29);
+    for (let round = 0; round < 200; round += 1) {
+      const trades = Array.from({ length: 1 + random(8) }, (_, index) => ({
+        ...trade(String(index), index > 0 && random(4) === 0 ? "sell" : "buy", index > 0 ? 1 + random(3) : 500, BigInt(random(1_000_000)), 1 + random(20)),
+        instrumentId: ["a", "b"][random(2)] ?? "a",
+      })).filter(({ side }) => side === "buy" || round % 2 === 0);
+      const actions = Array.from({ length: random(4) }, () => ({ ...action(1 + random(3), 1 + random(9), 1 + random(25)), instrumentId: "a" }));
+      const moments = [1, 2, 7, 7, 14, 25].map((number) => new Date(day(number)));
+      const until = (moment: Date) => () => calculateHoldingsCostBasis(
+        trades.filter(({ occurredAt }) => Date.parse(occurredAt) <= moment.getTime()),
+        actions.filter(({ effectiveAt }) => Date.parse(effectiveAt) <= moment.getTime()),
+      );
+      let expected;
+      try {
+        expected = moments.map((moment) => until(moment)());
+      } catch {
+        expect(() => calculateHoldingsAt(trades, actions, moments)).toThrow(RangeError);
+        continue;
+      }
+      expect(calculateHoldingsAt(trades, actions, moments)).toEqual(expected);
+    }
+    expect(() => calculateHoldingsAt([], [], [new Date(day(2)), new Date(day(1))])).toThrow(/early to late/u);
+  });
+
   it("agrees with the check of sales about any mix of movements and actions", () => {
     const random = randomizer(5);
     let refused = 0;
@@ -153,10 +178,10 @@ describe("adjustUnitPrice", () => {
       // The market moves by up to 5% on that day and quotes the new units.
       const newPrice = (oldPrice * BigInt(before) * BigInt(9_500 + random(1_000))) / (BigInt(after) * 10_000n);
       const [holding] = calculateHoldingsCostBasis([{ ...trade("a", "buy", 1, 1_000n, 1), quantityMicros: quantity }], actions);
-      const performance = calculatePortfolioPerformance([
-        { asOf: day(4), value: Number(calculateUnitsValue(quantity, oldPrice)) },
-        { asOf: day(5), value: Number(calculateUnitsValue(holding?.quantityMicros ?? 0n, newPrice)) },
-      ]);
+      const performance = calculatePortfolioPerformance(
+        { date: "2026-08-04", valueMinor: calculateUnitsValue(quantity, oldPrice) },
+        [{ date: "2026-08-05", valueMinor: calculateUnitsValue(holding?.quantityMicros ?? 0n, newPrice), depositsMinor: 0n, withdrawalsMinor: 0n }],
+      );
       const adjusted = adjustUnitPrice(oldPrice, { pricedAt: day(4), wantedAt: day(5) }, actions);
       const priceReturn = Number(newPrice) / Number(adjusted) - 1;
       expect(performance.totalReturn).toBeCloseTo(priceReturn, 5);

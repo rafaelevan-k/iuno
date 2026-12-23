@@ -230,6 +230,7 @@ export async function findLatestPrices(db: IunoDatabase, instrumentIds: string[]
   const ids = sql.join(instrumentIds.map((id) => sql`${id}::uuid`), sql`, `);
   return db
     .selectDistinctOn([pricedInstrumentId], {
+      id: marketSnapshots.id,
       instrumentId: pricedInstrumentId,
       source: marketSnapshots.source,
       asOf: marketSnapshots.asOf,

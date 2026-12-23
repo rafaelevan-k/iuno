@@ -1,11 +1,11 @@
 import { JobRepository, WORKER_LOST } from "@iuno/db";
-import { jobAttempts, jobs as jobTable } from "@iuno/db/schema";
-import { createTestDatabase, seedUser, type TestDatabase } from "@iuno/db/testing";
+import { holdingSnapshots, jobAttempts, jobs as jobTable } from "@iuno/db/schema";
+import { createTestDatabase, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { asc, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { createJobDefinitions, DELETE_EXPIRED_RECORDS, recurringJobs } from "./definitions.js";
+import { createJobDefinitions, DELETE_EXPIRED_RECORDS, RECORD_PORTFOLIO_VALUES, recurringJobs } from "./definitions.js";
 import { defineJob, JobError, retryDelayMs, type JobContext } from "./job.js";
 import { Jobs, type JobDispatcher } from "./jobs.js";
 import { createLocalDispatcher } from "./local-dispatcher.js";
@@ -185,13 +185,29 @@ describe("jobs", () => {
       definitions: createJobDefinitions(database.db),
       recurring: [...recurringJobs, { type: "never", periodOf: () => null }],
     });
+    const started = async () => {
+      const ids = sent.splice(0).map(({ jobId }) => jobId);
+      return Promise.all(ids.map(async (id) => [(await stored(id)).type, await jobs.run(id)]));
+    };
     await jobs.tick(new Date("2026-12-23T08:05:00Z"));
     await jobs.tick(new Date("2026-12-23T08:59:00Z"));
-    expect(sent).toHaveLength(1);
+    expect(await started()).toEqual([[DELETE_EXPIRED_RECORDS, "succeeded"], [RECORD_PORTFOLIO_VALUES, "succeeded"]]);
     await jobs.tick(new Date("2026-12-23T09:00:00Z"));
-    expect(sent).toHaveLength(2);
-    expect(await jobs.run(sent[0]!.jobId)).toBe("succeeded");
-    expect((await stored(sent[0]!.jobId)).type).toBe(DELETE_EXPIRED_RECORDS);
+    expect(await started()).toEqual([[DELETE_EXPIRED_RECORDS, "succeeded"]]);
+    // Midnight in Jakarta: the day before can be valued.
+    await jobs.tick(new Date("2026-12-23T17:00:00Z"));
+    expect((await started()).map(([type]) => type)).toContain(RECORD_PORTFOLIO_VALUES);
+  });
+
+  it("records the daily values of everybody", async () => {
+    for (const user of [await seedUser(database.db), await seedUser(database.db)]) await seedTransaction(database.db, user.id, { occurredAt: new Date(Date.now() - 2 * 86_400_000) });
+    await seedUser(database.db);
+    const jobs = createJobs({ definitions: createJobDefinitions(database.db) });
+    const { id } = await jobs.enqueue({ type: RECORD_PORTFOLIO_VALUES });
+    expect(await jobs.run(id)).toBe("succeeded");
+    const values = await database.db.select({ userId: holdingSnapshots.userId, totalValue: holdingSnapshots.totalValue }).from(holdingSnapshots);
+    expect(values.map(({ totalValue }) => totalValue)).toEqual(Array(4).fill("250000.00"));
+    expect(new Set(values.map(({ userId }) => userId)).size).toBe(2);
   });
 
   it("deletes finished jobs after a while, dead letters last", async () => {

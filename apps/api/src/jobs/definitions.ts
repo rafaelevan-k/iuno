@@ -1,9 +1,11 @@
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldDataFetches, deleteOldJobs, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldDataFetches, deleteOldJobs, listUserIds, type IunoDatabase } from "@iuno/db";
+import type { PriceMaxAge } from "@iuno/domain/prices";
 import { z } from "zod";
 
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
 import { jakartaDateOf } from "../jakarta-time.js";
+import { recordDailyValues } from "../portfolio/snapshots.js";
 import { defineJob, type JobDefinition } from "./job.js";
 import type { RecurringJob } from "./jobs.js";
 
@@ -11,9 +13,13 @@ const NoPayloadSchema = z.strictObject({});
 
 export const DELETE_EXPIRED_RECORDS = "delete_expired_records";
 export const REFRESH_PRICES = "refresh_prices";
+export const RECORD_PORTFOLIO_VALUES = "record_portfolio_values";
 
 /** Every kind of job this API knows. */
-export const createJobDefinitions = (db: IunoDatabase, priceSources: readonly PriceSource[] = []): JobDefinition[] => [
+export const createJobDefinitions = (
+  db: IunoDatabase,
+  { priceSources = [], priceMaxAge }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined } = {},
+): JobDefinition[] => [
   defineJob({
     type: DELETE_EXPIRED_RECORDS,
     payload: NoPayloadSchema,
@@ -32,6 +38,17 @@ export const createJobDefinitions = (db: IunoDatabase, priceSources: readonly Pr
     // A source that fails is recorded where the user can see it, and the next
     // hour asks again, so only a failure of Iuno itself counts as one here.
     run: async (_payload, { jobId, signal }) => refreshPrices({ db, sources: priceSources }, { traceId: `job:${jobId}`, signal }),
+  }),
+  defineJob({
+    type: RECORD_PORTFOLIO_VALUES,
+    payload: NoPayloadSchema,
+    timeoutMs: 10 * 60_000,
+    run: async (_payload, { jobId, signal }) => {
+      for (const userId of await listUserIds(db)) {
+        if (signal.aborted) return;
+        await recordDailyValues(db, userId, { traceId: `job:${jobId}`, priceMaxAge });
+      }
+    },
   }),
 ];
 
@@ -55,4 +72,6 @@ export function pricePeriodOf(now: Date): string | null {
 export const recurringJobs: RecurringJob[] = [
   { type: DELETE_EXPIRED_RECORDS, periodOf: hourOf },
   { type: REFRESH_PRICES, periodOf: pricePeriodOf },
+  // Once the day is over in Jakarta, or when the API starts for the first time that day.
+  { type: RECORD_PORTFOLIO_VALUES, periodOf: jakartaDateOf },
 ];

@@ -127,3 +127,4 @@ export * from "./instruments.js";
 export * from "./prices.js";
 export * from "./corporate-actions.js";
 export * from "./data-sources.js";
+export * from "./performance.js";

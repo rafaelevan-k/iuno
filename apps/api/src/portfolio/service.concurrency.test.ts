@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { createUserServices } from "../http/user-services.js";
 import { browser, signedInAs } from "../testing/browser.js";
+import { recordDailyValues } from "./snapshots.js";
 
 const LEDGER = "/v1/portfolio/transactions";
 const ROUNDS = 15;
@@ -27,12 +28,14 @@ describe("portfolio API under concurrent writes", () => {
   let clients: DatabaseClient[] = [];
   const apps: ReturnType<typeof createApp>[] = [];
   let instrumentId: string;
+  let userId: string;
 
   beforeAll(async () => {
     server = await createTestDatabaseServer();
     clients = [0, 1].map(() =>
       createDatabaseClient({ connectionString: server.connectionString }));
     const user = await seedUser(clients[0]!.db);
+    userId = user.id;
     for (const { db } of clients) {
       apps.push(createApp({
         config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MUTATION_MAX: "10000" }),
@@ -67,6 +70,13 @@ describe("portfolio API under concurrent writes", () => {
     return (body.holdings as { instrument: { id: string }; quantity: string }[])
       .find((holding) => holding.instrument.id === instrumentId)?.quantity ?? "0";
   };
+
+  it("records each daily value once when two workers do it at the same time", async () => {
+    await create(0, entry("subscription", 1)).expect(201);
+    const now = new Date("2026-08-20T12:00:00.000Z");
+    const results = await Promise.all([0, 1, 0, 1].map((app) => recordDailyValues(clients[app]!.db, userId, { traceId: "test", now })));
+    expect(results.map(({ added }) => added).sort()).toEqual([0, 0, 0, 19]);
+  });
 
   it("lets only one of two simultaneous sales use the same units", async () => {
     for (let round = 0; round < ROUNDS; round += 1) {

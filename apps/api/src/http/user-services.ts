@@ -22,6 +22,7 @@ import type { RequestHandler, Response } from "express";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
+import { PerformanceService, type PerformanceOperations } from "../portfolio/performance.js";
 import { PortfolioService, type PortfolioOperations } from "../portfolio/service.js";
 import {
   FinancialBaselineService,
@@ -45,6 +46,7 @@ import { getSignedInUser } from "./session.js";
 /** Everything here can only reach the data of one user. */
 export type UserServices = {
   portfolio: PortfolioOperations;
+  performance: PerformanceOperations;
   imports: ImportOperations;
   instruments: InstrumentOperations;
   corporateActions: CorporateActionOperations;
@@ -73,6 +75,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   return (userId) => ({
     portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
+    performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
     imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
     instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
     corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),

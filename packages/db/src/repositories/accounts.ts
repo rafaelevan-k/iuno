@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -12,6 +12,12 @@ import {
 import { users } from "../schema/core.js";
 
 export type OwnerIdentity = { provider: string; subject: string };
+
+/** For work that is done for everybody. */
+export async function listUserIds(db: IunoDatabase): Promise<string[]> {
+  const rows = await db.select({ id: users.id }).from(users).orderBy(asc(users.createdAt), asc(users.id));
+  return rows.map(({ id }) => id);
+}
 
 /** Whether the email has an account, and whether a passkey can open it. */
 export async function findAccountMethods(

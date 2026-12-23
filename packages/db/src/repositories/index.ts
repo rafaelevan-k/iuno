@@ -5,6 +5,7 @@ export {
   resetAccountPassword,
   type OwnerIdentity,
   type PasswordReset,
+  listUserIds,
 } from "./accounts.js";
 import type { IunoDatabase } from "../client.js";
 
@@ -73,6 +74,12 @@ export {
   type ProviderStateRow,
 } from "./data-fetches.js";
 export { IndicatorRepository, type IndicatorRecord, type IndicatorRow } from "./indicators.js";
+export {
+  HoldingSnapshotRepository,
+  type HoldingSnapshotPositionRecord,
+  type HoldingSnapshotRecord,
+  type LatestHoldingSnapshotRow,
+} from "./holding-snapshots.js";
 export { ConsentRepository, type ConsentEntry, type ConsentRow } from "./consents.js";
 export { OnboardingRepository, type OnboardingProgressRow } from "./onboarding.js";
 export {

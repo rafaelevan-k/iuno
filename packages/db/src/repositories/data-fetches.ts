@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
-import { dataFetches, instruments, marketSnapshots, users } from "../schema/core.js";
+import { dataFetches, instruments, marketSnapshots } from "../schema/core.js";
 
 export type DataFetchRecord = {
   provider: string;
@@ -92,12 +92,6 @@ export class DataFetchRepository {
       .orderBy(desc(newest.receivedAt))
       .limit(limit);
     return rows.map((row) => ({ ...row, reason: row.reason ?? "" }));
-  }
-
-  /** Whose ledger tells what a price may be compared with. */
-  async listUserIds(): Promise<string[]> {
-    const rows = await this.db.select({ id: users.id }).from(users).orderBy(users.createdAt, users.id);
-    return rows.map(({ id }) => id);
   }
 }
 

@@ -86,6 +86,7 @@ export type TransactionAuditRow = Pick<
 export type GoalTargetRow = Pick<typeof goals.$inferSelect, "targetAmount" | "targetAllocation">;
 
 export type LatestMarketSnapshotRow = {
+  id: string;
   instrumentId: string;
   source: string;
   asOf: Date;

@@ -1,6 +1,6 @@
 # Ringkasan portofolio
 
-Dokumen ini menjelaskan cara angka di `/v1/portfolio/summary` dan daftar transaksi dihitung. Sumbernya ada di `packages/domain/src/portfolio` dan `apps/api/src/portfolio/service.ts`. Cara menggabungkan target alokasi adalah keputusan produk Iuno, bukan standar regulator, dan belum ditinjau ahli keuangan.
+Dokumen ini menjelaskan cara angka di `/v1/portfolio/summary` dan daftar transaksi dihitung. Sumbernya ada di `packages/domain/src/portfolio` dan `apps/api/src/portfolio/service.ts`. Perkembangan nilainya dari hari ke hari ada di [kinerja portofolio](performance.md). Cara menggabungkan target alokasi adalah keputusan produk Iuno, bukan standar regulator, dan belum ditinjau ahli keuangan.
 
 ## Yang dihitung
 

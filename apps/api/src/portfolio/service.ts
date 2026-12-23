@@ -15,9 +15,7 @@ import {
   type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
 import type {
-  CorporateActionRow,
   GoalTargetRow,
-  LatestMarketSnapshotRow,
   PortfolioRepository,
   PortfolioTransactionRow,
   TransactionAuditRow,
@@ -26,19 +24,14 @@ import type {
 } from "@iuno/db";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
-  adjustUnitPrice,
   calculateAllocationDrift,
   calculateHoldingsCostBasis,
   calculateIncomeAndCosts,
-  calculateUnitsValue,
   checkGrossAmount,
   findCashShortfall,
-  MONEY_FRACTION_DIGITS,
-  QUANTITY_FRACTION_DIGITS,
-  UNIT_PRICE_FRACTION_DIGITS,
 } from "@iuno/domain/portfolio";
 
-import { describePriceQuality, type PriceMaxAge } from "@iuno/domain/prices";
+import type { PriceMaxAge } from "@iuno/domain/prices";
 
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
@@ -46,22 +39,11 @@ import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
 import { toUnitActions } from "../instruments/corporate-actions.js";
 import { endOfJakartaDate, jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
+import { formatShare, formatUnitPrice, moneyFromMinor, moneyToMinor, parseUnitPrice, quantityFromMicros, quantityToMicros } from "./amounts.js";
 import { asCostBasisTransaction, assertSalesCovered } from "./sales-covered.js";
+import { valueHoldings } from "./valuation.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
-
-const moneyToMinor = (value: string) =>
-  parseDecimal(value, MONEY_FRACTION_DIGITS);
-const moneyFromMinor = (value: bigint) =>
-  formatDecimal(value, MONEY_FRACTION_DIGITS);
-const quantityToMicros = (value: string) =>
-  parseDecimal(value, QUANTITY_FRACTION_DIGITS);
-const quantityFromMicros = (value: bigint) =>
-  formatDecimal(value, QUANTITY_FRACTION_DIGITS);
-const parseUnitPrice = (value: string) =>
-  parseDecimal(value, UNIT_PRICE_FRACTION_DIGITS);
-const formatUnitPrice = (value: bigint) =>
-  formatDecimal(value, UNIT_PRICE_FRACTION_DIGITS);
 
 const canonicalMoney = (value: string) => moneyFromMinor(moneyToMinor(value));
 const canonicalUnitPrice = (value: string) =>
@@ -76,13 +58,6 @@ function sameDecimal(
 ) {
   if (left === null || right === null) return left === right;
   return parse(left) === parse(right);
-}
-
-function roundDivide(numerator: bigint, denominator: bigint): bigint {
-  const quotient = numerator / denominator;
-  const remainder = numerator % denominator;
-  if (remainder === 0n) return quotient;
-  return quotient + (remainder * 2n >= denominator ? 1n : 0n);
 }
 
 export function deriveCashAmount(input: {
@@ -170,14 +145,6 @@ function sameWrite(existing: PortfolioTransactionRow, write: TransactionWriteRec
     notesFromMetadata(existing.metadata) === write.notes
   );
 }
-
-type HoldingPriceQuality = PortfolioHolding["priceQuality"];
-
-const usableSnapshotQualities = new Set<string>([
-  "valid",
-  "warning",
-  "stale",
-] satisfies HoldingPriceQuality[]);
 
 const cursorOf = ({ occurredAt, id }: PortfolioTransactionRow) => encodeCursor([occurredAt.toISOString(), id]);
 
@@ -267,21 +234,6 @@ function summarizeDrift(values: ReadonlyMap<AssetClass, bigint>, goals: GoalTarg
       driftAmount: moneyFromMinor(driftMinor),
     })),
   };
-}
-
-type HoldingPrice = { unitPrice: string; asOf: Date } & ({ source: string; qualityStatus: string } | { source: null; qualityStatus: null });
-
-/** What a unit is worth: its principal once the bond was repaid, else the market price, else what was last paid. */
-function findPrice(
-  maturity: CorporateActionRow | undefined,
-  snapshot: LatestMarketSnapshotRow | undefined,
-  lastPriced: PortfolioTransactionRow | undefined,
-): HoldingPrice | null {
-  if (maturity !== undefined && maturity.principalPerUnit !== null) {
-    return { unitPrice: maturity.principalPerUnit, asOf: startOfJakartaDate(maturity.effectiveDate), source: maturity.source, qualityStatus: "valid" };
-  }
-  if (snapshot !== undefined && usableSnapshotQualities.has(snapshot.qualityStatus)) return snapshot;
-  return lastPriced?.unitPrice == null ? null : { unitPrice: lastPriced.unitPrice, asOf: lastPriced.occurredAt, source: null, qualityStatus: null };
 }
 
 export interface PortfolioOperations {
@@ -514,31 +466,15 @@ export class PortfolioService implements PortfolioOperations {
       rows.flatMap((row) => row.instrument === null ? [] : [[row.instrument.id, row.instrument] as const]),
     );
 
-    const holdingDrafts = costBases
-      .filter((holding) => holding.quantityMicros > 0n)
-      .map((holding) => {
-        const instrument = instrumentById.get(holding.instrumentId);
-        if (instrument === undefined) throw new ApiError(PROBLEM_CODES.portfolioConflict, "Referensi instrumen portofolio tidak tersedia.");
-        const snapshot = snapshotByInstrument.get(holding.instrumentId);
-        const maturity = corporateActions.find(({ instrumentId, type }) => instrumentId === holding.instrumentId && type === "bond_maturity");
-        // Without a usable market price the last recorded price is only a
-        // placeholder, so it is reported as "unavailable".
-        const lastPriced = rows.findLast((row) => row.instrument?.id === holding.instrumentId && row.unitPrice !== null);
-        const priced = findPrice(maturity, snapshot, lastPriced);
-        const latestPrice = priced === null ? 0n : adjustUnitPrice(
-          parseUnitPrice(priced.unitPrice),
-          { pricedAt: priced.asOf, wantedAt: valuedAt },
-          unitActions.filter(({ instrumentId }) => instrumentId === holding.instrumentId),
-        );
-        return {
-          holding,
-          instrument,
-          latestPrice,
-          price: priced,
-          maturedOn: maturity?.effectiveDate ?? null,
-          currentValue: calculateUnitsValue(holding.quantityMicros, latestPrice),
-        };
-      });
+    const holdingDrafts = valueHoldings(costBases, {
+      valuedAt,
+      instruments: instrumentById,
+      corporateActions,
+      unitActions,
+      priceOf: (id) => snapshotByInstrument.get(id),
+      lastTradeOf: (id) => rows.findLast((row) => row.instrument?.id === id && row.unitPrice !== null),
+      priceMaxAge: this.priceMaxAge,
+    });
 
     const holdingsValue = holdingDrafts.reduce((sum, item) => sum + item.currentValue, 0n);
     const cashBalance = rows.reduce((sum, row) => sum + moneyToMinor(row.cashAmount), 0n);
@@ -547,7 +483,7 @@ export class PortfolioService implements PortfolioOperations {
     const unrealizedPnl = holdingsValue - investedAmount;
     const realizedPnl = costBases.reduce((sum, item) => sum + item.realizedPnlMinor, 0n);
 
-    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, price, maturedOn, latestPrice, currentValue }) => ({
+    const holdings: PortfolioHolding[] = holdingDrafts.map(({ holding, instrument, price, priceQuality, maturedOn, latestPrice, currentValue }) => ({
       instrument: mapInstrument(instrument),
       quantity: quantityFromMicros(holding.quantityMicros),
       costBasis: moneyFromMinor(holding.costBasisMinor),
@@ -556,13 +492,10 @@ export class PortfolioService implements PortfolioOperations {
       currentValue: moneyFromMinor(currentValue),
       unrealizedPnl: moneyFromMinor(currentValue - holding.costBasisMinor),
       realizedPnl: moneyFromMinor(holding.realizedPnlMinor),
-      allocationPercent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(currentValue * 10_000n, allocationBase), 2),
+      allocationPercent: formatShare(currentValue * 100n, allocationBase, PERCENT_FRACTION_DIGITS),
       priceAsOf: price?.asOf.toISOString() ?? null,
       priceSource: price?.source ?? null,
-      priceQuality: price === null || price.qualityStatus === null ? "unavailable"
-        // What the issuer repays does not become outdated.
-        : maturedOn !== null ? "valid"
-          : describePriceQuality({ asOf: price.asOf, qualityStatus: price.qualityStatus, assetClass: instrument.assetClass }, valuedAt, this.priceMaxAge),
+      priceQuality,
       maturedOn,
     }));
 
@@ -591,7 +524,7 @@ export class PortfolioService implements PortfolioOperations {
       allocation: [...allocationValues.entries()].map(([assetClass, value]) => ({
         assetClass,
         value: moneyFromMinor(value),
-        percent: allocationBase <= 0n ? "0" : formatDecimal(roundDivide(value * 10_000n, allocationBase), 2),
+        percent: formatShare(value * 100n, allocationBase, PERCENT_FRACTION_DIGITS),
       })),
       incomeAndCosts: summarizeIncomeAndCosts(rows),
       cashIncomplete: summarizeCashGap(rows),

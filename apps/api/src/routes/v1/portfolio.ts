@@ -1,10 +1,12 @@
 import {
   CreatePortfolioTransactionSchema,
+  PortfolioPerformanceQuerySchema,
   PortfolioSummaryQuerySchema,
   PortfolioTransactionParamsSchema,
   PortfolioTransactionQuerySchema,
   ReplacePortfolioTransactionSchema,
   type CreatePortfolioTransaction,
+  type PortfolioPerformanceQuery,
   type PortfolioSummaryQuery,
   type PortfolioTransactionQuery,
   type ReplacePortfolioTransaction,
@@ -34,6 +36,16 @@ export function createPortfolioRouter() {
       const { portfolio } = getUserServices(response);
       const { query } = getValidatedRequest<ValidatedQuery<PortfolioSummaryQuery>>(response);
       response.status(200).set("Cache-Control", "no-store").json(await portfolio.getSummary(query));
+    },
+  );
+
+  router.get(
+    "/portfolio/performance",
+    validateRequest({ query: PortfolioPerformanceQuerySchema }),
+    async (_request, response) => {
+      const { performance } = getUserServices(response);
+      const { query } = getValidatedRequest<ValidatedQuery<PortfolioPerformanceQuery>>(response);
+      response.status(200).set("Cache-Control", "no-store").json(await performance.getPerformance(query));
     },
   );
 

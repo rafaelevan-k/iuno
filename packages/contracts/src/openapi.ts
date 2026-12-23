@@ -2,6 +2,7 @@ import { z, type ZodType } from "zod";
 
 import { importPaths, importSchemas } from "./openapi-imports.js";
 import { instrumentPaths, instrumentSchemas } from "./openapi-instruments.js";
+import { PerformancePeriodSchema, PortfolioPerformanceSchema } from "./performance.js";
 import { dataSourcePaths, dataSourceSchemas } from "./openapi-data-sources.js";
 import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
 import { pricePaths, priceSchemas } from "./openapi-prices.js";
@@ -459,6 +460,24 @@ export function createOpenApiDocument() {
           },
         },
       },
+      "/v1/portfolio/performance": {
+        get: {
+          operationId: "getPortfolioPerformance",
+          summary: "Get the value per day and the return, without the effect of deposits",
+          description: "Calculated from the ledger as it is now, so corrections count at once. `priceCoverage` tells on which days the value is an estimate.",
+          parameters: [
+            { name: "period", in: "query", schema: { type: "string", enum: PerformancePeriodSchema.options, default: "all" } },
+          ],
+          responses: {
+            "200": {
+              description: "Values and figures of the period",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioPerformance" } } },
+            },
+            "400": { $ref: "#/components/responses/ValidationProblem" },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
       "/v1/portfolio/transactions": {
         get: {
           operationId: "listPortfolioTransactions",
@@ -665,6 +684,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionDetail: toOpenApiSchema(PortfolioTransactionDetailSchema),
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
+        PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
         ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },

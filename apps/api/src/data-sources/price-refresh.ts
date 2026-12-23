@@ -1,5 +1,5 @@
 import { DEFAULT_FETCH_POLICY, fetchFromProvider, pausedUntil, ProviderFetchError, type FetchPolicy } from "@iuno/data-adapters";
-import { DataFetchRepository, findLatestPrices, PriceRepository, type DataFetchRecord, type IunoDatabase } from "@iuno/db";
+import { DataFetchRepository, findLatestPrices, listUserIds, PriceRepository, type DataFetchRecord, type IunoDatabase } from "@iuno/db";
 import type { PricedAssetClass } from "@iuno/domain/prices";
 
 import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
@@ -25,7 +25,7 @@ export type PriceRefreshOptions = {
 export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY, now = () => new Date() }: PriceRefreshOptions, context: { traceId: string; signal: AbortSignal }): Promise<void> {
   if (sources.length === 0) return;
   const fetches = new DataFetchRepository(db);
-  for (const userId of await fetches.listUserIds()) {
+  for (const userId of await listUserIds(db)) {
     const prices = new PriceRepository(db, userId);
     const service = new PriceService(prices);
     const instruments = (await prices.listPricedInstruments()).filter(({ assetClass }) => assetClass !== "cash");

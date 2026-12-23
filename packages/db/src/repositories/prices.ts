@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { instruments, marketSnapshots, transactions } from "../schema/core.js";
@@ -97,12 +97,12 @@ export class PriceRepository {
   }
 
   /** All versions of all prices of these instruments, oldest first. The last one of a moment is the one that counts. */
-  async listAll(instrumentIds: string[]): Promise<PriceRow[]> {
+  async listAll(instrumentIds: string[], after?: Date): Promise<PriceRow[]> {
     if (instrumentIds.length === 0) return [];
     return this.db
       .select(priceColumns)
       .from(marketSnapshots)
-      .where(and(inArray(pricedInstrumentId, instrumentIds), usable()))
+      .where(and(inArray(pricedInstrumentId, instrumentIds), usable(), after && gt(marketSnapshots.asOf, after)))
       .orderBy(asc(marketSnapshots.asOf), asc(marketSnapshots.receivedAt), asc(marketSnapshots.version), asc(marketSnapshots.id));
   }
 

@@ -7,6 +7,7 @@ import {
   JobRepository,
   pingDatabase,
 } from "@iuno/db";
+import { DEFAULT_PRICE_MAX_AGE_DAYS } from "@iuno/domain/prices";
 
 import { createApp } from "./app.js";
 import { createAuth } from "./auth/auth.js";
@@ -36,7 +37,7 @@ const rateLimitStore =
 const priceSources = createPriceSources(config);
 const jobs = new Jobs({
   repository: new JobRepository(database.db),
-  definitions: createJobDefinitions(database.db, priceSources),
+  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays } }),
   recurring: recurringJobs,
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
