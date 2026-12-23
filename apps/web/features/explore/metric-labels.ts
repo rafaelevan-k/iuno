@@ -52,7 +52,7 @@ export function describeGap(gap: MetricGap): string {
 }
 
 /** "8,25% per tahun". Colors and signs are left to gains of your own; here they would look like a verdict. */
-export function formatMetric({ value, unit }: Extract<InstrumentMetric, { status: "available" }>): string {
+export function formatMetric({ value, unit }: Pick<Extract<InstrumentMetric, { status: "available" }>, "value" | "unit">): string {
   switch (unit) {
     case "percent": return formatPercent(value)!;
     case "percent_per_year": return `${formatPercent(value)} per tahun`;

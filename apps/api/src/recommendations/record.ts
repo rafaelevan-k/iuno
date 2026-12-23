@@ -149,8 +149,8 @@ export function toRecord(snapshot: DecisionSnapshot, decision: Decision, explana
         lotSize: facts.lotSize!,
       };
     }),
-    facts: explanation.facts.map(({ key, type, value, unit, instrumentId, marketSnapshotId, asOf, receivedAt, formulaVersion }) => ({
-      id: ids.get(key)!, instrumentId, marketSnapshotId, factType: type, numericValue: value, unit, asOf: new Date(asOf), receivedAt: new Date(receivedAt), formulaVersion, snapshotVersion: snapshot.version,
+    facts: explanation.facts.map(({ key, type, subject, value, unit, instrumentId, marketSnapshotId, asOf, receivedAt, formulaVersion }) => ({
+      id: ids.get(key)!, instrumentId, marketSnapshotId, factType: type, subject, numericValue: value, unit, asOf: new Date(asOf), receivedAt: new Date(receivedAt), formulaVersion, snapshotVersion: snapshot.version,
     })),
     factLinks,
   };

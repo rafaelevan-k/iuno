@@ -1,4 +1,4 @@
-import { RecommendationJobSchema, RecommendationSchema, type CreateRecommendationRequest } from "@iuno/contracts";
+import { RecommendationJobSchema, RecommendationPageSchema, RecommendationSchema, type CreateRecommendationRequest, type RecommendationQuery } from "@iuno/contracts";
 import { apiRequest, mutationHeaders } from "./client";
 
 export const requestRecommendation = (input: CreateRecommendationRequest, idempotencyKey: string) =>
@@ -12,5 +12,10 @@ const changeJob = (change: "cancel" | "retry") => (id: string, idempotencyKey: s
 export const cancelRecommendationJob = changeJob("cancel");
 /** Answers with a new job; the old one stays as it is. */
 export const retryRecommendationJob = changeJob("retry");
+
+export function getRecommendationPage({ action, limit, cursor }: Partial<RecommendationQuery>) {
+  const query = new URLSearchParams(Object.entries({ action, limit: limit?.toString(), cursor }).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  return apiRequest(`/v1/recommendations?${query}`, RecommendationPageSchema);
+}
 
 export const getRecommendation = (id: string) => apiRequest(`/v1/recommendations/${id}`, RecommendationSchema);

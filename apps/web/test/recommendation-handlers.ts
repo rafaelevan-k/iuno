@@ -1,4 +1,4 @@
-import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationJobSchema, RecommendationSchema, SettingsSchema, type CreateRecommendationRequest, type Recommendation, type RecommendationJob, type RecommendationJobEvent, type RecommendationStage, type Settings } from "@iuno/contracts";
+import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationJobSchema, RecommendationListItemSchema, RecommendationPageSchema, RecommendationSchema, SettingsSchema, type CreateRecommendationRequest, type Recommendation, type RecommendationJob, type RecommendationJobEvent, type RecommendationListItem, type RecommendationStage, type Settings } from "@iuno/contracts";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { fixture } from "./fixtures";
@@ -44,11 +44,15 @@ export const makeRecommendation = (overrides: Partial<Recommendation> = {}): Rec
   reasons: [claim("target_reached", "Porsimu sudah sesuai target.")], risks: [], assumptions: [], alternatives: [], invalidationTriggers: [claim("profile_changed", "Profilmu berubah.")],
   confidence: { level: "high", reasons: [claim("complete", "Tidak ada data yang kurang.")] },
   reviewOn: "2027-03-24", freshUntil: null, pricesFrom: null, candidates: [],
-  facts: [{ id: factId, type: "investable_cash", value: "200000", unit: null, instrumentId: null, asOf: requestedAt, receivedAt: requestedAt, formulaVersion: "1", source: null }],
+  facts: [{ id: factId, type: "available_cash", value: "200000", unit: "idr", instrumentId: null, subject: null, asOf: requestedAt, receivedAt: requestedAt, formulaVersion: "1", source: null }],
   versions: { model: null, prompt: null, validator: null, policy: "1", formula: "1", schema: "1", snapshot: "1" },
   disclaimer: { version: "1", text: "Bukan nasihat keuangan." },
   ...overrides,
 });
+
+/** What the history shows of a recommendation. */
+export const listed = ({ id, jobId, createdAt, action, summary, confidence, request, investableCash, remainingCash }: Recommendation): RecommendationListItem =>
+  fixture(RecommendationListItemSchema, { id, jobId, createdAt, action, summary, confidence: confidence.level, goal: request.goal, amount: request.amount, investableCash, remainingCash });
 
 /** Accepts requests as the API does: the same key is the same request. `state` shows what was accepted. */
 export function recommendationHandlers({ settings = makeSettings(), jobs = [], recommendations = [] }: { settings?: Settings; jobs?: RecommendationJob[]; recommendations?: Recommendation[] } = {}) {
@@ -87,6 +91,14 @@ export function recommendationHandlers({ settings = makeSettings(), jobs = [], r
       if (!keys.has(key)) state.jobs.push(job);
       keys.set(key, job);
       return HttpResponse.json(job, { status: 202 });
+    }),
+    // Newest first, as they are given; the cursor is the place of the next one.
+    http.get("*/v1/recommendations", ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const matching = state.recommendations.filter(({ action }) => query.get("action") === null || action === query.get("action"));
+      const [start, limit] = [Number(query.get("cursor") ?? 0), Number(query.get("limit") ?? 20)];
+      const hasNextPage = matching.length > start + limit;
+      return HttpResponse.json(fixture(RecommendationPageSchema, { items: matching.slice(start, start + limit).map(listed), pageInfo: { hasNextPage, nextCursor: hasNextPage ? String(start + limit) : null } }));
     }),
     http.get("*/v1/recommendations/:id", ({ request, params }) => {
       const found = state.recommendations.find(({ id }) => id === params.id);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { MetricUnitSchema } from "./metrics.js";
+import { CandidateKindSchema, PurchaseLimitSchema, RecommendationFactTypeSchema, ScoreComponentSchema, ScoreGapSchema, ScoreMeasureSchema } from "./recommendation-terms.js";
 import { AssetClassSchema, createCursorPageSchema, CursorPaginationQuerySchema, MoneyAmountSchema, QuantityAmountSchema, UnitPriceSchema } from "./schemas.js";
 
 /** What can be bought; cash is what remains when nothing is. */
@@ -112,7 +113,7 @@ export const RecommendedPurchaseSchema = z.strictObject({
   minimumOrder: MoneyAmountSchema,
   lotSize: QuantityAmountSchema,
   /** What keeps the amount from being larger. */
-  limitedBy: z.string(),
+  limitedBy: PurchaseLimitSchema,
 });
 export type RecommendedPurchase = z.infer<typeof RecommendedPurchaseSchema>;
 
@@ -121,24 +122,24 @@ const ScoreSchema = z.string().regex(/^\d{1,3}(\.\d{1,4})?$/);
 export const CandidateScoreSchema = z.strictObject({
   /** Points out of 100. They only mean something next to those of the same kind. */
   total: ScoreSchema,
-  kind: z.string(),
+  kind: CandidateKindSchema,
   rank: z.number().int().positive(),
   completeness: ScoreSchema,
   confidence: ConfidenceLevelSchema,
   components: z.array(z.strictObject({
-    component: z.string(),
+    component: ScoreComponentSchema,
     /** Percentage of the total. */
     weight: z.number(),
     /** Null when nothing of it is known. */
     score: ScoreSchema.nullable(),
     completeness: z.number(),
     measures: z.array(z.strictObject({
-      measure: z.string(),
+      measure: ScoreMeasureSchema,
       weight: z.number(),
       value: z.string().nullable(),
       score: ScoreSchema.nullable(),
       factId: z.uuid().nullable(),
-      gap: z.string().nullable(),
+      gap: ScoreGapSchema.nullable(),
     })),
   })),
 });
@@ -156,11 +157,13 @@ export type RecommendationCandidate = z.infer<typeof RecommendationCandidateSche
 
 export const RecommendationFactSchema = z.strictObject({
   id: z.uuid(),
-  type: z.string(),
+  type: RecommendationFactTypeSchema,
   value: z.string(),
   unit: z.union([MetricUnitSchema, z.enum(["level", "months"])]).nullable(),
   /** Null for something about the user. */
   instrumentId: z.uuid().nullable(),
+  /** The asset class or the issuer that it is about; null for everything else. */
+  subject: z.string().nullable(),
   asOf: z.iso.datetime(),
   receivedAt: z.iso.datetime(),
   formulaVersion: z.string(),

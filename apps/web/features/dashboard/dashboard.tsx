@@ -129,7 +129,7 @@ export default function Dashboard() {
       </section>}
 
       <section className={styles.recommendationSection}>
-        <SectionHeading eyebrow="Decision brief terbaru" title="Keputusan yang perlu kamu pahami" example action="Lihat riwayat" href="/recommendations/demo" />
+        <SectionHeading eyebrow="Decision brief terbaru" title="Keputusan yang perlu kamu pahami" example action="Lihat riwayat" href="/recommendations" />
         <article className={styles.recommendationCard}>
           <div className={styles.recommendationGlow} aria-hidden="true" />
           <div className={styles.actionColumn}>
@@ -147,7 +147,7 @@ export default function Dashboard() {
           <div className={styles.confidenceColumn}>
             <div><span>Confidence</span><strong>{recommendation.confidence}</strong></div>
             <div><span>Tinjau kembali</span><strong>{recommendation.reviewDate}</strong></div>
-            <Link href="/recommendations/demo">Buka penjelasan lengkap <Icon name="arrow" /></Link>
+            <Link href="/recommendations">Buka rekomendasimu <Icon name="arrow" /></Link>
           </div>
         </article>
       </section>

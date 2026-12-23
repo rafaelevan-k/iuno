@@ -69,6 +69,7 @@ describe("following a request", () => {
     expect(await heading("Analisisnya selesai")).toBeVisible();
     expect(stages()).toEqual(Array(6).fill("Selesai"));
     expect(stream!.readyState).toBe(FakeEventSource.CLOSED);
+    expect(screen.getByRole("link", { name: "Lihat penjelasan lengkap" })).toHaveAttribute("href", `/recommendations/${RECOMMENDATION_ID}`);
     expect(screen.queryByRole("button", { name: "Batalkan" })).toBeNull();
     expect(FakeEventSource.opened).toHaveLength(1);
   });
@@ -264,7 +265,7 @@ describe("in the background", () => {
     FakeEventSource.opened[1]!.send(...finished);
     expect(await screen.findByText("Analisis rekomendasimu selesai")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Lihat" }));
-    expect(window.location.pathname).toBe(`/recommendations/requests/${jobAfter([]).id}`);
+    expect(window.location.pathname).toBe(`/recommendations/${RECOMMENDATION_ID}`);
   });
 
   it("says when it failed there", async () => {
@@ -273,6 +274,9 @@ describe("in the background", () => {
     await waitFor(() => expect(FakeEventSource.opened).toHaveLength(2));
     FakeEventSource.opened[1]!.send(...jobEvents("data", { type: "failed", reason: "error" }));
     expect(await screen.findByText("Analisis rekomendasimu gagal")).toBeVisible();
+    window.history.replaceState(null, "", "/dashboard");
+    await userEvent.click(screen.getByRole("button", { name: "Lihat" }));
+    expect(window.location.pathname).toBe(`/recommendations/requests/${jobAfter([]).id}`);
   });
 
   it("shows the latest status when the page is opened again, and is followed once", async () => {

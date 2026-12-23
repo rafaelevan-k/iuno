@@ -1,4 +1,4 @@
-import type { AssetClass, RecommendationFact } from "@iuno/contracts";
+import type { AssetClass, RecommendationFact, RecommendationFactType } from "@iuno/contracts";
 import { ALLOCATION_FORMULA_VERSION, PRICE_BUFFER_PERCENT } from "@iuno/domain/allocation";
 import { candidateKindOf, type CandidateKind } from "@iuno/domain/eligibility";
 import { SNAPSHOT_VERSION, type Decision, type DecisionSnapshot, type HoldingReview, type SnapshotCandidate } from "@iuno/domain/recommendation";
@@ -12,10 +12,12 @@ import { ASSET_CLASS_NAMES, COMPONENT_NAMES, CONFIDENCE_TEXTS, CONSTRAINT_REASON
 /** Something that was worked out for this user. Claims refer to it by its key. */
 export type ExplainedFact = Readonly<{
   key: string;
-  type: string;
+  type: RecommendationFactType;
   value: string;
   unit: RecommendationFact["unit"];
   instrumentId: string | null;
+  /** The asset class or the issuer that it is about. */
+  subject: string | null;
   marketSnapshotId: string | null;
   asOf: string;
   receivedAt: string;
@@ -64,14 +66,14 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
 
   const facts = new Map<string, ExplainedFact>();
   /** Remembers the value behind a claim, once, and gives the key that refers to it. */
-  function fact(type: string, value: string, unit: ExplainedFact["unit"], formulaVersion: string, about: Partial<Pick<ExplainedFact, "instrumentId" | "marketSnapshotId" | "asOf" | "receivedAt">> & { key?: string } = {}): string {
-    const { key = type, instrumentId = null, marketSnapshotId = null, asOf = snapshot.evaluatedAt, receivedAt = snapshot.evaluatedAt } = about;
-    facts.set(key, { key, type, value, unit, instrumentId, marketSnapshotId, asOf, receivedAt, formulaVersion });
+  function fact(type: RecommendationFactType, value: string, unit: ExplainedFact["unit"], formulaVersion: string, about: Partial<Pick<ExplainedFact, "instrumentId" | "subject" | "marketSnapshotId" | "asOf" | "receivedAt">> & { key?: string } = {}): string {
+    const { key = type, instrumentId = null, subject = null, marketSnapshotId = null, asOf = snapshot.evaluatedAt, receivedAt = snapshot.evaluatedAt } = about;
+    facts.set(key, { key, type, value, unit, instrumentId, subject, marketSnapshotId, asOf, receivedAt, formulaVersion });
     return key;
   }
-  const given = (type: string, amount: string) => fact(type, amount, "idr", SNAPSHOT_VERSION);
-  const decided = (type: string, minor: bigint) => fact(type, moneyFromMinor(minor), "idr", decision.formulaVersion);
-  const planned = (type: string, minor: bigint, instrumentId: string | null = null) =>
+  const given = (type: RecommendationFactType, amount: string) => fact(type, amount, "idr", SNAPSHOT_VERSION);
+  const decided = (type: RecommendationFactType, minor: bigint) => fact(type, moneyFromMinor(minor), "idr", decision.formulaVersion);
+  const planned = (type: RecommendationFactType, minor: bigint, instrumentId: string | null = null) =>
     fact(type, moneyFromMinor(minor), "idr", ALLOCATION_FORMULA_VERSION, { instrumentId, ...(instrumentId === null ? {} : { key: `${type}:${instrumentId}` }) });
   function priceFact(id: string): string[] {
     const { price } = find(id);
@@ -112,11 +114,11 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
   function classShare(assetClass: AssetClass) {
     const heldMinor = snapshot.portfolio.holdings.reduce((sum, holding) => holding.assetClass === assetClass ? sum + moneyToMinor(holding.value) : sum, 0n);
     const share = formatShare(heldMinor * 100n, portfolioValueMinor, PERCENT_FRACTION_DIGITS);
-    return { share, key: fact("asset_class_share", share, "percent", decision.formulaVersion, { key: `asset_class_share:${assetClass}` }) };
+    return { share, key: fact("asset_class_share", share, "percent", decision.formulaVersion, { key: `asset_class_share:${assetClass}`, subject: assetClass }) };
   }
   function classTarget(assetClass: AssetClass) {
     const target = decision.targetAllocation[assetClass] ?? "0";
-    return { target, key: fact("asset_class_target", target, "percent", decision.formulaVersion, { key: `asset_class_target:${assetClass}` }) };
+    return { target, key: fact("asset_class_target", target, "percent", decision.formulaVersion, { key: `asset_class_target:${assetClass}`, subject: assetClass }) };
   }
 
   const scoreFact = ({ id, total }: CandidateScore) => fact("score", total, null, SCORE_FORMULA_VERSION, { key: `score:${id}`, instrumentId: id });
@@ -161,12 +163,12 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
 
   function explainReview(review: HoldingReview): Claim {
     const holdingName = "instrumentId" in review ? holdingNames.get(review.instrumentId) ?? "Kepemilikan ini" : "";
-    const measured = (type: string, about: string, unit: ExplainedFact["unit"]) => "actual" in review
-      ? [fact(type, review.actual, unit, decision.formulaVersion, { key: `${type}:${about}` }), fact(`${type}_limit`, review.limit, unit, SNAPSHOT_VERSION, { key: `${type}_limit:${about}` })] : [];
+    const measured = (type: "held_class_share" | "held_issuer_share" | "held_risk_level", id: string, unit: ExplainedFact["unit"], about: Partial<Pick<ExplainedFact, "instrumentId" | "subject">>) => "actual" in review
+      ? [fact(type, review.actual, unit, decision.formulaVersion, { key: `${type}:${id}`, ...about }), fact(`${type}_limit`, review.limit, unit, SNAPSHOT_VERSION, { key: `${type}_limit:${id}`, ...about })] : [];
     switch (review.code) {
-      case "asset_class_over_limit": return claim(review.code, `${ASSET_CLASS_NAMES[review.assetClass]} sekarang ${describePercent(review.actual)} dari portofoliomu, di atas batasmu ${describePercent(review.limit)}.`, ...measured("held_class_share", review.assetClass, "percent"));
-      case "issuer_over_limit": return claim(review.code, `Kepemilikan dari ${review.issuer} sekarang ${describePercent(review.actual)} dari portofoliomu, di atas batasmu ${describePercent(review.limit)}.`, ...measured("held_issuer_share", review.issuer, "percent"));
-      case "risk_above_limit": return claim(review.code, `Tingkat risiko ${holdingName} adalah ${review.actual}, di atas batasmu ${review.limit}.`, ...measured("held_risk_level", review.instrumentId, "level"));
+      case "asset_class_over_limit": return claim(review.code, `${ASSET_CLASS_NAMES[review.assetClass]} sekarang ${describePercent(review.actual)} dari portofoliomu, di atas batasmu ${describePercent(review.limit)}.`, ...measured("held_class_share", review.assetClass, "percent", { subject: review.assetClass }));
+      case "issuer_over_limit": return claim(review.code, `Kepemilikan dari ${review.issuer} sekarang ${describePercent(review.actual)} dari portofoliomu, di atas batasmu ${describePercent(review.limit)}.`, ...measured("held_issuer_share", review.issuer, "percent", { subject: review.issuer }));
+      case "risk_above_limit": return claim(review.code, `Tingkat risiko ${holdingName} adalah ${review.actual}, di atas batasmu ${review.limit}.`, ...measured("held_risk_level", review.instrumentId, "level", { instrumentId: review.instrumentId }));
       case "repaid": return claim(review.code, `Pokok ${holdingName} sudah dibayar kembali. Catat pencairannya supaya uangnya terhitung sebagai kas.`);
     }
   }

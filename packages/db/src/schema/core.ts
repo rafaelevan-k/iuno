@@ -856,6 +856,8 @@ export const calculatedFacts = pgTable(
       { onDelete: "restrict" },
     ),
     factType: text("fact_type").notNull(),
+    /** What it is about when that is not an instrument, such as an asset class or an issuer. */
+    subject: text("subject"),
     numericValue: numeric("numeric_value", { precision: 30, scale: 12 }),
     textValue: text("text_value"),
     jsonValue: jsonb("json_value").$type<unknown>(),

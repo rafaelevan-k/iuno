@@ -30,7 +30,7 @@ export type RecommendationCandidateRow = typeof recommendationCandidates.$inferS
 export type RecommendationAllocationRow = typeof recommendationAllocations.$inferSelect;
 
 /** Something that was worked out for this user, under an ID that the explanation refers to. */
-export type PersonalFactRecord = Pick<typeof calculatedFacts.$inferInsert, "instrumentId" | "marketSnapshotId" | "factType" | "numericValue" | "textValue" | "unit" | "asOf" | "receivedAt" | "formulaVersion" | "snapshotVersion"> & { id: string };
+export type PersonalFactRecord = Pick<typeof calculatedFacts.$inferInsert, "instrumentId" | "marketSnapshotId" | "factType" | "subject" | "numericValue" | "textValue" | "unit" | "asOf" | "receivedAt" | "formulaVersion" | "snapshotVersion"> & { id: string };
 
 export type RecommendationFactLink = Pick<typeof recommendationFactLinks.$inferInsert, "factId" | "contextType" | "contextKey">;
 
@@ -63,6 +63,7 @@ export type RecommendationFactRow = {
   id: string;
   instrumentId: string | null;
   factType: string;
+  subject: string | null;
   numericValue: string | null;
   textValue: string | null;
   unit: string | null;
@@ -220,7 +221,7 @@ export class RecommendationRepository {
         .where(eq(recommendationAllocations.recommendationId, id))
         .orderBy(desc(recommendationAllocations.amount), asc(instruments.id)),
       this.db.selectDistinct({
-        id: calculatedFacts.id, instrumentId: calculatedFacts.instrumentId, factType: calculatedFacts.factType, numericValue: calculatedFacts.numericValue, textValue: calculatedFacts.textValue,
+        id: calculatedFacts.id, instrumentId: calculatedFacts.instrumentId, factType: calculatedFacts.factType, subject: calculatedFacts.subject, numericValue: calculatedFacts.numericValue, textValue: calculatedFacts.textValue,
         unit: calculatedFacts.unit, asOf: calculatedFacts.asOf, receivedAt: calculatedFacts.receivedAt, formulaVersion: calculatedFacts.formulaVersion, source: marketSnapshots.source,
       }).from(recommendationFactLinks)
         .innerJoin(calculatedFacts, eq(calculatedFacts.id, recommendationFactLinks.factId))

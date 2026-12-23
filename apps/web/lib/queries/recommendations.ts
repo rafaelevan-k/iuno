@@ -1,9 +1,9 @@
-import type { CreateRecommendationRequest, RecommendationJob, RecommendationJobEvent } from "@iuno/contracts";
-import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { CreateRecommendationRequest, RecommendationAction, RecommendationJob, RecommendationJobEvent } from "@iuno/contracts";
+import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { IunoApiError } from "@/lib/api/client";
 import { followJobEvents } from "@/lib/api/job-events";
-import { cancelRecommendationJob, getRecommendation, getRecommendationJob, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
+import { cancelRecommendationJob, getRecommendation, getRecommendationJob, getRecommendationPage, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
 
@@ -12,6 +12,7 @@ const POLL_MS = 1_500;
 const CHECK_MS = 10_000;
 
 export const recommendationKeys = {
+  history: (action: RecommendationAction | undefined) => ["recommendations", "history", action ?? "all"] as const,
   one: (id: string) => ["recommendations", "one", id] as const,
   job: (id: string) => ["recommendations", "job", id] as const,
   /** The jobs that are followed from any page. */
@@ -80,6 +81,19 @@ export function useRecommendationJob(id: string) {
 
 export const useRecommendation = (id: string | null) =>
   useQuery({ queryKey: recommendationKeys.one(id ?? ""), queryFn: id === null ? skipToken : () => getRecommendation(id), staleTime: Infinity });
+
+const PAGE_SIZE = 20;
+
+/** Newest first. A finished request adds one, so it is looked up again on every visit. */
+export const useRecommendationHistory = (action: RecommendationAction | undefined) =>
+  useInfiniteQuery({
+    queryKey: recommendationKeys.history(action),
+    queryFn: ({ pageParam }) => getRecommendationPage({ action, limit: PAGE_SIZE, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: ({ pageInfo }) => pageInfo.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
 
 /** The first thing to do is to complete the profile, so the message comes together with what is missing. */
 function refreshProfile(queryClient: QueryClient, error: unknown) {

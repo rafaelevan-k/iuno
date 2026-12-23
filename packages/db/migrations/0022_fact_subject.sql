@@ -1,0 +1,1 @@
+ALTER TABLE "calculated_facts" ADD COLUMN "subject" text;

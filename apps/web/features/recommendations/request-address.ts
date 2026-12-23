@@ -11,6 +11,9 @@ export type RequestStart = {
 };
 
 export const REQUEST_PAGE = "/recommendations/new";
+/** Every recommendation so far. */
+export const HISTORY_PAGE = "/recommendations";
+export const recommendationPage = (id: string) => `${HISTORY_PAGE}/${id}`;
 export const requestStatusPage = (jobId: string) => `/recommendations/requests/${jobId}`;
 
 /** The form with these filled in. */

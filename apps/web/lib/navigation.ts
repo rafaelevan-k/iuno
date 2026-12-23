@@ -13,6 +13,7 @@ export const primaryNavigation: NavigationItem[] = [
   { label: "Jelajahi", href: "/explore", icon: "compass" },
   { label: "Iuno Assistant", shortLabel: "Assistant", href: "/assistant", icon: "spark" },
   { label: "Tujuan", href: "/goals", icon: "target" },
+  { label: "Rekomendasi", href: "/recommendations", icon: "trend" },
   { label: "Jurnal & perilaku", shortLabel: "Jurnal", href: "/behavior", icon: "journal" },
 ];
 

@@ -86,6 +86,9 @@ Kepercayaan menunjukkan kelengkapan data, bukan peluang untung. Nilai awalnya `h
 
 Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber harganya. Di kalimat, skor dibulatkan ke 1 desimal dan penurunan harga ke 2 desimal.
 
+- **Istilah:** nama fakta, komponen skor, ukuran, dan batas ada di `packages/contracts/src/recommendation-terms.ts`. Rekomendasi disimpan selamanya, jadi istilah boleh ditambah tetapi tidak boleh dihapus.
+- **Tentang apa:** fakta menyebut instrumennya (`instrumentId`), atau kelas aset dan penerbitnya (`subject`). Keduanya kosong untuk angka tentang kamu.
+- **Di web:** `/recommendations` berisi riwayat dengan filter hasil, dan `/recommendations/:id` menampilkan satu hasil. Setiap kalimat bisa dibuka untuk melihat nilai, rumus, sumber, dan waktu angkanya. Ada peringatan setelah `freshUntil` atau tanggal tinjau ulang lewat; isinya sendiri tidak berubah.
 - **Alternatif:** paling banyak 3, dan semuanya lolos kelayakan.
 - **Kandidat yang ditolak** disimpan dengan semua alasannya, nilai yang ditemukan, dan batasnya.
 - **`freshUntil`:** setelah waktu ini, harga yang dipakai dianggap terlalu lama.

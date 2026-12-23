@@ -15,7 +15,7 @@ import { formatDateTime } from "@/lib/format";
 import { useCancelRequest, useRecommendation, useRecommendationJob, useRetryRequest, useWatchAfterLeaving } from "@/lib/queries/recommendations";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { describeProgress, STAGES, type Progress } from "./progress";
-import { REQUEST_PAGE, requestStatusPage } from "./request-address";
+import { recommendationPage, REQUEST_PAGE, requestStatusPage } from "./request-address";
 import { StageList } from "./stage-list";
 
 export default function RequestStatus({ id }: { id: string }) {
@@ -80,7 +80,8 @@ function Status({ job, connectionError }: { job: RecommendationJob; connectionEr
           >{retry.isPending || retry.isSuccess ? "Mengirim ulang…" : "Coba lagi"}</Button>
         )}
         {recommendation.error !== null && <Button variant="secondary" disabled={recommendation.isFetching} onClick={() => void recommendation.refetch()}>{recommendation.isFetching ? "Memuat…" : "Muat hasilnya lagi"}</Button>}
-        {recommendation.data?.action === "INSUFFICIENT_DATA" && <Button asChild><Link href="/explore">Lengkapi data instrumen</Link></Button>}
+        {recommendationId !== null && <Button asChild><Link href={recommendationPage(recommendationId)}>Lihat penjelasan lengkap</Link></Button>}
+        {recommendation.data?.action === "INSUFFICIENT_DATA" && <Button asChild variant="secondary"><Link href="/explore">Lengkapi data instrumen</Link></Button>}
         {isOver && <NewRequest />}
       </div>
       {!isOver && <p className="m-0 text-xs leading-relaxed text-muted-foreground">Kamu boleh membuka halaman lain. Iuno memberi tahu kalau analisisnya selesai.</p>}

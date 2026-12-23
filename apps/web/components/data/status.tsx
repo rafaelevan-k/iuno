@@ -25,25 +25,22 @@ export function StatusBadge({ status, ...props }: Omit<React.ComponentProps<type
   return <Badge variant={tone} {...props}><Icon name={icon} />{label}</Badge>;
 }
 
-const CONFIDENCE = {
-  low: { label: "Rendah", level: 1 },
-  medium: { label: "Sedang", level: 2 },
-  high: { label: "Tinggi", level: 3 },
-} as const;
+export const CONFIDENCE_LABELS = { low: "Rendah", medium: "Sedang", high: "Tinggi" } as const;
+const CONFIDENCE_STEPS = { low: 1, medium: 2, high: 3 } as const;
 
 /**
  * How complete and recent the evidence is, not the chance of a return. The
  * reason is required because the level alone invites that misreading.
  */
-export function Confidence({ level, reason, className }: { level: keyof typeof CONFIDENCE; reason: string; className?: string }) {
-  const { label, level: filled } = CONFIDENCE[level];
+export function Confidence({ level, reason, className }: { level: keyof typeof CONFIDENCE_LABELS; reason: React.ReactNode; className?: string }) {
+  const filled = CONFIDENCE_STEPS[level];
   return (
     <div className={cn("grid gap-1.5", className)}>
       <span className="flex items-center gap-2 text-sm">
         <span aria-hidden="true" className="flex gap-1">
           {[1, 2, 3].map((step) => <span key={step} className={cn("h-1.5 w-4 rounded-pill", step <= filled ? "bg-iuno-blue-soft" : "bg-iuno-blue-soft/20")} />)}
         </span>
-        <span>Keyakinan: <strong className="font-strong">{label}</strong></span>
+        <span>Keyakinan: <strong className="font-strong">{CONFIDENCE_LABELS[level]}</strong></span>
       </span>
       <p className="m-0 text-xs leading-relaxed text-muted-foreground">{reason}</p>
     </div>

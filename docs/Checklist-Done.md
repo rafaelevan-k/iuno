@@ -272,16 +272,16 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C9. Recommendation Detail Production — P0
 
-- [ ] Render action enum secara konsisten: CONSIDER_BUY, HOLD, WATCH, ACCUMULATE_CASH, REVIEW, dan INSUFFICIENT_DATA.
-- [ ] Render nominal allocation, units/lots, fee, dan remaining cash.
-- [ ] Render reasons dan risks beserta evidence fact IDs.
-- [ ] Render confidence beserta alasan completeness/freshness.
+- [x] Render action enum secara konsisten: CONSIDER_BUY, HOLD, WATCH, ACCUMULATE_CASH, REVIEW, dan INSUFFICIENT_DATA.
+- [x] Render nominal allocation, units/lots, fee, dan remaining cash.
+- [x] Render reasons dan risks beserta evidence fact IDs.
+- [x] Render confidence beserta alasan completeness/freshness.
 - [ ] Render assumptions yang dapat dikonfirmasi pengguna.
-- [ ] Render maksimal tiga alternatives yang lolos eligibility.
-- [ ] Render invalidation triggers.
-- [ ] Render sumber dan data-as-of terlengkap.
-- [ ] Render component score breakdown dan raw metrics.
-- [ ] Render policy/formula/prompt/model/schema versions.
+- [x] Render maksimal tiga alternatives yang lolos eligibility.
+- [x] Render invalidation triggers.
+- [x] Render sumber dan data-as-of terlengkap.
+- [x] Render component score breakdown dan raw metrics.
+- [x] Render policy/formula/prompt/model/schema versions.
 - [ ] Buat decision action: accept, reject, atau defer.
 - [ ] Catat nominal aktual, alasan, dan optional emotion tag.
 - [ ] Wajib tampilkan human confirmation dan disclaimer pada titik keputusan.

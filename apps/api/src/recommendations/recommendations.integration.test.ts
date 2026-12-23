@@ -117,6 +117,9 @@ describe("recommendations", () => {
       for (const factId of factIds) expect(known, text).toContain(factId);
     }
     for (const { factId } of recommendation.candidates.flatMap(({ score }) => score?.components.flatMap(({ measures }) => measures) ?? [])) if (factId !== null) expect(known).toContain(factId);
+    // Two facts of one type can stand side by side, so each says which class, issuer, or instrument it is about.
+    for (const { type, subject } of recommendation.facts) expect(subject !== null, type).toBe(/^asset_class_|^held_(class|issuer)_/.test(type));
+    for (const { type, instrumentId } of recommendation.facts) if (/^held_risk|^unit_price|^score|^purchase/.test(type)) expect(instrumentId, type).not.toBeNull();
     const eligible = new Set(recommendation.candidates.filter((candidate) => candidate.eligible).map(({ instrument }) => instrument.id));
     for (const { instrument } of [...recommendation.purchases, ...recommendation.alternatives]) expect(eligible).toContain(instrument.id);
     expect(recommendation.versions).toEqual({ model: null, prompt: null, validator: null, policy: "policy-v1", formula: "decision-v1+score-v1+allocation-v1", schema: "recommendation-v1", snapshot: "snapshot-v1" });
@@ -198,6 +201,9 @@ describe("recommendations", () => {
       expect(recommendation).toMatchObject({ action: "REVIEW", purchases: [], summary: "Jangan menambah dulu. Ada 2 hal di portofoliomu yang perlu kamu tinjau." });
       expect(textOf(recommendation.reasons, "asset_class_over_limit")).toBe("Reksa dana obligasi sekarang 88,24% dari portofoliomu, di atas batasmu 80%.");
       expect(textOf(recommendation.reasons, "risk_above_limit")).toBe("Tingkat risiko Obligasi Prima adalah 2, di atas batasmu 1.");
+      expect(recommendation.facts.filter(({ type }) => type.startsWith("held_")).map(({ type, value, subject, instrumentId }) => [type, value, subject ?? instrumentId])).toEqual(expect.arrayContaining([
+        ["held_class_share", "88.24", "bond_fund"], ["held_class_share_limit", "80", "bond_fund"], ["held_risk_level", "2", fund.id], ["held_risk_level_limit", "1", fund.id],
+      ]));
     });
 
     it("says that it does not know when the data of every candidate is incomplete", async () => {
