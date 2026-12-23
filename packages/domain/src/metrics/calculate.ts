@@ -1,13 +1,12 @@
 import { parseDecimal } from "../decimal/index.js";
+import type { OrderFee } from "../instruments/index.js";
 import { calculateBondFigures, type BondTerms } from "./bonds.js";
 import { formatMetricValue, type Metric, type MetricFact, type MetricGap, type MetricType } from "./metric.js";
 import { calculateExcessReturns, calculatePositiveMonths, calculatePriceMetrics, isGap, readHistory, type PricePoint } from "./prices.js";
 
-type Fee = Readonly<{ percent: string; fixed: string; minimum: string }>;
-
 /** What is known about the instrument; null is unknown. */
 export type MetricFacts = Readonly<{
-  fees: Readonly<{ buy: Fee; sell: Fee; annualPercent: string | null }> | null;
+  fees: Readonly<{ buy: OrderFee; sell: OrderFee; annualPercent: string | null }> | null;
   /** Percent of the principal a year. */
   couponRate: string | null;
   couponsPerYear: BondTerms["couponsPerYear"] | null;

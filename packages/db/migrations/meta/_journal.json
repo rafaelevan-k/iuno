@@ -127,6 +127,13 @@
       "when": 1798044078134,
       "tag": "0017_instrument_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798046779865,
+      "tag": "0018_candidates_without_price",
+      "breakpoints": true
     }
   ]
 }

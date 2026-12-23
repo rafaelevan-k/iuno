@@ -420,7 +420,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan holdings/cost-basis engine.
 - [x] Implementasikan return, CAGR, volatility, max drawdown, allocation, dan concentration.
 - [x] Implementasikan asset-class-specific metrics. Metrik perusahaan untuk saham menunggu sumber laporan keuangan (lihat `docs/formulas.md`).
-- [ ] Implementasikan eligibility engine beserta reason codes.
+- [x] Implementasikan eligibility engine beserta reason codes.
 - [x] Implementasikan stale data gate.
 - [x] Implementasikan emergency-fund dan cash-buffer gate.
 - [ ] Implementasikan versioned scoring policy.

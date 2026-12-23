@@ -9,7 +9,7 @@ Dokumen ini menjelaskan cara skor profil risiko dihitung. Sumbernya ada di `pack
 1. Setiap jawaban bernilai 0 sampai 100. Makin tinggi, makin besar ruang untuk risiko.
 2. Skor tiap dimensi adalah rata-rata tertimbang jawabannya, dibulatkan ke bawah.
 3. **Batas risiko adalah nilai terendah antara capacity dan willingness.** Kemauan yang tinggi tidak menutupi kemampuan yang rendah, dan sebaliknya.
-4. Toleransi rugi, pengetahuan, dan jangka waktu ditampilkan terpisah. Ketiganya tidak menaikkan maupun menurunkan batas ini.
+4. Toleransi rugi, pengetahuan, dan jangka waktu ditampilkan terpisah. Ketiganya tidak menaikkan maupun menurunkan batas ini. Pengetahuan menentukan apakah saham dan obligasi satu perusahaan boleh direkomendasikan, dan jangka waktu dipakai kalau uangnya tidak untuk satu tujuan. Lihat [kelayakan kandidat](eligibility.md).
 5. Server selalu menghitung ulang skor. Skor yang dikirim client diabaikan.
 
 Setiap perubahan yang dapat memengaruhi skor wajib memakai versi kuesioner baru, karena hasil hanya dapat dibandingkan dalam versi yang sama.

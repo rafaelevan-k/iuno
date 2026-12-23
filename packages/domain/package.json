@@ -16,6 +16,10 @@
       "types": "./dist/decimal/index.d.ts",
       "import": "./dist/decimal/index.js"
     },
+    "./eligibility": {
+      "types": "./dist/eligibility/index.d.ts",
+      "import": "./dist/eligibility/index.js"
+    },
     "./gates": {
       "types": "./dist/gates/index.d.ts",
       "import": "./dist/gates/index.js"

@@ -1,0 +1,2 @@
+ALTER TABLE "recommendation_candidates" ALTER COLUMN "market_snapshot_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "recommendation_candidates" ADD CONSTRAINT "recommendation_candidates_eligible_check" CHECK ("recommendation_candidates"."eligible" = (cardinality("recommendation_candidates"."reason_codes") = 0) and (not "recommendation_candidates"."eligible" or "recommendation_candidates"."market_snapshot_id" is not null));

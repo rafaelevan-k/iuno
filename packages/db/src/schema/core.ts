@@ -961,8 +961,8 @@ export const recommendationCandidates = pgTable(
     instrumentId: uuid("instrument_id")
       .notNull()
       .references(() => instruments.id, { onDelete: "restrict" }),
+    /** The price it was judged with; null when there was none, which rules it out. */
     marketSnapshotId: uuid("market_snapshot_id")
-      .notNull()
       .references(() => marketSnapshots.id, { onDelete: "restrict" }),
     eligible: boolean("eligible").notNull(),
     reasonCodes: text("reason_codes").array().notNull(),
@@ -987,6 +987,10 @@ export const recommendationCandidates = pgTable(
     check(
       "recommendation_candidates_score_check",
       sql`${table.totalScore} is null or ${table.totalScore} between 0 and 100`,
+    ),
+    check(
+      "recommendation_candidates_eligible_check",
+      sql`${table.eligible} = (cardinality(${table.reasonCodes}) = 0) and (not ${table.eligible} or ${table.marketSnapshotId} is not null)`,
     ),
   ],
 ).enableRLS();

@@ -1,4 +1,5 @@
 import { wholeMonthsUntil } from "../internal/calendar.js";
+import { normalizeWords } from "../internal/words.js";
 import type { InstrumentClass } from "./metadata.js";
 
 /** What decides whether instruments can be put next to each other; null is unknown. */
@@ -36,8 +37,6 @@ export type Comparison = {
 const HORIZON_FACTOR = 2;
 const HORIZON_TOLERANCE_MONTHS = 12;
 
-const sameWords = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
-
 /** A money market fund has nothing to tell it apart from another, and a bond has its terms instead. */
 const FACTS_BY_CLASS: Readonly<Record<InstrumentClass, readonly ComparedFact[]>> = {
   cash: [],
@@ -67,7 +66,7 @@ export function assessComparison(instruments: readonly ComparedInstrument[], tod
     const known = instruments.filter((instrument) => instrument[fact] !== null);
     if (fact === "horizonMonthsMinimum") issues.push(...findHorizonIssue(known.map((instrument) => instrument[fact]!)));
     else if (fact === "maturityDate") issues.push(...findHorizonIssue(known.map((instrument) => wholeMonthsUntil(today, instrument[fact]!))));
-    else if (new Set(known.map((instrument) => sameWords(instrument[fact]!))).size > 1) issues.push({ code: fact });
+    else if (new Set(known.map((instrument) => normalizeWords(instrument[fact]!))).size > 1) issues.push({ code: fact });
     if (known.length < instruments.length) issues.push({ code: "unknown", fact, instrumentIds: instruments.filter((instrument) => instrument[fact] === null).map(({ id }) => id) });
   }
 
