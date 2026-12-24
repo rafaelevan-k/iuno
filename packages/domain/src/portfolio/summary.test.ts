@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  assessDrift,
   calculateAllocationDrift,
   calculateHoldingsCostBasis,
   calculateIncomeAndCosts,
@@ -95,6 +96,16 @@ describe("calculateAllocationDrift", () => {
     expect(calculateAllocationDrift({ valuesMinor: values({ cash: 0n }), goals: [goal(1n, { cash: 10_000n })] })).toEqual([]);
     expect(calculateAllocationDrift({ valuesMinor: values({ cash: 1n }), goals: [] })).toEqual([]);
     expect(calculateAllocationDrift({ valuesMinor: values({ cash: 1n }), goals: [goal(1n, {})] })).toEqual([]);
+  });
+});
+
+describe("assessDrift", () => {
+  it.each([[499n, false], [500n, false], [501n, true], [-500n, false], [-501n, true]])("judges the largest difference: %s bps", (driftBps, isOverLimit) => {
+    expect(assessDrift([{ driftBps }, { driftBps: 1n }])).toEqual({ maxDriftBps: driftBps < 0n ? -driftBps : driftBps, limitBps: 500n, isOverLimit });
+  });
+
+  it("has nothing to judge without a difference", () => {
+    expect(assessDrift([])).toBeNull();
   });
 });
 

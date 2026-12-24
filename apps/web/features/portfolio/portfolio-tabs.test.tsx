@@ -190,7 +190,7 @@ describe("the allocation", () => {
   const item = (name: string) => within(screen.getByRole("region", { name: /^Alokasi/ })).getByText(name).closest("li");
 
   it("is compared with the target, in both directions", async () => {
-    serve({ allocationDrift: { goalCount: 2, maxDriftPercent: "8.54", items: [
+    serve({ allocationDrift: { goalCount: 2, maxDriftPercent: "8.54", limitPercent: "5", isOverLimit: true, items: [
       { assetClass: "cash", percent: "58.54", targetPercent: "50", driftPercent: "8.54", driftAmount: "43750.5" },
       { assetClass: "bond_fund", percent: "0", targetPercent: "8.54", driftPercent: "-8.54", driftAmount: "-43750.5" },
       { assetClass: "money_market_fund", percent: "41.46", targetPercent: "41.46", driftPercent: "0", driftAmount: "0" },

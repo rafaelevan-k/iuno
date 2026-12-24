@@ -28,6 +28,7 @@ import type { RequestHandler, Response } from "express";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
+import { ContributionService, type ContributionOperations } from "../portfolio/contributions.js";
 import { PerformanceService, type PerformanceOperations } from "../portfolio/performance.js";
 import { PortfolioService, type PortfolioOperations } from "../portfolio/service.js";
 import {
@@ -65,6 +66,7 @@ import { getSignedInUser } from "./session.js";
 export type UserServices = {
   portfolio: PortfolioOperations;
   performance: PerformanceOperations;
+  contributions: ContributionOperations;
   imports: ImportOperations;
   instruments: InstrumentOperations;
   metrics: MetricOperations;
@@ -129,6 +131,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
     return {
       portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
       performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
+      contributions: new ContributionService(new PortfolioRepository(db, userId)),
       imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
       instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
       metrics: new MetricService(new MetricRepository(db)),

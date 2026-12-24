@@ -139,6 +139,8 @@ describe("portfolio summary on PostgreSQL", () => {
     expect((await summary()).allocationDrift).toEqual({
       goalCount: 2,
       maxDriftPercent: "20",
+      limitPercent: "5",
+      isOverLimit: true,
       items: [
         { assetClass: "cash", percent: "20", targetPercent: "0", driftPercent: "20", driftAmount: "200000" },
         { assetClass: "equity_fund", percent: "0", targetPercent: "15", driftPercent: "-15", driftAmount: "-150000" },
@@ -146,6 +148,15 @@ describe("portfolio summary on PostgreSQL", () => {
         { assetClass: "money_market_fund", percent: "80", targetPercent: "75", driftPercent: "5", driftAmount: "50000" },
       ],
     });
+  });
+
+  it("leaves a difference up to the limit alone", async () => {
+    await record("cash_deposit", "2026-08-01T01:00:00.000Z", "1000000");
+    await record("subscription", "2026-08-01T03:00:00.000Z", "950000", units("950", "1000"));
+    await seedGoal("30000000", { money_market_fund: "100" });
+    expect((await summary()).allocationDrift).toMatchObject({ maxDriftPercent: "5", isOverLimit: false });
+    await record("cash_deposit", "2026-08-02T01:00:00.000Z", "1000");
+    expect((await summary()).allocationDrift).toMatchObject({ maxDriftPercent: "5.09", isOverLimit: true });
   });
 
   it("does not count cash below zero as something that is held", async () => {

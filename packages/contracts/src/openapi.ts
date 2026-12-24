@@ -2,6 +2,7 @@ import { z, type ZodType } from "zod";
 
 import { importPaths, importSchemas } from "./openapi-imports.js";
 import { instrumentPaths, instrumentSchemas } from "./openapi-instruments.js";
+import { PortfolioContributionsSchema } from "./contributions.js";
 import { PerformancePeriodSchema, PortfolioPerformanceSchema } from "./performance.js";
 import { dataSourcePaths, dataSourceSchemas } from "./openapi-data-sources.js";
 import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
@@ -486,6 +487,20 @@ export function createOpenApiDocument() {
           },
         },
       },
+      "/v1/portfolio/contributions": {
+        get: {
+          operationId: "getPortfolioContributions",
+          summary: "Get the deposits per month and how many months in a row had one",
+          description: "Months are calendar months in Jakarta. Only deposits count, not purchases or withdrawals.",
+          responses: {
+            "200": {
+              description: "The last twelve months",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/PortfolioContributions" } } },
+            },
+            default: { $ref: "#/components/responses/Problem" },
+          },
+        },
+      },
       "/v1/portfolio/transactions": {
         get: {
           operationId: "listPortfolioTransactions",
@@ -694,6 +709,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
+        PortfolioContributions: toOpenApiSchema(PortfolioContributionsSchema),
         ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },

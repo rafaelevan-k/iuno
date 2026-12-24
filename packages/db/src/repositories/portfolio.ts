@@ -249,6 +249,21 @@ export class PortfolioRepository {
     }));
   }
 
+  /** Money that was put in up to this moment. */
+  listDeposits(until: Date): Promise<Pick<PortfolioTransactionRow, "occurredAt" | "cashAmount">[]> {
+    return this.db
+      .select({ occurredAt: transactions.occurredAt, cashAmount: transactions.cashAmount })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, this.ownerUserId),
+          eq(transactions.type, "cash_deposit"),
+          isNull(transactions.voidedAt),
+          lte(transactions.occurredAt, until),
+        ),
+      );
+  }
+
   private selectTransactions() {
     return this.db
       .select({ transaction: transactions, instrument: instruments })

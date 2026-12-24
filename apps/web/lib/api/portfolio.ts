@@ -1,4 +1,5 @@
 import {
+  PortfolioContributionsSchema,
   PortfolioPerformanceSchema,
   PortfolioSummarySchema,
   PortfolioTransactionDetailSchema,
@@ -22,6 +23,9 @@ export const getPortfolioSummary = (asOf?: string) => apiRequest(`/v1/portfolio/
 
 /** The value of every day of the period, and what it earned without the deposits. */
 export const getPortfolioPerformance = (period: PerformancePeriod) => apiRequest(`/v1/portfolio/performance?${new URLSearchParams({ period })}`, PortfolioPerformanceSchema);
+
+/** The deposits of the last twelve months. */
+export const getPortfolioContributions = () => apiRequest("/v1/portfolio/contributions", PortfolioContributionsSchema);
 
 type TransactionListQuery = Partial<Omit<PortfolioTransactionQuery, "type"> & { type: PortfolioTransaction["type"] }>;
 

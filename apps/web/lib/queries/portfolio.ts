@@ -4,6 +4,7 @@ import type { TransactionFilters } from "@/features/portfolio/transaction-filter
 import { IunoApiError } from "@/lib/api/client";
 import {
   createPortfolioTransaction,
+  getPortfolioContributions,
   getPortfolioPerformance,
   getPortfolioSummary,
   getPortfolioTransaction,
@@ -19,6 +20,7 @@ export const portfolioKeys = {
   summary: () => [...portfolioKeys.all, "summary"] as const,
   summaryAt: (asOf: string | undefined) => [...portfolioKeys.all, "summary-at", asOf] as const,
   performance: (period: PerformancePeriod) => [...portfolioKeys.all, "performance", period] as const,
+  contributions: () => [...portfolioKeys.all, "contributions"] as const,
   recent: (limit: number, instrumentId: string | undefined) => [...portfolioKeys.all, "recent", limit, instrumentId] as const,
   transactions: (filters: TransactionFilters) => [...portfolioKeys.all, "transactions", filters] as const,
   transaction: (id: string) => [...portfolioKeys.all, "transaction", id] as const,
@@ -29,6 +31,7 @@ export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summ
 /** At a moment in the past, or now without one. */
 export const usePortfolioSummaryAt = (asOf: string | undefined, enabled: boolean) => useQuery({ queryKey: portfolioKeys.summaryAt(asOf), queryFn: () => getPortfolioSummary(asOf), enabled });
 export const usePortfolioPerformance = (period: PerformancePeriod) => useQuery({ queryKey: portfolioKeys.performance(period), queryFn: () => getPortfolioPerformance(period), placeholderData: keepPreviousData });
+export const usePortfolioContributions = () => useQuery({ queryKey: portfolioKeys.contributions(), queryFn: getPortfolioContributions });
 /** Of every instrument, or only of one. */
 export const useRecentTransactions = (limit: number, instrumentId?: string) =>
   useQuery({ queryKey: portfolioKeys.recent(limit, instrumentId), queryFn: () => getPortfolioTransactions({ limit, instrumentId }) });

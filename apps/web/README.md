@@ -35,7 +35,8 @@ features/
   assistant/              # Assistant-specific UI dan interaksi
   onboarding/             # Langkah onboarding dan persetujuan; teksnya dari docs/legal
 lib/
-  mock-data.ts            # Adapter data sementara sebelum REST API
+  api/                    # Panggilan REST yang dicek dengan @iuno/contracts
+  queries/                # Cache dan perubahan data (TanStack Query)
   navigation.ts           # Information architecture utama
 ```
 

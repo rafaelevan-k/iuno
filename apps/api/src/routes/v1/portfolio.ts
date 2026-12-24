@@ -49,6 +49,11 @@ export function createPortfolioRouter() {
     },
   );
 
+  router.get("/portfolio/contributions", async (_request, response) => {
+    const { contributions } = getUserServices(response);
+    response.status(200).set("Cache-Control", "no-store").json(await contributions.getContributions());
+  });
+
   router.get(
     "/portfolio/transactions",
     validateRequest({ query: PortfolioTransactionQuerySchema }),

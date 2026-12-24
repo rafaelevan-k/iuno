@@ -34,7 +34,17 @@ Yang diperiksa adalah saldo di **akhir setiap hari (WIB)** sejak transaksi perta
 - Kas minus dihitung nol, karena itu kekurangan catatan, bukan sesuatu yang dimiliki.
 - Hasilnya kosong kalau belum ada tujuan aktif atau belum ada nilai yang bisa dibandingkan.
 
+**Batas wajarnya 5 poin persentase** (`limitPercent`). Kalau selisih terbesar melewatinya, `isOverLimit` bernilai benar dan Dashboard memintamu melihatnya; tepat 5 masih wajar. Angka ini keputusan Iuno: cukup longgar supaya naik turun harga sehari-hari tidak memicu peringatan. Belum ada pengaturan untuk mengubahnya.
+
 Nominal target dipakai karena selalu ada dan tidak berubah setiap kali transaksi dicatat. Kekurangannya, tujuan besar yang masih jauh ikut menentukan target hari ini, walaupun dananya baru sedikit. Selisih ini jadi gambaran umum, bukan perintah untuk membeli atau menjual.
+
+## Setoran per bulan
+
+`/v1/portfolio/contributions` menjumlahkan setoran kas tiap bulan kalender (WIB) untuk 12 bulan terakhir, termasuk bulan berjalan.
+
+- **Hanya setoran kas** yang dihitung. Pembelian memakai uang yang sudah disetor, dan penarikan tidak menghapus setoran yang pernah ada.
+- **`streak`** adalah jumlah bulan berturut-turut yang ada setorannya, berapa pun nominalnya. Bulan berjalan belum selesai, jadi belum menyetor bulan ini tidak memutusnya.
+- **`firstMonth`** adalah bulan setoran pertama, juga kalau sudah lebih dari 12 bulan lalu.
 
 ## Kondisi di masa lampau
 

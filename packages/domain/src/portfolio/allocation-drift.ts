@@ -3,6 +3,9 @@ import { assertNonNegative, assertPositive, roundDivide } from "../internal/asse
 
 const WHOLE_BPS = 10_000n;
 
+/** A larger difference deserves attention; see `docs/portfolio.md`. */
+const DRIFT_LIMIT_BPS = 500n;
+
 export type AllocationDrift<AssetClass extends string> = {
   assetClass: AssetClass;
   currentBps: bigint;
@@ -73,6 +76,13 @@ export function calculateAllocationDrift<AssetClass extends string>(input: {
     })
     .filter(({ currentBps, targetBps, driftMinor }) => currentBps > 0n || targetBps > 0n || driftMinor !== 0n)
     .sort((left, right) => compareSize(right.driftBps, left.driftBps) || left.assetClass.localeCompare(right.assetClass));
+}
+
+/** How far the allocation is from the targets, given the largest difference first. Null without any. */
+export function assessDrift([largest]: readonly Pick<AllocationDrift<string>, "driftBps">[]) {
+  if (largest === undefined) return null;
+  const maxDriftBps = magnitude(largest.driftBps);
+  return { maxDriftBps, limitBps: DRIFT_LIMIT_BPS, isOverLimit: maxDriftBps > DRIFT_LIMIT_BPS };
 }
 
 const magnitude = (value: bigint) => value < 0n ? -value : value;

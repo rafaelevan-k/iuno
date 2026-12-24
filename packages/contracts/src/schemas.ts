@@ -455,6 +455,9 @@ export const PortfolioSummarySchema = z.strictObject({
     goalCount: z.number().int().positive(),
     /** Largest difference in percentage points, in either direction. */
     maxDriftPercent: z.string(),
+    /** In percentage points. Up to here, a difference is normal. */
+    limitPercent: z.string(),
+    isOverLimit: z.boolean(),
     /** Largest difference first. Positive means more than the target. */
     items: z.array(z.strictObject({
       assetClass: AssetClassSchema,

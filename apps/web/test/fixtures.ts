@@ -1,12 +1,14 @@
 import {
   FinancialBaselineSchema,
   InstrumentSchema,
+  PortfolioContributionsSchema,
   PortfolioInstrumentSchema,
   PortfolioPerformanceSchema,
   PortfolioSummarySchema,
   PortfolioTransactionSchema,
   type FinancialBaseline,
   type Instrument,
+  type PortfolioContributions,
   type PortfolioInstrument,
   type PortfolioPerformance,
   type PortfolioSummary,
@@ -176,6 +178,18 @@ export const emptyPerformance: PortfolioPerformance = fixture(PortfolioPerforman
   maxDrawdown: null,
   priceCoverage: { status: "complete", completeDays: 0, totalDays: 0, incomplete: [] },
 });
+
+/** Twelve months up to this one, with these deposits in the last of them. */
+export const makeContributions = (deposits: string[], overrides: Partial<PortfolioContributions> = {}): PortfolioContributions => fixture(PortfolioContributionsSchema, {
+  currency: "IDR",
+  months: Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, "0")}`, deposits: deposits.at(index - 12) ?? "0" })),
+  firstMonth: "2026-12",
+  streak: 1,
+  ...overrides,
+});
+
+export const contributions = makeContributions(["500000"]);
+export const emptyContributions = makeContributions([], { firstMonth: null, streak: 0 });
 
 export const baseline: FinancialBaseline = fixture(FinancialBaselineSchema, {
   id: "00000000-0000-4000-8000-000000000021",

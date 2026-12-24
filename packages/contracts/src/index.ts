@@ -130,6 +130,7 @@ export * from "./prices.js";
 export * from "./corporate-actions.js";
 export * from "./data-sources.js";
 export * from "./performance.js";
+export * from "./contributions.js";
 export * from "./watchlist.js";
 export * from "./scenarios.js";
 export * from "./recommendation-terms.js";

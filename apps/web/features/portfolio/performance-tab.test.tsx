@@ -202,6 +202,8 @@ describe("the shift in allocation", () => {
       allocationDrift: {
         goalCount: 1,
         maxDriftPercent: "38.54",
+        limitPercent: "5",
+        isOverLimit: true,
         items: [
           { assetClass: "cash", percent: "58.54", targetPercent: "20", driftPercent: "38.54", driftAmount: "197500" },
           { assetClass: "money_market_fund", percent: "41.46", targetPercent: "80", driftPercent: "-38.54", driftAmount: "-197500" },

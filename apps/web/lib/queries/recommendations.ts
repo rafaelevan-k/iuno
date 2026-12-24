@@ -13,6 +13,7 @@ const CHECK_MS = 10_000;
 
 export const recommendationKeys = {
   history: (action: RecommendationAction | undefined) => ["recommendations", "history", action ?? "all"] as const,
+  latest: ["recommendations", "latest"] as const,
   one: (id: string) => ["recommendations", "one", id] as const,
   decisions: (id: string) => ["recommendations", "decisions", id] as const,
   job: (id: string) => ["recommendations", "job", id] as const,
@@ -111,6 +112,10 @@ export const useRecommendationHistory = (action: RecommendationAction | undefine
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
+
+/** Null before the first one. Looked up again on every visit, like the history. */
+export const useLatestRecommendation = () =>
+  useQuery({ queryKey: recommendationKeys.latest, queryFn: async () => (await getRecommendationPage({ limit: 1 })).items[0] ?? null, staleTime: 0 });
 
 /** The first thing to do is to complete the profile, so the message comes together with what is missing. */
 function refreshProfile(queryClient: QueryClient, error: unknown) {

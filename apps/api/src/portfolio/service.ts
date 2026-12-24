@@ -24,6 +24,7 @@ import type {
 } from "@iuno/db";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import {
+  assessDrift,
   calculateAllocationDrift,
   calculateIncomeAndCosts,
   checkGrossAmount,
@@ -221,12 +222,14 @@ function summarizeDrift(values: ReadonlyMap<AssetClass, bigint>, goals: GoalTarg
         .map(([assetClass, share]) => [assetClass as AssetClass, parseDecimal(share, PERCENT_FRACTION_DIGITS)])),
     })),
   });
-  const largest = drift[0]?.driftBps;
-  if (largest === undefined) return null;
+  const assessment = assessDrift(drift);
+  if (assessment === null) return null;
   const formatPercent = (bps: bigint) => formatDecimal(bps, PERCENT_FRACTION_DIGITS);
   return {
     goalCount: goals.length,
-    maxDriftPercent: formatPercent(largest < 0n ? -largest : largest),
+    maxDriftPercent: formatPercent(assessment.maxDriftBps),
+    limitPercent: formatPercent(assessment.limitBps),
+    isOverLimit: assessment.isOverLimit,
     items: drift.map(({ assetClass, currentBps, targetBps, driftBps, driftMinor }) => ({
       assetClass,
       percent: formatPercent(currentBps),

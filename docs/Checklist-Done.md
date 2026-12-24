@@ -16,7 +16,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 ## Kondisi Proyek Saat Ini
 
 - Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
-- Ringkasan nilai/kas/kepemilikan dan halaman Portofolio sudah membaca ledger API; recommendation, goal, contribution rhythm, dan time-series chart masih memakai preview dari `apps/web/lib/mock-data.ts`.
+- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, dan Jurnal membaca API. Assistant, Pengaturan, dan Kesehatan sistem masih berisi contoh yang diberi label.
 - Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
 - Supabase MCP dan runtime Express terverifikasi ke project `your-project-ref`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
@@ -141,8 +141,8 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 Bagian ini tidak boleh dianggap production-ready.
 
 - [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
-- [~] Dashboard lengkap secara visual; nilai/kas/kepemilikan sudah memakai portfolio summary API dengan fallback preview, sedangkan goal, recommendation, contribution rhythm, dan chart masih mock.
-- [~] Grafik portofolio interaktif, tetapi belum memakai data time-series API atau Recharts.
+- [x] Dashboard sepenuhnya memakai data nyata; setiap bagian punya state memuat, gagal, dan kosong sendiri (FE25).
+- [x] Grafik portofolio interaktif memakai data kinerja harian dari API dan Recharts.
 - [x] Onboarding tersimpan di server, dapat dilanjutkan, dan dapat diselesaikan; semua langkahnya memakai data nyata (FE07–FE10).
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
@@ -192,7 +192,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan cursor pagination helper.
 - [x] Implementasikan Idempotency-Key pada seluruh mutasi.
 - [x] Buat mock API layer/MSW agar UI dapat dikembangkan sebelum backend selesai.
-- [~] Ganti `lib/mock-data.ts` secara bertahap dengan query hooks. Portofolio dan bagian ledger Dashboard selesai; halaman Tujuan selesai (FE11); tujuan di Dashboard, kontribusi, dan rekomendasi menyusul.
+- [x] Ganti `lib/mock-data.ts` dengan query hooks. Berkasnya sudah dihapus (FE25).
 
 ### C3. Authentication dan Session UI — P0
 

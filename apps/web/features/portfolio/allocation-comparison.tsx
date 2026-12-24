@@ -18,7 +18,7 @@ function Difference({ driftPercent, driftAmount }: DriftItem) {
 }
 
 /** The words carry the same figures. */
-function Bar({ percent, target }: { percent: string; target?: string }) {
+export function AllocationBar({ percent, target }: { percent: string; target?: string }) {
   return (
     <span aria-hidden="true" className="relative block h-2 rounded-pill bg-iuno-blue-soft/10">
       <i className="block h-full rounded-pill bg-iuno-blue" style={{ width: signOf(percent) < 0 ? 0 : `${percent}%` }} />
@@ -47,14 +47,14 @@ export function AllocationComparison({ summary: { allocation, allocationDrift: d
           ? drift.items.map((item) => (
             <li key={item.assetClass} className={row}>
               <span className={rowHead}><strong className="font-strong">{ASSET_CLASS_LABELS[item.assetClass]}</strong><span><Percent value={item.percent} /> · target <Percent value={item.targetPercent} /></span></span>
-              <Bar percent={item.percent} target={item.targetPercent} />
+              <AllocationBar percent={item.percent} target={item.targetPercent} />
               <span className="text-muted-foreground"><Difference {...item} /></span>
             </li>
           ))
           : allocation.map(({ assetClass, percent, value }) => (
             <li key={assetClass} className={row}>
               <span className={rowHead}><strong className="font-strong">{ASSET_CLASS_LABELS[assetClass]}</strong><span><Percent value={percent} /> · <Money value={value} /></span></span>
-              <Bar percent={percent} />
+              <AllocationBar percent={percent} />
             </li>
           ))}
       </ul>
