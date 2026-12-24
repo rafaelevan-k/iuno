@@ -302,12 +302,12 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [~] Implementasikan journal CRUD dan offline draft. CRUD dan draft di perangkat sudah ada; membuka halamannya tanpa koneksi belum (FE31).
 - [x] Buat field thesis, emotion, expectation, dan review date.
-- [~] Implementasikan decision/outcome review. API, jadwal, dan notifikasinya selesai (BE37, `docs/reviews.md`); halamannya di FE28.
-- [~] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis. Deteksi dan pengaruhnya selesai (`docs/behavior.md`); halamannya di FE28.
-- [~] Tampilkan evidence dan confidence setiap behavior signal. API selesai (BE36); halamannya di FE28.
-- [~] Berikan correction, disable, dan delete controls. API selesai (BE36); halamannya di FE28.
+- [x] Implementasikan decision/outcome review. API, jadwal, dan notifikasinya selesai (BE37, `docs/reviews.md`).
+- [x] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis. Deteksi dan pengaruhnya selesai (`docs/behavior.md`).
+- [x] Tampilkan evidence dan confidence setiap behavior signal. API selesai (BE36).
+- [x] Berikan correction, disable, dan delete controls. API selesai (BE36).
 - [x] Catat correction ke audit trail.
-- [~] Tampilkan process adherence, bukan hanya return hasil. Nilai proses dihitung terpisah dari return (BE37); halamannya di FE28.
+- [x] Tampilkan process adherence, bukan hanya return hasil. Nilai proses dihitung terpisah dari return (BE37).
 
 ### C12. Settings, Privacy, dan Account Control — P0/P1
 

@@ -273,7 +273,7 @@ describe("notifications", () => {
 
   it("leads from a decision that is due to where it is reviewed", async () => {
     await openPanel([makeNotification({ type: "decision_review_due", title: "Saatnya meninjau keputusanmu", instrumentId })]);
-    expect(list().getByRole("link")).toHaveAttribute("href", "/behavior");
+    expect(list().getByRole("link")).toHaveAttribute("href", "/behavior?tab=reviews");
   });
 
   it("marks everything up to the newest one on screen as read", async () => {

@@ -8,6 +8,7 @@ import { Icon } from "@/components/icons";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { behaviorTab } from "@/lib/behavior-address";
 import { describeApiError } from "@/lib/api/errors";
 import { useNotifications, useReadNotifications } from "@/lib/queries/watchlist";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -17,7 +18,7 @@ const ITEM = "grid min-w-0 gap-1 rounded-md p-3 text-sm";
 
 function Item({ notification, onOpen }: { notification: Notification; onOpen: () => void }) {
   const { type, title, message, instrumentId, createdAt, readAt } = notification;
-  const href = type === "decision_review_due" ? "/behavior" : instrumentId === null ? null : `/explore/${instrumentId}`;
+  const href = type === "decision_review_due" ? behaviorTab("reviews") : instrumentId === null ? null : `/explore/${instrumentId}`;
   const content = (
     <>
       <span className="flex items-center gap-2 font-strong text-foreground">

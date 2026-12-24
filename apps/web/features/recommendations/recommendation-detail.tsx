@@ -10,6 +10,7 @@ import { PageSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { behaviorTab } from "@/lib/behavior-address";
 import { describeHorizon, listNames } from "@/features/explore/labels";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
@@ -100,7 +101,7 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
               <ul className="m-0 grid list-none gap-4 p-0">
                 {behavior.map(({ signalId, text }) => <li key={signalId} className="border-l-2 border-iuno-blue/30 pl-4 leading-relaxed wrap-anywhere">{text}</li>)}
               </ul>
-              <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dihitung Iuno dari transaksi, keputusan, dan jurnalmu, tanpa AI. Ini tentang keputusannya, bukan penilaian tentang dirimu.</p>
+              <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dihitung Iuno dari transaksi, keputusan, dan jurnalmu, tanpa AI. Ini tentang keputusannya, bukan penilaian tentang dirimu. <Link href={behaviorTab("patterns")} className="text-iuno-blue-soft underline underline-offset-4">Lihat atau koreksi polanya</Link>.</p>
             </Section>
           )}
           <Section title="Keputusanmu"><DecisionPanel recommendation={recommendation} stale={stale} /></Section>

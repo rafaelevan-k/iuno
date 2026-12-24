@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { behaviorTab } from "@/lib/behavior-address";
 import { recommendationPage } from "@/features/recommendations/request-address";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { EMOTION_LABELS } from "@/lib/emotions";
@@ -39,7 +40,7 @@ export function EntryPanel({ entry, removing, onEdit, onRemove }: EntryPanelProp
       {reviewOn !== null && (
         <Section title="Tinjau lagi">
           <p className={text}>{formatDate(reviewOn)}</p>
-          {isDue(entry) && <p className="m-0 text-sm leading-relaxed text-muted-foreground">Sudah waktunya. Bandingkan ekspektasimu dengan yang terjadi, lalu ubah atau kosongkan tanggalnya.</p>}
+          {isDue(entry) && <p className="m-0 text-sm leading-relaxed text-muted-foreground">Sudah waktunya. Isi tinjauannya di <Link href={behaviorTab("reviews")} className="text-iuno-blue-soft underline underline-offset-4">tab Tinjauan</Link>.</p>}
         </Section>
       )}
       {(instrument ?? transaction ?? recommendation) !== null && (

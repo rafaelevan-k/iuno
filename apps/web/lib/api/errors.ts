@@ -21,7 +21,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   PRECONDITION_FAILED: "Data ini sudah diubah dari tempat lain. Tampilan sudah diperbarui; buka lagi lalu ulangi perubahanmu.",
   PORTFOLIO_CONFLICT: "Perubahan ini bertentangan dengan transaksi lain di ledger.",
   REVIEW_CONFLICT: "Tinjauan ini sudah selesai, jadi tanggalnya tidak bisa dipindah lagi.",
-  SIGNAL_CONFLICT: "Sudah ada sinyal yang lebih baru untuk pola ini. Muat ulang untuk melihatnya.",
+  SIGNAL_CONFLICT: "Pola yang lebih baru sudah ditemukan, jadi yang lama ini tidak bisa dipakai lagi.",
   JOB_CONFLICT: "Permintaan ini sudah berubah status. Muat ulang halaman untuk melihat yang terbaru.",
   PROFILE_INCOMPLETE: "Lengkapi atau perbarui dulu profilmu sebelum meminta rekomendasi.",
   CONFIRMATION_REQUIRED: "Ada yang perlu kamu periksa dan konfirmasi dulu sebelum ini disimpan.",

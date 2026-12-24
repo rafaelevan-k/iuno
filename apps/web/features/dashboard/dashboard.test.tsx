@@ -1,4 +1,4 @@
-import { type FinancialBaseline, type JournalEntry, type PortfolioHolding, type PortfolioSummary, PortfolioSummarySchema, PROBLEM_CODES, type RiskAssessment, type WatchlistItem } from "@iuno/contracts";
+import { type FinancialBaseline, type OutcomeReview, type PortfolioHolding, type PortfolioSummary, PortfolioSummarySchema, PROBLEM_CODES, type RiskAssessment, type WatchlistItem } from "@iuno/contracts";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -17,12 +17,12 @@ import { baseline, contributions, emptySummary, fixture, makeContributions, mone
 import { goalHandlers, inMonths, makeGoal } from "@/test/goal-handlers";
 import { ledgerHandlers, scenarios } from "@/test/handlers";
 import { makeInstrument } from "@/test/instrument-handlers";
-import { journalHandlers, makeEntry } from "@/test/journal-handlers";
 import { onboardingHandlers } from "@/test/onboarding-handlers";
 import { problem } from "@/test/problems";
 import { makeDecision, makeRecommendation, recommendationHandlers } from "@/test/recommendation-handlers";
 import { renderPage } from "@/test/render";
 import { recordRequests } from "@/test/requests";
+import { makeReview, reviewHandlers } from "@/test/review-handlers";
 import { answerAll, assess } from "@/test/risk-profile-handlers";
 import { server } from "@/test/server";
 import { makeWatched, watchlistHandlers } from "@/test/watchlist-handlers";
@@ -41,7 +41,7 @@ type World = Partial<{
   baseline: FinancialBaseline;
   assessment: RiskAssessment;
   watched: WatchlistItem[];
-  entries: JournalEntry[];
+  reviews: OutcomeReview[];
   goals: ReturnType<typeof makeGoal>[];
   recommendations: Parameters<typeof recommendationHandlers>[0];
 }>;
@@ -51,7 +51,7 @@ function serve(world: World = {}) {
   server.use(
     ...authHandlers({ signedIn: true }).handlers,
     ...recommendationHandlers(world.recommendations ?? { recommendations: [makeRecommendation()] }).handlers,
-    ...journalHandlers(world.entries).handlers,
+    ...reviewHandlers(world.reviews).handlers,
     ...watchlistHandlers({ items: world.watched ?? [] }).handlers,
     ...goalHandlers(world.goals ?? [makeGoal({}, { fundedAmount: "3000000" })]).handlers,
     ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], baseline: world.baseline ?? enoughSaved, assessment: world.assessment ?? assess(answerAll(1)), goals: [makeGoal()], completed: true }).handlers,
@@ -98,7 +98,7 @@ describe("the dashboard", () => {
 
   it("tells a new user what each part needs, without a single amount", async () => {
     server.use(
-      ...authHandlers({ signedIn: true }).handlers, ...recommendationHandlers().handlers, ...journalHandlers().handlers, ...watchlistHandlers().handlers,
+      ...authHandlers({ signedIn: true }).handlers, ...recommendationHandlers().handlers, ...reviewHandlers().handlers, ...watchlistHandlers().handlers,
       ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], step: "baseline" }).handlers, ...scenarios.empty(),
     );
     const { container } = renderPage(<Dashboard />);
@@ -123,7 +123,7 @@ describe("the dashboard", () => {
     ["*/v1/profile/financial-baselines/current", null, [], "dana darurat"],
     ["*/v1/risk-assessments/current", null, [], "profil risiko"],
     ["*/v1/watchlist", null, [], "jadwal tinjau watchlist"],
-    ["*/v1/journal", null, [], "jadwal tinjau jurnal"],
+    ["*/v1/outcome-reviews/summary", null, [], "jadwal tinjauan keputusan"],
   ])("keeps the other sections when one request fails: %s", async (path, title, gone, unchecked) => {
     serve();
     let fails = true;
@@ -286,15 +286,15 @@ describe("what needs attention", () => {
       baseline,
       assessment: assess(answerAll(1), { reassessmentReasons: ["OLDER_THAN_12_MONTHS", "BASELINE_CHANGED"] }),
       watched: [makeWatched(makeInstrument({ name: "Bank Contoh" }), { reviewOn: shiftDate(0), alerts: [{ type: "review_due", since: "2026-12-22T03:00:00.000Z" }] }), makeWatched(makeInstrument({ name: "Belum Waktunya" }), { alerts: [{ type: "stale_price", since: "2026-12-22T03:00:00.000Z" }] })],
-      entries: [makeEntry({ reviewOn: shiftDate(0) }), makeEntry({ reviewOn: shiftDate(-3) }), makeEntry({ reviewOn: shiftDate(3) })],
+      reviews: [makeReview(), makeReview({ dueOn: shiftDate(-3) }), makeReview({ dueOn: shiftDate(3) })],
     });
     expect(await titles()).toEqual([
       "Setoran kas belum lengkap", "Obligasi sudah jatuh tempo", "Alokasi melewati batas selisih", "Harga 2 instrumen belum bisa diandalkan", "Dana darurat belum mencapai target", "Profil risiko perlu dinilai ulang",
-      "Instrumen di watchlist perlu ditinjau", "2 entri jurnal perlu ditinjau",
+      "Instrumen di watchlist perlu ditinjau", "2 keputusan perlu ditinjau",
     ]);
     const attention = await section("Perlu perhatian");
     expect(within(attention).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/portfolio?add=contribution", `/portfolio#instrument-${bond.instrument.id}`, "/portfolio", "/portfolio", "/settings/finances", "/settings/risk-profile", "/explore?tab=watchlist", "/behavior?review=due",
+      "/portfolio?add=contribution", `/portfolio#instrument-${bond.instrument.id}`, "/portfolio", "/portfolio", "/settings/finances", "/settings/risk-profile", "/explore?tab=watchlist", "/behavior?tab=reviews",
     ]);
     expect(attention).toHaveTextContent(/Mulai 2 Agu 2026.*Catat setoran minimal Rp\s77\.000/);
     expect(attention).toHaveTextContent("Dana Basi, Dana Baru. Harganya");
@@ -342,18 +342,9 @@ describe("what needs attention", () => {
     expect(await titles()).toEqual(["Dana darurat belum mencapai target"]);
   });
 
-  it("says when there are more entries to review than it counted", async () => {
-    await open({ entries: Array.from({ length: 21 }, () => makeEntry({ reviewOn: shiftDate(-1) })) });
-    expect(await titles()).toEqual(["Lebih dari 20 entri jurnal perlu ditinjau"]);
-  });
-
-  it("does without the journal while that has no key", async () => {
-    serve();
-    server.use(http.get("*/v1/journal", ({ request }) => problem(request, 503, PROBLEM_CODES.journalUnavailable, "Jurnal belum bisa dipakai.")));
-    renderPage(<Dashboard />);
-    await settled();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(await section("Perlu perhatian")).toHaveTextContent("Tidak ada yang perlu perhatian");
+  it("does not mention a review before its day", async () => {
+    await open({ reviews: [makeReview({ dueOn: shiftDate(1) })] });
+    expect(await titles()).toEqual([]);
   });
 });
 

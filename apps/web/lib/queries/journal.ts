@@ -1,22 +1,12 @@
-import type { JournalEntry, JournalQuery, WriteJournalEntry } from "@iuno/contracts";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { JournalEntry, WriteJournalEntry } from "@iuno/contracts";
+import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createJournalEntry, getJournalEntry, getJournalPage, removeJournalEntry, replaceJournalEntry, restoreJournalEntry } from "@/lib/api/journal";
-
-type Filters = Pick<JournalQuery, "search" | "emotion" | "instrumentId" | "review">;
-
-const journalKeys = {
-  all: ["journal"] as const,
-  list: (filters: Filters) => [...journalKeys.all, "list", filters] as const,
-  due: () => [...journalKeys.all, "due"] as const,
-  one: (id: string) => [...journalKeys.all, "one", id] as const,
-};
+import { journalKeys, refreshJournal, type JournalFilter } from "./journal-keys";
 
 const PAGE_SIZE = 20;
-/** More than this is told as "at least". */
-export const COUNTED_DUE = 20;
 
 /** Newest first. */
-export const useJournal = (filters: Filters) =>
+export const useJournal = (filters: JournalFilter) =>
   useInfiniteQuery({
     queryKey: journalKeys.list(filters),
     queryFn: ({ pageParam }) => getJournalPage({ ...filters, limit: PAGE_SIZE, cursor: pageParam }),
@@ -25,8 +15,8 @@ export const useJournal = (filters: Filters) =>
     placeholderData: keepPreviousData,
   });
 
-/** The entries whose review date has come. */
-export const useDueEntries = () => useQuery({ queryKey: journalKeys.due(), queryFn: () => getJournalPage({ review: "due", limit: COUNTED_DUE }) });
+/** One entry that the address names. */
+export const useJournalEntry = (id: string | null) => useQuery({ queryKey: journalKeys.one(id ?? ""), queryFn: id === null ? skipToken : () => getJournalEntry(id) });
 
 /** One key per intended change: keep it when sending the same change again. */
 type Keyed<Input> = Input & { idempotencyKey: string };
@@ -34,7 +24,7 @@ type Keyed<Input> = Input & { idempotencyKey: string };
 /** After a failure too: what is on screen may be outdated. */
 function useRefreshJournal() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: journalKeys.all });
+  return () => refreshJournal(queryClient);
 }
 
 /** Adds an entry, or replaces everything in `entry`. */

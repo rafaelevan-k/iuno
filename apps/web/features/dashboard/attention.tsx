@@ -3,13 +3,12 @@ import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { IunoApiError } from "@/lib/api/client";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
-import { useDueEntries } from "@/lib/queries/journal";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
+import { useDecisionQuality } from "@/lib/queries/reviews";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
 import { useWatchlist } from "@/lib/queries/watchlist";
-import { baselineFindings, journalFindings, portfolioFindings, riskFindings, watchlistFindings, type Finding } from "./findings";
+import { baselineFindings, portfolioFindings, reviewFindings, riskFindings, watchlistFindings, type Finding } from "./findings";
 import { panel, Section } from "./section";
 
 type Check = {
@@ -20,15 +19,13 @@ type Check = {
 };
 
 function useChecks(): Check[] {
-  const [summary, baseline, risk, watchlist, journal] = [usePortfolioSummary(), useFinancialBaseline(), useRiskAssessment(), useWatchlist(), useDueEntries()];
-  // Without its key the journal is off, which nobody can solve from here.
-  const journalIsOff = journal.error instanceof IunoApiError && journal.error.code === "JOURNAL_UNAVAILABLE";
+  const [summary, baseline, risk, watchlist, reviews] = [usePortfolioSummary(), useFinancialBaseline(), useRiskAssessment(), useWatchlist(), useDecisionQuality()];
   return [
     { name: "kas, harga, dan alokasi", query: summary, findings: summary.data && summary.data.transactionCount > 0 ? portfolioFindings(summary.data) : null },
     { name: "dana darurat", query: baseline, findings: baseline.data ? baselineFindings(baseline.data) : null },
     { name: "profil risiko", query: risk, findings: risk.data ? riskFindings(risk.data) : null },
     { name: "jadwal tinjau watchlist", query: watchlist, findings: watchlist.data?.length ? watchlistFindings(watchlist.data) : null },
-    ...(journalIsOff ? [] : [{ name: "jadwal tinjau jurnal", query: journal, findings: journal.data?.items.length ? journalFindings({ due: journal.data.items.length, more: journal.data.pageInfo.hasNextPage }) : null }]),
+    { name: "jadwal tinjauan keputusan", query: reviews, findings: reviews.data?.due ? reviewFindings(reviews.data) : null },
   ];
 }
 

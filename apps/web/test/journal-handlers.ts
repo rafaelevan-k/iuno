@@ -1,6 +1,5 @@
 import { JournalEntrySchema, JournalPageSchema, JournalQuerySchema, PROBLEM_CODES, WriteJournalEntrySchema, type JournalEntry, type WriteJournalEntry } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
-import { todayInJakarta } from "@/lib/format";
 import { fixture } from "./fixtures";
 import { problem, readMutation, rejectMissingKey } from "./problems";
 
@@ -30,13 +29,12 @@ export function journalHandlers(initial: JournalEntry[] = [], linked: Partial<Li
 
   const handlers: HttpHandler[] = [
     http.get("*/v1/journal", ({ request }) => {
-      const { search, emotion, instrumentId, review, cursor, limit } = JournalQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+      const { search, emotion, instrumentId, cursor, limit } = JournalQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
       const part = search?.toLowerCase();
       const matching = visible().filter((entry) =>
         (part === undefined || `${entry.thesis}\n${entry.expectation ?? ""}`.toLowerCase().includes(part))
         && (emotion === undefined || entry.emotion === emotion)
-        && (instrumentId === undefined || entry.instrument?.id === instrumentId)
-        && (review === "all" || (entry.reviewOn !== null && entry.reviewOn <= todayInJakarta())));
+        && (instrumentId === undefined || entry.instrument?.id === instrumentId));
       const start = Number(cursor ?? 0);
       const hasNextPage = matching.length > start + limit;
       return HttpResponse.json(fixture(JournalPageSchema, { items: matching.slice(start, start + limit), pageInfo: { hasNextPage, nextCursor: hasNextPage ? String(start + limit) : null } }));

@@ -1,8 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { DecisionKindSchema, EmotionSchema, type Recommendation, type RecordDecision } from "@iuno/contracts";
+import Link from "next/link";
 import { useId } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmotionSelect } from "@/components/ui/emotion-select";
@@ -12,10 +14,12 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { StepActions } from "@/components/ui/step-actions";
 import { Textarea } from "@/components/ui/textarea";
+import { behaviorTab } from "@/lib/behavior-address";
 import { describeApiError, fieldErrorsOf } from "@/lib/api/errors";
-import { formatMoney, signOf, todayInJakarta } from "@/lib/format";
+import { formatDateTime, formatMoney, signOf, todayInJakarta } from "@/lib/format";
 import { useRecordDecision } from "@/lib/queries/recommendations";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { useNow } from "@/lib/use-now";
 import { DECISIONS, explainChoice } from "./decision-texts";
 import { proposedAmount, subtract } from "./purchase-amounts";
 
@@ -23,8 +27,10 @@ const API_FIELDS = ["actualAmount", "reason", "reviewOn"] as const;
 /** From top to bottom. */
 const VISUAL_ORDER = ["decision", "actualAmount", "outside", "reason", "reviewOn"] as const;
 
-/** Only what the choice uses is checked. `buys`: accepting means spending money. */
-const createSchema = (buys: boolean) => z.object({
+const isPaused = (until: string | null, now: number) => until !== null && now < Date.parse(until);
+
+/** Only what the choice uses is checked. `buys`: accepting means spending money. Before `pausedUntil`, that takes a reason. */
+const createSchema = (buys: boolean, pausedUntil: string | null) => z.object({
   decision: DecisionKindSchema.nullable(),
   actualAmount: z.string(),
   /** That Iuno buys nothing. */
@@ -39,7 +45,8 @@ const createSchema = (buys: boolean) => z.object({
     if (signOf(actualAmount) !== 1) reject("actualAmount", "Isi nominal yang benar-benar kamu beli.");
     if (!outside) reject("outside", "Centang ini dulu supaya jelas siapa yang membeli.");
   }
-  if (decision === "accept" ? reason.length > 0 && reason.length < 3 : reason.length < 3) reject("reason", "Tulis alasanmu, minimal 3 huruf.");
+  const mayBeEmpty = decision === "accept" && !isPaused(pausedUntil, Date.now());
+  if (reason.length < 3 && !(mayBeEmpty && reason === "")) reject("reason", "Tulis alasanmu, minimal 3 huruf.");
   if (decision === "defer" && reviewOn <= todayInJakarta()) reject("reviewOn", "Pilih tanggal setelah hari ini.");
 });
 type Values = z.infer<ReturnType<typeof createSchema>>;
@@ -63,7 +70,7 @@ type DecisionFormProps = {
 
 export const FIRST_CHOICE = "decision-accept";
 
-export function DecisionForm({ recommendation: { id, action, purchases, investableCash, disclaimer }, stale, onSaved, onCancel }: DecisionFormProps) {
+export function DecisionForm({ recommendation: { id, action, purchases, investableCash, disclaimer, pausedUntil }, stale, onSaved, onCancel }: DecisionFormProps) {
   const buys = action === "CONSIDER_BUY";
   const save = useRecordDecision(id);
   const keyFor = useIdempotencyKey();
@@ -71,14 +78,16 @@ export function DecisionForm({ recommendation: { id, action, purchases, investab
   const confirmId = useId();
   const { control, register, handleSubmit, setError, setFocus, clearErrors, formState: { errors } } = useForm<Values>({
     defaultValues: { decision: null, actualAmount: "", outside: false, reason: "", emotion: null, reviewOn: "" },
-    resolver: zodResolver(createSchema(buys)),
+    resolver: zodResolver(createSchema(buys, pausedUntil)),
     shouldFocusError: false,
   });
   const [decision, actualAmount] = useWatch({ control, name: ["decision", "actualAmount"] });
   const busy = save.isPending;
   const proposed = proposedAmount(purchases);
   const above = subtract(actualAmount, proposed);
-  const needsReason = decision !== "accept";
+  const now = useNow();
+  const paused = now !== null && isPaused(pausedUntil, now);
+  const needsReason = decision !== "accept" || paused;
 
   function submit(values: Values) {
     const input = toRequest(values, buys);
@@ -97,6 +106,12 @@ export function DecisionForm({ recommendation: { id, action, purchases, investab
       const first = VISUAL_ORDER.find((name) => invalid[name] !== undefined);
       if (first) setFocus(first);
     })(event)}>
+      {paused && (
+        <section aria-label="Jeda pertimbangan" className="grid gap-2 rounded-md border border-iuno-blue/25 bg-iuno-blue/5 p-4 text-sm leading-relaxed">
+          <p className="m-0 flex items-start gap-3"><Icon name="clock" className="mt-0.5 size-4 shrink-0 text-iuno-blue-soft" /><span><strong className="block font-strong">Jeda pertimbangan sampai {formatDateTime(pausedUntil)}</strong>Beberapa pembelianmu terjadi tak lama setelah harganya naik tajam. Kamu bisa menunggu, menundanya, atau tetap melanjutkan sekarang dengan menulis alasan.</span></p>
+          <Link href={behaviorTab("patterns")} className="inline-flex min-h-touch items-center justify-self-start pl-7 text-iuno-blue-soft underline-offset-4 hover:underline">Lihat atau koreksi polanya</Link>
+        </section>
+      )}
       <div className="grid gap-3">
         <p id={titleId} className="m-0 text-sm font-strong">Apa keputusanmu?</p>
         {errors.decision && <p id={`${titleId}-error`} className="m-0 text-sm text-negative">{errors.decision.message}</p>}
@@ -135,7 +150,7 @@ export function DecisionForm({ recommendation: { id, action, purchases, investab
             </div>
           </>}
 
-          <Field optional={!needsReason} label="Alasan" hint="Supaya nanti kamu ingat kenapa memutuskan ini." error={errors.reason?.message} className="sm:col-span-2">
+          <Field optional={!needsReason} label="Alasan" hint={paused && decision === "accept" ? "Kenapa tidak menunggu sampai jedanya selesai?" : "Supaya nanti kamu ingat kenapa memutuskan ini."} error={errors.reason?.message} className="sm:col-span-2">
             {(props) => <Textarea {...props} rows={3} maxLength={1_000} readOnly={busy} {...register("reason")} />}
           </Field>
           {decision === "defer" && (

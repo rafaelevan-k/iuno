@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { IunoApiError } from "@/lib/api/client";
 import { followEvents } from "@/lib/api/events";
 import { cancelRecommendationJob, getDecisions, getRecommendation, getRecommendationJob, getRecommendationPage, recordDecision, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
+import { reviewKeys } from "./journal-keys";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
 
@@ -96,6 +97,8 @@ export function useRecordDecision(id: string) {
       queryClient.setQueryData<RecommendationDecision[]>(queryKey, (earlier = []) => [recorded, ...earlier.filter((decision) => decision.id !== recorded.id)]);
       // Another device may have decided meanwhile.
       void queryClient.invalidateQueries({ queryKey });
+      // Putting it off plans a review, and deciding again drops it.
+      void queryClient.invalidateQueries({ queryKey: reviewKeys.all });
     },
   });
 }

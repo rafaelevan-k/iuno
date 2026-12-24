@@ -23,7 +23,7 @@ Jurnal di `/v1/journal` mencatat alasanmu, bukan cuma transaksinya: tesis, ekspe
 
 ## Di web
 
-Halamannya ada di `/behavior`, dengan pencarian, filter perasaan dan instrumen, dan daftar entri yang tanggal tinjaunya sudah tiba. Kodenya ada di `apps/web/features/journal`.
+Halamannya adalah tab pertama di `/behavior`, dengan pencarian serta filter perasaan dan instrumen. `/behavior?entry=<id>` langsung membuka satu entri. Yang sudah waktunya ditinjau ada di tab Tinjauan. Kodenya ada di `apps/web/features/journal`.
 
 - **Draf** tersimpan di perangkat setiap kali kamu mengetik, jadi tidak hilang kalau tab tertutup atau sesi habis. Ada satu draf untuk entri baru dan satu untuk tiap entri yang sedang diubah. **Draf tidak dienkripsi.** Draf hilang saat disimpan, dibuang, atau kamu keluar dari akun.
 - **Izin AI tidak ikut pulih dari draf** entri baru. Kalau izinnya dicabut dari tempat lain selagi kamu menulis, izin itu juga tidak menyala lagi.

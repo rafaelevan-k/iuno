@@ -21,11 +21,13 @@ import { changeAddress } from "@/lib/change-address";
 import { EMOTION_LABELS } from "@/lib/emotions";
 import { readDraft, useHasNewDraft } from "@/lib/journal-drafts";
 import { useInstruments } from "@/lib/queries/instruments";
-import { COUNTED_DUE, useDueEntries, useJournal } from "@/lib/queries/journal";
+import { useJournal, useJournalEntry } from "@/lib/queries/journal";
+import { useDecisionQuality } from "@/lib/queries/reviews";
 import { useAccount } from "@/lib/queries/session";
 import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { useTypedFilter } from "@/lib/use-typed-filter";
 import { cn } from "@/lib/utils";
+import { z } from "zod";
 import { EntryForm } from "./entry-form";
 import { EntryCard, entryButtonId, EntryPanel } from "./entry-panel";
 import { countFilters, NO_FILTERS, readFilters, writeFilters, type JournalFilters } from "./journal-filters";
@@ -35,7 +37,7 @@ const WRITE = "write-journal";
 const LIST = "journal-list";
 const change = (changes: Partial<JournalFilters>) => changeAddress((url) => writeFilters(url, changes));
 
-export default function Journal() {
+export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
   const parameters = useSearchParams();
   const filters = useMemo(() => readFilters(parameters), [parameters]);
   const { data, error, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData, hasNextPage, fetchNextPage, refetch } = useJournal(filters);
@@ -45,6 +47,11 @@ export default function Journal() {
   const [writing, setWriting] = useState<{ entry: JournalEntry | null } | null>(null);
   const [shown, setShown] = useState<JournalEntry | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // Other pages link to one entry, which may be too old to be in the list.
+  const named = z.uuid().safeParse(parameters.get("entry")).data ?? null;
+  const [closed, setClosed] = useState<string | null>(null);
+  const linked = useJournalEntry(named);
+  const linkedEntry = named !== null && named !== closed ? linked.data : undefined;
   const { remove, removing } = useRemoveWithUndo();
   const saving = useIsMutating() > 0;
   const focusAfterRender = useFocusAfterRender();
@@ -53,7 +60,8 @@ export default function Journal() {
   const items = data?.pages.flatMap((page) => page.items);
   const filtered = countFilters(filters) > 0;
   // The list may have a newer version by now.
-  const current = shown && (items?.find(({ id }) => id === shown.id) ?? shown);
+  const opened = linkedEntry ?? shown;
+  const current = opened && (items?.find(({ id }) => id === opened.id) ?? opened);
 
   async function loadMore() {
     const before = items?.length ?? 0;
@@ -63,9 +71,18 @@ export default function Journal() {
     if (next) focusAfterRender(() => document.getElementById(entryButtonId(next.id)));
   }
 
+  function closePanel() {
+    setPanelOpen(false);
+    if (linkedEntry === undefined) return;
+    // It stays on screen until the panel is gone.
+    setShown(linkedEntry);
+    setClosed(named);
+    changeAddress((url) => url.searchParams.delete("entry"));
+  }
+
   function edit(entry: JournalEntry) {
     handingOver.current = true;
-    flushSync(() => setPanelOpen(false));
+    flushSync(closePanel);
     setWriting({ entry });
   }
 
@@ -77,33 +94,33 @@ export default function Journal() {
 
   return (
     <div className="grid gap-6">
-      <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
-        <div className="grid gap-3">
-          <h1 className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display">Jurnal</h1>
-          <p className="m-0 max-w-[620px] leading-relaxed text-muted-foreground">Catat alasanmu saat memutuskan, lalu tengok lagi saat hasilnya sudah terlihat. Tulisanmu dienkripsi di server, dan AI hanya bisa membaca entri yang kamu izinkan.</p>
-        </div>
+      <div className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
+        <p className="m-0 max-w-[620px] text-sm leading-relaxed text-muted-foreground">Tulisanmu dienkripsi di server, dan AI hanya bisa membaca entri yang kamu izinkan.</p>
         <Button id={WRITE} className="md:shrink-0" disabled={accountId === undefined} onClick={() => setWriting({ entry: null })}><Icon name="plus" />{hasDraft ? "Lanjutkan draf" : "Tulis jurnal"}</Button>
-      </header>
+      </div>
 
-      {filters.review !== "due" && <DueNotice onShow={() => { change({ ...NO_FILTERS, review: "due" }); document.getElementById(LIST)?.focus(); }} />}
+      {linked.data === undefined && linked.error && (
+        <p role="alert" className="m-0 rounded-md border border-border bg-panel p-4 text-sm leading-relaxed">{linked.error instanceof IunoApiError && linked.error.code === "RESOURCE_NOT_FOUND" ? "Entri yang kamu buka tidak ditemukan. Mungkin sudah dihapus." : describeApiError(linked.error)}</p>
+      )}
+      <DueNotice onShow={onShowReviews} />
       <Filters filters={filters} />
 
       <section aria-labelledby={LIST} className="grid gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id={LIST} tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">{filters.review === "due" ? "Perlu ditinjau" : "Semua entri"}</h2>
+          <h2 id={LIST} tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Semua entri</h2>
           <p role="status" className="m-0 text-sm text-muted-foreground">{items === undefined || isPlaceholderData ? error ? "" : "Memuat jurnal…" : hasNextPage ? `${items.length} entri terbaru dimuat` : `${items.length} entri${filtered ? " cocok" : ""}`}</p>
         </div>
         {error && !isFetchNextPageError && <ErrorState as="h3" title={items ? "Jurnal terbaru belum dapat dimuat" : "Jurnal belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
         {items === undefined ? !error && <ContentSkeleton shape="rows" /> : items.length === 0
           ? filtered
-            ? <EmptyState icon="search" title={filters.review === "due" && countFilters(filters) === 1 ? "Tidak ada yang perlu ditinjau" : "Tidak ada entri yang cocok"} description="Ubah atau hapus filternya untuk melihat entri lain." action={<Button variant="secondary" onClick={() => { change(NO_FILTERS); document.getElementById(LIST)?.focus(); }}>Tampilkan semua entri</Button>} />
+            ? <EmptyState icon="search" title="Tidak ada entri yang cocok" description="Ubah atau hapus filternya untuk melihat entri lain." action={<Button variant="secondary" onClick={() => { change(NO_FILTERS); document.getElementById(LIST)?.focus(); }}>Tampilkan semua entri</Button>} />
             : <EmptyState icon="journal" title="Jurnalmu masih kosong" description="Mulai dari satu keputusan: apa yang kamu lakukan, kenapa, dan apa yang kamu harapkan terjadi." />
           : <ul aria-label="Entri jurnal" aria-busy={isPlaceholderData} className={cn("m-0 grid list-none gap-3 p-0 transition-opacity", isPlaceholderData && "opacity-60")}>{items.map((entry) => <EntryCard key={entry.id} entry={entry} onOpen={() => { setShown(entry); setPanelOpen(true); }} />)}</ul>}
         {isFetchNextPageError && <ErrorState as="h3" title="Entri berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
         {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <Button variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</Button>}
       </section>
 
-      <Drawer open={panelOpen} onOpenChange={(open) => { if (!removing) setPanelOpen(open); }}>
+      <Drawer open={panelOpen || linkedEntry !== undefined} onOpenChange={(open) => { if (!open && !removing) closePanel(); }}>
         {current && (
           <DrawerContent
             onOpenAutoFocus={() => { handingOver.current = false; }}
@@ -113,7 +130,7 @@ export default function Journal() {
               if (!handingOver.current) (document.getElementById(entryButtonId(current.id)) ?? document.getElementById(LIST))?.focus();
             }}
           >
-            <EntryPanel entry={current} removing={removing} onEdit={() => edit(current)} onRemove={() => remove(current, () => setPanelOpen(false))} />
+            <EntryPanel entry={current} removing={removing} onEdit={() => edit(current)} onRemove={() => remove(current, closePanel)} />
           </DrawerContent>
         )}
       </Drawer>
@@ -135,13 +152,12 @@ export default function Journal() {
 }
 
 function DueNotice({ onShow }: { onShow: () => void }) {
-  const { data } = useDueEntries();
-  const count = data?.items.length ?? 0;
+  const count = useDecisionQuality().data?.due ?? 0;
   if (count === 0) return null;
   return (
     <section aria-label="Perlu ditinjau" className="flex flex-col items-start gap-3 rounded-xl border border-iuno-blue/25 bg-iuno-blue/5 p-4 xs:p-5 sm:flex-row sm:items-center sm:justify-between">
-      <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="clock" className="mt-0.5 size-4 shrink-0 text-iuno-blue-soft" />{data?.pageInfo.hasNextPage ? `Lebih dari ${COUNTED_DUE}` : count} entri sudah waktunya ditinjau.</p>
-      <Button variant="secondary" onClick={onShow}>Lihat yang perlu ditinjau</Button>
+      <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="clock" className="mt-0.5 size-4 shrink-0 text-iuno-blue-soft" />{count} keputusan sudah waktunya ditinjau.</p>
+      <Button variant="secondary" onClick={onShow}>Buka tinjauan</Button>
     </section>
   );
 }
@@ -153,7 +169,7 @@ function Filters({ filters }: { filters: JournalFilters }) {
   const { text, setText, applyNow } = useTypedFilter(filters.search, (search) => change({ search }));
   const isKnown = filters.instrumentId === undefined || instruments?.some(({ id }) => id === filters.instrumentId);
   return (
-    <form role="search" aria-label="Saring jurnal" className="grid items-end gap-3 xs:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]" onSubmit={(event) => { event.preventDefault(); applyNow(); }}>
+    <form role="search" aria-label="Saring jurnal" className="grid items-end gap-3 xs:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(2,minmax(0,1fr))]" onSubmit={(event) => { event.preventDefault(); applyNow(); }}>
       <div className="relative min-w-0 xs:col-span-2 lg:col-span-1">
         <Icon name="search" className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground" />
         <Input type="search" aria-label="Cari di jurnal" placeholder="Cari di tulisanmu" maxLength={100} value={text} onChange={(event) => setText(event.target.value)} className="pl-9" />
@@ -166,10 +182,6 @@ function Filters({ filters }: { filters: JournalFilters }) {
         <SelectItem value={ANY}>Semua instrumen</SelectItem>
         {!isKnown && <SelectItem value={filters.instrumentId ?? ""}>Instrumen yang dipilih</SelectItem>}
         {instruments?.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-      </Choice>
-      <Choice label="Tampilkan" value={filters.review} onChange={(value) => change({ review: value as JournalFilters["review"] })}>
-        <SelectItem value="all">Semua entri</SelectItem>
-        <SelectItem value="due">Perlu ditinjau</SelectItem>
       </Choice>
     </form>
   );

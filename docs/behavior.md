@@ -58,6 +58,10 @@ Nilai tertingginya 0,9, karena beberapa transaksi tidak pernah membuktikan pola 
 
 Setiap tindakan tercatat di jejak audit. Rekomendasi yang sudah terbit tetap menyebut pola yang dipakai waktu itu, karena rekomendasi tidak bisa diubah.
 
+Semuanya ada di tab Pola, `/behavior?tab=patterns` (kode di `apps/web/features/behavior`). Di sana nama sinyalnya ditulis sebagai kejadian, misalnya "Membeli setelah harga naik tajam", bukan istilah psikologi. Setiap bukti punya tautan ke transaksi, jurnal, atau rekomendasinya.
+
+Selama jeda pertimbangan, form keputusan menyebut kapan jedanya selesai dan meminta alasan kalau kamu menerima lebih cepat.
+
 ## Kapan dicari
 
 Job `detect_behavior` berjalan setelah transaksi, impor, keputusan, jurnal, kondisi keuangan, profil risiko, atau pengaturan berubah, dan sekali sehari untuk semua. Tidak ada yang ditulis kalau hasilnya sama. Sinyal yang buktinya sudah terlalu lama atau hilang akan berakhir sendiri.

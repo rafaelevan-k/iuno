@@ -1,4 +1,4 @@
-import type { JournalEntry } from "@iuno/contracts";
+import type { JournalEntry, OutcomeReview } from "@iuno/contracts";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -18,8 +18,9 @@ import { makeRecommendation, recommendationHandlers } from "@/test/recommendatio
 import { renderPage } from "@/test/render";
 import { choose, dialog } from "@/test/render-portfolio";
 import { recordRequests } from "@/test/requests";
+import { makeReview, reviewHandlers } from "@/test/review-handlers";
 import { server } from "@/test/server";
-import Journal from "./journal";
+import { Journal } from "./journal";
 import { EMPTY } from "./journal-form-values";
 
 vi.mock("@/lib/auth/leave", () => ({ leaveFor: vi.fn() }));
@@ -32,7 +33,12 @@ const RECOMMENDATION = makeRecommendation({ action: "CONSIDER_BUY" });
 const TRANSACTION = { id: subscription.id, type: subscription.type, grossAmount: subscription.grossAmount, occurredAt: subscription.occurredAt };
 const LINKED = { id: RECOMMENDATION.id, action: RECOMMENDATION.action, summary: RECOMMENDATION.summary, createdAt: RECOMMENDATION.createdAt };
 
-beforeEach(() => window.localStorage.clear());
+const onShowReviews = vi.fn();
+
+beforeEach(() => {
+  window.localStorage.clear();
+  onShowReviews.mockClear();
+});
 afterEach(() => {
   act(() => { toast.dismiss(); }); // They outlive the page.
   vi.restoreAllMocks();
@@ -43,18 +49,20 @@ function SignOut() {
   return <button type="button" onClick={() => void leave()}>Keluar</button>;
 }
 
-async function open(entries: JournalEntry[] = [], { address = "/behavior", ...onboarding }: { address?: string } & Pick<NonNullable<Parameters<typeof onboardingHandlers>[0]>, "consents" | "consentsFor"> = {}) {
+async function open(entries: JournalEntry[] = [], { address = "/behavior", reviews = [], ...onboarding }: { address?: string; reviews?: OutcomeReview[] } & Pick<NonNullable<Parameters<typeof onboardingHandlers>[0]>, "consents" | "consentsFor"> = {}) {
   window.history.replaceState(null, "", address);
   const journal = journalHandlers(entries, [{ instrument: FUND, transaction: TRANSACTION, recommendation: LINKED }]);
   server.use(
     ...journal.handlers,
+    ...reviewHandlers(reviews).handlers,
     ...authHandlers({ signedIn: true }).handlers,
     ...onboardingHandlers(onboarding).handlers,
     ...recommendationHandlers({ recommendations: [RECOMMENDATION] }).handlers,
     ...ledgerHandlers({ summary: emptySummary, transactions: [subscription], instruments: [moneyMarketFund] }),
   );
-  const view = renderPage(<><Journal /><SignOut /><Toaster /></>);
-  await waitFor(() => expect(screen.getByRole("button", { name: /^(Tulis jurnal|Lanjutkan draf)$/ })).toBeEnabled());
+  const view = renderPage(<><Journal onShowReviews={onShowReviews} /><SignOut /><Toaster /></>);
+  // A dialog that is open already hides the page behind it.
+  await waitFor(() => expect(screen.getByRole("button", { name: /^(Tulis jurnal|Lanjutkan draf)$/, hidden: true })).toBeEnabled());
   await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
   return { user: userEvent.setup(), ...journal, ...view };
 }
@@ -458,6 +466,59 @@ describe("removing", () => {
   });
 });
 
+describe("an entry that another page links to", () => {
+  const old = makeEntry({ thesis: "Sudah lama." });
+  /** Too many to have the old one in the first page. */
+  const ENTRIES = [...Array.from({ length: 20 }, (_unused, index) => makeEntry({ thesis: `Entri ${index + 1}` })), old];
+  const address = `/behavior?tab=journal&entry=${old.id}`;
+
+  it("opens, also when it is not in the list, and leaves the address when it is closed", async () => {
+    const { user } = await open(ENTRIES, { address });
+    await waitFor(() => expect(dialog().getByText("Sudah lama.")).toBeVisible());
+    expect(entriesOnScreen()).not.toContain("Sudah lama.");
+    await user.keyboard("{Escape}");
+    await closed();
+    expect(window.location.search).toBe("?tab=journal");
+    // The next one that is opened is another one.
+    await user.click(screen.getByRole("button", { name: "Entri 1" }));
+    expect(dialog().getByText("Entri 1")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await closed();
+  });
+
+  it("can be changed", async () => {
+    const { user, state } = await open(ENTRIES, { address });
+    await waitFor(() => expect(dialog().getByText("Sudah lama.")).toBeVisible());
+    await user.click(dialog().getByRole("button", { name: "Ubah" }));
+    type(thesis(), "Masih benar.");
+    await save(user, "Simpan perubahan");
+    await closed();
+    expect(state.entries.at(-1)).toMatchObject({ id: old.id, thesis: "Masih benar.", version: 2 });
+    expect(window.location.search).toBe("?tab=journal");
+  });
+
+  it("can be removed", async () => {
+    const { user, state } = await open(ENTRIES, { address });
+    await waitFor(() => expect(dialog().getByText("Sudah lama.")).toBeVisible());
+    await user.click(dialog().getByRole("button", { name: "Hapus" }));
+    await closed();
+    expect(state.removed).toEqual(new Set([old.id]));
+    expect(screen.queryByText(/tidak ditemukan/)).toBeNull();
+  });
+
+  it("may be gone, which it says", async () => {
+    await open([], { address });
+    expect(await screen.findByText("Entri yang kamu buka tidak ditemukan. Mungkin sudah dihapus.")).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is only looked for when the address can be one", async () => {
+    await open([], { address: "/behavior?entry=apa-saja" });
+    expect(requests.loaded.filter((path) => path.startsWith("/api/v1/journal/"))).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("the list", () => {
   const ENTRIES = [
     makeEntry({ thesis: "Beli dana kas.", emotion: "calm", instrument: FUND, reviewOn: shiftDate(0) }),
@@ -489,22 +550,19 @@ describe("the list", () => {
     expect(screen.getByRole("combobox", { name: "Instrumen" })).toHaveTextContent(name);
   });
 
-  it("shows what is due for review", async () => {
-    const { user } = await open(ENTRIES);
-    expect(within(screen.getByRole("region", { name: "Perlu ditinjau" })).getByText(/^2 entri sudah waktunya/)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Lihat yang perlu ditinjau" }));
-    await waitFor(() => expect(entriesOnScreen()).toEqual(["Beli dana kas.", "Takut ketinggalan."]));
-    expect(screen.getByRole("heading", { level: 2, name: "Perlu ditinjau" })).toHaveFocus();
+  it("says how many decisions are due for review, and where to do that", async () => {
+    const { user } = await open(ENTRIES, { reviews: [makeReview(), makeReview({ dueOn: shiftDate(-4) }), makeReview({ dueOn: shiftDate(1) })] });
+    expect(within(screen.getByRole("region", { name: "Perlu ditinjau" })).getByText("2 keputusan sudah waktunya ditinjau.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Buka tinjauan" }));
+    expect(onShowReviews).toHaveBeenCalledOnce();
     await user.click(screen.getByRole("button", { name: "Takut ketinggalan." }));
     expect(dialog().getByText(/Sudah waktunya/)).toBeVisible();
+    expect(dialog().getByRole("link", { name: "tab Tinjauan" })).toHaveAttribute("href", "/behavior?tab=reviews");
   });
 
   it("says nothing about reviews when none is due", async () => {
-    const { unmount } = await open([ENTRIES[2]!]);
+    await open(ENTRIES, { reviews: [makeReview({ dueOn: shiftDate(1) })] });
     expect(screen.queryByRole("region", { name: "Perlu ditinjau" })).toBeNull();
-    unmount();
-    await open([], { address: "/behavior?review=due" });
-    expect(screen.getByRole("heading", { name: "Tidak ada yang perlu ditinjau" })).toBeVisible();
   });
 
   it("loads the next entries and moves on to the first of them", async () => {
@@ -522,16 +580,16 @@ describe("the list", () => {
     await open();
     requests.loaded = [];
     server.use(http.get("*/v1/journal", ({ request }) => problem(request, 503, "JOURNAL_UNAVAILABLE", detail)));
-    renderPage(<Journal />);
+    renderPage(<Journal onShowReviews={onShowReviews} />);
     expect(await screen.findByText(detail)).toBeVisible();
-    expect(requests.loaded.filter((path) => path.startsWith("/api/v1/journal") && !path.includes("review=due"))).toHaveLength(1);
+    expect(requests.loaded.filter((path) => path.startsWith("/api/v1/journal"))).toHaveLength(1);
   });
 
   it("offers to try again when it cannot be loaded", async () => {
     server.use(http.get("*/v1/journal", () => HttpResponse.error()));
     const { handlers } = journalHandlers([makeEntry({ thesis: "Kembali." })]);
-    server.use(...authHandlers({ signedIn: true }).handlers);
-    renderPage(<Journal />);
+    server.use(...authHandlers({ signedIn: true }).handlers, ...reviewHandlers().handlers);
+    renderPage(<Journal onShowReviews={onShowReviews} />);
     await screen.findByText("Jurnal belum dapat dimuat");
     server.use(...handlers);
     await userEvent.setup().click(screen.getByRole("button", { name: "Coba lagi" }));

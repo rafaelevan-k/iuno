@@ -1,7 +1,8 @@
-import type { FinancialBaseline, PortfolioSummary, RiskAssessment, WatchlistItem } from "@iuno/contracts";
+import type { DecisionQuality, FinancialBaseline, PortfolioSummary, RiskAssessment, WatchlistItem } from "@iuno/contracts";
 import { parseDecimal } from "@iuno/domain/decimal";
 import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import type { IconName } from "@/components/icons";
+import { behaviorTab } from "@/lib/behavior-address";
 import { formatDate, formatPercentPoints } from "@/lib/format";
 import { Amount } from "./amount";
 import { describeDrift } from "./drift";
@@ -71,7 +72,7 @@ export function watchlistFindings(items: readonly WatchlistItem[]): Finding[] {
   return [{ key: "watchlist", icon: "bell", title: `${count(due, "instrumen")} di watchlist perlu ditinjau`, detail: `${listNames(due.map(({ instrument }) => instrument.name))}.`, href: "/explore?tab=watchlist", action: "Buka watchlist" }];
 }
 
-export function journalFindings({ due, more }: { due: number; more: boolean }): Finding[] {
+export function reviewFindings({ due }: Pick<DecisionQuality, "due">): Finding[] {
   if (due === 0) return [];
-  return [{ key: "journal", icon: "journal", title: `${more ? `Lebih dari ${due}` : due} entri jurnal perlu ditinjau`, detail: "Bandingkan yang kamu harapkan waktu itu dengan yang terjadi.", href: "/behavior?review=due", action: "Tinjau jurnal" }];
+  return [{ key: "reviews", icon: "journal", title: `${due} keputusan perlu ditinjau`, detail: "Tengok lagi bagaimana keputusannya dibuat, dan terpisah dari itu, apa hasilnya.", href: behaviorTab("reviews"), action: "Buka tinjauan" }];
 }

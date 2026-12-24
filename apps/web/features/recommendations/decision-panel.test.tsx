@@ -96,19 +96,53 @@ describe("deciding about a recommendation", () => {
     expect(panel.getByLabelText(/^Alasan/)).toBeValid();
   });
 
-  it("asks why when a purchase is accepted before the pause is over", async () => {
-    const { user, panel, state } = await open({ ...oneFund, pausedUntil: new Date(Date.now() + 3_600_000).toISOString() });
-    await pick(user, "accept");
-    await user.type(panel.getByLabelText("Nominal yang kamu beli"), "160000");
-    await user.click(confirmation());
-    await save(user);
-    await waitFor(() => expect(panel.getByLabelText(/^Alasan/)).toHaveFocus());
-    expect(panel.getByLabelText(/^Alasan/)).toHaveAccessibleDescription(/masih dalam jeda pertimbangan/);
-    expect(state.decisions).toHaveLength(0);
-    await user.type(panel.getByLabelText(/^Alasan/), "Sudah direncanakan");
-    await save(user);
-    await saved();
-    expect(state.decisions).toMatchObject([{ decision: "accept", reason: "Sudah direncanakan", actualAmount: "160000" }]);
+  describe("during a consideration pause", () => {
+    const soon = () => new Date(Date.now() + 3_600_000).toISOString();
+    const pause = () => screen.queryByRole("region", { name: "Jeda pertimbangan" });
+
+    it("says until when, and lets the user go on with a reason", async () => {
+      const { user, panel, state, container } = await open({ ...oneFund, pausedUntil: soon() });
+      expect(pause()).toHaveTextContent(/^Jeda pertimbangan sampai \d+ \w+ \d{4}, \d\d\.\d\d WIB.*tetap melanjutkan sekarang dengan menulis alasan/);
+      expect(within(pause()!).getByRole("link", { name: "Lihat atau koreksi polanya" })).toHaveAttribute("href", "/behavior?tab=patterns");
+      expect(screen.getByRole("radio", { name: /^Terima/ })).toBeEnabled();
+      await expectNoAxeViolations(container);
+      await pick(user, "accept");
+      await user.type(panel.getByLabelText("Nominal yang kamu beli"), "160000");
+      await user.click(confirmation());
+      await save(user);
+      // Not optional, unlike after the pause.
+      expect(panel.getByLabelText("Alasan")).toHaveFocus();
+      expect(panel.getByLabelText("Alasan")).toHaveAccessibleDescription(/minimal 3 huruf.*Kenapa tidak menunggu/);
+      expect(requests.sent).toHaveLength(0);
+      await user.type(panel.getByLabelText("Alasan"), "Sudah direncanakan");
+      await save(user);
+      await saved();
+      expect(state.decisions).toMatchObject([{ decision: "accept", reason: "Sudah direncanakan", actualAmount: "160000" }]);
+    });
+
+    it("asks nothing more once it is over", async () => {
+      const { user, panel, state } = await open({ ...oneFund, pausedUntil: new Date(Date.now() - 60_000).toISOString() });
+      expect(pause()).toBeNull();
+      await pick(user, "accept");
+      await user.type(panel.getByLabelText("Nominal yang kamu beli"), "160000");
+      await user.click(confirmation());
+      expect(panel.getByLabelText("Alasan (opsional)")).toBeVisible();
+      await save(user);
+      await saved();
+      expect(state.decisions).toMatchObject([{ decision: "accept", reason: null }]);
+    });
+
+    it("also shows what the API says when only that knows about it", async () => {
+      const { user, panel, state } = await open(oneFund);
+      state.recommendations = [makeRecommendation({ ...oneFund, pausedUntil: soon() })];
+      await pick(user, "accept");
+      await user.type(panel.getByLabelText("Nominal yang kamu beli"), "160000");
+      await user.click(confirmation());
+      await save(user);
+      await waitFor(() => expect(panel.getByLabelText(/^Alasan/)).toHaveFocus());
+      expect(panel.getByLabelText(/^Alasan/)).toHaveAccessibleDescription(/masih dalam jeda pertimbangan/);
+      expect(state.decisions).toHaveLength(0);
+    });
   });
 
   it("shows the limits of the advice where the decision is made", async () => {

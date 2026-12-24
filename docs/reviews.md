@@ -50,6 +50,15 @@ Iuno sengaja tidak menghitung "untung yang terlewat" dari rekomendasi yang ditun
 - **Tunda** (`PUT …/due-date`): hanya ke tanggal setelah hari ini, dan hanya selama belum diisi. Setelahnya API menjawab 409 `REVIEW_CONFLICT`.
 - **Pelajaran** dienkripsi dengan [kunci jurnal](journal.md#enkripsi). Tanpa kunci, tinjauan tetap bisa dibuka dan diisi, tetapi tanpa alasan dan pelajaran.
 
+## Di web
+
+Tab Tinjauan ada di `/behavior?tab=reviews`: yang menunggu, ringkasan kualitas proses, dan yang sudah diisi. Satu tinjauan ada di `/behavior/reviews/:id`. Kodenya di `apps/web/features/reviews`.
+
+- **Hasil tidak ikut di daftar.** Untung dan rugi hanya tampil di halaman satu tinjauan, setelah prosesnya, tanpa warna hijau atau merah.
+- **Tinjauan boleh diisi lebih awal** dari tanggalnya.
+- **Kalau tinjauan diubah dari tempat lain,** isianmu tidak hilang. Menyimpan lagi menggantinya.
+- **Pelajaran yang belum bisa dibuka** karena kuncinya tidak ada juga tidak bisa diganti, supaya tidak terhapus tanpa sengaja.
+
 ## Ringkasan
 
 `GET /v1/outcome-reviews/summary` merangkum tinjauan yang diisi dalam 365 hari terakhir: jumlah yang terbuka dan jatuh tempo, berapa kali setiap pemeriksaan terpenuhi, dan nilai proses keseluruhan. Nilai keseluruhan baru ada setelah 3 tinjauan punya nilai. Return tidak ada di ringkasan ini.
