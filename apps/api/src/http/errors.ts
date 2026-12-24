@@ -103,6 +103,11 @@ const problemDefinitions = {
     title: "Job conflict",
     defaultDetail: "The state of the job does not allow this.",
   },
+  [PROBLEM_CODES.signalConflict]: {
+    status: 409,
+    title: "Signal conflict",
+    defaultDetail: "A newer signal of the same kind counts already.",
+  },
   [PROBLEM_CODES.journalUnavailable]: {
     status: 503,
     title: "Journal unavailable",

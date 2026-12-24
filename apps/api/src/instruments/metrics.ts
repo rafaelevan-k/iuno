@@ -15,7 +15,7 @@ type Instrument = NonNullable<Awaited<ReturnType<MetricRepository["getInstrument
 type DailyPrice = PricePoint & { snapshot: PriceRow };
 
 /** One price a day, in the units of today. `rows` are oldest first, and the last one of a day counts. */
-function toDailyPrices(instrumentId: string, rows: readonly PriceRow[], actions: readonly UnitAction[], now: Date): DailyPrice[] {
+export function toDailyPrices(instrumentId: string, rows: readonly PriceRow[], actions: readonly UnitAction[], now: Date): DailyPrice[] {
   const own = actions.filter((action) => action.instrumentId === instrumentId);
   const days = new Map<string, DailyPrice>();
   for (const snapshot of rows) {

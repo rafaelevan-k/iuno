@@ -2,7 +2,7 @@ import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationDecisio
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { fixture } from "./fixtures";
-import { problem, readMutation, rejectMissingKey } from "./problems";
+import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
 
 const requestedAt = "2026-12-24T03:00:00.000Z";
 const jobId = (number: number) => `00000000-0000-4000-8000-0000000009${String(number).padStart(2, "0")}`;
@@ -43,7 +43,7 @@ export const makeRecommendation = (overrides: Partial<Recommendation> = {}): Rec
   currency: "IDR", investableCash: "200000", remainingCash: "200000", purchases: [], saving: null,
   reasons: [claim("target_reached", "Porsimu sudah sesuai target.")], risks: [], assumptions: [], alternatives: [], invalidationTriggers: [claim("profile_changed", "Profilmu berubah.")],
   confidence: { level: "high", reasons: [claim("complete", "Tidak ada data yang kurang.")] },
-  reviewOn: "2027-03-24", freshUntil: null, pricesFrom: null, candidates: [],
+  behavior: [], pausedUntil: null, reviewOn: "2027-03-24", freshUntil: null, pricesFrom: null, candidates: [],
   facts: [{ id: factId, type: "available_cash", value: "200000", unit: "idr", instrumentId: null, subject: null, asOf: requestedAt, receivedAt: requestedAt, formulaVersion: "1", source: null }],
   explanation: { writtenBy: "iuno", reason: "no_consent" },
   versions: { model: null, prompt: null, answer: null, validator: null, policy: "1", formula: "1", schema: "1", snapshot: "1" },
@@ -111,9 +111,13 @@ export function recommendationHandlers({ settings = makeSettings(), jobs = [], r
     }),
     // Those of the one recommendation a test shows.
     http.get("*/v1/recommendations/:id/decisions", () => HttpResponse.json(fixture(RecommendationDecisionListSchema, { items: state.decisions }))),
-    http.post("*/v1/recommendations/:id/decision", async ({ request }) => {
+    http.post("*/v1/recommendations/:id/decision", async ({ request, params }) => {
       const input = await readMutation(request, RecordDecisionSchema);
       if (input instanceof Response) return input;
+      const pausedUntil = state.recommendations.find(({ id }) => id === params.id)?.pausedUntil ?? null;
+      if (input.decision === "accept" && input.reason === null && pausedUntil !== null && new Date(pausedUntil) > new Date()) {
+        return invalid(request, [{ path: ["body", "reason"], code: "custom", message: "Rekomendasi ini masih dalam jeda pertimbangan. Tulis alasanmu untuk menerimanya sekarang." }]);
+      }
       const key = request.headers.get("Idempotency-Key")!;
       const decision = decided.get(key) ?? makeDecision({ ...input, decidedAt: new Date().toISOString() });
       if (!decided.has(key)) state.decisions.unshift(decision);

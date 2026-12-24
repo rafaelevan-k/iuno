@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CandidateScoreSchema, ExplanationFallbackSchema, RecommendationStatementSchema, type CandidateScore, type RecommendationCandidate, type RecommendationStatement } from "@iuno/contracts";
+import { CandidateScoreSchema, ExplanationFallbackSchema, RecommendationSchema, RecommendationStatementSchema, type CandidateScore, type RecommendationCandidate, type RecommendationStatement } from "@iuno/contracts";
 import type { RecommendationFactLink, RecommendationRecord, RecommendationSnapshotRow } from "@iuno/db";
 import { ALLOCATION_FORMULA_VERSION } from "@iuno/domain/allocation";
+import { CONSIDERATION_PAUSE_HOURS } from "@iuno/domain/behavior";
 import { LEGAL_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { DECISION_FORMULA_VERSION, SNAPSHOT_VERSION, type Decision, type DecisionSnapshot } from "@iuno/domain/recommendation";
 import { SCORE_COMPONENTS, SCORE_FORMULA_VERSION, type CandidateScore as ScoredCandidate } from "@iuno/domain/scoring";
@@ -17,6 +18,7 @@ import type { Author } from "./synthesis.js";
 /** Names the shape of what is stored below. */
 export const RECOMMENDATION_SCHEMA_VERSION = "recommendation-v1";
 export const FORMULA_VERSIONS = [DECISION_FORMULA_VERSION, SCORE_FORMULA_VERSION, ALLOCATION_FORMULA_VERSION].join("+");
+const HOUR_MS = 3_600_000;
 /** For the parts in which no AI took part. */
 export const NOT_USED = "none";
 
@@ -38,8 +40,14 @@ export const StoredExplanationSchema = z.strictObject({
   freshUntil: z.iso.datetime().nullable(),
   /** Why no model wrote it; null when one did. */
   fallback: ExplanationFallbackSchema.nullable(),
+  /** Missing in what was stored before there were signals, like the next one. */
+  behavior: RecommendationSchema.shape.behavior.default([]),
+  pausedUntil: RecommendationSchema.shape.pausedUntil.default(null),
   disclaimer: z.strictObject({ version: z.string(), text: z.string() }),
 });
+export type StoredExplanation = z.infer<typeof StoredExplanationSchema>;
+/** Only what a pause depends on, whatever else is stored. */
+export const StoredPauseSchema = StoredExplanationSchema.pick({ behavior: true, pausedUntil: true }).strip();
 export const StoredStatementsSchema = StatementsSchema;
 export const StoredAlternativesSchema = z.array(z.strictObject({ instrumentId: z.uuid(), text: z.string(), factIds: z.array(z.uuid()) }));
 export const StoredReasonsSchema: z.ZodType<RecommendationCandidate["reasons"]> = z.array(z.strictObject({ code: z.string(), actual: z.string(), limit: z.string().nullable(), text: z.string() }));
@@ -103,8 +111,10 @@ export function toRecord(snapshot: DecisionSnapshot, decision: Decision, explana
         reviewOn: decision.reviewOn,
         freshUntil: decision.freshUntil?.toISOString() ?? null,
         fallback: author.writtenBy === "ai" ? null : author.reason,
+        behavior: [...explanation.behavior],
+        pausedUntil: action === "CONSIDER_BUY" && explanation.behavior.some(({ type }) => type === "fomo") ? new Date(now.getTime() + CONSIDERATION_PAUSE_HOURS * HOUR_MS).toISOString() : null,
         disclaimer: DISCLAIMER,
-      } satisfies z.infer<typeof StoredExplanationSchema>,
+      } satisfies StoredExplanation,
       confidence: decision.confidence.level,
       confidenceReasons: [...decision.confidence.reasons],
       assumptions: store("assumption", explanation.assumptions),

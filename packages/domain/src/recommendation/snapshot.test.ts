@@ -49,6 +49,11 @@ describe("toDecisionInput", () => {
     expect(decision.screening.cash.availableCashMinor).toBe(72_500_050n);
   });
 
+  it("knows the signals that counted, and still reads a snapshot from before there were any", () => {
+    expect(toDecisionInput(snapshot).context.behaviorSignals).toBeUndefined();
+    expect(toDecisionInput({ ...snapshot, behaviorSignals: [{ id: "sinyal", type: "budget_drift" }] }).context.behaviorSignals).toEqual(["budget_drift"]);
+  });
+
   it("refuses a version that it does not know", () => {
     expect(() => toDecisionInput({ ...snapshot, version: "snapshot-v2" as never })).toThrow(RangeError);
   });

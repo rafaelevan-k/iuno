@@ -38,6 +38,14 @@ function priceOn(points: readonly PricePoint[], date: string): PricePoint | unde
   return points[low - 1];
 }
 
+/** How much the price moved between two days, in percent. Null without a price close enough to both. */
+export function changeBetween(points: readonly PricePoint[], from: string, to: string): number | null {
+  const [opening, closing] = [priceOn(points, from), priceOn(points, to)];
+  if (opening === undefined || closing === undefined) return null;
+  if (daysBetween(opening.date, from) > TOLERANCE_DAYS || daysBetween(closing.date, to) > TOLERANCE_DAYS) return null;
+  return (growth(opening, closing) - 1) * 100;
+}
+
 /** What is known until the day `through`, or until the latest price. Later prices do not count. */
 export function readHistory(points: readonly PricePoint[], through?: string): PriceHistory | MetricGap {
   const [first, last] = [points[0], points.at(-1)];

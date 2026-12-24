@@ -37,6 +37,8 @@ export const ExplanationFallbackSchema = z.enum([
   "account_problem",
   /** The model did not want to answer, or its answer did not match the facts. */
   "answer_rejected",
+  /** It rests on a pattern in the decisions of the user, which is not sent to anybody. */
+  "private_reason",
 ]);
 export type ExplanationFallback = z.infer<typeof ExplanationFallbackSchema>;
 

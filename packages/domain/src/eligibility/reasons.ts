@@ -22,6 +22,10 @@ export const ELIGIBILITY_REASONS = {
   price_stale: "days",
   price_from_future: "date",
   risk_above_limit: "level",
+  /** Too much was put in lately, so the financial baseline has to be confirmed first. */
+  budget_drift: "text",
+  /** Recent purchases were riskier than the profile, so that has to be assessed again first. */
+  risk_drift: "level",
   knowledge_too_low: "score",
   horizon_too_short: "months",
   not_liquid_in_time: "date",

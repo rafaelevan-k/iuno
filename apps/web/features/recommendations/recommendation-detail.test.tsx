@@ -178,6 +178,17 @@ describe("a recommendation", () => {
     expect(within(section("Kandidat yang diperiksa")).getByText("Belum ada instrumen di katalog yang bisa diperiksa.")).toBeVisible();
   });
 
+  it("shows which patterns played a part, and nothing when none did", async () => {
+    const { container, unmount } = await open({ ...purchase, behavior: [{ signalId: id(21), type: "fomo", text: "Rekomendasi ini punya jeda pertimbangan 24 jam." }, { signalId: id(22), type: "recency_bias", text: "Lihat juga kinerja 1 dan 3 tahun." }] });
+    const patterns = section("Pola keputusanmu");
+    expect(within(patterns).getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(["Rekomendasi ini punya jeda pertimbangan 24 jam.", "Lihat juga kinerja 1 dan 3 tahun."]);
+    expect(within(patterns).getByText(/bukan penilaian tentang dirimu/)).toBeVisible();
+    await expectNoAxeViolations(container);
+    unmount();
+    await open(purchase);
+    expect(screen.queryByRole("region", { name: "Pola keputusanmu" })).toBeNull();
+  });
+
   it("keeps what was asked and the versions it was made with", async () => {
     await open(purchase);
     const request = section("Permintaanmu");
@@ -209,6 +220,7 @@ describe("a recommendation", () => {
     ["provider_failed", "layanan AI sedang terganggu"],
     ["account_problem", "akun layanan AI di server perlu diperiksa"],
     ["answer_rejected", "jawaban AI tidak lolos pemeriksaan Iuno"],
+    ["private_reason", "alasannya memakai pola keputusanmu, yang tidak dikirim ke AI"],
   ])("says that the words are its own because of %s", async (reason, text) => {
     await open({ explanation: { writtenBy: "iuno", reason } });
     expect(screen.getByText(`Penjelasannya memakai kalimat baku Iuno, karena ${text}. Hasil hitungannya tetap sama.`)).toBeVisible();

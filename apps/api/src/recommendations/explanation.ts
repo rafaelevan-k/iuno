@@ -1,10 +1,11 @@
-import type { AssetClass, RecommendationFact, RecommendationFactType } from "@iuno/contracts";
+import type { AssetClass, Recommendation, RecommendationFact, RecommendationFactType } from "@iuno/contracts";
 import { ALLOCATION_FORMULA_VERSION, PRICE_BUFFER_PERCENT } from "@iuno/domain/allocation";
 import { candidateKindOf, type CandidateKind } from "@iuno/domain/eligibility";
 import { SNAPSHOT_VERSION, type Decision, type DecisionSnapshot, type HoldingReview, type SnapshotCandidate } from "@iuno/domain/recommendation";
 import { SCORE_COMPONENTS, SCORE_FORMULA_VERSION, type CandidateScore } from "@iuno/domain/scoring";
 
 import { jakartaDateOf } from "../jakarta-time.js";
+import { SIGNAL_TEXTS } from "../behavior/texts.js";
 import { formatShare, moneyFromMinor, moneyToMinor } from "../portfolio/amounts.js";
 import { describeDay, describeNumber, describePrice, listInWords } from "../wording.js";
 import { ASSET_CLASS_NAMES, COMPONENT_NAMES, CONFIDENCE_TEXTS, CONSTRAINT_REASONS, describePercent, KIND_NAMES, KIND_RISKS } from "./labels.js";
@@ -42,6 +43,8 @@ export type Explanation = Readonly<{
   alternatives: readonly Readonly<{ instrumentId: string; text: string; facts: readonly string[] }>[];
   invalidationTriggers: readonly Claim[];
   confidence: readonly Claim[];
+  /** What patterns in the decisions of the user changed here, or ask for. Not for AI. */
+  behavior: Readonly<Recommendation["behavior"]>;
 }>;
 
 const PERCENT_FRACTION_DIGITS = 2;
@@ -282,11 +285,24 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
         ? "Dahulukan dana darurat. Simpan uang ini dulu."
         : `Kumpulkan uang dulu. ${nameOf(find(saving.candidateId))} cocok dengan targetmu, tetapi uangnya masih kurang ${describePrice(moneyFromMinor(saving.gapMinor))}.`;
       case "WATCH": return `Jangan membeli dulu. Pantau ${names(decision.watched.map(({ candidateId }) => candidateId))} sampai datanya atau uangnya cukup.`;
-      case "REVIEW": return `Jangan menambah dulu. Ada ${decision.reviews.length} hal di portofoliomu yang perlu kamu tinjau.`;
+      case "REVIEW": {
+        const heldBack = behavior.map(({ type }) => type);
+        const { length } = decision.reviews;
+        const steps = [...(heldBack.includes("budget_drift") ? ["konfirmasi kondisi keuanganmu"] : []), ...(heldBack.includes("risk_drift") ? ["nilai ulang profil risikomu"] : [])];
+        const first = steps.length === 0 ? "" : ` Sebelum meminta lagi, ${listInWords(steps)}.`;
+        return `Jangan menambah dulu.${first}${length === 0 ? "" : ` Ada ${length} hal di portofoliomu yang perlu kamu tinjau.`}`;
+      }
       case "INSUFFICIENT_DATA": return "Datanya belum cukup untuk memberi rekomendasi. Lengkapi data instrumennya, lalu minta lagi.";
       case "HOLD": return "Tidak perlu membeli apa pun sekarang. Simpan uang ini.";
     }
   }
+
+  const rejections = new Set(screening.candidates.flatMap(({ reasons: found }) => found.map(({ code }) => code)));
+  const behavior = (snapshot.behaviorSignals ?? []).flatMap(({ id, type }) => {
+    // These two hold candidates back; the others only have something to say about buying.
+    const playsPart = type === "budget_drift" || type === "risk_drift" ? rejections.has(type) : plan.purchases.length > 0;
+    return playsPart ? [{ signalId: id, type, text: SIGNAL_TEXTS[type].inRecommendation }] : [];
+  });
 
   // The order in which facts are first mentioned is the order in which they are listed.
   const reasons = [
@@ -308,5 +324,5 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
   const invalidationTriggers = explainInvalidation();
   const confidence = decision.confidence.reasons.map((reason) => claim(reason, reason === "candidates_unjudged" && decision.unjudged.length === 0
     ? "Belum ada instrumen yang bisa dinilai di katalog." : CONFIDENCE_TEXTS[reason]));
-  return { summary: summarize(), facts: [...facts.values()], reasons, risks, assumptions, alternatives, invalidationTriggers, confidence };
+  return { summary: summarize(), facts: [...facts.values()], reasons, risks, assumptions, alternatives, invalidationTriggers, confidence, behavior };
 }

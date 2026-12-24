@@ -64,6 +64,8 @@ Setiap kandidat mendapat **semua** alasan yang berlaku, bukan hanya yang pertama
 | `price_stale` | Harganya terlalu lama | Usia dalam hari | Batas hari kelas itu |
 | `price_from_future` | Waktu harga setelah waktu pemeriksaan | Waktu harga | Waktu pemeriksaan |
 | `risk_above_limit` | Tingkat risikonya di atas batas profilmu | Tingkat risiko | Tingkat tertinggi |
+| `budget_drift` | Setoranmu melebihi rencana dan kondisi keuanganmu belum dikonfirmasi ([sinyal perilaku](behavior.md)) | `none` | — |
+| `risk_drift` | Pembelian terakhirmu melebihi batas risikomu dan profil risikomu belum dinilai ulang; hanya untuk yang risikonya tinggi | Tingkat risiko | Tingkat tertinggi sampai dinilai ulang |
 | `knowledge_too_low` | Saham atau obligasi korporasi, sedangkan skor pengetahuanmu di bawah batas | Skor | Skor minimal |
 | `horizon_too_short` | Uangnya dibutuhkan sebelum jangka waktu minimal produk | Bulan yang tersedia | Bulan minimal |
 | `not_liquid_in_time` | Uang hasil penjualan baru kembali setelah tanggal kebutuhan | Tanggal uang kembali | Tanggal kebutuhan |

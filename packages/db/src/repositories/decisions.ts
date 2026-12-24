@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { decisionLogs, recommendations } from "../schema/core.js";
@@ -17,10 +17,10 @@ export class DecisionRepository {
     readonly ownerUserId: string,
   ) {}
 
-  async findAction(recommendationId: string): Promise<string | undefined> {
-    const [row] = await this.db.select({ action: recommendations.action }).from(recommendations)
+  async findRecommendation(recommendationId: string): Promise<Pick<typeof recommendations.$inferSelect, "action" | "explanation"> | undefined> {
+    const [row] = await this.db.select({ action: recommendations.action, explanation: recommendations.explanation }).from(recommendations)
       .where(and(eq(recommendations.id, recommendationId), eq(recommendations.userId, this.ownerUserId)));
-    return row?.action;
+    return row;
   }
 
   /** `recommendationId` must be one of this user's. */
@@ -33,6 +33,18 @@ export class DecisionRepository {
       if (added === undefined) throw new Error("The decision was not returned");
       return added;
     });
+  }
+
+  /** The decision that counts for each recommendation that was accepted, if a feeling was given with it. */
+  async listAcceptedWithEmotion(): Promise<{ recommendationId: string; emotion: string | null }[]> {
+    const last = this.db.selectDistinctOn([decisionLogs.recommendationId], {
+      recommendationId: decisionLogs.recommendationId, decision: decisionLogs.decision, emotion: decisionLogs.emotionTag,
+    }).from(decisionLogs)
+      .where(eq(decisionLogs.userId, this.ownerUserId))
+      .orderBy(asc(decisionLogs.recommendationId), ...lastDecisionFirst)
+      .as("last_decisions");
+    return this.db.select({ recommendationId: last.recommendationId, emotion: last.emotion }).from(last)
+      .where(and(eq(last.decision, "accept"), isNotNull(last.emotion)));
   }
 
   /** The newest first. */

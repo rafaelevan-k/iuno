@@ -138,6 +138,16 @@ export {
   type RecommendationSnapshotRow,
   type RecommendationStage,
 } from "./recommendations.js";
+export {
+  BehaviorSignalRepository,
+  purgeDeletedBehaviorSignals,
+  type BehaviorSignalAnswer,
+  type BehaviorSignalFinding,
+  type BehaviorSignalListOptions,
+  type BehaviorSignalPosition,
+  type BehaviorSignalRow,
+  type BehaviorSignalStatus,
+} from "./behavior.js";
 export { DecisionRepository, type DecisionRecord, type DecisionRow } from "./decisions.js";
 export {
   countJournalKeys,
@@ -146,6 +156,7 @@ export {
   purgeDeletedJournalEntries,
   type JournalEntryDetailRow,
   type JournalEntryRecord,
+  type JournalEmotionRow,
   type JournalEntryRow,
   type JournalListOptions,
   type JournalPosition,

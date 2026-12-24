@@ -105,6 +105,8 @@ describe("evaluateEligibility", () => {
     ["price_stale", "a price of last week", moneyMarket, context(), { actual: "6", limit: "5" }],
     ["price_from_future", "a price of tomorrow", moneyMarket, context(), { actual: "2026-12-24T17:00:00.000Z", limit: "2026-12-24T03:00:00.000Z" }],
     ["risk_above_limit", "more risk than the profile allows", equityFund, context({ maxInstrumentRiskLevel: 4 }), { actual: "5", limit: "4" }],
+    ["budget_drift", "a budget that has to be confirmed", moneyMarket, context({ behaviorSignals: ["budget_drift"] }), { actual: "none", limit: null }],
+    ["risk_drift", "a risk that the profile has to be assessed for again", equityFund, context({ behaviorSignals: ["risk_drift"] }), { actual: "5", limit: "3" }],
     ["knowledge_too_low", "a share for someone who does not know shares", share, context({ knowledgeScore: 49 }), { actual: "49", limit: "50" }],
     ["horizon_too_short", "money that is needed too early", equityFund, context({ neededBy: "2031-12-23" }), { actual: "59", limit: "60" }],
     ["not_liquid_in_time", "money that is locked up for too long", moneyMarket, context({ neededBy: "2027-12-24" }), { actual: "2027-12-31", limit: "2027-12-24" }],
@@ -142,6 +144,13 @@ describe("evaluateEligibility", () => {
       { code: "below_minimum_purchase", actual: "0", limit: "10000" },
     ]);
     expect(new Set([...cases.map(([code]) => code), "no_investable_cash"])).toEqual(new Set(Object.keys(ELIGIBILITY_REASONS)));
+  });
+
+  it("only holds back what is aggressive while the risk profile is in doubt", () => {
+    const drifting = context({ behaviorSignals: ["fomo", "loss_aversion", "recency_bias", "risk_drift"] });
+    const withRisk = (riskLevel: number) => judge({ ...moneyMarket, facts: facts({ riskLevel }) }, drifting).reasons.map(({ code }) => code);
+    expect([1, 3, 4, 7].map(withRisk)).toEqual([[], [], ["risk_drift"], ["risk_drift"]]);
+    expect(judge(equityFund, context({ behaviorSignals: ["fomo", "loss_aversion", "recency_bias"] })).eligible).toBe(true);
   });
 
   it("gives every reason, not only the first", () => {

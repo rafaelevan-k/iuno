@@ -94,6 +94,12 @@ Isi jurnal dan percakapan dengan Assistant dienkripsi dengan
 `JOURNAL_ENCRYPTION_KEYS` di `.env`; tanpa itu keduanya tidak aktif. Cara membuat,
 menyimpan, dan mengganti kuncinya ada di [docs/journal.md](docs/journal.md).
 
+## Sinyal perilaku
+
+Iuno mencari lima pola di keputusanmu, misalnya membeli setelah harga naik tajam,
+lalu memberi jeda atau pengingat di rekomendasi. Aturan, bukti minimum, dan cara
+mengoreksinya ada di [docs/behavior.md](docs/behavior.md).
+
 ## AI
 
 AI menuliskan penjelasan rekomendasi dan menjawab pertanyaan di

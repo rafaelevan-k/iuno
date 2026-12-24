@@ -1,10 +1,13 @@
 import { RecommendationRepository, type IunoDatabase, type RecommendationStage } from "@iuno/db";
+import type { JournalKey } from "@iuno/config";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { decideInStages, toDecisionInput } from "@iuno/domain/recommendation";
 
 import { AiGateway } from "../ai/gateway.js";
 import type { AiRuntime } from "../ai/runtime.js";
+import { updateBehaviorSignals } from "../behavior/detection.js";
 import { JobError, withinTime, type JobFailure } from "../jobs/job.js";
+import { JournalCipher } from "../journal/cipher.js";
 import { loadActivePolicy, loadPolicy } from "./policy.js";
 import { readSnapshot, toRecord, toSnapshotRow } from "./record.js";
 import { RequestOver } from "./request-over.js";
@@ -30,6 +33,8 @@ type Options = {
   priceMaxAge?: PriceMaxAge | undefined;
   /** Iuno uses its own fixed sentences without it. */
   ai?: AiRuntime | undefined;
+  /** Without them no signal is found that needs the journal. */
+  journalKeys?: readonly JournalKey[] | undefined;
   /** Aborted when the job is over its time. */
   signal?: AbortSignal;
   stageLimitsMs?: Partial<Record<RecommendationStage, number>>;
@@ -48,7 +53,7 @@ export async function createRecommendation(db: IunoDatabase, work: Recommendatio
   }
 }
 
-async function workOut(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { priceMaxAge, ai, signal, stageLimitsMs }: Options) {
+async function workOut(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { priceMaxAge, ai, journalKeys, signal, stageLimitsMs }: Options) {
   const recommendations = new RecommendationRepository(db, userId);
   const context = { traceId, actorType: "worker" } as const;
   const request = await recommendations.findRequest(requestId);
@@ -64,8 +69,10 @@ async function workOut(db: IunoDatabase, { requestId, userId, traceId }: Recomme
   }
 
   const { snapshot, policy } = await inStage("data", async () => {
-    const frozen = await recommendations.findSnapshot(requestId)
-      ?? await recommendations.freeze(requestId, toSnapshotRow(await takeSnapshot(request, { db, userId, policy: await loadActivePolicy(db), priceMaxAge })));
+    const earlier = await recommendations.findSnapshot(requestId);
+    // A profile that was confirmed a moment ago counts at once.
+    if (earlier === undefined) await refreshSignals(db, { userId, traceId }, journalKeys);
+    const frozen = earlier ?? await recommendations.freeze(requestId, toSnapshotRow(await takeSnapshot(request, { db, userId, policy: await loadActivePolicy(db), priceMaxAge })));
     const stored = readSnapshot(frozen);
     return { snapshot: stored, policy: await loadPolicy(db, stored.policyVersion) };
   });
@@ -86,6 +93,15 @@ async function workOut(db: IunoDatabase, { requestId, userId, traceId }: Recomme
     // It may have been cancelled during the last stage.
     if (await own.reportProgress(requestId, { type: "completed" })) await own.publish(requestId, record);
   });
+}
+
+/** With the signals as they were when they cannot be brought up to date; that is no reason to give no answer. */
+async function refreshSignals(db: IunoDatabase, { userId, traceId }: Pick<RecommendationWork, "userId" | "traceId">, journalKeys: readonly JournalKey[] | undefined) {
+  try {
+    await updateBehaviorSignals(db, userId, { traceId, journalCipher: journalKeys && new JournalCipher(journalKeys) });
+  } catch (error) {
+    console.error(`Behavior signals could not be updated: ${error instanceof Error ? error.name : typeof error}`);
+  }
 }
 
 /** Tells whoever waits that it takes longer, or that no recommendation is coming. */

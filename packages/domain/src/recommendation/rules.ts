@@ -9,6 +9,9 @@ export type RecommendationAction = (typeof RECOMMENDATION_ACTIONS)[number];
 /** Reasons that say that something is not known, not that something is wrong. */
 export const DATA_GAPS: ReadonlySet<EligibilityCode> = new Set<EligibilityCode>(["issuer_unknown", "metadata_unverified", "metadata_incomplete", "no_price", "price_stale", "price_from_future"]);
 
+/** Reasons that only wait for the user to look at something. */
+export const BEHAVIOR_HOLDS: ReadonlySet<EligibilityCode> = new Set<EligibilityCode>(["budget_drift", "risk_drift"]);
+
 export const MAX_ALTERNATIVES = 3;
 
 /** After this many months the decision is looked at again, whatever happened. */

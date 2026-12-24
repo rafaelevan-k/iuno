@@ -1,4 +1,4 @@
-import { planAllocation, targetWhileSaving, type AllocationPlan, type TargetAllocation } from "../allocation/index.js";
+import { isWithinReach, planAllocation, targetWhileSaving, type AllocationPlan, type TargetAllocation } from "../allocation/index.js";
 import { parseDecimal } from "../decimal/index.js";
 import { evaluateEligibility, type Candidate, type EligibilityContext, type EligibilityResult } from "../eligibility/index.js";
 import type { InstrumentClass } from "../instruments/index.js";
@@ -6,7 +6,7 @@ import { addMonths } from "../internal/calendar.js";
 import type { MetricType } from "../metrics/index.js";
 import { scoreCandidates, type CandidateScore, type RecommendationPolicy, type ScoringMetric } from "../scoring/index.js";
 import { reviewHoldings, type Holding, type HoldingReview } from "./holdings.js";
-import { BASELINE_VALID_MONTHS, DATA_GAPS, DECISION_FORMULA_VERSION, MAX_ALTERNATIVES, REVIEW_AFTER_MONTHS, type RecommendationAction } from "./rules.js";
+import { BASELINE_VALID_MONTHS, BEHAVIOR_HOLDS, DATA_GAPS, DECISION_FORMULA_VERSION, MAX_ALTERNATIVES, REVIEW_AFTER_MONTHS, type RecommendationAction } from "./rules.js";
 
 export type DecisionCandidate = Omit<Candidate, "price"> & Readonly<{
   /** `isFlagged` when it looked unusual and was recorded all the same. */
@@ -55,6 +55,8 @@ export type Decision = Readonly<{
   /** What would fit but is not for now; only for `WATCH`. */
   watched: readonly Readonly<{ candidateId: string; reason: "score_incomplete" | "saving_takes_too_long" }>[];
   reviews: readonly HoldingReview[];
+  /** Something suits, and only a pattern in what the user did lately holds it back. */
+  isHeldBack: boolean;
   /** What would suit the target as far as anybody knows, but could not be judged. */
   unjudged: readonly string[];
   /** Let through as well and wanted, the best of each kind first. */
@@ -134,6 +136,9 @@ export function* decideInStages(input: DecisionInput, policy: RecommendationPoli
     .filter(({ id, reasons }) => reasons.length > 0 && isWantedCandidate(id) && reasons.every(({ code }) => DATA_GAPS.has(code)))
     .map(({ id }) => id).sort(compareText);
 
+  const isHeldBack = screening.candidates.some(({ id, reasons }) => isWantedCandidate(id) && reasons.some(({ code }) => BEHAVIOR_HOLDS.has(code))
+    && isWithinReach(reasons.filter(({ code }) => !BEHAVIOR_HOLDS.has(code))));
+
   const asked = (Object.keys(targetAllocation) as InstrumentClass[]).filter((assetClass) => assetClass !== "cash" && isWanted(assetClass) && (input.assetClasses?.includes(assetClass) ?? true));
   const { saving } = plan;
   const isTooFar = saving !== null && saving.purpose === "purchase" && saving.constraint !== "target_reached";
@@ -145,6 +150,7 @@ export function* decideInStages(input: DecisionInput, policy: RecommendationPoli
     if (plan.action === "CONSIDER_BUY") return "CONSIDER_BUY";
     if (doubtful.length > 0) return "WATCH";
     if (plan.action === "ACCUMULATE_CASH") return "ACCUMULATE_CASH";
+    if (isHeldBack) return "REVIEW";
     if (isUnknown) return "INSUFFICIENT_DATA";
     if (reviews.length > 0) return "REVIEW";
     return isTooFar ? "WATCH" : "HOLD";
@@ -203,6 +209,7 @@ export function* decideInStages(input: DecisionInput, policy: RecommendationPoli
     targetAllocation,
     watched,
     reviews,
+    isHeldBack,
     unjudged,
     alternatives,
     confidence: assessConfidence(),

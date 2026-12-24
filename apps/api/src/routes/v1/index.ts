@@ -20,6 +20,7 @@ import {
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
 import { createAiRouter } from "./ai.js";
 import { createAssistantRouter } from "./assistant.js";
+import { createBehaviorRouter } from "./behavior.js";
 import { createCorporateActionRouter } from "./corporate-actions.js";
 import { createDataSourceRouter } from "./data-sources.js";
 import { createGoalRouter } from "./goals.js";
@@ -154,6 +155,7 @@ export function createV1Router({
   v1Router.use(createAssistantRouter({ limitAi: limits.ai, eventStream }));
   v1Router.use(createAiRouter());
   v1Router.use(createJournalRouter());
+  v1Router.use(createBehaviorRouter());
   v1Router.use(createPreferencesRouter());
 
   return v1Router;

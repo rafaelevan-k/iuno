@@ -2,7 +2,7 @@
  * Version of the text in `docs/legal` that applies now. A changed text gets a
  * new version and file; consent to an older version then no longer counts.
  */
-export const LEGAL_DOCUMENT_VERSIONS = { privacy_notice: "2", disclaimer: "1" } as const;
+export const LEGAL_DOCUMENT_VERSIONS = { privacy_notice: "3", disclaimer: "1" } as const;
 
 /** The AI consents are given on the terms of the privacy notice. */
 export const CONSENT_DOCUMENT_VERSIONS = {

@@ -17,6 +17,7 @@ Jurnal di `/v1/journal` mencatat alasanmu, bukan cuma transaksinya: tesis, ekspe
 - **Mengubah entri** mengganti seluruh isinya. Isian yang tidak dikirim menjadi kosong, dan izin AI yang tidak dikirim berarti dicabut.
 - **Izin AI** berlaku per entri dan tidak pernah aktif sendiri. Entri baru boleh dibaca AI kalau izin ini dan persetujuan `ai_journal_processing` sama-sama ada.
 - **Jawaban untuk perubahan** hanya berisi ID dan versi. Jawaban itu disimpan 24 jam supaya permintaan bisa diulang dengan aman, jadi isinya tidak boleh ikut.
+- **[Sinyal perilaku](behavior.md)** memakai perasaan yang kamu pilih, dan apakah sebuah instrumen punya entri. Isi entri tidak dibaca. Kalau tidak mau, matikan sinyalnya di Pengaturan.
 - **Pencarian teks dan perasaan** membuka entri satu per satu di server, karena database tidak bisa membacanya. Pencarian ini makin lama kalau jurnalnya makin panjang.
 
 ## Di web

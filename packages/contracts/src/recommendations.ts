@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AiProviderReferenceSchema, ExplanationFallbackSchema } from "./ai.js";
 import { MetricUnitSchema } from "./metrics.js";
 import { CandidateKindSchema, PurchaseLimitSchema, RecommendationFactTypeSchema, ScoreComponentSchema, ScoreGapSchema, ScoreMeasureSchema } from "./recommendation-terms.js";
-import { AssetClassSchema, createCursorPageSchema, CursorPaginationQuerySchema, MoneyAmountSchema, QuantityAmountSchema, UnitPriceSchema } from "./schemas.js";
+import { AssetClassSchema, BehaviorSignalTypeSchema, createCursorPageSchema, CursorPaginationQuerySchema, MoneyAmountSchema, QuantityAmountSchema, UnitPriceSchema } from "./schemas.js";
 
 /** What can be bought; cash is what remains when nothing is. */
 export const InvestableAssetClassSchema = AssetClassSchema.exclude(["cash"]);
@@ -214,6 +214,10 @@ export const RecommendationSchema = z.strictObject({
   /** What would make this no longer hold. */
   invalidationTriggers: z.array(RecommendationStatementSchema).min(1),
   confidence: z.strictObject({ level: ConfidenceLevelSchema, reasons: z.array(RecommendationStatementSchema).min(1) }),
+  /** What patterns in the user's own decisions changed or ask for here. Empty when none did. */
+  behavior: z.array(z.strictObject({ signalId: z.uuid(), type: BehaviorSignalTypeSchema, text: z.string().min(1).max(600) })),
+  /** Accepting before this moment takes a reason; null when there is nothing to wait for. */
+  pausedUntil: z.iso.datetime().nullable(),
   /** Day on which to look at this again at the latest. */
   reviewOn: z.iso.date(),
   /** Until when its prices are current; null when it uses none. */

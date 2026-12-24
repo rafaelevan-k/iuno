@@ -49,6 +49,7 @@ export {
   ConsentFormSchema,
   FinancialBaselineFormSchema,
   AiModelChoiceSchema,
+  BehaviorSignalTypeSchema,
   AiProviderIdSchema,
   AiRecipientSchema,
   ConsentListSchema,
@@ -108,6 +109,7 @@ export {
   type ConsentForm,
   type FinancialBaselineForm,
   type AiModelChoice,
+  type BehaviorSignalType,
   type AiRecipient,
   type ConsentList,
   type ConsentType,
@@ -142,4 +144,5 @@ export * from "./recommendation-terms.js";
 export * from "./ai.js";
 export * from "./recommendations.js";
 export * from "./decisions.js";
+export * from "./behavior.js";
 export * from "./assistant.js";

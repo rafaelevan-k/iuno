@@ -21,6 +21,11 @@ export class JournalCipher extends TextCipher {
     };
   }
 
+  /** Only the feeling, for what has no business with the rest. */
+  openEmotion({ keyVersion, emotion, ...entry }: EntryIdentity & Pick<JournalTexts, "emotion" | "keyVersion">): string | null {
+    return emotion === null ? null : this.openText(placeOf(entry, "emotion"), emotion, keyVersion);
+  }
+
   /** Throws when a text was changed, or moved here from another entry or field. */
   open({ keyVersion, thesis, expectation, emotion, ...entry }: EntryIdentity & JournalTexts): OpenTexts {
     const open = (field: keyof OpenTexts, sealed: string) => this.openText(placeOf(entry, field), sealed, keyVersion);

@@ -1,4 +1,5 @@
 import type { TargetAllocation } from "../allocation/index.js";
+import type { BehaviorSignalType } from "../behavior/index.js";
 import { parseDecimal } from "../decimal/index.js";
 import type { InstrumentClass } from "../instruments/index.js";
 import type { MetricType } from "../metrics/index.js";
@@ -59,6 +60,8 @@ export type DecisionSnapshot = Readonly<{
     excludedIssuers: readonly string[];
   }>;
   portfolio: Readonly<{ cash: string; isCashIncomplete: boolean; holdings: readonly SnapshotHolding[] }>;
+  /** The signals that counted at that moment. Snapshots from before there were any do not have it. */
+  behaviorSignals?: readonly Readonly<{ id: string; type: BehaviorSignalType }>[];
   /** In percent. */
   targetAllocation: TargetAllocation;
   candidates: readonly SnapshotCandidate[];
@@ -68,7 +71,7 @@ const minor = (amount: string) => parseDecimal(amount, MONEY_FRACTION_DIGITS);
 
 export function toDecisionInput(snapshot: DecisionSnapshot): DecisionInput {
   if (snapshot.version !== SNAPSHOT_VERSION) throw new RangeError(`cannot read a snapshot of version ${snapshot.version}`);
-  const { evaluatedAt, today, neededBy, goal, request, finances, risk, limits, portfolio, targetAllocation, candidates } = snapshot;
+  const { evaluatedAt, today, neededBy, goal, request, finances, risk, limits, portfolio, behaviorSignals, targetAllocation, candidates } = snapshot;
   return {
     context: {
       evaluatedAt: new Date(evaluatedAt),
@@ -92,6 +95,7 @@ export function toDecisionInput(snapshot: DecisionSnapshot): DecisionInput {
       maxInstrumentRiskLevel: risk.maxInstrumentRiskLevel,
       knowledgeScore: risk.knowledgeScore,
       limits,
+      behaviorSignals: behaviorSignals?.map(({ type }) => type),
     },
     assetClasses: request.assetClasses,
     // The metrics stay on them, where nothing looks at them.

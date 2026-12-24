@@ -1,5 +1,6 @@
 import type { AssetClass, RecommendationConstraints } from "@iuno/contracts";
 import {
+  BehaviorSignalRepository,
   FinancialProfileRepository,
   GoalRepository,
   InstrumentRepository,
@@ -25,6 +26,7 @@ import { RISK_QUESTIONNAIRE } from "@iuno/domain/profile";
 import { SNAPSHOT_VERSION, toDecisionInput, type DecisionSnapshot, type SnapshotCandidate, type SnapshotHolding } from "@iuno/domain/recommendation";
 import type { RecommendationPolicy, ScoringMetric } from "@iuno/domain/scoring";
 
+import { listSignalsInForce } from "../behavior/in-force.js";
 import { MetricService } from "../instruments/metrics.js";
 import { factsOf } from "../instruments/service.js";
 import { jakartaDateOf } from "../jakarta-time.js";
@@ -122,18 +124,19 @@ type Situation = { request: RecommendationRequestRow; profile: FinancialProfileR
 export async function takeSnapshot(request: RecommendationRequestRow, { db, userId, policy, priceMaxAge }: SnapshotSources): Promise<DecisionSnapshot> {
   const constraints = request.constraints as StoredConstraints;
   const withoutMetrics = await readAtOneMoment(db, async (moment) => {
-    const [profile, assessment, goals, settings, ledger, candidates] = await Promise.all([
+    const [profile, assessment, goals, settings, ledger, signals, candidates] = await Promise.all([
       new FinancialProfileRepository(moment, userId).find(request.financialProfileId),
       new RiskAssessmentRepository(moment, userId).find(request.riskAssessmentId),
       new GoalRepository(moment, userId).list({ status: "active" }),
       readSettings(new UserSettingsRepository(moment, userId)),
       valueLedger(new PortfolioRepository(moment, userId), { priceMaxAge }),
+      listSignalsInForce({ signals: new BehaviorSignalRepository(moment, userId), settings: new UserSettingsRepository(moment, userId) }),
       new InstrumentRepository(moment, userId).listCandidates({ assetClasses: constraints.assetClasses ?? undefined, ids: constraints.instrumentIds ?? undefined }),
     ]);
     if (profile === undefined || assessment === undefined) throw new Error("The profile of the request is gone");
     const goal = request.goalId === null ? undefined : await new GoalRepository(moment, userId).get(request.goalId);
     if (request.goalId !== null && goal === undefined) throw new Error("The goal of the request is gone");
-    return describe({ request, profile, assessment }, { constraints, goal, goals, settings, ledger, candidates, policy });
+    return describe({ request, profile, assessment }, { constraints, goal, goals, settings, ledger, signals, candidates, policy });
   });
 
   // Working out metrics takes time, and only matters for what may be bought at all.
@@ -160,11 +163,12 @@ type Gathered = {
   goals: GoalRow[];
   settings: Awaited<ReturnType<typeof readSettings>>;
   ledger: ValuedLedger;
+  signals: Awaited<ReturnType<typeof listSignalsInForce>>;
   candidates: CatalogInstrumentRow[];
   policy: RecommendationPolicy;
 };
 
-function describe({ request, profile, assessment }: Situation, { constraints, goal, goals, settings, ledger, candidates, policy }: Gathered): DecisionSnapshot {
+function describe({ request, profile, assessment }: Situation, { constraints, goal, goals, settings, ledger, signals, candidates, policy }: Gathered): DecisionSnapshot {
   // Taken after everything was read, so nothing in here is from later.
   const evaluatedAt = new Date();
   const today = jakartaDateOf(evaluatedAt);
@@ -213,6 +217,7 @@ function describe({ request, profile, assessment }: Situation, { constraints, go
       isCashIncomplete: findCashShortfall(ledger.rows.map((row) => ({ date: jakartaDateOf(row.occurredAt), cashMinor: moneyToMinor(row.cashAmount) }))) !== null,
       holdings: ledger.positions.map(toHolding),
     },
+    behaviorSignals: signals.map(({ id, signalType }) => ({ id, type: signalType })),
     targetAllocation: combineTargets<AssetClass>((goal === undefined ? goals : [goal]).map(goalTarget)),
     candidates: candidates.map((row) => ({ ...toCandidate(row), metrics: {} })),
   };

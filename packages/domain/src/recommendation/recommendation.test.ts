@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { TargetAllocation } from "../allocation/index.js";
+import type { BehaviorSignalType } from "../behavior/index.js";
 import type { InstrumentClass } from "../instruments/index.js";
 import type { MetricType } from "../metrics/index.js";
 import { combineTargets } from "../portfolio/index.js";
@@ -38,19 +39,20 @@ const EVERY_METRIC = Object.fromEntries((["return_1y", "volatility_1y", "volatil
 
 type Situation = {
   cash?: number; target?: TargetAllocation; holdings?: Holding[]; limits?: Record<string, string>; issuerLimit?: string; monthly?: number; emergencyFund?: number; maxRisk?: number;
-  unmeasured?: string[]; assetClasses?: InstrumentClass[]; baselineSince?: string; isCashIncomplete?: boolean; policy?: RecommendationPolicy;
+  signals?: BehaviorSignalType[]; unmeasured?: string[]; assetClasses?: InstrumentClass[]; baselineSince?: string; isCashIncomplete?: boolean; policy?: RecommendationPolicy;
 };
 function decideFor(candidates: DecisionCandidate[], situation?: Situation) {
   const { input, policy } = inputFor(candidates, situation);
   return decide(input, policy);
 }
-function inputFor(candidates: DecisionCandidate[], { cash = 200_000, target = { bond_fund: "100" }, holdings = [], limits = {}, issuerLimit = "100", monthly = 200_000, emergencyFund = 30_000_000, maxRisk = 5, unmeasured = [], assetClasses, baselineSince = "2026-12-01", isCashIncomplete = false, policy = RECOMMENDATION_POLICY_V1 }: Situation = {}) {
+function inputFor(candidates: DecisionCandidate[], { cash = 200_000, target = { bond_fund: "100" }, holdings = [], limits = {}, issuerLimit = "100", monthly = 200_000, emergencyFund = 30_000_000, maxRisk = 5, signals, unmeasured = [], assetClasses, baselineSince = "2026-12-01", isCashIncomplete = false, policy = RECOMMENDATION_POLICY_V1 }: Situation = {}) {
   const input: DecisionInput = {
     context: {
       evaluatedAt: NOW, today: "2026-12-24", neededBy: "2040-01-01", goalStatus: "active",
       cash: { periodBudgetMinor: rupiah(cash), confirmedFreeCashMinor: rupiah(cash), upcomingNeedMinor: 0n, committedPurchasesMinor: 0n, requiredCashBufferMinor: 0n, monthlyExpensesMinor: rupiah(10_000_000), emergencyFundCurrentMinor: rupiah(emergencyFund), emergencyFundTargetMinor: rupiah(30_000_000) },
       portfolio: { cashMinor: 0n, positions: holdings }, maxInstrumentRiskLevel: maxRisk, knowledgeScore: 100,
       limits: { maxAssetClassExposure: { ...NO_LIMITS, ...limits }, maxIssuerExposure: issuerLimit, excludedInstrumentIds: [], excludedIssuers: [] },
+      behaviorSignals: signals,
     },
     assetClasses: assetClasses ?? null,
     candidates,
@@ -127,6 +129,39 @@ describe("the six actions", () => {
 
   it("does not call it missing data when something known rules it out as well", () => {
     expect(decideFor([candidate("berisiko", "bond_fund", { price: null, facts: { riskLevel: 6 } })])).toMatchObject({ action: "HOLD", holdReason: "nothing_suits", unjudged: [] });
+  });
+});
+
+describe("patterns in what the user did lately", () => {
+  const shares = candidate("saham", "equity_fund", { facts: { riskLevel: 5 } });
+
+  it("suggest no amount until the budget is confirmed", () => {
+    expect(decideFor([bonds], { signals: ["budget_drift"] })).toMatchObject({ action: "REVIEW", isHeldBack: true, holdReason: null, reviews: [], unjudged: [], scores: [], plan: { purchases: [], saving: null }, reviewOn: "2027-01-24" });
+    // The emergency fund still comes first, and what does not suit anyway is not held back.
+    expect(decideFor([bonds], { signals: ["budget_drift"], emergencyFund: 4_000_000 })).toMatchObject({ action: "ACCUMULATE_CASH", plan: { purchases: [] } });
+    expect(decideFor([candidate("berisiko", "bond_fund", { facts: { riskLevel: 6 } })], { signals: ["budget_drift"] })).toMatchObject({ action: "HOLD", holdReason: "nothing_suits", isHeldBack: false });
+  });
+
+  it("suggest nothing aggressive until the risk profile is assessed again", () => {
+    expect(decideFor([shares], { target: { equity_fund: "100" }, signals: ["risk_drift"] })).toMatchObject({ action: "REVIEW", isHeldBack: true });
+    const both = decideFor([shares, bonds], { target: { equity_fund: "50", bond_fund: "50" }, signals: ["risk_drift"] });
+    expect(both).toMatchObject({ action: "CONSIDER_BUY", isHeldBack: true });
+    expect(both.plan.purchases.map(({ candidateId }) => candidateId)).toEqual(["obligasi"]);
+  });
+
+  it("are looked at before asking for more data", () => {
+    const unknown = candidate("tanpa-harga", "equity_fund", { price: null });
+    expect(decideFor([shares, unknown], { target: { equity_fund: "100" }, signals: ["risk_drift"] })).toMatchObject({ action: "REVIEW", unjudged: ["tanpa-harga"] });
+  });
+
+  it("hold back what could be saved for as well", () => {
+    const share = candidate("BBCA", "equity", { price: { unitPrice: "9000" } });
+    expect(decideFor([share], { target: { equity: "100" }, signals: ["budget_drift"] })).toMatchObject({ action: "REVIEW", plan: { saving: null } });
+  });
+
+  it("change nothing when they are about something else", () => {
+    const signals: BehaviorSignalType[] = ["fomo", "loss_aversion", "recency_bias"];
+    expect(decideFor([bonds], { signals })).toEqual(decideFor([bonds]));
   });
 });
 

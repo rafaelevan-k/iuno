@@ -55,4 +55,4 @@ Masa simpan percakapan dihitung dari pertanyaan terakhirnya. Semuanya paling lam
 
 ## Sinyal perilaku
 
-Kelima sinyal aktif secara bawaan: `fomo`, `loss_aversion`, `recency_bias`, `risk_drift`, dan `budget_drift`. Deteksinya berjalan di server Iuno tanpa AI, dan tujuannya memberi jeda sebelum keputusan yang berisiko. Setiap sinyal bisa dimatikan sendiri-sendiri.
+Kelima sinyal aktif secara bawaan: `fomo`, `loss_aversion`, `recency_bias`, `risk_drift`, dan `budget_drift`. Deteksinya berjalan di server Iuno tanpa AI, dan tujuannya memberi jeda sebelum keputusan yang berisiko. Setiap sinyal bisa dimatikan sendiri-sendiri, dan langsung berhenti berpengaruh. Arti dan aturannya ada di [behavior.md](behavior.md).

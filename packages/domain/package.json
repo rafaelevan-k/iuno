@@ -12,6 +12,10 @@
       "types": "./dist/analytics/index.d.ts",
       "import": "./dist/analytics/index.js"
     },
+    "./behavior": {
+      "types": "./dist/behavior/index.d.ts",
+      "import": "./dist/behavior/index.js"
+    },
     "./decimal": {
       "types": "./dist/decimal/index.d.ts",
       "import": "./dist/decimal/index.js"

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { addDays, addMonths } from "../internal/calendar.js";
 import {
+  changeBetween,
   calculateBondFigures,
   calculateExcessReturns,
   calculateMetrics,
@@ -125,6 +126,18 @@ describe("price metrics", () => {
     expect(find(priceMetrics(steady, "2027-01-01"), "return_1y")).toHaveProperty("value");
     expect(find(priceMetrics(steady, "2027-01-02"), "return_1y")).toEqual({ type: "return_1y", gap: { code: "sparse_prices", neededFrom: END } });
     expect(find(priceMetrics([point(END, 1000)], "2026-12-01"), "return_1y")).toEqual({ type: "return_1y", gap: { code: "short_history", neededFrom: "2026-12-01", firstPriceOn: END } });
+  });
+
+  it("tell the change between two days, when both have a price close to them", () => {
+    const points = [point("2026-11-01", 1000), point("2026-11-20", 1250), point("2026-12-10", 1000)];
+    expect(changeBetween(points, "2026-11-01", "2026-11-20")).toBeCloseTo(25, 10);
+    // The last price before the day counts for ten days.
+    expect(changeBetween(points, "2026-11-11", "2026-12-20")).toBeCloseTo(0, 10);
+    expect(changeBetween(points, "2026-11-30", "2026-12-10")).toBeCloseTo(-20, 10);
+    expect(changeBetween(points, "2026-11-12", "2026-12-10")).toBeNull();
+    expect(changeBetween(points, "2026-11-01", "2026-12-21")).toBeNull();
+    expect(changeBetween(points, "2026-10-31", "2026-11-20")).toBeNull();
+    expect(changeBetween([], "2026-11-01", "2026-11-20")).toBeNull();
   });
 
   it("keep the inputs, so another price gives other inputs", () => {

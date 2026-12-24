@@ -1423,6 +1423,10 @@ export const decisionLogs = pgTable(
   ],
 ).enableRLS();
 
+/** One case that a signal rests on; what else it holds depends on its kind. */
+export type StoredEvidence = { key: string; kind?: string; [detail: string]: unknown };
+
+/** A pattern in what the user did. What somebody felt is never repeated here; only the journal has it, encrypted. */
 export const behaviorSignals = pgTable(
   "behavior_signals",
   {
@@ -1431,16 +1435,34 @@ export const behaviorSignals = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     signalType: text("signal_type").notNull(),
-    evidenceReferences: jsonb("evidence_references").$type<unknown[]>().notNull(),
+    /** Only the keys are left once the user deletes the signal. */
+    evidenceReferences: jsonb("evidence_references").$type<StoredEvidence[]>().notNull(),
+    /** How many cases could have become evidence. */
+    considered: integer("considered").notNull(),
+    /** What the user said does not count; it can be brought back. */
+    leftOutEvidence: jsonb("left_out_evidence").$type<StoredEvidence[]>().notNull().default([]),
     confidence: ratio("confidence").notNull(),
+    formulaVersion: text("formula_version").notNull(),
     status: text("status").notNull().default("active"),
+    /** What the user wrote about it. */
     correction: text("correction"),
+    version: integer("version").notNull().default(1),
     detectedAt: instant("detected_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+    /** When the user last said something about it. */
     correctedAt: instant("corrected_at"),
+    /** When there was not enough evidence any more, or it was switched off. */
+    endedAt: instant("ended_at"),
     deletedAt: instant("deleted_at"),
   },
   (table) => [
     index("behavior_signals_user_detected_idx").on(table.userId, table.detectedAt),
+    // One at a time of each kind; whatever comes up again starts a new one.
+    uniqueIndex("behavior_signals_open_unique").on(table.userId, table.signalType)
+      .where(sql`${table.endedAt} is null and ${table.deletedAt} is null and ${table.status} <> 'dismissed'`),
+    check("behavior_signals_evidence_check", sql`coalesce(jsonb_typeof(${table.evidenceReferences}) = 'array' and jsonb_typeof(${table.leftOutEvidence}) = 'array', false)`),
+    check("behavior_signals_counts_check", sql`${table.considered} >= 0 and ${table.version} >= 1`),
+    check("behavior_signals_corrected_check", sql`${table.status} = 'active' or ${table.correctedAt} is not null`),
     check(
       "behavior_signals_type_check",
       sql`${table.signalType} in ('fomo', 'loss_aversion', 'recency_bias', 'risk_drift', 'budget_drift')`,

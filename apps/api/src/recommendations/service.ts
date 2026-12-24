@@ -18,6 +18,7 @@ import {
   type ValidationIssue,
 } from "@iuno/contracts";
 import type {
+  BehaviorSignalRepository,
   FinancialProfileRepository,
   GoalRepository,
   GoalRow,
@@ -33,6 +34,7 @@ import type {
 import { wholeMonthsUntil } from "@iuno/domain/goals";
 import { z } from "zod";
 
+import { listSignalsInForce } from "../behavior/in-force.js";
 import { describeProvider } from "../ai/runtime.js";
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
@@ -42,6 +44,7 @@ import type { JobQueue } from "../jobs/jobs.js";
 import { canonicalFact, formatUnitPrice, moneyFromMinor, moneyToMinor, parseUnitPrice, quantityFromMicros, quantityToMicros } from "../portfolio/amounts.js";
 import { MISSING_MESSAGES, type OnboardingOperations } from "../profile/onboarding.js";
 import type { RiskAssessmentOperations } from "../profile/risk-assessments.js";
+import { pauseOf } from "./pause.js";
 import { NOT_USED, StoredAlternativesSchema, StoredExplanationSchema, StoredReasonsSchema, StoredStatementsSchema } from "./record.js";
 import { findNeededBy, type StoredConstraints } from "./snapshot.js";
 
@@ -80,7 +83,7 @@ const toListItem = (row: RecommendationListRow): RecommendationListItem => ({
   remainingCash: canonicalMoney(row.unallocatedCash),
 });
 
-function toRecommendation({ recommendation: row, request, goalName, candidates, allocations, facts }: RecommendationDetailRow): Recommendation {
+function toRecommendation({ recommendation: row, request, goalName, candidates, allocations, facts }: RecommendationDetailRow, signalsInForce: readonly Readonly<{ id: string }>[]): Recommendation {
   const explanation = StoredExplanationSchema.parse(row.explanation);
   const { assetClasses, instrumentIds, excludedInstrumentIds, maxRiskLevel, committedPurchases } = request.constraints as StoredConstraints;
   const toInstrument = ({ id, assetClass, symbol, name }: RecommendationDetailRow["candidates"][number]["instrument"]): RecommendedInstrument => ({ id, assetClass: assetClass as AssetClass, symbol, name });
@@ -130,6 +133,8 @@ function toRecommendation({ recommendation: row, request, goalName, candidates, 
     }),
     invalidationTriggers: StoredStatementsSchema.parse(row.invalidationTriggers),
     confidence: { level: row.confidence as Recommendation["confidence"]["level"], reasons: explanation.confidence },
+    behavior: explanation.behavior,
+    pausedUntil: pauseOf(explanation, signalsInForce, new Date()),
     reviewOn: explanation.reviewOn,
     freshUntil: explanation.freshUntil,
     pricesFrom: row.dataAsOfOldest === null || row.dataAsOfNewest === null ? null : { oldest: row.dataAsOfOldest.toISOString(), newest: row.dataAsOfNewest.toISOString() },
@@ -183,7 +188,8 @@ type Sources = {
   profiles: Pick<FinancialProfileRepository, "getLatest">;
   assessments: Pick<RiskAssessmentRepository, "getLatest">;
   goals: Pick<GoalRepository, "get">;
-  settings: Pick<UserSettingsRepository, "findKnownInstruments">;
+  settings: Pick<UserSettingsRepository, "findKnownInstruments" | "get">;
+  signals: Pick<BehaviorSignalRepository, "listOpen">;
   /** Left out where nothing works in the background. */
   jobs: JobQueue | undefined;
 };
@@ -255,7 +261,7 @@ export class RecommendationService {
   async get(id: string): Promise<Recommendation> {
     const found = await this.sources.recommendations.get(id);
     if (found === undefined) throw notFound("Rekomendasi tidak ditemukan.");
-    return toRecommendation(found);
+    return toRecommendation(found, await listSignalsInForce(this.sources));
   }
 
   async list({ action, cursor, limit }: RecommendationQuery): Promise<RecommendationPage> {

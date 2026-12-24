@@ -39,6 +39,18 @@ export type HoldingCostBasis = Readonly<{
   openLots: readonly OpenLot[];
 }>;
 
+/** What a sale brought in, next to what its units had cost. */
+export type RealizedSale = Readonly<{
+  transactionId: string;
+  instrumentId: string;
+  soldAt: string;
+  /** When the oldest of the units was bought. */
+  heldSince: string;
+  costMinor: bigint;
+  /** After the fee and the tax. */
+  netProceedsMinor: bigint;
+}>;
+
 type MutableLot = {
   sourceTransactionId: string;
   acquiredAt: string;
@@ -131,6 +143,8 @@ export function averageUnitCost(costBasisMinor: bigint, quantityMicros: bigint):
 
 /** Goes through the transactions in order and can be asked for the holdings on the way. */
 class Replay {
+  /** Every sale so far. */
+  readonly sales: RealizedSale[] = [];
   private readonly states = new Map<string, InstrumentState>();
   private readonly pendingTransactions: { transaction: PortfolioTransaction; timestamp: number }[];
   private readonly pendingActions: { action: UnitAction; timestamp: number }[];
@@ -223,8 +237,10 @@ class Replay {
       return;
     }
 
+    const heldSince = state.lots[0]?.acquiredAt ?? transaction.occurredAt;
     const consumedCost = consumeLots(state, transaction);
     const netProceeds = grossMinor - feeMinor - taxMinor;
+    this.sales.push({ transactionId: transaction.id, instrumentId: transaction.instrumentId, soldAt: transaction.occurredAt, heldSince, costMinor: consumedCost, netProceedsMinor: netProceeds });
     state.realizedPnlMinor += netProceeds - consumedCost;
   }
 }
@@ -237,6 +253,13 @@ export function calculateHoldingsCostBasis(
   const replay = new Replay(transactions, actions);
   replay.advanceTo(Infinity);
   return replay.describe();
+}
+
+/** Every sale, the oldest first. The first units bought are the first ones sold. */
+export function listSales(transactions: readonly PortfolioTransaction[], actions: readonly UnitAction[] = []): readonly RealizedSale[] {
+  const replay = new Replay(transactions, actions);
+  replay.advanceTo(Infinity);
+  return replay.sales;
 }
 
 /**

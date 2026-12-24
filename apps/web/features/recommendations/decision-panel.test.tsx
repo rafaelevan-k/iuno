@@ -96,6 +96,21 @@ describe("deciding about a recommendation", () => {
     expect(panel.getByLabelText(/^Alasan/)).toBeValid();
   });
 
+  it("asks why when a purchase is accepted before the pause is over", async () => {
+    const { user, panel, state } = await open({ ...oneFund, pausedUntil: new Date(Date.now() + 3_600_000).toISOString() });
+    await pick(user, "accept");
+    await user.type(panel.getByLabelText("Nominal yang kamu beli"), "160000");
+    await user.click(confirmation());
+    await save(user);
+    await waitFor(() => expect(panel.getByLabelText(/^Alasan/)).toHaveFocus());
+    expect(panel.getByLabelText(/^Alasan/)).toHaveAccessibleDescription(/masih dalam jeda pertimbangan/);
+    expect(state.decisions).toHaveLength(0);
+    await user.type(panel.getByLabelText(/^Alasan/), "Sudah direncanakan");
+    await save(user);
+    await saved();
+    expect(state.decisions).toMatchObject([{ decision: "accept", reason: "Sudah direncanakan", actualAmount: "160000" }]);
+  });
+
   it("shows the limits of the advice where the decision is made", async () => {
     const { panel, state } = await open(oneFund);
     const form = screen.getByRole("button", { name: "Simpan keputusan" }).closest("form")!;

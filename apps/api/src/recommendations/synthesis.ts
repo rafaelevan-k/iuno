@@ -118,6 +118,7 @@ function merge(own: Explanation, answer: ExplanationOutput, refs: ExplanationRef
     }),
     invalidationTriggers: rewrite(own.invalidationTriggers, answer.invalidationTriggers),
     confidence: rewrite(own.confidence, answer.confidence.reasons),
+    behavior: own.behavior,
   };
 }
 
@@ -138,6 +139,8 @@ export async function writeExplanation(snapshot: DecisionSnapshot, decision: Dec
   const own = explain(snapshot, decision);
   const byIuno = (reason: ExplanationFallback): Written => ({ explanation: own, author: { writtenBy: "iuno", reason } });
   if (gateway === undefined) return byIuno("not_configured");
+  // The reason is a pattern in what the user did, which no model gets to see and so could not explain.
+  if (decision.action === "REVIEW" && decision.isHeldBack) return byIuno("private_reason");
   try {
     return await askForSentences(gateway);
   } catch (error) {

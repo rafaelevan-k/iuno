@@ -1,6 +1,7 @@
 import { describeAiProvider } from "@iuno/ai";
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
+  BehaviorSignalRepository,
   ConsentRepository,
   CorporateActionRepository,
   DataFetchRepository,
@@ -32,6 +33,7 @@ import { chooseModels, createAiRuntime, type AiRuntime } from "../ai/runtime.js"
 import { AiUsageService, type AiUsageOperations } from "../ai/usage.js";
 import { AssistantCipher } from "../assistant/cipher.js";
 import { AssistantService, type AssistantOperations } from "../assistant/service.js";
+import { BehaviorService, type BehaviorOperations } from "../behavior/service.js";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
@@ -60,7 +62,7 @@ import { CorporateActionService, type CorporateActionOperations } from "../instr
 import { ComparisonService, type ComparisonOperations } from "../instruments/comparison.js";
 import { MetricService, type MetricOperations } from "../instruments/metrics.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
-import { CALCULATE_METRICS } from "../jobs/definitions.js";
+import { CALCULATE_METRICS, DETECT_BEHAVIOR } from "../jobs/definitions.js";
 import type { JobQueue } from "../jobs/jobs.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
 import { NotificationService, type NotificationOperations } from "../watchlist/notifications.js";
@@ -91,6 +93,7 @@ export type UserServices = {
   recommendations: RecommendationOperations;
   decisions: DecisionOperations;
   journal: JournalOperations;
+  behavior: BehaviorOperations;
   consents: ConsentOperations;
   assistant: AssistantOperations;
   aiModels: AiModelOperations;
@@ -115,6 +118,22 @@ export type UserServiceOptions = {
   ai?: AiRuntime | undefined;
 };
 
+/** The same service, which has `follow` done after each of these changes. */
+function withFollowUp<Service extends object>(service: Service, changes: readonly (keyof Service)[], follow: () => Promise<void>): Service {
+  const followed = Object.create(service) as Service;
+  for (const name of changes) {
+    const change = service[name] as (...given: unknown[]) => Promise<unknown>;
+    Object.defineProperty(followed, name, {
+      value: async (...given: unknown[]) => {
+        const result = await change.apply(service, given);
+        await follow();
+        return result;
+      },
+    });
+  }
+  return followed;
+}
+
 export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime() }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys) };
@@ -131,7 +150,18 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       console.error(`Metrics could not be scheduled after new prices: ${error instanceof Error ? error.name : typeof error}`);
     }
   };
+  const detectBehavior = async (userId: string) => {
+    try {
+      await jobs?.enqueue({ type: DETECT_BEHAVIOR, userId });
+    } catch (error) {
+      // The change itself is stored; the next detection, at the latest tomorrow, makes up for this one.
+      console.error(`Behavior signals could not be scheduled: ${error instanceof Error ? error.name : typeof error}`);
+    }
+  };
   return (userId) => {
+    const signals = new BehaviorSignalRepository(db, userId);
+    /** For everything that signals are found in, or that decides whether they count. */
+    const andDetect = <Service extends object>(service: Service, ...changes: (keyof Service)[]) => withFollowUp(service, changes, () => detectBehavior(userId));
     const settings = new SettingsService(new UserSettingsRepository(db, userId), { consents: new ConsentRepository(db, userId), ai });
     const riskAssessments = new RiskAssessmentService(new RiskAssessmentRepository(db, userId), new FinancialProfileRepository(db, userId));
     const onboarding = new OnboardingService({
@@ -143,10 +173,10 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       portfolio: new PortfolioRepository(db, userId),
     });
     return {
-      portfolio: new PortfolioService(new PortfolioRepository(db, userId), maxAge),
+      portfolio: andDetect(new PortfolioService(new PortfolioRepository(db, userId), maxAge), "createTransaction", "replaceTransaction", "voidTransaction"),
       performance: new PerformanceService(new PortfolioRepository(db, userId), new PriceRepository(db, userId), maxAge),
       contributions: new ContributionService(new PortfolioRepository(db, userId)),
-      imports: new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)),
+      imports: andDetect(new ImportService(new ImportRepository(db, userId), new PortfolioRepository(db, userId)), "commit", "rollBack"),
       instruments: new InstrumentService(new InstrumentRepository(db, userId), maxAge),
       metrics: new MetricService(new MetricRepository(db)),
       comparison: new ComparisonService(new InstrumentRepository(db, userId), new MetricService(new MetricRepository(db)), maxAge),
@@ -156,8 +186,8 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       indicators: new IndicatorService(new IndicatorRepository(db, userId)),
       watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),
       notifications: new NotificationService(new NotificationRepository(db, userId)),
-      financialBaselines: new FinancialBaselineService(new FinancialProfileRepository(db, userId)),
-      riskAssessments,
+      financialBaselines: andDetect(new FinancialBaselineService(new FinancialProfileRepository(db, userId)), "create"),
+      riskAssessments: andDetect(riskAssessments, "create"),
       goals: new GoalService(
         new GoalRepository(db, userId),
         new RiskAssessmentRepository(db, userId),
@@ -173,7 +203,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       assistant: new AssistantService(db, userId, { ai, priceMaxAge: maxAge, ciphers, jobs }),
       aiModels: new AiModelService(db, userId, ai),
       aiUsage: new AiUsageService(db, userId, ai),
-      settings,
+      settings: andDetect(settings, "replace"),
       onboarding,
       recommendations: new RecommendationService({
         userId,
@@ -184,10 +214,12 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         assessments: new RiskAssessmentRepository(db, userId),
         goals: new GoalRepository(db, userId),
         settings: new UserSettingsRepository(db, userId),
+        signals,
         jobs,
       }),
-      decisions: new DecisionService(new DecisionRepository(db, userId)),
-      journal: new JournalService(new JournalRepository(db, userId), ciphers?.journal),
+      decisions: andDetect(new DecisionService(new DecisionRepository(db, userId), { signals, settings: new UserSettingsRepository(db, userId) }), "record"),
+      journal: andDetect(new JournalService(new JournalRepository(db, userId), ciphers?.journal), "create", "replace", "remove", "restore"),
+      behavior: andDetect(new BehaviorService({ signals, settings: new UserSettingsRepository(db, userId), instruments: new InstrumentRepository(db, userId) }), "confirm", "correct", "dismiss", "remove"),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };
   };

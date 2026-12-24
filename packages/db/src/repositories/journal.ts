@@ -15,6 +15,8 @@ export type JournalEntryDetailRow = JournalEntryRow & {
   recommendation: Pick<typeof recommendations.$inferSelect, "id" | "action" | "summary" | "createdAt"> | null;
 };
 
+export type JournalEmotionRow = Pick<JournalEntryRow, "id" | "instrumentId" | "transactionId" | "emotion" | "keyVersion" | "createdAt">;
+
 export type JournalPosition = { createdAt: Date; id: string };
 export type JournalListOptions = {
   instrumentId?: string | undefined;
@@ -106,6 +108,14 @@ export class JournalRepository {
       .orderBy(desc(journalEntries.createdAt), desc(journalEntries.id))
       .limit(limit);
     return rows.map(toDetail);
+  }
+
+  /** Everything that was noted down, the newest first, without the texts other than the feeling. */
+  async listEmotions(): Promise<JournalEmotionRow[]> {
+    const { id, instrumentId, transactionId, emotion, keyVersion, createdAt } = journalEntries;
+    return this.db.select({ id, instrumentId, transactionId, emotion, keyVersion, createdAt }).from(journalEntries)
+      .where(and(eq(journalEntries.userId, this.ownerUserId), isNull(journalEntries.deletedAt)))
+      .orderBy(desc(createdAt), desc(id));
   }
 
   /** The caller chooses the ID, because the encryption ties the texts to it. */

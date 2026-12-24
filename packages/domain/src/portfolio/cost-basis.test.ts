@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   calculateHoldingsCostBasis,
+  listSales,
   QUANTITY_SCALE,
   type PortfolioTransaction,
 } from "./cost-basis.js";
@@ -161,4 +162,23 @@ describe("calculateHoldingsCostBasis", () => {
       ]),
     ).toThrow(/explicit UTC offset/u);
   });
+});
+
+it("lists every sale with what its units had cost and since when they were held", () => {
+  const trade = (id: string, side: "buy" | "sell", day: number, units: bigint, grossMinor: bigint, changes: Partial<PortfolioTransaction> = {}): PortfolioTransaction =>
+    ({ id, instrumentId: "IDX:ABC", side, quantityMicros: units * QUANTITY_SCALE, grossMinor, occurredAt: at(day), ...changes });
+  const trades = [
+    trade("sell-2", "sell", 9, 5n, 900n),
+    trade("buy-1", "buy", 1, 10n, 1_000n),
+    trade("buy-2", "buy", 3, 10n, 2_000n, { feeMinor: 100n }),
+    trade("sell-1", "sell", 5, 15n, 3_000n, { feeMinor: 20n, taxMinor: 10n }),
+    trade("other", "buy", 2, 1n, 50n, { instrumentId: "IDX:XYZ" }),
+  ];
+  expect(listSales(trades)).toEqual([
+    { transactionId: "sell-1", instrumentId: "IDX:ABC", soldAt: at(5), heldSince: at(1), costMinor: 2_050n, netProceedsMinor: 2_970n },
+    { transactionId: "sell-2", instrumentId: "IDX:ABC", soldAt: at(9), heldSince: at(3), costMinor: 1_050n, netProceedsMinor: 900n },
+  ]);
+  // Twice the units after a split, for the same money.
+  const split = { instrumentId: "IDX:ABC", effectiveAt: at(4), unitsBefore: 1n, unitsAfter: 2n, fractionRule: "keep" } as const;
+  expect(listSales(trades, [split])[0]).toMatchObject({ transactionId: "sell-1", heldSince: at(1), costMinor: 750n });
 });

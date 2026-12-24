@@ -74,7 +74,7 @@ describe("following a recommendation", () => {
     RecommendationJobSchema.parse((await post("/v1/recommendation-requests", { amount: "200000", confirmedFreeCash: "200000", ...body }).expect(202)).body);
   const readJob = async (id: string) => RecommendationJobSchema.parse((await browser(app).get(`/v1/recommendation-jobs/${id}`).expect(200)).body);
   const cancel = async (id: string) => RecommendationJobSchema.parse((await post(`/v1/recommendation-jobs/${id}/cancel`).expect(200)).body);
-  const queuedJobs = async () => (await database.db.execute(sql`select id from jobs where status = 'queued' order by created_at`) as { rows: { id: string }[] }).rows.map(({ id }) => id);
+  const queuedJobs = async () => (await database.db.execute(sql`select id from jobs where status = 'queued' and type = ${CREATE_RECOMMENDATION} order by created_at`) as { rows: { id: string }[] }).rows.map(({ id }) => id);
   const makeDue = () => database.db.execute(sql`update jobs set run_after = now() where status = 'queued'`);
   const workOut = (requestId: string, options?: Parameters<typeof createRecommendation>[2]) => createRecommendation(database.db, { requestId, userId, traceId: "job:test" }, options);
   const describeEvents = (events: readonly RecommendationJobEvent[]) => events.map((event) => event.type === "stage" ? event.stage : "reason" in event ? `${event.type}: ${event.reason}` : event.type);

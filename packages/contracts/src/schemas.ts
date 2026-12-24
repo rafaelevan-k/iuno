@@ -52,6 +52,7 @@ const problemCodeValues = [
   "PORTFOLIO_CONFLICT",
   "PROFILE_INCOMPLETE",
   "JOB_CONFLICT",
+  "SIGNAL_CONFLICT",
   "CONFIRMATION_REQUIRED",
   "JOURNAL_UNAVAILABLE",
   "ASSISTANT_UNAVAILABLE",
@@ -80,6 +81,7 @@ export const PROBLEM_CODES = {
   portfolioConflict: "PORTFOLIO_CONFLICT",
   profileIncomplete: "PROFILE_INCOMPLETE",
   jobConflict: "JOB_CONFLICT",
+  signalConflict: "SIGNAL_CONFLICT",
   confirmationRequired: "CONFIRMATION_REQUIRED",
   /** Nobody can read or write the journal until its key is on the server. */
   journalUnavailable: "JOURNAL_UNAVAILABLE",
@@ -854,6 +856,9 @@ const PortfolioShareSchema = PercentSchema
 
 const retentionDays = (minimum = 1) => z.number().int().min(minimum).max(3_650);
 
+export const BehaviorSignalTypeSchema = z.enum(["fomo", "loss_aversion", "recency_bias", "risk_drift", "budget_drift"]);
+export type BehaviorSignalType = z.infer<typeof BehaviorSignalTypeSchema>;
+
 /** What each setting does and its default: `docs/settings.md`. */
 export const ReplaceSettingsSchema = z.strictObject({
   maxAssetClassExposure: z.record(AssetClassSchema.exclude(["cash"]), PortfolioShareSchema),
@@ -877,10 +882,8 @@ export const ReplaceSettingsSchema = z.strictObject({
     exports: retentionDays(),
     syncPayloads: retentionDays(),
   }),
-  behaviorSignals: z.record(
-    z.enum(["fomo", "loss_aversion", "recency_bias", "risk_drift", "budget_drift"]),
-    z.boolean(),
-  ),
+  /** Off means that this pattern is neither looked for nor used. */
+  behaviorSignals: z.record(BehaviorSignalTypeSchema, z.boolean()),
 });
 
 export type ReplaceSettings = z.infer<typeof ReplaceSettingsSchema>;

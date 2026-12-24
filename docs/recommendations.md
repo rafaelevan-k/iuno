@@ -8,6 +8,7 @@ Aturan di sini adalah keputusan produk Iuno dan belum ditinjau ahli keuangan. Iu
 
 1. `POST /v1/recommendation-requests` memeriksa kelengkapan profil dan menyimpan permintaan. Jawabannya 202 dengan ID job.
 2. Job membaca semua data pada satu saat, lalu membekukannya sebagai *snapshot* yang tidak bisa diubah.
+   Sebelum itu, [sinyal perilaku](behavior.md) dicari ulang. Kalau pencariannya gagal, yang dipakai adalah sinyal yang sudah ada.
 3. Dari snapshot itu, kandidat [diperiksa kelayakannya](eligibility.md), [diberi skor](scoring.md), dan [uangnya dibagi](allocation.md).
 4. Aksi dipilih, penjelasannya disusun, dan semuanya disimpan dalam satu transaksi database: rekomendasi, kandidat, alokasi, fakta, dan tautan antara fakta dan kalimatnya.
 5. Hasilnya diperiksa sebelum diterbitkan: aksinya cocok dengan pembeliannya, semua yang disebut lolos kelayakan, dan jumlah uangnya pas. Hasil yang bertentangan tidak pernah tampil.
@@ -61,6 +62,7 @@ Diperiksa dari atas ke bawah; yang pertama cocok dipakai.
 | `CONSIDER_BUY` | Ada pembelian yang lolos semua batas dan datanya cukup | 3 bulan |
 | `WATCH` | Ada yang cocok, tetapi datanya terlalu sedikit untuk membeli | 1 bulan |
 | `ACCUMULATE_CASH` | Dana darurat didahulukan, atau pembelian terdekat terjangkau dengan menabung | 3 bulan |
+| `REVIEW` | [Sinyal perilaku](behavior.md) menahan paling sedikit satu kandidat, dan tidak ada yang bisa dibeli | 1 bulan |
 | `INSUFFICIENT_DATA` | Tidak ada kandidat yang bisa dinilai karena datanya kurang | 1 bulan |
 | `REVIEW` | Tidak ada pembelian, dan ada kepemilikan yang melanggar batas atau pokoknya sudah kembali | 1 bulan |
 | `WATCH` | Ada yang cocok, tetapi menabungnya lebih lama dari batas rencana | 1 bulan |
@@ -84,13 +86,14 @@ Kepercayaan menunjukkan kelengkapan data, bukan peluang untung. Nilai awalnya `h
 
 ## Penjelasan
 
-Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Kalau kamu mengizinkan AI, kalimat itu ditulis ulang oleh model setelah keputusannya jadi. Model tidak bisa mengubah aksi, nominal, unit, atau keyakinan: jawaban yang tidak cocok dengan datanya dibuang, dan templatnya yang dipakai. Halaman detail menyebut siapa yang menulisnya dan, kalau bukan AI, kenapa. Aturannya ada di [ai.md](ai.md).
+Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Kalau kamu mengizinkan AI, kalimat itu ditulis ulang oleh model setelah keputusannya jadi. Model tidak bisa mengubah aksi, nominal, unit, atau keyakinan: jawaban yang tidak cocok dengan datanya dibuang, dan templatnya yang dipakai. Kalau pembeliannya ditahan karena sinyal perilaku, AI tidak dipakai sama sekali, karena alasannya tidak dikirim ke siapa pun. Halaman detail menyebut siapa yang menulisnya dan, kalau bukan AI, kenapa. Aturannya ada di [ai.md](ai.md).
 
 Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber harganya. Di kalimat, skor dibulatkan ke 1 desimal dan penurunan harga ke 2 desimal.
 
 - **Istilah:** nama fakta, komponen skor, ukuran, dan batas ada di `packages/contracts/src/recommendation-terms.ts`. Rekomendasi disimpan selamanya, jadi istilah boleh ditambah tetapi tidak boleh dihapus.
 - **Tentang apa:** fakta menyebut instrumennya (`instrumentId`), atau kelas aset dan penerbitnya (`subject`). Keduanya kosong untuk angka tentang kamu.
 - **Di web:** `/recommendations` berisi riwayat dengan filter hasil, dan `/recommendations/:id` menampilkan satu hasil. Setiap kalimat bisa dibuka untuk melihat nilai, rumus, sumber, dan waktu angkanya. Ada peringatan setelah `freshUntil` atau tanggal tinjau ulang lewat; isinya sendiri tidak berubah.
+- **Pola keputusan:** `behavior` berisi kalimat untuk setiap [sinyal](behavior.md) yang berpengaruh, terpisah dari alasan dan tidak pernah ditulis AI.
 - **Alternatif:** paling banyak 3, dan semuanya lolos kelayakan.
 - **Kandidat yang ditolak** disimpan dengan semua alasannya, nilai yang ditemukan, dan batasnya.
 - **`freshUntil`:** setelah waktu ini, harga yang dipakai dianggap terlalu lama.
@@ -107,6 +110,7 @@ Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber ha
 | `defer` | `reason` dan `reviewOn`, tanggal setelah hari ini |
 
 - **Berubah pikiran** menambah keputusan baru. Yang lama tetap ada dan tidak bisa diubah, juga langsung di database. Yang berlaku adalah yang terakhir; semuanya ada di `GET /v1/recommendations/:id/decisions`.
+- **Jeda pertimbangan:** kalau `pausedUntil` terisi, menerima sebelum waktu itu membutuhkan `reason`. Jeda ini hanya ada selama sinyal `fomo` yang menyebabkannya [masih berlaku](behavior.md#pengaruhnya).
 - **Perasaan** (`emotion`) opsional dan hanya berasal dari pilihanmu.
 - **Menautkan transaksi:** isi `recommendationId` saat mencatat transaksi. Rekomendasinya harus sudah kamu terima. Tautan itu tetap ada walaupun kamu berubah pikiran sesudahnya, karena transaksinya memang terjadi.
 - **Alasan disimpan tanpa enkripsi**, berbeda dengan [jurnal](journal.md). Keputusan tidak bisa diubah, jadi kuncinya tidak akan pernah bisa diganti. Tulis hal yang pribadi di jurnal.

@@ -1,3 +1,4 @@
+import { AGGRESSIVE_RISK_LEVEL, type BehaviorSignalType } from "../behavior/index.js";
 import { formatDecimal } from "../decimal/index.js";
 import { evaluateCashBufferGate, evaluateFreshnessGate, type CashGateInput, type CashGateResult } from "../gates/index.js";
 import { calculateSmallestPurchase, findMissingFacts, type InstrumentClass, type InstrumentFacts, type OrderFee, type SmallestPurchase } from "../instruments/index.js";
@@ -66,6 +67,8 @@ export type EligibilityContext = Readonly<{
     excludedInstrumentIds: readonly string[];
     excludedIssuers: readonly string[];
   }>;
+  /** Patterns in what the user did lately that change what may be recommended. */
+  behaviorSignals?: readonly BehaviorSignalType[] | undefined;
 }>;
 
 export type EligibilityResult = Readonly<{
@@ -120,6 +123,8 @@ export function evaluateEligibility(
   const heldIn = (matches: (position: Position) => boolean) =>
     portfolio.positions.reduce((sum, position) => matches(position) ? sum + position.valueMinor : sum, 0n);
 
+  const hasSignal = (type: BehaviorSignalType) => context.behaviorSignals?.includes(type) ?? false;
+
   function assess(candidate: Candidate): CandidateAssessment {
     const { assetClass, facts, price, issuer } = candidate;
     const reasons: EligibilityReason[] = [];
@@ -157,6 +162,8 @@ export function evaluateEligibility(
     }
 
     if (facts.riskLevel !== null && facts.riskLevel > context.maxInstrumentRiskLevel) add("risk_above_limit", String(facts.riskLevel), String(context.maxInstrumentRiskLevel));
+    if (hasSignal("budget_drift")) add("budget_drift", "none", null);
+    if (hasSignal("risk_drift") && facts.riskLevel !== null && facts.riskLevel >= AGGRESSIVE_RISK_LEVEL) add("risk_drift", String(facts.riskLevel), String(AGGRESSIVE_RISK_LEVEL - 1));
     if (isSingleCompany(assetClass) && context.knowledgeScore < policy.singleCompanyKnowledge) add("knowledge_too_low", String(context.knowledgeScore), String(policy.singleCompanyKnowledge));
     if (facts.horizonMonthsMinimum !== null && facts.horizonMonthsMinimum > monthsAvailable) add("horizon_too_short", String(monthsAvailable), String(facts.horizonMonthsMinimum));
     const backOn = moneyBackOn(today, facts);

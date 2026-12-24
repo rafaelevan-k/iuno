@@ -39,7 +39,7 @@ export const AssistantStageSchema = z.enum(["data", "answer"]);
 export type AssistantStage = z.infer<typeof AssistantStageSchema>;
 
 /** Why there is no answer. The first ones are about AI, the last two about Iuno. */
-export const AssistantFailureSchema = z.enum([...ExplanationFallbackSchema.options, "timeout", "error"]);
+export const AssistantFailureSchema = z.enum([...ExplanationFallbackSchema.exclude(["private_reason"]).options, "timeout", "error"]);
 export type AssistantFailure = z.infer<typeof AssistantFailureSchema>;
 
 /** Counts up from 1 per message, without gaps. */

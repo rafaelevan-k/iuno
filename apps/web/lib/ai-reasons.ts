@@ -11,4 +11,5 @@ export const AI_FAILURE_REASONS: Record<ExplanationFallback, string> = {
   provider_failed: "layanan AI sedang terganggu",
   account_problem: "akun layanan AI di server perlu diperiksa",
   answer_rejected: "jawaban AI tidak lolos pemeriksaan Iuno",
+  private_reason: "alasannya memakai pola keputusanmu, yang tidak dikirim ke AI",
 };

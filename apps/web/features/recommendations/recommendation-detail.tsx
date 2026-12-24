@@ -64,7 +64,7 @@ function describeStaleness({ freshUntil, reviewOn }: Recommendation): string | n
 }
 
 function Detail({ recommendation }: { recommendation: Recommendation }) {
-  const { action, summary, createdAt, request, reasons, risks, assumptions, alternatives, invalidationTriggers, confidence, facts, versions, disclaimer, pricesFrom, freshUntil, reviewOn } = recommendation;
+  const { action, summary, createdAt, request, reasons, risks, assumptions, alternatives, invalidationTriggers, confidence, behavior, facts, versions, disclaimer, pricesFrom, freshUntil, reviewOn } = recommendation;
   const { label, icon, tone, meaning } = ACTIONS[action];
   const names = namesIn(recommendation);
   const stale = describeStaleness(recommendation);
@@ -95,6 +95,14 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
           </Section>
           <Section title="Alasan"><Claims claims={reasons} {...claims} /></Section>
           {risks.length > 0 && <Section title="Risiko"><Claims claims={risks} {...claims} /></Section>}
+          {behavior.length > 0 && (
+            <Section title="Pola keputusanmu">
+              <ul className="m-0 grid list-none gap-4 p-0">
+                {behavior.map(({ signalId, text }) => <li key={signalId} className="border-l-2 border-iuno-blue/30 pl-4 leading-relaxed wrap-anywhere">{text}</li>)}
+              </ul>
+              <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dihitung Iuno dari transaksi, keputusan, dan jurnalmu, tanpa AI. Ini tentang keputusannya, bukan penilaian tentang dirimu.</p>
+            </Section>
+          )}
           <Section title="Keputusanmu"><DecisionPanel recommendation={recommendation} stale={stale} /></Section>
           <Section title="Pilihan lain yang juga cocok">
             {alternatives.length === 0

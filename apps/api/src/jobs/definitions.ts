@@ -1,5 +1,5 @@
 import type { JournalKey } from "@iuno/config";
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { createAiRuntime, type AiRuntime } from "../ai/runtime.js";
 import { answerQuestion, reportFailedAnswer } from "../assistant/answer.js";
 import { AssistantCipher } from "../assistant/cipher.js";
 import { ANSWER_QUESTION } from "../assistant/service.js";
+import { DELETED_SIGNAL_DAYS, updateBehaviorSignals } from "../behavior/detection.js";
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
 import { calculateEveryMetric } from "../instruments/metrics.js";
@@ -27,6 +28,8 @@ export const REFRESH_PRICES = "refresh_prices";
 export const RECORD_PORTFOLIO_VALUES = "record_portfolio_values";
 export const CHECK_ALERTS = "check_alerts";
 export const CALCULATE_METRICS = "calculate_metrics";
+/** For the owner of the job, or for everybody when it has none. */
+export const DETECT_BEHAVIOR = "detect_behavior";
 
 /** Without IDs it is about the whole catalog. */
 const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).optional() });
@@ -54,6 +57,7 @@ export const createJobDefinitions = (
       await deleteOldDataFetches(db);
       await deleteOldJobs(db);
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
+      await purgeDeletedBehaviorSignals(db, DELETED_SIGNAL_DAYS);
       await deleteOldAiUsage(db, DEFAULT_SETTINGS.retentionDays.aiUsageLogs);
       await deleteOldConversations(db, DEFAULT_SETTINGS.retentionDays.assistantConversations);
     },
@@ -87,7 +91,7 @@ export const createJobDefinitions = (
     payload: RecommendationPayloadSchema,
     maxAttempts: 3,
     timeoutMs: 3 * 60_000,
-    run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, ai, signal }),
+    run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, ai, journalKeys, signal }),
     onFailure: async ({ requestId }, { jobId, userId, ...failure }) => reportFailedAttempt(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
   }),
   defineJob({
@@ -102,6 +106,18 @@ export const createJobDefinitions = (
       });
     },
     onFailure: async ({ messageId }, { jobId, userId, ...failure }) => reportFailedAnswer(db, { messageId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
+  }),
+  defineJob({
+    type: DETECT_BEHAVIOR,
+    payload: NoPayloadSchema,
+    timeoutMs: 10 * 60_000,
+    run: async (_payload, { jobId, userId, signal }) => {
+      const journalCipher = journalKeys && new JournalCipher(journalKeys);
+      for (const id of userId === null ? await listUserIds(db) : [userId]) {
+        if (signal.aborted) return;
+        await updateBehaviorSignals(db, id, { traceId: `job:${jobId}`, journalCipher });
+      }
+    },
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,
@@ -142,4 +158,6 @@ export const recurringJobs: RecurringJob[] = [
   { type: CHECK_ALERTS, periodOf: jakartaDateOf },
   // For what changed without a new price, such as the fees of a fund or a split.
   { type: CALCULATE_METRICS, periodOf: jakartaDateOf },
+  // Time passes: evidence gets too old, and a holding old enough.
+  { type: DETECT_BEHAVIOR, periodOf: jakartaDateOf },
 ];

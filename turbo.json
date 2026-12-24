@@ -22,7 +22,7 @@
     },
     "@iuno/domain#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/goals.md", "$TURBO_ROOT$/docs/legal/**", "$TURBO_ROOT$/docs/risk-profile.md", "$TURBO_ROOT$/docs/settings.md"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/*.md", "$TURBO_ROOT$/docs/legal/**"],
       "outputs": []
     },
     "@iuno/ai#test": {
