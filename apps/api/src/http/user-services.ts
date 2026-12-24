@@ -3,12 +3,14 @@ import {
   ConsentRepository,
   CorporateActionRepository,
   DataFetchRepository,
+  DecisionRepository,
   FinancialProfileRepository,
   GoalRepository,
   IdempotencyRepository,
   ImportRepository,
   IndicatorRepository,
   InstrumentRepository,
+  JournalRepository,
   MetricRepository,
   NotificationRepository,
   OnboardingRepository,
@@ -41,6 +43,9 @@ import { OnboardingService, type OnboardingOperations } from "../profile/onboard
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
+import type { JournalCipher } from "../journal/cipher.js";
+import { JournalService, type JournalOperations } from "../journal/service.js";
+import { DecisionService, type DecisionOperations } from "../recommendations/decisions.js";
 import { RecommendationService, type RecommendationOperations } from "../recommendations/service.js";
 import { ScenarioService, type ScenarioOperations } from "../scenarios/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
@@ -75,6 +80,8 @@ export type UserServices = {
   goals: GoalOperations;
   scenarios: ScenarioOperations;
   recommendations: RecommendationOperations;
+  decisions: DecisionOperations;
+  journal: JournalOperations;
   consents: ConsentOperations;
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
@@ -90,9 +97,11 @@ export type UserServiceOptions = {
   priceProviders?: readonly string[] | undefined;
   /** Does the work that nobody has to wait for. */
   jobs?: JobQueue | undefined;
+  /** The journal is not available without it. */
+  journalCipher?: JournalCipher | undefined;
 };
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs }: UserServiceOptions = {}): CreateUserServices {
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalCipher }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
@@ -157,6 +166,8 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         settings: new UserSettingsRepository(db, userId),
         jobs,
       }),
+      decisions: new DecisionService(new DecisionRepository(db, userId)),
+      journal: new JournalService(new JournalRepository(db, userId), journalCipher),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };
   };

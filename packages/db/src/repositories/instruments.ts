@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
-import { instruments, marketSnapshots, transactions, userSettings, watchlistItems } from "../schema/core.js";
+import { instruments, journalEntries, marketSnapshots, transactions, userSettings, watchlistItems } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
 import { findActiveCorporateActions, todaysUnitPrice } from "./corporate-action-queries.js";
 
@@ -195,6 +195,9 @@ export class InstrumentRepository {
     await this.db.update(watchlistItems)
       .set({ instrumentId: targetId, version: sql`${watchlistItems.version} + 1` })
       .where(eq(watchlistItems.instrumentId, sourceId));
+    await this.db.update(journalEntries)
+      .set({ instrumentId: targetId, version: sql`${journalEntries.version} + 1` })
+      .where(eq(journalEntries.instrumentId, sourceId));
     // Earlier duplicates of the source follow it, so one step always finds the instrument that remains.
     await this.db.update(instruments)
       .set({ mergedIntoId: targetId, version: sql`${instruments.version} + 1` })

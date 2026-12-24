@@ -35,6 +35,8 @@ export const TransactionFormSchema = z.object({
   occurredAt: z.string(),
   /** Empty for none. */
   goalId: z.string(),
+  /** Not shown, but a correction has to keep it. Empty for none. */
+  recommendationId: z.string(),
   notes: z.string().max(500, "Catatan paling panjang 500 karakter."),
 }).superRefine((form, context) => {
   const reject = (path: keyof typeof form, message: string) => context.addIssue({ code: "custom", path: [path], message });
@@ -82,13 +84,14 @@ const optionalMoney = (value: string) => signOf(value) === 0 ? "" : canonical(va
 
 export function emptyForm(type: TransactionType, goalId = ""): TransactionForm {
   return {
-    type, goalId, instrumentId: "", isNewInstrument: false, instrumentName: "", instrumentSymbol: "", assetClass: assetClassesOf(type)[0] ?? "equity",
+    type, goalId, recommendationId: "", instrumentId: "", isNewInstrument: false, instrumentName: "", instrumentSymbol: "", assetClass: assetClassesOf(type)[0] ?? "equity",
     quantity: "", unitPrice: "", grossAmount: "", feeAmount: "", taxAmount: "", occurredAt: toJakartaInput(new Date()), notes: "",
   };
 }
 
 export const formOf = (entry: PortfolioTransaction): TransactionForm => ({
   ...emptyForm(entry.type, entry.goalId ?? ""),
+  recommendationId: entry.recommendationId ?? "",
   instrumentId: entry.instrument?.id ?? "",
   quantity: canonical(entry.quantity, QUANTITY_FRACTION_DIGITS),
   unitPrice: canonical(entry.unitPrice, UNIT_PRICE_FRACTION_DIGITS),
@@ -113,6 +116,7 @@ export function toRequest(form: TransactionForm, newInstrumentKey: string): Crea
     occurredAt: fromJakartaInput(form.occurredAt),
     ...(notes ? { notes } : {}),
     ...(form.goalId ? { goalId: form.goalId } : {}),
+    ...(form.recommendationId ? { recommendationId: form.recommendationId } : {}),
     ...(UNIT_TRANSACTION_TYPES.has(form.type) ? { quantity: form.quantity, unitPrice: form.unitPrice } : {}),
     ...(!INSTRUMENT_TRANSACTION_TYPES.has(form.type) ? {} : !form.isNewInstrument ? { instrumentId: form.instrumentId } : {
       instrument: {

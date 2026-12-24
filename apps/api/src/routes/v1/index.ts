@@ -23,6 +23,7 @@ import { createDataSourceRouter } from "./data-sources.js";
 import { createGoalRouter } from "./goals.js";
 import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } from "./imports.js";
 import { createInstrumentRouter } from "./instruments.js";
+import { createJournalRouter } from "./journal.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
 import { createPriceRouter, PRICE_IMPORT_PATHS } from "./prices.js";
@@ -148,6 +149,7 @@ export function createV1Router({
   v1Router.use(createGoalRouter());
   v1Router.use(createScenarioRouter());
   v1Router.use(createRecommendationRouter(eventStream));
+  v1Router.use(createJournalRouter());
   v1Router.use(createPreferencesRouter());
 
   return v1Router;

@@ -6,6 +6,7 @@ import { PerformancePeriodSchema, PortfolioPerformanceSchema } from "./performan
 import { dataSourcePaths, dataSourceSchemas } from "./openapi-data-sources.js";
 import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
 import { pricePaths, priceSchemas } from "./openapi-prices.js";
+import { decisionPaths, decisionSchemas } from "./openapi-decisions.js";
 import { recommendationPaths, recommendationSchemas } from "./openapi-recommendations.js";
 import { scenarioPaths, scenarioSchemas } from "./openapi-scenarios.js";
 import { watchlistPaths, watchlistSchemas } from "./openapi-watchlist.js";
@@ -446,6 +447,7 @@ export function createOpenApiDocument() {
       ...pricePaths,
       ...corporateActionPaths,
       ...dataSourcePaths,
+      ...decisionPaths,
       ...watchlistPaths,
       ...scenarioPaths,
       ...recommendationPaths,
@@ -492,6 +494,7 @@ export function createOpenApiDocument() {
             { name: "type", in: "query", description: "Repeat it for several types.", style: "form", explode: true, schema: { type: "array", items: { $ref: "#/components/schemas/PortfolioTransactionType" } } },
             { name: "instrumentId", in: "query", schema: { type: "string", format: "uuid" } },
             { name: "goalId", in: "query", description: "Only entries linked to this goal.", schema: { type: "string", format: "uuid" } },
+            { name: "recommendationId", in: "query", description: "Only entries that follow this recommendation.", schema: { type: "string", format: "uuid" } },
             { name: "from", in: "query", description: "First day, as a date in Jakarta.", schema: { type: "string", format: "date" } },
             { name: "to", in: "query", description: "Last day, as a date in Jakarta.", schema: { type: "string", format: "date" } },
             { name: "status", in: "query", schema: { type: "string", enum: ["active", "voided", "all"], default: "active" } },
@@ -691,7 +694,7 @@ export function createOpenApiDocument() {
         PortfolioTransactionPage: toOpenApiSchema(PortfolioTransactionPageSchema),
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

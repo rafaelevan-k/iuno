@@ -208,6 +208,7 @@ export class ImportService implements ImportOperations {
         type: entry.type,
         instrumentId: entry.instrument && (entry.instrument.id ?? instrumentIds.get(entry.instrument) ?? null),
         goalId: null,
+        recommendationId: null,
         currency: "IDR",
         quantity: entry.quantity,
         unitPrice: entry.unitPrice,

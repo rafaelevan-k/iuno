@@ -87,6 +87,12 @@ sebelum `pnpm dev` atau `pnpm build`.
 Halaman produk baru harus ditambahkan ke `matcher` di `apps/web/proxy.ts`; test
 akan gagal bila terlewat.
 
+## Kunci jurnal
+
+Isi jurnal dienkripsi dengan `JOURNAL_ENCRYPTION_KEYS` di `.env`; tanpa itu jurnal
+tidak aktif. Cara membuat, menyimpan, dan mengganti kuncinya ada di
+[docs/journal.md](docs/journal.md).
+
 ## Menyiapkan database Supabase
 
 Salin `.env.example` menjadi `.env`, lalu isi connection string dari tombol

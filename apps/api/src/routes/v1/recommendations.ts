@@ -3,10 +3,12 @@ import {
   RecommendationJobParamsSchema,
   RecommendationParamsSchema,
   RecommendationQuerySchema,
+  RecordDecisionSchema,
   type CreateRecommendationRequest,
   type RecommendationJob,
   type RecommendationJobEvent,
   type RecommendationQuery,
+  type RecordDecision,
 } from "@iuno/contracts";
 import { Router } from "express";
 
@@ -64,6 +66,16 @@ export function createRecommendationRouter(eventStream: Partial<EventStreamOptio
     const { params } = getValidatedRequest<{ params: { recommendationId: string } }>(response);
     response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).recommendations.get(params.recommendationId));
   });
+
+  router.get("/recommendations/:recommendationId/decisions", validateRequest({ params: RecommendationParamsSchema }), async (_request, response) => {
+    const { params } = getValidatedRequest<{ params: { recommendationId: string } }>(response);
+    response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).decisions.list(params.recommendationId));
+  });
+
+  router.post("/recommendations/:recommendationId/decision", validateRequest({ params: RecommendationParamsSchema, body: RecordDecisionSchema }), idempotentMutation(async (_request, response, context) => {
+    const { params, body } = getValidatedRequest<{ params: { recommendationId: string }; body: RecordDecision }>(response);
+    return { status: 201, body: await getUserServices(response).decisions.record(params.recommendationId, body, context) };
+  }));
 
   return router;
 }

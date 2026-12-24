@@ -178,6 +178,7 @@ describe("Iuno API v1", () => {
       type: "cash_deposit",
       instrument: null,
       goalId: null,
+      recommendationId: null,
       currency: "IDR",
       quantity: null,
       unitPrice: null,

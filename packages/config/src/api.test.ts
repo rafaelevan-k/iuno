@@ -30,6 +30,17 @@ describe("API configuration", () => {
     });
   });
 
+  it("reads the journal keys", () => {
+    const [first, second] = ["A".repeat(43), "_-".repeat(21) + "A"] as [string, string];
+    expect(readApiConfig({ JOURNAL_ENCRYPTION_KEYS: ` 2:${second}, 1:${first} ` }).journalKeys).toEqual([{ version: 2, key: second }, { version: 1, key: first }]);
+    expect(readApiConfig({ JOURNAL_ENCRYPTION_KEYS: "" }).journalKeys).toBeUndefined();
+    for (const value of ["hunter2", "hunter2:hunter2", "1:hunter2", `0:${first}`, `1:${first}A`, `1:${first},`, `1:${first},1:${second}`]) {
+      const read = () => readApiConfig({ JOURNAL_ENCRYPTION_KEYS: value });
+      expect(read, value).toThrow("JOURNAL_ENCRYPTION_KEYS: Use version:key");
+      expect(read).not.toThrow(/hunter2|AAAA/);
+    }
+  });
+
   it("treats empty values as missing", () => {
     expect(
       readApiConfig({ IUNO_OWNER_EMAIL: "", BETTER_AUTH_SECRET: "", BETTER_AUTH_URL: "", GOOGLE_CLIENT_ID: "" }).auth,
@@ -40,6 +51,7 @@ describe("API configuration", () => {
     ["production without sign-in", { NODE_ENV: "production" }, "IUNO_OWNER_EMAIL: Required in production"],
     ["production over plain HTTP", { NODE_ENV: "production", ...authEnvironment, BETTER_AUTH_URL: "http://iuno.example" }, "Must use HTTPS"],
     ["production without a public address", { NODE_ENV: "production", ...authEnvironment }, "BETTER_AUTH_URL: Required in production"],
+    ["production without journal keys", { NODE_ENV: "production", ...authEnvironment, BETTER_AUTH_URL: "https://iuno.example" }, "JOURNAL_ENCRYPTION_KEYS: Required in production"],
     ["an email without a secret", { IUNO_OWNER_EMAIL: "owner@example.com" }, "BETTER_AUTH_SECRET"],
     ["a short secret", { ...authEnvironment, BETTER_AUTH_SECRET: "hunter2-short" }, "at least 32 characters"],
     ["a URL with a path", { ...authEnvironment, BETTER_AUTH_URL: "http://localhost:3001/api" }, "without a path"],
@@ -86,6 +98,7 @@ describe("API configuration", () => {
         TRUST_PROXY: "1",
         ...authEnvironment,
         BETTER_AUTH_URL: "https://iuno.example",
+        JOURNAL_ENCRYPTION_KEYS: `1:${"A".repeat(43)}`,
       }),
     ).toMatchObject({
       port: 8080,

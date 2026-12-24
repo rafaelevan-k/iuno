@@ -112,6 +112,7 @@ function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
     type: row.type as PortfolioTransactionType,
     instrument: row.instrument === null ? null : mapInstrument(row.instrument),
     goalId: row.goalId,
+    recommendationId: row.recommendationId,
     currency: row.currency,
     quantity: row.quantity === null ? null : canonicalQuantity(row.quantity),
     unitPrice: row.unitPrice === null ? null : canonicalUnitPrice(row.unitPrice),
@@ -133,6 +134,7 @@ function sameWrite(existing: PortfolioTransactionRow, write: TransactionWriteRec
     existing.type === write.type &&
     existing.instrument?.id === (write.instrumentId ?? undefined) &&
     existing.goalId === write.goalId &&
+    existing.recommendationId === write.recommendationId &&
     existing.currency === write.currency &&
     sameDecimal(existing.quantity, write.quantity, quantityToMicros) &&
     sameDecimal(existing.unitPrice, write.unitPrice, parseUnitPrice) &&
@@ -247,6 +249,7 @@ export interface PortfolioOperations {
 type LedgerPort = Pick<
   PortfolioRepository,
   | "isLinkableGoal"
+  | "findLastDecision"
   | "ensureManualInstrument"
   | "findInstrumentId"
   | "listTransactions"
@@ -325,6 +328,14 @@ export class PortfolioService implements PortfolioOperations {
     ]);
   }
 
+  private async assertAccepted(ledger: LedgerPort, recommendationId: string | null) {
+    if (recommendationId === null) return;
+    const decision = await ledger.findLastDecision(recommendationId);
+    if (decision === "accept") return;
+    const message = decision === undefined ? "Rekomendasi ini tidak ditemukan." : "Terima rekomendasinya dulu, baru tautkan transaksinya.";
+    throw new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", "recommendationId"], code: "custom", message }]);
+  }
+
   private async toWrite(
     ledger: LedgerPort,
     input: CreatePortfolioTransaction | ReplacePortfolioTransaction,
@@ -353,6 +364,7 @@ export class PortfolioService implements PortfolioOperations {
       type: input.type,
       instrumentId: await this.resolveInstrument(ledger, input),
       goalId: input.goalId ?? null,
+      recommendationId: input.recommendationId ?? null,
       currency: input.currency,
       quantity: input.quantity ?? null,
       unitPrice: input.unitPrice ?? null,
@@ -391,6 +403,7 @@ export class PortfolioService implements PortfolioOperations {
       }
 
       await this.assertLinkable(ledger, write.goalId);
+      await this.assertAccepted(ledger, write.recommendationId);
       await this.assertLedgerValid(ledger, write);
       const id = await ledger.createTransaction(write);
       const stored = id === null
@@ -412,8 +425,10 @@ export class PortfolioService implements PortfolioOperations {
       }
       assertIfMatch(context.ifMatch, existing);
       const write = await this.toWrite(ledger, input, existing.idempotencyKey);
-      // A correction may keep the link to a goal that was archived since.
+      // A correction may keep the link to a goal that was archived since, or to
+      // a recommendation about which the user changed their mind.
       if (write.goalId !== existing.goalId) await this.assertLinkable(ledger, write.goalId);
+      if (write.recommendationId !== existing.recommendationId) await this.assertAccepted(ledger, write.recommendationId);
       await this.assertLedgerValid(ledger, write, id);
       if (!(await ledger.replaceTransaction(id, write))) {
         throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang disunting. Muat ulang lalu coba lagi.");

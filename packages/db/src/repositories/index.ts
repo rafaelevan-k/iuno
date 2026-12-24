@@ -138,3 +138,16 @@ export {
   type RecommendationSnapshotRow,
   type RecommendationStage,
 } from "./recommendations.js";
+export { DecisionRepository, type DecisionRecord, type DecisionRow } from "./decisions.js";
+export {
+  countJournalKeys,
+  encryptJournalAgain,
+  JournalRepository,
+  purgeDeletedJournalEntries,
+  type JournalEntryDetailRow,
+  type JournalEntryRecord,
+  type JournalEntryRow,
+  type JournalListOptions,
+  type JournalPosition,
+  type JournalTexts,
+} from "./journal.js";

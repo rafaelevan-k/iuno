@@ -49,6 +49,7 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
       cashAmount: input.grossAmount,
       occurredAt: input.occurredAt,
       goalId: input.goalId ?? null,
+      recommendationId: input.recommendationId ?? null,
       notes: input.notes ?? null,
     });
   }
@@ -71,12 +72,13 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
     http.get("*/v1/portfolio/performance", () => HttpResponse.json(ledger.performance ?? performance)),
     http.get("*/v1/instruments", () => HttpResponse.json(fixture(InstrumentPageSchema, { items: ledger.instruments.map(catalogInstrument), pageInfo: { nextCursor: null, hasNextPage: false } }))),
     http.get(TRANSACTIONS, ({ request }) => {
-      const { type, instrumentId, goalId, from, to, status, search, cursor, limit } = PortfolioTransactionQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+      const { type, instrumentId, goalId, recommendationId, from, to, status, search, cursor, limit } = PortfolioTransactionQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
       const day = (item: PortfolioTransaction) => new Date(Date.parse(item.occurredAt) + 7 * 3_600_000).toISOString().slice(0, 10);
       const found = ledger.transactions.filter((item) =>
         (type === undefined || type.includes(item.type))
         && (instrumentId === undefined || item.instrument?.id === instrumentId)
         && (goalId === undefined || item.goalId === goalId)
+        && (recommendationId === undefined || item.recommendationId === recommendationId)
         && (from === undefined || day(item) >= from)
         && (to === undefined || day(item) <= to)
         && (status === "all" || (item.voidedAt === null) === (status === "active"))

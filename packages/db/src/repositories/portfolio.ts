@@ -3,12 +3,15 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql }
 import type { IunoDatabase } from "../client.js";
 import {
   auditEvents,
+  decisionLogs,
   goals,
   instruments,
+  recommendations,
   transactions,
 } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
 import { findActiveCorporateActions } from "./corporate-action-queries.js";
+import { lastDecisionFirst } from "./decisions.js";
 import { findLatestPrices } from "./instruments.js";
 
 export type ManualInstrumentRecord = {
@@ -23,6 +26,7 @@ export type TransactionWriteRecord = {
   type: string;
   instrumentId: string | null;
   goalId: string | null;
+  recommendationId: string | null;
   currency: string;
   quantity: string | null;
   unitPrice: string | null;
@@ -40,6 +44,7 @@ export type PortfolioTransactionRow = {
   instrumentId: string | null;
   type: string;
   goalId: string | null;
+  recommendationId: string | null;
   currency: string;
   quantity: string | null;
   unitPrice: string | null;
@@ -68,6 +73,7 @@ export type TransactionListOptions = {
   types?: string[] | undefined;
   instrumentId?: string | undefined;
   goalId?: string | undefined;
+  recommendationId?: string | undefined;
   /** From this moment on. */
   from?: Date | undefined;
   /** Up to, but not including, this moment. */
@@ -132,6 +138,18 @@ export class PortfolioRepository {
     return rows.length > 0;
   }
 
+  /** Undefined when this user has no such recommendation, null when nothing was decided about it. */
+  async findLastDecision(recommendationId: string): Promise<string | null | undefined> {
+    const [row] = await this.db
+      .select({ decision: decisionLogs.decision })
+      .from(recommendations)
+      .leftJoin(decisionLogs, eq(decisionLogs.recommendationId, recommendations.id))
+      .where(and(eq(recommendations.id, recommendationId), eq(recommendations.userId, this.ownerUserId)))
+      .orderBy(...lastDecisionFirst)
+      .limit(1);
+    return row && row.decision;
+  }
+
   async listInstruments() {
     return this.db
       .select()
@@ -182,7 +200,7 @@ export class PortfolioRepository {
 
   /** One part of the ledger, the latest first. */
   async listTransactions(options: TransactionListOptions): Promise<PortfolioTransactionRow[]> {
-    const { status, types, instrumentId, goalId, from, before, search, after } = options;
+    const { status, types, instrumentId, goalId, recommendationId, from, before, search, after } = options;
     const rows = await this.selectTransactions()
       .where(
         and(
@@ -192,6 +210,7 @@ export class PortfolioRepository {
           types && inArray(transactions.type, types),
           instrumentId === undefined ? undefined : eq(transactions.instrumentId, instrumentId),
           goalId === undefined ? undefined : eq(transactions.goalId, goalId),
+          recommendationId === undefined ? undefined : eq(transactions.recommendationId, recommendationId),
           from && gte(transactions.occurredAt, from),
           before && lt(transactions.occurredAt, before),
           search === undefined
@@ -307,6 +326,7 @@ export class PortfolioRepository {
         type: input.type,
         instrumentId: input.instrumentId,
         goalId: input.goalId,
+        recommendationId: input.recommendationId,
         currency: input.currency,
         quantity: input.quantity,
         unitPrice: input.unitPrice,
@@ -362,6 +382,7 @@ export class PortfolioRepository {
         type: input.type,
         instrumentId: input.instrumentId,
         goalId: input.goalId,
+        recommendationId: input.recommendationId,
         currency: input.currency,
         quantity: input.quantity,
         unitPrice: input.unitPrice,

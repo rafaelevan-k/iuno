@@ -1,5 +1,6 @@
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldDataFetches, deleteOldJobs, listUserIds, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
+import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
 
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
@@ -45,6 +46,7 @@ export const createJobDefinitions = (
       await deleteExpiredImportPreviews(db);
       await deleteOldDataFetches(db);
       await deleteOldJobs(db);
+      await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
     },
   }),
   defineJob({

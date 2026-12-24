@@ -81,6 +81,22 @@ const PriceMaxAgeSchema = z.string().default("").transform((value, context) => {
   return ages;
 });
 
+const KEY_BYTES = 32;
+
+/** Such as `1:KEY,2:KEY`. The highest version encrypts; the others only still decrypt. */
+const JournalKeysSchema = z.string().transform((value, context) => {
+  const keys = value.split(",").map((entry) => {
+    // The message must not repeat what it is about.
+    const [, version, key] = /^\s*([1-9]\d{0,5}):([A-Za-z0-9_-]{43})\s*$/.exec(entry) ?? [];
+    return version === undefined || key === undefined || Buffer.from(key, "base64url").length !== KEY_BYTES ? undefined : { version: Number(version), key };
+  });
+  if (!keys.every((key) => key !== undefined) || new Set(keys.map(({ version }) => version)).size !== keys.length) {
+    context.addIssue({ code: "custom", message: "Use version:key, separated by commas, with a different version for each key of 32 bytes in base64url" });
+    return z.NEVER;
+  }
+  return keys;
+});
+
 const ApiEnvironmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: integerFromEnvironment(1, 65_535).default(3001),
@@ -130,6 +146,7 @@ const ApiEnvironmentSchema = z.object({
     z.string().min(32, "Must have at least 32 characters"),
   ),
   BETTER_AUTH_URL: optional(OriginSchema),
+  JOURNAL_ENCRYPTION_KEYS: optional(JournalKeysSchema),
   GOOGLE_CLIENT_ID: optional(z.string()),
   GOOGLE_CLIENT_SECRET: optional(z.string()),
 }).superRefine((environment, context) => {
@@ -143,6 +160,7 @@ const ApiEnvironmentSchema = z.object({
     require("IUNO_OWNER_EMAIL", message);
     require("BETTER_AUTH_SECRET", message);
     require("BETTER_AUTH_URL", message);
+    require("JOURNAL_ENCRYPTION_KEYS", message);
     if (environment.BETTER_AUTH_URL?.startsWith("http:")) {
       context.addIssue({
         code: "custom",
@@ -177,6 +195,9 @@ export type AuthConfig = {
   url: string;
   google?: { clientId: string; clientSecret: string };
 };
+
+/** 32 bytes in base64url. */
+export type JournalKey = { version: number; key: string };
 
 /** How work outside requests gets started. */
 export type JobConfig =
@@ -214,6 +235,8 @@ export type ApiConfig = {
   /** Names the ledger that the first sign-in takes over; not used per request. */
   ownerIdentityProvider: string;
   ownerSubject: string;
+  /** Encrypt the journal, which is not available without them; production requires them. */
+  journalKeys?: JournalKey[];
   /** Absent until IUNO_OWNER_EMAIL is set; production requires it. */
   auth?: AuthConfig;
 };
@@ -271,6 +294,7 @@ export function readApiConfig(
     trustProxy: result.data.TRUST_PROXY,
     ownerIdentityProvider: result.data.IUNO_OWNER_IDENTITY_PROVIDER,
     ownerSubject: result.data.IUNO_OWNER_SUBJECT,
+    ...(result.data.JOURNAL_ENCRYPTION_KEYS ? { journalKeys: result.data.JOURNAL_ENCRYPTION_KEYS } : {}),
     ...(ownerEmail && secret ? { auth: { ownerEmail, secret, url, ...google } } : {}),
   };
 }

@@ -131,7 +131,7 @@ describe("upgrading a database that already has transactions", () => {
       await database.migrate();
 
       expect((await read()).rows).toEqual([
-        { ...before, unit_price: "1523.46000000", version: 1, import_batch_id: null },
+        { ...before, unit_price: "1523.46000000", version: 1, import_batch_id: null, recommendation_id: null },
       ]);
       const [oldInstrument] = ((await db.execute(sql`select * from instruments`)) as unknown as { rows: object[] }).rows;
       expect(oldInstrument).toMatchObject({ minimum_order: "0.00", metadata_status: "unverified", metadata_verified_on: null, merged_into_id: null, version: 1 });

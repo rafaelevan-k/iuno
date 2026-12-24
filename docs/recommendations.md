@@ -94,6 +94,21 @@ Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Setiap angka p
 - **`freshUntil`:** setelah waktu ini, harga yang dipakai dianggap terlalu lama.
 - **Versi:** kebijakan, rumus, skema, dan snapshot tercatat. Model, prompt, dan validator kosong selama AI tidak dipakai.
 
+## Keputusanmu
+
+`POST /v1/recommendations/:id/decision` mencatat apa yang kamu putuskan. Iuno tidak membeli apa pun dan tidak membuat transaksi karenanya.
+
+| Keputusan | Yang wajib diisi |
+|---|---|
+| `accept` | `actualAmount`, nominal yang benar-benar dipakai, kalau aksinya `CONSIDER_BUY` |
+| `reject` | `reason` |
+| `defer` | `reason` dan `reviewOn`, tanggal setelah hari ini |
+
+- **Berubah pikiran** menambah keputusan baru. Yang lama tetap ada dan tidak bisa diubah, juga langsung di database. Yang berlaku adalah yang terakhir; semuanya ada di `GET /v1/recommendations/:id/decisions`.
+- **Perasaan** (`emotion`) opsional dan hanya berasal dari pilihanmu.
+- **Menautkan transaksi:** isi `recommendationId` saat mencatat transaksi. Rekomendasinya harus sudah kamu terima. Tautan itu tetap ada walaupun kamu berubah pikiran sesudahnya, karena transaksinya memang terjadi.
+- **Alasan disimpan tanpa enkripsi**, berbeda dengan [jurnal](journal.md). Keputusan tidak bisa diubah, jadi kuncinya tidak akan pernah bisa diganti. Tulis hal yang pribadi di jurnal.
+
 ## Rekonstruksi
 
 `reconstruct(db, userId, recommendationId)` menghitung ulang keputusan dari snapshot dan kebijakan yang tersimpan, lalu membandingkannya dengan yang diterbitkan. Harga, profil, atau katalog yang berubah sesudahnya tidak berpengaruh. Snapshot yang isinya tidak cocok dengan sidik jarinya ditolak.

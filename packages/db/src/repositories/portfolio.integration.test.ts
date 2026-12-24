@@ -39,6 +39,7 @@ function deposit(overrides: Partial<TransactionWriteRecord> = {}): TransactionWr
     type: "cash_deposit",
     instrumentId: null,
     goalId: null,
+    recommendationId: null,
     currency: "IDR",
     quantity: null,
     unitPrice: null,

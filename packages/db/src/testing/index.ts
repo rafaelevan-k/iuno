@@ -6,6 +6,7 @@ export {
 export {
   seedInstrument,
   seedMarketSnapshot,
+  seedRecommendation,
   seedTransaction,
   seedUser,
 } from "./seed.js";

@@ -18,6 +18,7 @@ import { createPriceSources } from "./data-sources/providers.js";
 import { createUserServices } from "./http/user-services.js";
 import { createJobDefinitions, recurringJobs } from "./jobs/definitions.js";
 import { Jobs } from "./jobs/jobs.js";
+import { JournalCipher } from "./journal/cipher.js";
 import { createLocalDispatcher } from "./jobs/local-dispatcher.js";
 import { createJobWorkerRouter, createQStashDispatcher } from "./jobs/qstash.js";
 
@@ -29,6 +30,7 @@ const authConfig = config.auth;
 if (authConfig === undefined) {
   console.warn("Sign-in is disabled, so no data can be opened: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
 }
+if (config.journalKeys === undefined) console.warn("The journal is off: set JOURNAL_ENCRYPTION_KEYS in .env");
 const auth =
   authConfig && createAuth({ config: { ...config, auth: authConfig }, db: database.db });
 const rateLimitStore =
@@ -50,7 +52,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalCipher: config.journalKeys && new JournalCipher(config.journalKeys) }),
   checkReadiness: () => pingDatabase(database.db),
   eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),

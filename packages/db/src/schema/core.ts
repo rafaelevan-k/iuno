@@ -674,6 +674,8 @@ export const transactions = pgTable(
     externalReference: text("external_reference"),
     /** The file that this entry came from. */
     importBatchId: uuid("import_batch_id").references(() => importBatches.id),
+    /** The accepted recommendation that this follows. */
+    recommendationId: uuid("recommendation_id").references((): AnyPgColumn => recommendations.id, { onDelete: "set null" }),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull(),
     /** Increases with every change; clients send it back to detect conflicts. */
     version: integer("version").notNull().default(1),
@@ -689,6 +691,7 @@ export const transactions = pgTable(
     index("transactions_user_occurred_idx").on(table.userId, table.occurredAt),
     index("transactions_goal_idx").on(table.goalId),
     index("transactions_import_batch_idx").on(table.importBatchId),
+    index("transactions_recommendation_idx").on(table.recommendationId),
     index("transactions_instrument_occurred_idx").on(
       table.instrumentId,
       table.occurredAt,
@@ -1244,6 +1247,8 @@ export const decisionLogs = pgTable(
     actualAmount: money("actual_amount"),
     reason: text("reason"),
     emotionTag: text("emotion_tag"),
+    /** When a deferred decision comes up again. */
+    reviewOn: date("review_on"),
     decidedAt: instant("decided_at").notNull().defaultNow(),
   },
   (table) => [
@@ -1257,6 +1262,9 @@ export const decisionLogs = pgTable(
       "decision_logs_actual_amount_check",
       sql`${table.actualAmount} is null or ${table.actualAmount} >= 0`,
     ),
+    check("decision_logs_accept_check", sql`${table.decision} = 'accept' or ${table.actualAmount} is null`),
+    check("decision_logs_reason_check", sql`${table.decision} = 'accept' or ${table.reason} is not null`),
+    check("decision_logs_review_check", sql`(${table.decision} = 'defer') = (${table.reviewOn} is not null)`),
   ],
 ).enableRLS();
 
@@ -1293,6 +1301,10 @@ export const behaviorSignals = pgTable(
   ],
 ).enableRLS();
 
+/** An initialization vector, a dot, and what AES-GCM made of the text; both in base64url. */
+const isEncrypted = (column: AnyPgColumn) => sql`${column} ~ '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}$'`;
+
+/** The three texts are encrypted by the API; whoever reads this table cannot read them. */
 export const journalEntries = pgTable(
   "journal_entries",
   {
@@ -1304,11 +1316,18 @@ export const journalEntries = pgTable(
       () => recommendations.id,
       { onDelete: "set null" },
     ),
+    instrumentId: uuid("instrument_id").references(() => instruments.id, { onDelete: "set null" }),
+    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "set null" }),
     thesis: text("thesis").notNull(),
     emotion: text("emotion"),
     expectation: text("expectation"),
+    /** Which key the texts were encrypted with. */
+    keyVersion: integer("key_version").notNull(),
+    /** The start of that day in Jakarta. */
     reviewAt: instant("review_at"),
     aiProcessingConsent: boolean("ai_processing_consent").notNull().default(false),
+    /** Increases when the user changes something, not when the key is replaced. */
+    version: integer("version").notNull().default(1),
     createdAt: instant("created_at").notNull().defaultNow(),
     updatedAt: instant("updated_at").notNull().defaultNow(),
     deletedAt: instant("deleted_at"),
@@ -1316,6 +1335,11 @@ export const journalEntries = pgTable(
   (table) => [
     index("journal_entries_user_created_idx").on(table.userId, table.createdAt),
     index("journal_entries_recommendation_idx").on(table.recommendationId),
+    index("journal_entries_instrument_idx").on(table.instrumentId),
+    index("journal_entries_transaction_idx").on(table.transactionId),
+    index("journal_entries_key_version_idx").on(table.keyVersion),
+    check("journal_entries_encrypted_check", sql`${isEncrypted(table.thesis)} and coalesce(${isEncrypted(table.emotion)}, true) and coalesce(${isEncrypted(table.expectation)}, true)`),
+    check("journal_entries_version_check", sql`${table.version} >= 1 and ${table.keyVersion} >= 1`),
   ],
 ).enableRLS();
 

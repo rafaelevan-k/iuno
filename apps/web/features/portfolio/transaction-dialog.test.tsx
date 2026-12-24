@@ -353,7 +353,8 @@ describe("saving", () => {
 
 describe("a correction", () => {
   it("starts from the entry with all its decimals and names the version it changes", async () => {
-    const linked = { ...subscription, notes: "Reksa dana pertama", goalId: goal.id, feeAmount: "1500.00", version: 4 };
+    const recommendationId = "00000000-0000-4000-8000-0000000000bb";
+    const linked = { ...subscription, notes: "Reksa dana pertama", goalId: goal.id, recommendationId, feeAmount: "1500.00", version: 4 };
     server.use(...ledgerHandlers({ summary, transactions: [linked], instruments: [moneyMarketFund] }));
     const { user } = await renderPortfolio();
     await user.click((await openDetails(user, "Reksa dana pertama")).getByRole("button", { name: "Koreksi" }));
@@ -373,7 +374,7 @@ describe("a correction", () => {
     await isSaved();
     expect(requests.sent[0]).toMatchObject({
       method: "PUT", path: `/api/v1/portfolio/transactions/${linked.id}`, ifMatch: `"4"`,
-      body: { type: "subscription", instrumentId: moneyMarketFund.id, quantity: "131.2805", unitPrice: "1523.4567", grossAmount: "200000", feeAmount: "1500", occurredAt: linked.occurredAt, goalId: goal.id, notes: "Reksa dana pertama" },
+      body: { type: "subscription", instrumentId: moneyMarketFund.id, quantity: "131.2805", unitPrice: "1523.4567", grossAmount: "200000", feeAmount: "1500", occurredAt: linked.occurredAt, goalId: goal.id, recommendationId, notes: "Reksa dana pertama" },
     });
     await waitFor(() => expect(screen.getByRole("button", { name: /Test Money Market Fund/ })).toHaveFocus());
   });

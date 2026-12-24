@@ -7,6 +7,7 @@
     "auth:reset-password": "tsx src/scripts/reset-password.ts",
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/server.ts",
+    "journal:replace-key": "tsx src/scripts/replace-journal-key.ts",
     "lint": "eslint .",
     "start": "node dist/server.js",
     "test": "vitest run",

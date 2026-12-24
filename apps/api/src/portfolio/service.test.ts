@@ -71,6 +71,7 @@ function row(
     instrumentId: input.instrumentId,
     type: input.type,
     goalId: input.goalId,
+    recommendationId: input.recommendationId,
     currency: input.currency,
     quantity: input.quantity === null ? null : pgNumeric(input.quantity, 8),
     unitPrice: input.unitPrice === null ? null : pgMoney(input.unitPrice),
@@ -107,6 +108,7 @@ class MemoryPortfolioRepository {
 
   async findInstrumentId(id: string) { return id; }
   async isLinkableGoal() { return true; }
+  async findLastDecision() { return "accept"; }
   async ensureManualInstrument() { return instrument("b4eeb9a7-a843-4580-9be8-e20659188381"); }
   async listTransactions() { return []; }
   async listTransactionAudit() { return []; }
@@ -170,6 +172,7 @@ describe("PortfolioService", () => {
       type: "buy",
       instrumentId,
       goalId: null,
+      recommendationId: null,
       currency: "IDR",
       quantity: "1",
       unitPrice: "1000",
@@ -203,6 +206,7 @@ describe("PortfolioService", () => {
     const base = {
       instrumentId,
       goalId: null,
+      recommendationId: null,
       currency: "IDR",
       quantity: "1",
       unitPrice: "1000",

@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 
+import { eq } from "drizzle-orm";
+
 import type { IunoDatabase } from "../client.js";
 import {
+  financialProfiles,
   instruments,
   marketSnapshots,
+  recommendationRequests,
+  recommendations,
+  riskAssessments,
   transactions,
   users,
 } from "../schema/core.js";
@@ -54,6 +60,36 @@ export async function seedInstrument(
       })
       .returning(),
   );
+}
+
+/** Defaults to one that says to hold. It has no facts, so it is not one to show. */
+export async function seedRecommendation(
+  db: IunoDatabase,
+  userId: string,
+  overrides: Overrides<typeof recommendations> = {},
+) {
+  // A user has one present profile, which several recommendations can share.
+  const present = { userId, version: 1, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") };
+  const [knownProfile] = await db.select().from(financialProfiles).where(eq(financialProfiles.userId, userId)).limit(1);
+  const profile = knownProfile ?? firstRow(await db.insert(financialProfiles).values({
+    ...present, monthlyIncome: "8000000", monthlyExpenses: "4000000", totalDebt: "0",
+    emergencyFundCurrent: "12000000", emergencyFundTarget: "12000000", investableBudget: "200000",
+  }).returning());
+  const [knownAssessment] = await db.select().from(riskAssessments).where(eq(riskAssessments.userId, userId)).limit(1);
+  const assessment = knownAssessment ?? firstRow(await db.insert(riskAssessments).values({
+    ...present, questionnaireVersion: "test", answers: {},
+    capacityScore: 50, willingnessScore: 50, knowledgeScore: 50, lossToleranceScore: 50, horizonScore: 50, riskLimitScore: 50,
+  }).returning());
+  const request = firstRow(await db.insert(recommendationRequests).values({
+    userId, financialProfileId: profile.id, riskAssessmentId: assessment.id, budgetAmount: "200000",
+    confirmedFreeCash: "200000", horizonMonths: 60, constraints: {}, idempotencyKey: randomUUID(),
+  }).returning());
+  return firstRow(await db.insert(recommendations).values({
+    recommendationRequestId: request.id, userId, action: "HOLD", summary: "Tahan dulu.", explanation: {},
+    confidence: "medium", confidenceReasons: [], assumptions: [], alternatives: [], invalidationTriggers: [],
+    investableCash: "200000", unallocatedCash: "200000", modelVersion: "none", promptVersion: "none", policyVersion: "policy-v1",
+    formulaVersion: "test", schemaVersion: "test", snapshotVersion: "test", validatorVersion: "none", ...overrides,
+  }).returning());
 }
 
 /** Defaults to a Rp250.000 cash deposit. */

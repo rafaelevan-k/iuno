@@ -16,6 +16,7 @@
     "db:generate": "pnpm --filter @iuno/db db:generate",
     "db:migrate": "pnpm --filter @iuno/db db:migrate",
     "db:studio": "pnpm --filter @iuno/db db:studio",
+    "journal:replace-key": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api journal:replace-key",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",

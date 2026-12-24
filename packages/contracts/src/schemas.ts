@@ -231,6 +231,8 @@ const TransactionWriteFieldsSchema = z.strictObject({
   instrumentId: z.uuid().optional(),
   instrument: ManualInstrumentSchema.optional(),
   goalId: z.uuid().optional(),
+  /** The accepted recommendation that this follows. */
+  recommendationId: z.uuid().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).default("IDR"),
   quantity: QuantityAmountSchema.optional(),
   unitPrice: UnitPriceSchema.optional(),
@@ -321,6 +323,8 @@ export const PortfolioTransactionQuerySchema = CursorPaginationQuerySchema.exten
   instrumentId: z.uuid().optional(),
   /** Only what is linked to this goal. */
   goalId: z.uuid().optional(),
+  /** Only what follows this recommendation. */
+  recommendationId: z.uuid().optional(),
   /** First and last day, both included, as dates in Jakarta. */
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
@@ -339,6 +343,7 @@ export const PortfolioTransactionSchema = z.strictObject({
   type: PortfolioTransactionTypeSchema,
   instrument: PortfolioInstrumentSchema.nullable(),
   goalId: z.uuid().nullable(),
+  recommendationId: z.uuid().nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   quantity: z.string().nullable(),
   unitPrice: z.string().nullable(),

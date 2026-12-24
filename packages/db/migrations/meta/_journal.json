@@ -162,6 +162,13 @@
       "when": 1798059456256,
       "tag": "0022_fact_subject",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798060659366,
+      "tag": "0023_decisions_and_journal",
+      "breakpoints": true
     }
   ]
 }

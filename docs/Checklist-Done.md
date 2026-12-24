@@ -282,8 +282,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Render sumber dan data-as-of terlengkap.
 - [x] Render component score breakdown dan raw metrics.
 - [x] Render policy/formula/prompt/model/schema versions.
-- [ ] Buat decision action: accept, reject, atau defer.
-- [ ] Catat nominal aktual, alasan, dan optional emotion tag.
+- [~] Buat decision action: accept, reject, atau defer. API sudah ada; tampilannya belum.
+- [~] Catat nominal aktual, alasan, dan optional emotion tag. API sudah ada; tampilannya belum.
 - [ ] Wajib tampilkan human confirmation dan disclaimer pada titik keputusan.
 
 ### C10. Assistant Production — P1
@@ -300,8 +300,8 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C11. Behavior dan Journal — P1
 
-- [ ] Implementasikan journal CRUD dan offline draft.
-- [ ] Buat field thesis, emotion, expectation, dan review date.
+- [~] Implementasikan journal CRUD dan offline draft. API sudah ada; tampilan dan draft offline belum.
+- [~] Buat field thesis, emotion, expectation, dan review date. API sudah ada; tampilannya belum.
 - [ ] Implementasikan decision/outcome review.
 - [ ] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis.
 - [ ] Tampilkan evidence dan confidence setiap behavior signal.
@@ -443,7 +443,7 @@ Bagian ini tidak boleh dianggap production-ready.
 ### D5. AI Orchestrator
 
 - [!] Putuskan monthly OpenAI budget dan per-request token ceiling.
-- [!] Putuskan apakah behavior journal opt-in per analisis atau default dengan consent.
+- [x] Putuskan apakah behavior journal opt-in per analisis atau default dengan consent. Opt-in per entri dan per analisis, di atas persetujuan terpisah.
 - [ ] Integrasikan OpenAI Responses API hanya dari backend.
 - [ ] Gunakan model/configuration dari environment, bukan browser.
 - [ ] Buat strict JSON Schema untuk recommendation output.
@@ -460,7 +460,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [ ] Buat threat model, termasuk prompt injection dari sumber eksternal.
 - [ ] Terapkan encryption in transit dan at rest.
-- [ ] Terapkan field-level encryption untuk catatan sangat sensitif.
+- [x] Terapkan field-level encryption untuk catatan sangat sensitif. Jurnal (`docs/journal.md`).
 - [ ] Terapkan least-privilege DB roles.
 - [~] Review RLS sebagai defense-in-depth. Seluruh tabel sudah RLS-enabled dan akses `anon`/`authenticated` dicabut; ownership policy menunggu keputusan auth provider.
 - [ ] Terapkan redaction sebelum data dikirim ke AI.
@@ -482,7 +482,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [!] Apakah data EOD cukup atau diperlukan intraday?
 - [!] Berapa target dana darurat dan aturan hard block sebelum investasi?
 - [!] Berapa batas biaya OpenAI dan market data per bulan?
-- [!] Apakah behavior journal diproses AI secara default atau opt-in per analisis?
+- [x] Apakah behavior journal diproses AI secara default atau opt-in per analisis? Opt-in per entri dan per analisis.
 - [x] Pilih auth provider. Better Auth.
 - [~] Pilih market data provider berlisensi. EODHD paket gratis untuk pemakaian pribadi; rilis ke orang lain butuh lisensi komersial (`docs/data-sources.md`).
 - [x] Migrasi ke pnpm/Turborepo `apps/web` dilakukan pada fase foundation.
