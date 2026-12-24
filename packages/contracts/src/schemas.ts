@@ -235,7 +235,8 @@ export const ManualInstrumentSchema = z.strictObject({
 
 export type ManualInstrument = z.infer<typeof ManualInstrumentSchema>;
 
-const TransactionWriteFieldsSchema = z.strictObject({
+/** What is written down about a transaction, without the rules that depend on its type. */
+export const TransactionFieldsSchema = z.strictObject({
   type: PortfolioTransactionTypeSchema,
   instrumentId: z.uuid().optional(),
   instrument: ManualInstrumentSchema.optional(),
@@ -270,7 +271,7 @@ export const UNIT_TRANSACTION_TYPES: ReadonlySet<PortfolioTransactionType> = new
 ]);
 
 function validateTransactionWrite(
-  value: z.infer<typeof TransactionWriteFieldsSchema>,
+  value: z.infer<typeof TransactionFieldsSchema>,
   context: z.RefinementCtx,
 ) {
   const hasInstrument = value.instrumentId !== undefined || value.instrument !== undefined;
@@ -303,7 +304,7 @@ function validateTransactionWrite(
 /** Value of the `Idempotency-Key` header that every mutation requires. */
 export const IdempotencyKeySchema = z.uuid();
 
-export const CreatePortfolioTransactionSchema = TransactionWriteFieldsSchema.superRefine(
+export const CreatePortfolioTransactionSchema = TransactionFieldsSchema.superRefine(
   validateTransactionWrite,
 );
 
@@ -311,7 +312,7 @@ export type CreatePortfolioTransaction = z.infer<
   typeof CreatePortfolioTransactionSchema
 >;
 
-export const ReplacePortfolioTransactionSchema = TransactionWriteFieldsSchema.superRefine(
+export const ReplacePortfolioTransactionSchema = TransactionFieldsSchema.superRefine(
   validateTransactionWrite,
 );
 

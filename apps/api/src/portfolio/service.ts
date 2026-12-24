@@ -107,7 +107,7 @@ function notesFromMetadata(metadata: Record<string, unknown>) {
   return typeof metadata.notes === "string" ? metadata.notes : null;
 }
 
-function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
+export function mapTransaction(row: PortfolioTransactionRow): PortfolioTransaction {
   return {
     id: row.id,
     type: row.type as PortfolioTransactionType,
@@ -391,7 +391,8 @@ export class PortfolioService implements PortfolioOperations {
     );
   }
 
-  async createTransaction(input: CreatePortfolioTransaction, context: MutationContext) {
+  /** A device that was offline has chosen the ID already. */
+  async createTransaction(input: CreatePortfolioTransaction, context: MutationContext, newId?: string) {
     return this.repository.withLedgerTransaction(context, async (ledger) => {
       const write = await this.toWrite(ledger, input, context.idempotencyKey);
       const existing = await ledger.findByIdempotencyKey(context.idempotencyKey);
@@ -408,7 +409,7 @@ export class PortfolioService implements PortfolioOperations {
       await this.assertLinkable(ledger, write.goalId);
       await this.assertAccepted(ledger, write.recommendationId);
       await this.assertLedgerValid(ledger, write);
-      const id = await ledger.createTransaction(write);
+      const id = await ledger.createTransaction(write, newId);
       const stored = id === null
         ? await ledger.findByIdempotencyKey(context.idempotencyKey)
         : await ledger.getTransaction(id);
@@ -418,6 +419,12 @@ export class PortfolioService implements PortfolioOperations {
       }
       return { transaction: mapTransaction(stored), replayed: id === null };
     });
+  }
+
+  /** Whether an entry already is what this change would make of it. */
+  async isAlready(id: string, input: ReplacePortfolioTransaction): Promise<boolean> {
+    const existing = await this.repository.getTransaction(id);
+    return existing !== null && sameWrite(existing, await this.toWrite(this.repository, input, existing.idempotencyKey));
   }
 
   async replaceTransaction(id: string, input: ReplacePortfolioTransaction, context: MutationContext) {

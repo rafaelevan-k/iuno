@@ -102,8 +102,13 @@ export class JournalService {
     return toEntry(row, this.open(row));
   }
 
-  async create(input: WriteJournalEntry, context: MutationContext): Promise<JournalReceipt> {
-    const id = randomUUID();
+  /** Those of these entries that are not deleted, in no particular order. */
+  async listByIds(ids: string[]): Promise<JournalEntry[]> {
+    return (await this.journal.listByIds(ids)).map((row) => toEntry(row, this.open(row)));
+  }
+
+  /** A device that was offline has chosen the ID already. */
+  async create(input: WriteJournalEntry, context: MutationContext, id: string = randomUUID()): Promise<JournalReceipt> {
     return this.journal.withJournalTransaction(context, async (journal) => receiptOf(await journal.create(id, await this.toRecord(journal, id, input))));
   }
 

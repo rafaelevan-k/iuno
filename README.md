@@ -106,6 +106,12 @@ Tanggal tinjau di jurnal dan rekomendasi yang ditunda menjadi tinjauan. Iuno
 menilai cara keputusannya dibuat, terpisah dari untung ruginya. Aturannya ada di
 [docs/reviews.md](docs/reviews.md).
 
+## Sinkronisasi perangkat
+
+Transaksi dan jurnal bisa diubah tanpa koneksi lalu dikirim belakangan, tepat satu
+kali. Cara kerjanya, termasuk kapan pengguna harus memilih, ada di
+[docs/sync.md](docs/sync.md).
+
 ## AI
 
 AI menuliskan penjelasan rekomendasi dan menjawab pertanyaan di

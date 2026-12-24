@@ -288,6 +288,14 @@ export class PortfolioRepository {
     return row === undefined ? null : { ...row.transaction, instrument: row.instrument };
   }
 
+  /** Those of these entries that are not cancelled, in no particular order. */
+  async listByIds(ids: string[]): Promise<PortfolioTransactionRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.selectTransactions()
+      .where(and(inArray(transactions.id, ids), eq(transactions.userId, this.ownerUserId), isNull(transactions.voidedAt)));
+    return rows.map(({ transaction, instrument }) => ({ ...transaction, instrument }));
+  }
+
   /** Every recorded change of one entry, oldest first. */
   async listTransactionAudit(id: string): Promise<TransactionAuditRow[]> {
     return this.db
@@ -333,10 +341,12 @@ export class PortfolioRepository {
     return row === undefined ? null : { ...row.transaction, instrument: row.instrument };
   }
 
-  async createTransaction(input: TransactionWriteRecord) {
+  /** The database chooses the ID when it is left out. */
+  async createTransaction(input: TransactionWriteRecord, id?: string) {
     const inserted = await this.db
       .insert(transactions)
       .values({
+        ...(id === undefined ? {} : { id }),
         userId: this.ownerUserId,
         type: input.type,
         instrumentId: input.instrumentId,

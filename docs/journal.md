@@ -35,7 +35,7 @@ Entri yang dihapus langsung hilang dari daftar dan bisa dikembalikan lewat `POST
 
 ## Enkripsi
 
-Kunci ini juga dipakai untuk [percakapan Assistant](assistant.md#penyimpanan) dan pelajaran di [tinjauan keputusan](reviews.md).
+Kunci ini juga dipakai untuk [percakapan Assistant](assistant.md#penyimpanan), pelajaran di [tinjauan keputusan](reviews.md), dan isi jurnal yang dikirim perangkat lewat [sinkronisasi](sync.md#yang-disimpan).
 
 Setiap teks dienkripsi dengan AES-256-GCM sebelum sampai ke database. Database menolak teks yang tidak berbentuk hasil enkripsi.
 

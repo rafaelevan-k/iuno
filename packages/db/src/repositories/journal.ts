@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { instruments, journalEntries, recommendations, transactions, userSettings } from "../schema/core.js";
@@ -91,6 +91,13 @@ export class JournalRepository {
   async get(id: string): Promise<JournalEntryDetailRow | undefined> {
     const [row] = await this.select().where(and(this.isOwn(id), isNull(journalEntries.deletedAt)));
     return row && toDetail(row);
+  }
+
+  /** Those of these entries that are not deleted, in no particular order. */
+  async listByIds(ids: string[]): Promise<JournalEntryDetailRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.select().where(and(inArray(journalEntries.id, ids), eq(journalEntries.userId, this.ownerUserId), isNull(journalEntries.deletedAt)));
+    return rows.map(toDetail);
   }
 
   /** The newest first, without the deleted ones. */

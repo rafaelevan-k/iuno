@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -1571,6 +1572,10 @@ export const outcomeReviews = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * What was changed on a device without a connection, and how that ended. The row
+ * stays, so that an operation is never applied twice; its payload does not.
+ */
 export const syncOperations = pgTable(
   "sync_operations",
   {
@@ -1582,10 +1587,17 @@ export const syncOperations = pgTable(
     entityType: text("entity_type").notNull(),
     entityId: uuid("entity_id"),
     operation: text("operation").notNull(),
-    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    /** Null when there is nothing in it, or once it was kept long enough. What belongs to the journal is encrypted. */
+    payload: jsonb("payload").$type<Record<string, unknown>>(),
+    /** Which key an encrypted payload was encrypted with. */
+    keyVersion: integer("key_version"),
     payloadHash: text("payload_hash").notNull(),
     status: text("status").notNull().default("pending"),
+    /** What a completed one did, and the version that it left behind. */
+    outcome: text("outcome"),
+    entityVersion: integer("entity_version"),
     attemptCount: integer("attempt_count").notNull().default(0),
+    /** Not used: a conflict is worked out from the payload and what is stored now, so that it cannot get out of date. */
     conflict: jsonb("conflict").$type<Record<string, unknown>>(),
     lastErrorCode: text("last_error_code"),
     createdAt: instant("created_at").notNull().defaultNow(),
@@ -1614,6 +1626,33 @@ export const syncOperations = pgTable(
       "sync_operations_attempt_count_check",
       sql`${table.attemptCount} >= 0`,
     ),
+    check("sync_operations_entity_type_check", sql`${table.entityType} in ('transaction', 'journal_entry')`),
+    check("sync_operations_outcome_check", sql`(${table.status} = 'completed') = (${table.outcome} is not null) and (${table.status} = 'completed') = (${table.completedAt} is not null) and coalesce(${table.outcome} in ('applied', 'merged', 'server_kept', 'custom'), true)`),
+    check("sync_operations_encrypted_check", sql`(${table.keyVersion} is not null) = (${table.entityType} = 'journal_entry' and ${table.payload} is not null) and (${table.keyVersion} is null or coalesce(${table.payload} - 'sealed' = '{}'::jsonb and ${table.payload} ->> 'sealed' ~ '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}$', false))`),
+  ],
+).enableRLS();
+
+/**
+ * What a device has to fetch: everything that can be used without a connection,
+ * once, numbered per user in the order in which it last changed. A trigger keeps
+ * it. An entry stays when what it is about is purged, so that a device that comes
+ * back much later still learns about that.
+ */
+export const syncChanges = pgTable(
+  "sync_changes",
+  {
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    changeNumber: bigint("change_number", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityType, table.entityId] }),
+    uniqueIndex("sync_changes_user_number_uidx").on(table.userId, table.changeNumber),
+    check("sync_changes_entity_type_check", sql`${table.entityType} in ('transaction', 'journal_entry')`),
+    check("sync_changes_number_check", sql`${table.changeNumber} >= 1`),
   ],
 ).enableRLS();
 
@@ -1786,6 +1825,7 @@ export const coreTables = [
   journalEntries,
   outcomeReviews,
   syncOperations,
+  syncChanges,
   auditEvents,
   indicatorValues,
   dataFetches,

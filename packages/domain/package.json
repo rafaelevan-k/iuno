@@ -76,6 +76,10 @@
       "types": "./dist/scenarios/index.d.ts",
       "import": "./dist/scenarios/index.js"
     },
+    "./sync": {
+      "types": "./dist/sync/index.d.ts",
+      "import": "./dist/sync/index.js"
+    },
     "./watchlist": {
       "types": "./dist/watchlist/index.d.ts",
       "import": "./dist/watchlist/index.js"

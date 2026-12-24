@@ -51,7 +51,7 @@ Bawaan: Rp75.000 untuk gabungan semua penyedia, paling tinggi Rp1.000.000. Rp0 b
 | `exports` | 7 hari | 1 hari |
 | `syncPayloads` | 30 hari | 1 hari |
 
-Masa simpan percakapan dihitung dari pertanyaan terakhirnya. Semuanya paling lama 3.650 hari. Catatan pemakaian AI minimal 62 hari, karena budget bulanan dihitung dari catatan itu.
+Masa simpan percakapan dihitung dari pertanyaan terakhirnya. `syncPayloads` berlaku untuk isi [perubahan dari perangkat](sync.md#yang-disimpan) yang sudah selesai. Semuanya paling lama 3.650 hari. Catatan pemakaian AI minimal 62 hari, karena budget bulanan dihitung dari catatan itu.
 
 ## Sinyal perilaku
 

@@ -60,6 +60,8 @@ import { RecommendationService, type RecommendationOperations } from "../recomme
 import { ReviewCipher } from "../reviews/cipher.js";
 import { OutcomeReviewService, type OutcomeReviewOperations } from "../reviews/service.js";
 import { ScenarioService, type ScenarioOperations } from "../scenarios/service.js";
+import { SyncCipher } from "../sync/cipher.js";
+import { SyncService, type SyncOperations } from "../sync/service.js";
 import { CorporateActionService, type CorporateActionOperations } from "../instruments/corporate-actions.js";
 import { ComparisonService, type ComparisonOperations } from "../instruments/comparison.js";
 import { MetricService, type MetricOperations } from "../instruments/metrics.js";
@@ -97,6 +99,7 @@ export type UserServices = {
   journal: JournalOperations;
   behavior: BehaviorOperations;
   outcomeReviews: OutcomeReviewOperations;
+  sync: SyncOperations;
   consents: ConsentOperations;
   assistant: AssistantOperations;
   aiModels: AiModelOperations;
@@ -139,7 +142,7 @@ function withFollowUp<Service extends object>(service: Service, changes: readonl
 
 export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime() }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
-  const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys), review: new ReviewCipher(journalKeys) };
+  const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys), review: new ReviewCipher(journalKeys), sync: new SyncCipher(journalKeys) };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
       await checkEveryAlert(db, { traceId, maxAge });
@@ -224,6 +227,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       journal: andDetect(new JournalService(new JournalRepository(db, userId), ciphers?.journal), "create", "replace", "remove", "restore"),
       behavior: andDetect(new BehaviorService({ signals, settings: new UserSettingsRepository(db, userId), instruments: new InstrumentRepository(db, userId) }), "confirm", "correct", "dismiss", "remove"),
       outcomeReviews: new OutcomeReviewService(db, userId, ciphers),
+      sync: andDetect(new SyncService(db, userId, { priceMaxAge: maxAge, ciphers }), "apply", "resolve"),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };
   };

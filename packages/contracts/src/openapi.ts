@@ -14,6 +14,7 @@ import { outcomeReviewPaths, outcomeReviewSchemas } from "./openapi-outcome-revi
 import { decisionPaths, decisionSchemas } from "./openapi-decisions.js";
 import { recommendationPaths, recommendationSchemas } from "./openapi-recommendations.js";
 import { scenarioPaths, scenarioSchemas } from "./openapi-scenarios.js";
+import { syncPaths, syncSchemas } from "./openapi-sync.js";
 import { watchlistPaths, watchlistSchemas } from "./openapi-watchlist.js";
 import {
   ApiMetadataSchema,
@@ -455,6 +456,7 @@ export function createOpenApiDocument() {
       ...decisionPaths,
       ...behaviorPaths,
       ...outcomeReviewPaths,
+      ...syncPaths,
       ...watchlistPaths,
       ...scenarioPaths,
       ...recommendationPaths,
@@ -718,7 +720,7 @@ export function createOpenApiDocument() {
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
         PortfolioContributions: toOpenApiSchema(PortfolioContributionsSchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas, ...behaviorSchemas, ...outcomeReviewSchemas, ...aiSchemas, ...assistantSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas, ...behaviorSchemas, ...outcomeReviewSchemas, ...syncSchemas, ...aiSchemas, ...assistantSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

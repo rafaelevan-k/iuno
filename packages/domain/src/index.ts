@@ -15,4 +15,5 @@ export * from "./profile/index.js";
 export * from "./recommendation/index.js";
 export * from "./reviews/index.js";
 export * from "./scenarios/index.js";
+export * from "./sync/index.js";
 export * from "./watchlist/index.js";

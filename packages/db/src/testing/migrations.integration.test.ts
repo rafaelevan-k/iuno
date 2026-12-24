@@ -142,4 +142,39 @@ describe("upgrading a database that already has transactions", () => {
       rmSync(folder, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it("lists what was there before for devices that synchronise", async () => {
+    const folder = migrationsBefore("0029_offline_sync");
+    let database: TestDatabase | undefined;
+    try {
+      database = await createTestDatabase(folder);
+      const { db } = database;
+      const users = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
+      for (const id of users) {
+        await db.execute(sql`insert into users (id, identity_provider, identity_subject) values (${id}, 'iuno', ${id})`);
+        await db.execute(sql`
+          insert into transactions (user_id, type, gross_amount, cash_amount, occurred_at, idempotency_key, metadata, updated_at)
+          values (${id}, 'cash_deposit', 1000, 1000, now(), 'second', '{}', '2026-08-02'), (${id}, 'cash_deposit', 1000, 1000, now(), 'first', '{}', '2026-08-01')
+        `);
+        const sealed = `${"a".repeat(16)}.${"b".repeat(64)}`;
+        await db.execute(sql`insert into journal_entries (user_id, thesis, key_version, updated_at) values (${id}, ${sealed}, 1, '2026-08-03')`);
+      }
+
+      await database.migrate();
+
+      const { rows } = (await db.execute(sql`
+        select sync_changes.user_id, change_number::integer, sync_changes.entity_type, idempotency_key
+        from sync_changes left join transactions on transactions.id = entity_id
+        order by sync_changes.user_id, change_number
+      `)) as unknown as { rows: object[] };
+      expect(rows).toEqual(users.flatMap((user_id) => [
+        { user_id, change_number: 1, entity_type: "transaction", idempotency_key: "first" },
+        { user_id, change_number: 2, entity_type: "transaction", idempotency_key: "second" },
+        { user_id, change_number: 3, entity_type: "journal_entry", idempotency_key: null },
+      ]));
+    } finally {
+      await database?.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

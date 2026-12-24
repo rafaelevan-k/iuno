@@ -343,7 +343,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Tambahkan IndexedDB/Dexie.
 - [ ] Simpan snapshot minimum untuk offline read.
 - [ ] Simpan transaction/journal draft offline.
-- [ ] Buat idempotent sync queue.
+- [~] Buat idempotent sync queue. Sisi server selesai (BE38, `docs/sync.md`); antrean di perangkat menunggu FE32.
 - [ ] Buat retry with backoff.
 - [ ] Buat pending-sync indicators.
 - [ ] Buat conflict resolution UI.

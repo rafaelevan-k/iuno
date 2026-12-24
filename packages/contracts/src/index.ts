@@ -37,6 +37,7 @@ export {
   QuantityAmountSchema,
   ReadinessResponseSchema,
   ReplacePortfolioTransactionSchema,
+  TransactionFieldsSchema,
   GoalFormSchema,
   GoalListQuerySchema,
   GoalPageSchema,
@@ -147,3 +148,4 @@ export * from "./decisions.js";
 export * from "./behavior.js";
 export * from "./outcome-reviews.js";
 export * from "./assistant.js";
+export * from "./sync.js";

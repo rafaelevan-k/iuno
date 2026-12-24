@@ -28,6 +28,7 @@ import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } fr
 import { createInstrumentRouter } from "./instruments.js";
 import { createJournalRouter } from "./journal.js";
 import { createOutcomeReviewRouter } from "./outcome-reviews.js";
+import { createSyncRouter, SYNC_BATCH_BODY_LIMIT, SYNC_BATCH_PATH } from "./sync.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
 import { createPriceRouter, PRICE_IMPORT_PATHS } from "./prices.js";
@@ -133,6 +134,7 @@ export function createV1Router({
   );
   // The first one that reads a body wins.
   v1Router.use([IMPORT_PREVIEW_PATH, ...PRICE_IMPORT_PATHS], json({ limit: IMPORT_PREVIEW_BODY_LIMIT }));
+  v1Router.use(SYNC_BATCH_PATH, json({ limit: SYNC_BATCH_BODY_LIMIT }));
   v1Router.use(json({ limit: "1mb" }));
 
   v1Router.get("/openapi.json", (_request, response) => {
@@ -158,6 +160,7 @@ export function createV1Router({
   v1Router.use(createJournalRouter());
   v1Router.use(createBehaviorRouter());
   v1Router.use(createOutcomeReviewRouter());
+  v1Router.use(createSyncRouter());
   v1Router.use(createPreferencesRouter());
 
   return v1Router;

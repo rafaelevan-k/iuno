@@ -173,6 +173,17 @@ export {
   type OutcomeReviewRow,
   type OutcomeReviewSource,
 } from "./outcome-reviews.js";
+export {
+  countSyncKeys,
+  encryptSyncAgain,
+  purgeSyncPayloads,
+  SyncRepository,
+  type SyncChangeRow,
+  type SyncEnding,
+  type SyncOperationIdentity,
+  type SyncOperationRow,
+  type SyncPayload,
+} from "./sync.js";
 export { AiUsageRepository, deleteOldAiUsage, type AiModelUsage, type AiMonth, type AiOutcome, type AiReservation, type AiSubject } from "./ai-usage.js";
 export {
   AssistantRepository,

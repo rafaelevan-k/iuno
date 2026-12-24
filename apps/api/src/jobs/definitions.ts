@@ -1,5 +1,5 @@
 import type { JournalKey } from "@iuno/config";
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
@@ -60,6 +60,7 @@ export const createJobDefinitions = (
       await deleteOldDataFetches(db);
       await deleteOldJobs(db);
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
+      await purgeSyncPayloads(db, DEFAULT_SETTINGS.retentionDays.syncPayloads);
       await purgeDeletedBehaviorSignals(db, DELETED_SIGNAL_DAYS);
       await deleteOldAiUsage(db, DEFAULT_SETTINGS.retentionDays.aiUsageLogs);
       await deleteOldConversations(db, DEFAULT_SETTINGS.retentionDays.assistantConversations);
