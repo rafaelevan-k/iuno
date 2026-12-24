@@ -51,20 +51,24 @@ type InitialState = {
   assessment?: RiskAssessment;
   /** The goals on record, when it matters what is in them. */
   goals?: Goal[];
+  /** Who the AI consents were given for, when Iuno uses another provider by now. */
+  consentsFor?: string;
   /** The saved step; leave it out for someone who never started. */
   step?: OnboardingStep;
   completed?: boolean;
 };
 
 const recordedAt = "2026-12-21T20:00:00.000Z";
-const record = (type: ConsentType, documentVersion: string): ConsentRecord => ({ type, provider: isAiConsent(type) ? "openai" : null, granted: true, documentVersion });
+/** Not a real one: pages have to show whichever the API names. */
+const aiProvider = { id: "contoh-ai", name: "Contoh AI" };
+const record = (type: ConsentType, documentVersion: string, provider = aiProvider.id): ConsentRecord => ({ type, provider: isAiConsent(type) ? provider : null, granted: true, documentVersion });
 
 /** The onboarding as the API runs it, with the same rules from `@iuno/domain`. `state` shows what the page did. */
-export function onboardingHandlers({ consents = [], outdated = [], profile = {}, baseline, assessment, goals, step, completed = false }: InitialState = {}) {
+export function onboardingHandlers({ consents = [], consentsFor, outdated = [], profile = {}, baseline, assessment, goals, step, completed = false }: InitialState = {}) {
   const risk = riskProfileHandlers(assessment ?? (profile.risk_assessment ? assess(answerAll(1)) : null));
   const goal = goalHandlers(goals ?? (profile.active_goal ? [makeGoal()] : []), () => risk.state.assessment?.maxInstrumentRiskLevel ?? 7);
   const state = {
-    consents: [...consents.map((type) => record(type, CONSENT_DOCUMENT_VERSIONS[type])), ...outdated.map((type) => record(type, "0"))],
+    consents: [...consents.map((type) => record(type, CONSENT_DOCUMENT_VERSIONS[type], consentsFor)), ...outdated.map((type) => record(type, "0"))],
     risk: risk.state,
     goal: goal.state,
     baseline: baseline ?? (profile.financial_baseline ? savedBaseline : null),
@@ -85,6 +89,7 @@ export function onboardingHandlers({ consents = [], outdated = [], profile = {},
       ({ type, provider: entry?.provider ?? null, status: consentStatusOf(entry), documentVersion: entry?.documentVersion ?? null, recordedAt: entry ? recordedAt : null });
     return fixture(ConsentListSchema, {
       documentVersions: CONSENT_DOCUMENT_VERSIONS,
+      aiProvider,
       items: [
         toItem("privacy_notice", findConsent(state.consents, "privacy_notice", null)),
         toItem("disclaimer", findConsent(state.consents, "disclaimer", null)),

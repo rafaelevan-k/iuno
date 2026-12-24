@@ -31,7 +31,7 @@ describe("the confirmation", () => {
     const { container, user } = open({ consents: ["privacy_notice", "disclaimer", "ai_processing"], goals: [makeGoal(), makeGoal({ name: "Laptop", priority: 2 }, { id: "00000000-0000-4000-8000-000000000199" })] });
     const consents = await section("Persetujuan");
     expect(answer(consents, "Pemberitahuan privasi")).toHaveTextContent(/^Disetujui 22 Des/);
-    expect(answer(consents, "Penjelasan dari AI oleh OpenAI")).toHaveTextContent(/^Disetujui/);
+    expect(answer(consents, "Penjelasan dari AI oleh Contoh AI")).toHaveTextContent(/^Disetujui/);
 
     const baseline = await section("Kondisi keuangan");
     for (const term of ["Pemasukan per bulan", "Pengeluaran per bulan", "Total utang", "Dana darurat saat ini", "Target dana darurat", "Budget investasi per bulan", "Kebutuhan likuiditas"]) expect(answer(baseline, term)).toHaveTextContent(/^Rp/);
@@ -50,7 +50,7 @@ describe("the confirmation", () => {
   it("says what was left out", async () => {
     server.use(...scenarios.empty());
     open();
-    expect(answer(await section("Persetujuan"), "Penjelasan dari AI oleh OpenAI")).toHaveTextContent("Tidak diizinkan");
+    expect(answer(await section("Persetujuan"), "Penjelasan dari AI oleh Contoh AI")).toHaveTextContent("Tidak diizinkan");
     expect((await section("Portofolio awal")).getByText(/^Belum ada transaksi yang dicatat\./)).toBeInTheDocument();
   });
 

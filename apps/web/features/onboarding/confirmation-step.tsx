@@ -11,7 +11,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
 import { GoalCard } from "@/features/goals/goal-card";
 import { DIMENSIONS } from "@/features/risk-profile/dimensions";
-import { AI_PROVIDER } from "@/lib/ai-provider";
 import type { OnboardingStep } from "@/lib/api/onboarding";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
@@ -110,7 +109,7 @@ function ConsentReview({ consents }: { consents: ConsentList }) {
     <Answers rows={[
       { term: "Pemberitahuan privasi", value: describe("privacy_notice", null, "Belum disetujui") },
       { term: "Batasan Iuno", value: describe("disclaimer", null, "Belum disetujui") },
-      { term: `Penjelasan dari AI oleh ${AI_PROVIDER.name}`, value: describe("ai_processing", AI_PROVIDER.id, "Tidak diizinkan") },
+      { term: `Penjelasan dari AI oleh ${consents.aiProvider.name}`, value: describe("ai_processing", consents.aiProvider.id, "Tidak diizinkan") },
     ]} />
   );
 }

@@ -395,7 +395,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
 - [x] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
 - [x] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
-- [ ] Buat `packages/ai` untuk prompt, schema, validator, dan evals.
+- [~] Buat `packages/ai` untuk prompt, schema, validator, dan evals. Prompt, schema, dan adapter OpenAI selesai; validator dan evals belum.
 - [x] Buat `packages/data-adapters` untuk provider interfaces.
 - [~] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation. Shared env validation selesai; konsolidasi preset TypeScript/ESLint belum dilakukan.
 
@@ -445,8 +445,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [!] Putuskan monthly OpenAI budget dan per-request token ceiling.
 - [x] Putuskan apakah behavior journal opt-in per analisis atau default dengan consent. Opt-in per entri dan per analisis, di atas persetujuan terpisah.
 - [ ] Integrasikan OpenAI Responses API hanya dari backend.
-- [ ] Gunakan model/configuration dari environment, bukan browser.
-- [ ] Buat strict JSON Schema untuk recommendation output.
+- [x] Gunakan model/configuration dari environment, bukan browser.
+- [x] Buat strict JSON Schema untuk recommendation output.
 - [ ] Kirim candidate IDs dan fact IDs, bukan universe instrumen terbuka.
 - [ ] Implementasikan grounded numeric validator.
 - [ ] Tolak instrument ID yang tidak dikenal.

@@ -1,3 +1,4 @@
+import { AI_PROVIDERS, AiConfigSchema, type AiConfig } from "@iuno/ai";
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
   ConsentRepository,
@@ -101,9 +102,12 @@ export type UserServiceOptions = {
   jobs?: JobQueue | undefined;
   /** The journal is not available without it. */
   journalCipher?: JournalCipher | undefined;
+  /** The default model without it. */
+  ai?: AiConfig | undefined;
 };
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalCipher }: UserServiceOptions = {}): CreateUserServices {
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalCipher, ai = AiConfigSchema.parse({}) }: UserServiceOptions = {}): CreateUserServices {
+  const aiProvider = { id: ai.model.provider, name: AI_PROVIDERS[ai.model.provider].name };
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
@@ -155,7 +159,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         settings: new SettingsService(new UserSettingsRepository(db, userId)),
         priceMaxAge: maxAge,
       }),
-      consents: new ConsentService(new ConsentRepository(db, userId)),
+      consents: new ConsentService(new ConsentRepository(db, userId), aiProvider),
       settings: new SettingsService(new UserSettingsRepository(db, userId)),
       onboarding,
       recommendations: new RecommendationService({

@@ -787,6 +787,8 @@ export type Consent = z.infer<typeof ConsentSchema>;
 export const ConsentListSchema = z.strictObject({
   /** Version of the text that applies now; send it back when granting. */
   documentVersions: z.record(ConsentTypeSchema, z.string()),
+  /** Who receives the data when AI is used now. Consent for another provider does not cover it. */
+  aiProvider: z.strictObject({ id: z.string(), name: z.string() }),
   /** The two required consents, then every AI consent that was ever given. */
   items: z.array(ConsentSchema),
 });

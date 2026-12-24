@@ -10,6 +10,7 @@ apps/
   web/        # Next.js PWA
 docs/         # PRD dan checklist implementasi
 packages/
+  ai/         # Prompt, skema, dan adapter model AI
   config/     # Shared environment validation
   contracts/  # Zod schemas, DTO types, dan OpenAPI 3.1
   db/         # Drizzle schema, migrations, dan repositories
@@ -92,6 +93,12 @@ akan gagal bila terlewat.
 Isi jurnal dienkripsi dengan `JOURNAL_ENCRYPTION_KEYS` di `.env`; tanpa itu jurnal
 tidak aktif. Cara membuat, menyimpan, dan mengganti kuncinya ada di
 [docs/journal.md](docs/journal.md).
+
+## AI
+
+AI hanya menuliskan penjelasan, dan mati sampai `OPENAI_API_KEY` diisi di `.env`
+serta kamu menyetujuinya. Data yang dikirim, pilihan model, dan harganya ada di
+[docs/ai.md](docs/ai.md).
 
 ## Menyiapkan database Supabase
 

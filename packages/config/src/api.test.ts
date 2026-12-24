@@ -30,6 +30,15 @@ describe("API configuration", () => {
     });
   });
 
+  it("chooses the model that explains, and names every mistake at once", () => {
+    const { ai } = readApiConfig({});
+    expect(ai.apiKey).toBeUndefined();
+    expect(readApiConfig({ OPENAI_API_KEY: "a-key-that-nobody-uses" }).ai).toEqual({ model: ai.model, apiKey: "a-key-that-nobody-uses" });
+    const read = () => readApiConfig({ AI_MODEL: "gpt-unknown", PORT: "nowhere" });
+    expect(read).toThrow(/PORT: .*; AI_MODEL: Must be one of: /);
+    expect(read).not.toThrow(/gpt-unknown/);
+  });
+
   it("reads the journal keys", () => {
     const [first, second] = ["A".repeat(43), "_-".repeat(21) + "A"] as [string, string];
     expect(readApiConfig({ JOURNAL_ENCRYPTION_KEYS: ` 2:${second}, 1:${first} ` }).journalKeys).toEqual([{ version: 2, key: second }, { version: 1, key: first }]);
@@ -80,6 +89,7 @@ describe("API configuration", () => {
       trustProxy: false,
       ownerIdentityProvider: "iuno-local",
       ownerSubject: "local-owner",
+      ai: { model: expect.objectContaining({ provider: "openai" }) },
     });
   });
 

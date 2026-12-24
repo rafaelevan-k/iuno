@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
-import { AI_PROVIDER } from "@/lib/ai-provider";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import type { LegalDocument, LegalDocuments, LegalDocumentType } from "@/lib/legal-documents";
@@ -54,7 +53,8 @@ export function ConsentStep(props: ConsentStepProps) {
 
 function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { consents: ConsentList }) {
   const save = useSaveConsents();
-  const ai = findConsent(consents, "ai_processing", AI_PROVIDER.id);
+  const { aiProvider } = consents;
+  const ai = findConsent(consents, "ai_processing", aiProvider.id);
   const { control, handleSubmit } = useForm<ConsentForm>({
     // The required boxes always start empty. The AI box shows the choice that is on record.
     defaultValues: { privacy_notice: false, disclaimer: false, ai_processing: isGranted(ai) },
@@ -70,7 +70,7 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
       .filter(({ type }) => !isGranted(findConsent(consents, type)))
       .map(({ type }) => ({ type, granted: true, documentVersion: documents[type].version }));
     if (form.ai_processing !== isGranted(ai)) {
-      const target = { type: "ai_processing", provider: AI_PROVIDER.id } as const;
+      const target = { type: "ai_processing", provider: aiProvider.id } as const;
       changes.push(form.ai_processing ? { ...target, granted: true, documentVersion: documents.privacy_notice.version } : { ...target, granted: false });
     }
     save.mutate(changes, { onSuccess: onSaved });
@@ -87,10 +87,10 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
       <section aria-labelledby="ai-consent" className="grid gap-4 rounded-xl border border-border p-5 sm:p-6">
         <div className="grid gap-2">
           <h2 id="ai-consent" className="m-0 font-display text-2xl font-normal tracking-title">Penjelasan dari AI <span className="font-sans text-sm tracking-normal text-muted-foreground">(opsional)</span></h2>
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim fakta yang diperlukan untuk menjelaskan rekomendasi ke {AI_PROVIDER.name}, tanpa nama, email, atau seluruh riwayat transaksimu. Tanpa izin ini, semua perhitungan tetap berjalan.</p>
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim fakta yang diperlukan untuk menjelaskan rekomendasi ke {aiProvider.name}, tanpa nama, email, atau seluruh riwayat transaksimu. Tanpa izin ini, semua perhitungan tetap berjalan.</p>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Fitur AI belum tersedia, jadi saat ini tidak ada data yang dikirim.</p>
         </div>
-        <ConsentCheckbox control={control} name="ai_processing" label={`Saya mengizinkan pemrosesan oleh ${AI_PROVIDER.name}.`} disabled={save.isPending} />
+        <ConsentCheckbox control={control} name="ai_processing" label={`Saya mengizinkan pemrosesan oleh ${aiProvider.name}.`} disabled={save.isPending} />
       </section>
 
       <StepActions pending={save.isPending} error={save.error === null ? null : describeApiError(save.error)}>

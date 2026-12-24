@@ -12,7 +12,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StepActions } from "@/components/ui/step-actions";
 import { Textarea } from "@/components/ui/textarea";
-import { AI_PROVIDER } from "@/lib/ai-provider";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { readDraft, removeDraft, writeDraft, type JournalValues } from "@/lib/journal-drafts";
@@ -183,14 +182,14 @@ type AiPermissionProps = { checked: boolean; onChange: (allowed: boolean) => voi
 function AiPermission({ checked, onChange, onBlur, disabled, ref }: AiPermissionProps) {
   const id = useId();
   const consents = useConsents().data;
-  const isAgreed = consents?.items.some(({ type, status }) => type === "ai_journal_processing" && status === "granted");
+  const isAgreed = consents?.items.some(({ type, provider, status }) => type === "ai_journal_processing" && provider === consents.aiProvider.id && status === "granted");
   return (
     <div className="flex items-start gap-3 rounded-md border border-border p-4">
       <Checkbox ref={ref} id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} onBlur={onBlur} disabled={disabled} aria-describedby={`${id}-hint`} className="mt-0.5" />
       <div className="grid gap-1.5">
         <label htmlFor={id} className="cursor-pointer text-sm font-strong">Izinkan AI membaca entri ini</label>
         <p id={`${id}-hint`} className="m-0 text-xs leading-relaxed text-muted-foreground">
-          Mati kecuali kamu menyalakannya. Kalau dinyalakan, tulisan ini dikirim ke penyedia AI ({AI_PROVIDER.name}) saat kamu meminta analisis yang memakai jurnal. Tanpa izin ini, tulisanmu tidak dikirim.
+          Mati kecuali kamu menyalakannya. Kalau dinyalakan, tulisan ini dikirim ke penyedia AI{consents && ` (${consents.aiProvider.name})`} saat kamu meminta analisis yang memakai jurnal. Tanpa izin ini, tulisanmu tidak dikirim.
           {isAgreed === false && " Kamu belum menyetujui pemrosesan jurnal oleh AI secara umum, jadi untuk sekarang izin ini belum berpengaruh."}
         </p>
       </div>

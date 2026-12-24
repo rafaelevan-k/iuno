@@ -38,9 +38,10 @@ function toConsent(type: ConsentType, provider: string | null, latest: LatestCon
   };
 }
 
-function toConsentList(latest: LatestConsent[]): ConsentList {
+function toConsentList(latest: LatestConsent[], aiProvider: ConsentList["aiProvider"]): ConsentList {
   return {
     documentVersions: CONSENT_DOCUMENT_VERSIONS,
+    aiProvider,
     items: [
       ...(["privacy_notice", "disclaimer"] as const).map((type) => toConsent(type, null, findConsent(latest, type, null))),
       ...latest.filter(({ type }) => isAiConsent(type)).map((consent) => toConsent(consent.type, consent.provider, consent)),
@@ -49,10 +50,13 @@ function toConsentList(latest: LatestConsent[]): ConsentList {
 }
 
 export class ConsentService {
-  constructor(private readonly consents: ConsentRepository) {}
+  constructor(
+    private readonly consents: ConsentRepository,
+    private readonly aiProvider: ConsentList["aiProvider"],
+  ) {}
 
   async list(): Promise<ConsentList> {
-    return toConsentList(await listLatestConsents(this.consents));
+    return toConsentList(await listLatestConsents(this.consents), this.aiProvider);
   }
 
   /** Records what changes; saying the same thing again changes nothing. */
@@ -75,7 +79,7 @@ export class ConsentService {
           documentVersion: consent.documentVersion,
         })));
       }
-      return toConsentList(await listLatestConsents(consents));
+      return toConsentList(await listLatestConsents(consents), this.aiProvider);
     });
   }
 

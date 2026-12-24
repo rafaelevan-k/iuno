@@ -16,6 +16,7 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.31",
     "@better-auth/passkey": "^1.7.31",
+    "@iuno/ai": "workspace:*",
     "@iuno/config": "workspace:*",
     "@iuno/contracts": "workspace:*",
     "@iuno/data-adapters": "workspace:*",

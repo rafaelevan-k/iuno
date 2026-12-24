@@ -27,7 +27,7 @@ function open(initial: Parameters<typeof onboardingHandlers>[0] = {}, shown = do
 
 const privacy = () => screen.findByRole("checkbox", { name: /menyetujui pemrosesan data/ });
 const disclaimer = () => screen.findByRole("checkbox", { name: /memahami batasan Iuno/ });
-const ai = () => screen.findByRole("checkbox", { name: /pemrosesan oleh OpenAI/ });
+const ai = () => screen.findByRole("checkbox", { name: /pemrosesan oleh Contoh AI/ });
 const save = () => screen.getByRole("button", { name: "Simpan dan lanjutkan" });
 const stepButton = (name: RegExp) => within(screen.getByRole("navigation", { name: "Langkah onboarding" })).getByRole("button", { name });
 const isOnStep = (number: number) => waitFor(() => expect(screen.getByText(`Langkah ${number} dari 6`)).toBeInTheDocument());
@@ -77,7 +77,7 @@ describe("the consent step", () => {
     for (const box of [privacy, disclaimer, ai]) await user.click(await box());
     await user.click(save());
     await isOnStep(2);
-    expect(state.recorded.at(-1)).toEqual({ type: "ai_processing", provider: "openai", granted: true, documentVersion: "1" });
+    expect(state.recorded.at(-1)).toEqual({ type: "ai_processing", provider: "contoh-ai", granted: true, documentVersion: "1" });
   });
 
   it("shows what was agreed to, and withdraws AI when its box is cleared", async () => {
@@ -90,7 +90,16 @@ describe("the consent step", () => {
     await user.click(await ai());
     await user.click(save());
     await isOnStep(2);
-    expect(state.recorded).toEqual([{ type: "ai_processing", provider: "openai", granted: false }]);
+    expect(state.recorded).toEqual([{ type: "ai_processing", provider: "contoh-ai", granted: false }]);
+  });
+
+  it("asks again when Iuno uses another provider", async () => {
+    const { user, state } = open({ consents: [...AGREED, "ai_processing"], consentsFor: "yang-lama", step: "consent" });
+    expect(await ai()).not.toBeChecked();
+    await user.click(await ai());
+    await user.click(save());
+    await isOnStep(2);
+    expect(state.recorded).toEqual([{ type: "ai_processing", provider: "contoh-ai", granted: true, documentVersion: "1" }]);
   });
 
   it("continues where it stopped when one of the texts could not be saved", async () => {

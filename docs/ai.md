@@ -1,0 +1,102 @@
+# AI
+
+Semua panggilan ke model AI ada di `packages/ai`. Bagian lain dari Iuno tidak tahu provider mana yang dipakai. Iuno menghitung keputusannya sendiri, dan AI hanya menuliskan penjelasannya.
+
+> Package ini belum dipanggil saat membuat rekomendasi. Penyambungannya adalah task BE33, jadi sampai saat itu tidak ada data yang dikirim ke mana pun.
+
+## Mengaktifkan
+
+Atur di `.env`:
+
+| Variabel | Arti |
+|---|---|
+| `AI_PROVIDER` | Provider yang dipakai. Bawaannya `openai`. |
+| `AI_MODEL` | Model dari daftar di bawah. Kosong berarti model bawaan provider. |
+| `OPENAI_API_KEY` | Key OpenAI. Tanpa key, Iuno memakai kalimat tetapnya sendiri. |
+
+Provider atau model yang tidak dikenal membuat API menolak menyala, dengan pesan yang menyebut variabelnya. Isi variabel tidak pernah ditulis di pesan itu.
+
+## Model
+
+Daftarnya ada di `packages/ai/src/models.ts`. Harga dalam dolar AS per 1 juta token, diperiksa 24 Desember 2026:
+
+| Model | Masukan | Dari cache | Menulis cache | Keluaran |
+|---|---|---|---|---|
+| [`gpt-5.6-sol`](https://developers.openai.com/api/docs/models/gpt-5.6-sol) (bawaan, sesuai PRD) | 5 | 0,50 | 6,25 | 30 |
+| [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0,10 | 2,50 | 10 |
+
+- **Model tanpa harga tidak bisa dipakai**, karena budget tidak bisa dijaga.
+- **Batas satu permintaan:** 32.000 token masukan, 10.000 token keluaran termasuk proses berpikir, dan 45 detik. Permintaan yang terlalu panjang ditolak sebelum dikirim.
+- **Menambah model:** isi semua kolomnya, lalu cocokkan harganya dengan halaman resmi dan ubah `checkedOn`.
+
+## Yang dikirim
+
+Hanya yang ada di `ExplanationContextSchema` (`packages/ai/src/explanation/context.ts`). Isian yang tidak tercantum di sana ditolak sebelum permintaan dibuat, sampai ke bagian terdalam.
+
+| Dikirim | Tidak dikirim |
+|---|---|
+| Hasil keputusan, tingkat keyakinan, dan alokasinya | Nama, email, dan ID akun |
+| Instrumen yang lolos dan dibahas: nama, kode, kelas aset | Kandidat yang tidak lolos |
+| Fakta yang dipakai: nominal, porsi, harga, dan metrik | Daftar transaksi dan kepemilikan |
+| Kode temuan, misalnya `emergency_fund_complete` | Nama tujuan dan isi jurnal |
+| Tanggal dibutuhkan, tanggal tinjau, dan target alokasi | ID dari database |
+
+- **Nominalnya nyata.** Fakta seperti dana darurat dan kas bebas ikut terkirim, karena tanpa itu keputusannya tidak bisa dijelaskan.
+- **Nama penerbit** bisa ikut terkirim kalau porsinya melewati batasmu.
+- **ID pengguna** diganti dengan hash yang selalu sama untuk satu akun. OpenAI memintanya untuk mengenali penyalahgunaan.
+- **Fakta dan instrumen** memakai nama pendek seperti `f3` dan `i1`. Iuno sendiri yang tahu ID aslinya.
+- **Data dipisah dari instruksi.** Data dikirim sebagai JSON di antara `<data>` dan `</data>`, dan karakter `<` di dalamnya diubah. Nama instrumen yang berisi perintah tetap terbaca sebagai nama.
+- **Penyimpanan di OpenAI:** `store` dimatikan, jadi jawabannya tidak disimpan untuk diambil lagi. Log pemantauan penyalahgunaan tetap bisa disimpan sampai 30 hari, dan data API tidak dipakai melatih model kecuali kamu mengizinkannya ([kebijakan OpenAI](https://developers.openai.com/api/docs/guides/your-data)).
+
+## Yang harus dijawab
+
+Bentuknya ada di `ExplanationOutputSchema` (`packages/ai/src/explanation/output.ts`).
+
+- **Hasil dan alokasi** diulang persis, supaya jawaban yang membahas hal lain ketahuan.
+- **Setiap alasan, risiko, dan alternatif** harus menyebut paling sedikit satu fakta.
+- **Setiap butir memakai kode temuan** dari `findings.ts`. Model tidak bisa membawa topik yang tidak diperiksa Iuno.
+- **Angka sudah ditulis Iuno** dalam bentuk siap pakai, misalnya "Rp1.523,4567" atau "18,43%". Model menyalinnya, jadi tidak perlu membulatkan atau menghitung.
+
+Kecocokan isinya dengan fakta belum diperiksa di sini. Itu tugas validator BE32.
+
+## Versi
+
+Prompt dan skema punya versi, misalnya `explanation-prompt-v1`. Test menyimpan sidik jari tiap versi. Kalau teks atau skemanya berubah, test gagal sampai versinya dinaikkan, karena rekomendasi yang tersimpan menyebut versi itu.
+
+## Kalau gagal
+
+Semua provider melaporkan kegagalan dengan kode yang sama (`AiError`):
+
+| Kode | Arti |
+|---|---|
+| `cancelled`, `timeout` | Dibatalkan, atau waktunya habis |
+| `rate_limited` | Terlalu sering; `retryAfterMs` berisi lama menunggu kalau disebutkan |
+| `quota_exhausted` | Saldo atau batas belanja di provider habis |
+| `not_authorized` | Key salah atau tidak berhak |
+| `unavailable` | Provider terganggu atau tidak terjangkau |
+| `invalid_request` | Permintaannya salah atau terlalu panjang |
+| `refused`, `truncated`, `invalid_output` | Model menolak, jawabannya terpotong, atau bentuknya salah |
+
+- **Biaya tetap dicatat** untuk jawaban yang ditolak, terpotong, atau salah bentuk, karena provider tetap menagihnya. Setelah `timeout` atau `cancelled`, biayanya tidak diketahui.
+- **Tidak ada pengulangan otomatis** di dalam package. Satu panggilan berarti satu permintaan.
+- **Pesan error** hanya berisi kode dan nama isian, bukan key, data, atau jawaban model.
+
+## Menambah provider
+
+1. Tambahkan ID dan namanya di `AI_PROVIDERS`, lalu modelnya di `AI_MODELS`. ID tersimpan di setiap persetujuan, jadi tidak boleh diubah lagi.
+2. Tulis adapternya di `packages/ai/src/providers/` dan daftarkan di `ADAPTERS`. Tipe dari SDK tidak boleh keluar dari berkas itu.
+3. Tambahkan variabel key di `config.ts` dan `.env.example`.
+4. Tambahkan rekaman jawaban dan daftarkan di `contract.test.ts`. Test yang sama berlaku untuk semua provider.
+
+Pengguna diminta memberi persetujuan lagi untuk provider baru.
+
+## Perbedaan dari PRD
+
+- **`data_as_of` dan `disclaimer`** tidak diminta dari model. Iuno sudah tahu isinya dan menambahkannya sendiri.
+- **ID kandidat dan fakta** diganti nama pendek, seperti dijelaskan di atas.
+- **Model yang lebih baru sudah ada.** `gpt-5.6-sol` di PRD masih tersedia, tetapi `gpt-6.2-sol` lebih murah. Model yang dipakai baru dipilih setelah evaluasi BE34.
+- **Cache prompt dimatikan.** Menulis cache 25% lebih mahal dari masukan biasa dan [hanya bertahan 30 menit](https://developers.openai.com/api/docs/guides/prompt-caching), sedangkan satu orang hanya meminta beberapa rekomendasi per bulan.
+
+## Kenapa bukan Vercel AI SDK
+
+Yang dibutuhkan hanya satu panggilan berskema per provider. SDK resmi memberi angka pemakaian, alasan berhenti, dan kode error apa adanya, sedangkan lapisan tambahan harus menunggu pembaruan setiap ada model baru. Interface `AiProvider` sudah menjaga supaya kode lain tidak bergantung ke SDK mana pun.

@@ -1,3 +1,4 @@
+import { AiConfigSchema, type AiConfig } from "@iuno/ai/config";
 import { z } from "zod";
 
 const integerFromEnvironment = (minimum: number, maximum: number) =>
@@ -235,6 +236,8 @@ export type ApiConfig = {
   /** Names the ledger that the first sign-in takes over; not used per request. */
   ownerIdentityProvider: string;
   ownerSubject: string;
+  /** The model that explains; it takes no part without a key. */
+  ai: AiConfig;
   /** Encrypt the journal, which is not available without them; production requires them. */
   journalKeys?: JournalKey[];
   /** Absent until IUNO_OWNER_EMAIL is set; production requires it. */
@@ -245,9 +248,10 @@ export function readApiConfig(
   environment: NodeJS.ProcessEnv = process.env,
 ): ApiConfig {
   const result = ApiEnvironmentSchema.safeParse(environment);
+  const ai = AiConfigSchema.safeParse(environment);
 
-  if (!result.success) {
-    const issues = result.error.issues
+  if (!result.success || !ai.success) {
+    const issues = [...(result.error?.issues ?? []), ...(ai.error?.issues ?? [])]
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ");
     throw new Error(`Invalid API environment configuration: ${issues}`);
@@ -294,6 +298,7 @@ export function readApiConfig(
     trustProxy: result.data.TRUST_PROXY,
     ownerIdentityProvider: result.data.IUNO_OWNER_IDENTITY_PROVIDER,
     ownerSubject: result.data.IUNO_OWNER_SUBJECT,
+    ai: ai.data,
     ...(result.data.JOURNAL_ENCRYPTION_KEYS ? { journalKeys: result.data.JOURNAL_ENCRYPTION_KEYS } : {}),
     ...(ownerEmail && secret ? { auth: { ownerEmail, secret, url, ...google } } : {}),
   };

@@ -43,13 +43,13 @@ function SignOut() {
   return <button type="button" onClick={() => void leave()}>Keluar</button>;
 }
 
-async function open(entries: JournalEntry[] = [], { address = "/behavior", consents = [] as NonNullable<Parameters<typeof onboardingHandlers>[0]>["consents"] } = {}) {
+async function open(entries: JournalEntry[] = [], { address = "/behavior", ...onboarding }: { address?: string } & Pick<NonNullable<Parameters<typeof onboardingHandlers>[0]>, "consents" | "consentsFor"> = {}) {
   window.history.replaceState(null, "", address);
   const journal = journalHandlers(entries, [{ instrument: FUND, transaction: TRANSACTION, recommendation: LINKED }]);
   server.use(
     ...journal.handlers,
     ...authHandlers({ signedIn: true }).handlers,
-    ...onboardingHandlers({ consents: consents ?? [] }).handlers,
+    ...onboardingHandlers(onboarding).handlers,
     ...recommendationHandlers({ recommendations: [RECOMMENDATION] }).handlers,
     ...ledgerHandlers({ summary: emptySummary, transactions: [subscription], instruments: [moneyMarketFund] }),
   );
@@ -307,7 +307,7 @@ describe("the permission for AI", () => {
     for (const round of ["Pertama.", "Kedua."]) {
       await write(user);
       expect(permission()).not.toBeChecked();
-      expect(permission()).toHaveAccessibleDescription(/dikirim ke penyedia AI \(OpenAI\)/);
+      await waitFor(() => expect(permission()).toHaveAccessibleDescription(/dikirim ke penyedia AI \(Contoh AI\)/));
       expect(permission()).not.toHaveAccessibleDescription(/belum menyetujui/);
       type(thesis(), round);
       await user.click(permission());
@@ -345,8 +345,11 @@ describe("the permission for AI", () => {
     expect(permission()).toBeChecked();
   });
 
-  it("says that it has no effect without the general consent", async () => {
-    const { user } = await open([], { consents: ["privacy_notice"] });
+  it.each([
+    ["without the general consent", { consents: ["privacy_notice"] as const }],
+    ["when that consent was given for another provider", { consents: ["privacy_notice", "ai_processing", "ai_journal_processing"] as const, consentsFor: "yang-lama" }],
+  ])("says that it has no effect %s", async (_when, { consents, ...rest }) => {
+    const { user } = await open([], { consents: [...consents], ...rest });
     await write(user);
     await waitFor(() => expect(permission()).toHaveAccessibleDescription(/belum menyetujui pemrosesan jurnal oleh AI/));
   });
