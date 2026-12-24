@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
-  AiContextError, buildExplanationContext, EXPLANATION_TASK, prepareTask, validateExplanation, VIOLATION_MEANINGS,
+  AiContextError, buildExplanationContext, correctionOf, correctionOfShape, EXPLANATION_TASK, prepareTask, validateExplanation,
   type AiCorrection, type AiErrorCode, type ExplanationInput, type ExplanationOutput, type ExplanationRefs, type InstrumentRole,
 } from "@iuno/ai";
 import { RecommendationFactTypeSchema, type ExplanationFallback } from "@iuno/contracts";
@@ -209,14 +209,14 @@ export async function writeExplanation(snapshot: DecisionSnapshot, decision: Dec
             author: { writtenBy: "ai", provider: model.provider, model: answer.model, promptVersion: EXPLANATION_TASK.promptVersion, outputVersion: EXPLANATION_TASK.schemaVersion, validatorVersion: version },
           };
         }
-        correction = { answer: answer.output, problems: violations.map(({ code, at, found }) => ({ at, problem: VIOLATION_MEANINGS[code], found })) };
+        correction = correctionOf(answer.output, violations);
         reason = "answer_rejected";
         continue;
       }
       const { code, detail, retryAfterMs } = answer.error;
       reason = FALLBACK_AFTER[code];
       if (code === "invalid_output") {
-        correction = { answer: null, problems: [{ at: detail ?? "(root)", problem: VIOLATION_MEANINGS.schema, found: null }] };
+        correction = correctionOfShape(detail);
         continue;
       }
       if (code !== "rate_limited" && code !== "unavailable") break;

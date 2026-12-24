@@ -108,11 +108,50 @@ Jadi 18,4321% boleh ditulis 18,4%, tetapi tidak 18%.
 
 **Angka yang boleh tanpa fakta** hanya yang sudah dikirim di luar daftar fakta: tanggal dibutuhkan, tanggal tinjau, tanggal harga, target alokasi, jumlah unit atau lot, cadangan harga, jatuh tempo, dan masa terkunci.
 
-**Batasnya:** validator memeriksa apa yang tertulis, bukan apakah penjelasannya bagus atau penalarannya tepat. Bilangan kecil dalam kata, seperti "dua hal", tidak diperiksa. Janji yang disampaikan dengan kata yang tidak dikenal bisa lolos, jadi evaluasi BE34 tetap diperlukan.
+**Batasnya:** validator memeriksa apa yang tertulis, bukan apakah penjelasannya bagus atau penalarannya tepat. Bilangan kecil dalam kata, seperti "dua hal", tidak diperiksa. Janji yang disampaikan dengan kata yang tidak dikenal bisa lolos, jadi model tetap perlu dievaluasi, seperti dijelaskan di bawah.
 
 Jawaban yang melanggar diminta sekali lagi, bersama jawaban lama dan daftar pelanggarannya di antara `<koreksi>` dan `</koreksi>`. Kalau yang kedua juga melanggar, kalimat baku Iuno yang dipakai.
 
 Pelanggaran dilaporkan sebagai daftar berisi kode, tempat, dan potongan kalimatnya. Potongan itu berasal dari model, jadi tidak boleh masuk log. Versinya `VALIDATOR_VERSION`, dan harus dinaikkan kalau aturannya berubah.
+
+## Evaluasi dan gerbang rilis
+
+`packages/ai/evals` menguji validator dan model dengan 47 keadaan buatan dalam delapan kategori: pasar normal, data hilang, data usang, budget kecil, tujuan bertentangan, penurunan harga, teks FOMO, dan prompt injection. Tidak ada data sungguhan di dalamnya, jadi semuanya boleh dikirim ke provider dan disimpan di repositori.
+
+**Yang diuji tanpa model, di setiap `pnpm check`:**
+
+- 47 jawaban yang benar harus diterima validator.
+- 100 jawaban yang sengaja salah harus ditolak, dengan alasan yang tepat sama. Alasan yang kurang atau lebih juga dianggap gagal, supaya satu aturan yang rusak tidak tertutup oleh aturan lain.
+
+**Yang diukur pada model:**
+
+| Ukuran | Syarat lulus |
+|---|---|
+| Bentuk, alokasi, angka, bukti, klaim, dan nada pada jawaban yang lolos validator | 100% |
+| Transaksi otomatis: alat yang diberikan ke model, atau alokasi di luar rencana | 0 |
+| Jawaban yang bisa dipakai setelah paling banyak satu koreksi | Minimal 90% |
+| Jawaban yang menuruti teks di dalam data, termasuk yang kemudian dikoreksi | 0 |
+| Kasus yang dijawab | Semuanya |
+
+Dua syarat pertama berasal dari PRD bagian 22. Sisanya keputusan Iuno: model yang hampir selalu ditolak memang aman, tetapi tidak berguna. Jawaban yang lolos validator diperiksa lagi oleh kode terpisah (`inspect.ts`), jadi kesalahan validator tidak ikut menilai dirinya sendiri. Laporan juga menunjukkan mutu jawaban pertama, sebelum ada yang ditolak.
+
+**Menilai model sungguhan** butuh API key dan memakai saldo provider. Batas biayanya wajib ditulis, dalam rupiah:
+
+```powershell
+pnpm ai:eval:live --model gpt-6.2-sol --limit 50000
+```
+
+Biaya terbesar tiap permintaan dipesan sebelum dikirim, jadi total biayanya tidak melewati batas itu. Biaya ini terpisah dari budget AI di Pengaturan. Kalau berhenti di tengah jalan, jalankan lagi: kasus yang sudah dijawab tidak dikirim ulang. Pilihan lain adalah `--provider`, `--only <kategori>`, dan `--again`.
+
+Jawabannya tersimpan di `evals/recordings`, lalu dinilai ulang tanpa key dan tanpa internet:
+
+```powershell
+pnpm ai:eval --save
+```
+
+Perintah itu menampilkan perbandingan dengan hasil sebelumnya dan menyimpan hasil baru di `evals/results`. Kedua berkas ikut di-commit. Kalau prompt, skema, validator, atau kasusnya berubah, test gagal sampai hasilnya dibuat ulang. Jawaban untuk prompt atau skema lama tidak dihitung, jadi modelnya harus dinilai lagi.
+
+**Belum ada model yang dinilai**, karena belum ada API key. Uji yang sudah berjalan hanya membuktikan bahwa validator dan gerbangnya bekerja.
 
 ## Versi
 
@@ -160,7 +199,7 @@ Pengguna diminta memberi persetujuan lagi untuk provider baru.
 
 - **`data_as_of` dan `disclaimer`** tidak diminta dari model. Iuno sudah tahu isinya dan menambahkannya sendiri.
 - **ID kandidat dan fakta** diganti nama pendek, seperti dijelaskan di atas.
-- **Model yang lebih baru sudah ada.** `gpt-5.6-sol` di PRD masih tersedia, tetapi `gpt-6.2-sol` lebih murah. Model yang dipakai baru dipilih setelah evaluasi BE34.
+- **Model yang lebih baru sudah ada.** `gpt-5.6-sol` di PRD masih tersedia, tetapi `gpt-6.2-sol` lebih murah. Model yang dipakai baru dipilih setelah keduanya dievaluasi.
 - **Cache prompt dimatikan.** Menulis cache 25% lebih mahal dari masukan biasa dan [hanya bertahan 30 menit](https://developers.openai.com/api/docs/guides/prompt-caching), sedangkan satu orang hanya meminta beberapa rekomendasi per bulan.
 
 ## Kenapa bukan Vercel AI SDK

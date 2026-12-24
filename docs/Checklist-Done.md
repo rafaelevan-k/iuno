@@ -395,7 +395,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
 - [x] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
 - [x] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
-- [~] Buat `packages/ai` untuk prompt, schema, validator, dan evals. Prompt, schema, adapter OpenAI, dan validator selesai; evals belum.
+- [x] Buat `packages/ai` untuk prompt, schema, validator, dan evals.
 - [x] Buat `packages/data-adapters` untuk provider interfaces.
 - [~] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation. Shared env validation selesai; konsolidasi preset TypeScript/ESLint belum dilakukan.
 
@@ -454,7 +454,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tolak allocation yang tidak feasible. Alokasinya harus sama persis dengan hitungan Iuno.
 - [x] Simpan model, prompt, policy, formula, schema, dan snapshot versions. Model dan prompt kosong kalau Iuno menulis sendiri.
 - [x] Buat insufficient-data fallback.
-- [ ] Buat AI evaluation dataset dan release gates.
+- [~] Buat AI evaluation dataset dan release gates. Dataset, gerbang, dan mode langsung selesai; belum ada model yang dinilai karena belum ada API key.
 
 ### D6. Security, Privacy, dan Compliance
 

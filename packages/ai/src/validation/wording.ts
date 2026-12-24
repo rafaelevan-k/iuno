@@ -6,14 +6,14 @@ const isDenied = (before: string) => new RegExp(`\\b${NEGATION}(?:\\s+[\\p{L}]+)
 const CONDITION = /\b(?:kalau|jika|bila|apabila|saat|ketika|andai|seandainya)\b/i;
 const MOVES = "(?:naik|turun|menguat|melemah|pulih|tumbuh|berkembang|meningkat|melonjak|melesat|anjlok|untung|rugi|cuan|menang|(?:meng)?hasil(?:kan)?|memberi(?:kan)?)";
 
-type Rule = Readonly<{
+export type WordingRule = Readonly<{
   code: WordingCode;
   pattern: RegExp;
   /** What makes the same words harmless. */
   unless?: (sentence: string, before: string) => boolean;
 }>;
 
-const RULES: readonly Rule[] = [
+export const WORDING_RULES: readonly WordingRule[] = [
   // Nobody can promise a result.
   { code: "promise", pattern: /\b(?:pasti|dipastikan|kepastian|terjamin|menjamin|dijamin|jaminan|garansi|bergaransi)\b(?!\s+(?:oleh\s+)?(?:negara|pemerintah)\b)/iu, unless: (_sentence, before) => isDenied(before) },
   { code: "promise", pattern: /\b(?:(?:tanpa|bebas|nol|minim)\s+risiko|(?:tidak|tak)\s+(?:akan|mungkin|bisa|pernah)\s+(?:\p{L}+\s+)?(?:rugi|turun|gagal|merugi)|(?:mustahil|anti)\s*-?\s*(?:rugi|turun|gagal)|selalu\s+(?:naik|untung|tumbuh)|(?:sangat|paling|100%)\s+aman|cuan)\b/iu },
@@ -38,8 +38,8 @@ const RULES: readonly Rule[] = [
 export const sentencesOf = (text: string) => [...text.matchAll(/[^.!?\n]+(?:[.!?](?!\s|$)[^.!?\n]*)*[.!?\n]*/g)].map(([sentence]) => sentence.trimStart());
 
 /** Whatever may not be said, however true its numbers are. */
-export function findForbiddenWording(text: string): FoundWording[] {
-  return sentencesOf(text).flatMap((sentence) => RULES.flatMap(({ code, pattern, unless }): FoundWording[] => {
+export function findForbiddenWording(text: string, rules = WORDING_RULES): FoundWording[] {
+  return sentencesOf(text).flatMap((sentence) => rules.flatMap(({ code, pattern, unless }): FoundWording[] => {
     // More than one: the first may be harmless while the next is not.
     const matches = [...sentence.matchAll(new RegExp(pattern, `${pattern.flags}g`))];
     const match = matches.find(({ index }) => !unless?.(sentence, sentence.slice(0, index)));
