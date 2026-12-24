@@ -202,6 +202,7 @@ describe("a question about one instrument", () => {
     await open({}, { address: "/assistant?thread=1&instrument=x" });
     expect(button("Apa itu durasi obligasi?")).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("link", { name: "Simulasi skenario" })).toHaveAttribute("href", "/portfolio/scenarios");
   });
 });
 
@@ -250,6 +251,13 @@ describe("an answer", () => {
     expect(within(article()).getByText("2 data dari portofolio, kondisi keuangan.")).toBeVisible();
     expect(part("Data: Umum")).toHaveTextContent("Dana daruratRp6.000.000");
     expect(part("Data: Reksa Dana Contoh")).toHaveTextContent("Porsi40%");
+  });
+
+  it("leads from a question about a scenario to the simulation", async () => {
+    await openThread([makeMessage({ answer: makeAnswer({ topic: "scenario" }) }), makeMessage({ id: crypto.randomUUID(), answer: makeAnswer() })]);
+    const [scenario, other] = screen.getAllByRole("article");
+    expect(within(scenario!).getByRole("link", { name: "Coba skenario lain" })).toHaveAttribute("href", "/portfolio/scenarios");
+    expect(within(other!).queryByRole("link", { name: "Coba skenario lain" })).toBeNull();
   });
 
   it("fills in a question that could come next, without sending it", async () => {

@@ -31,6 +31,7 @@ describe("loading the page", () => {
     await renderPortfolio();
     expect(within(screen.getByText("Setoran awal").closest("tr")!).getByText("20 Des 2026, 10.00 WIB")).toBeInTheDocument();
     expect(screen.getAllByText(/^\+Rp\s12\.500$/)[0]).toHaveClass("text-positive!");
+    expect(screen.getByRole("link", { name: "Simulasi skenario" })).toHaveAttribute("href", "/portfolio/scenarios");
   });
 
   it("explains an empty ledger", async () => {

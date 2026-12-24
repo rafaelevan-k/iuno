@@ -95,6 +95,7 @@ describe("the list of goals", () => {
     expect(pendidikan.queryByText("Tercapai")).toBeNull();
     expect(pendidikan.queryByText("Terlambat")).toBeNull();
     expect(pendidikan.getByRole("link", { name: "Riwayat kontribusi Dana pendidikan" })).toHaveAttribute("href", `/portfolio?goal=${makeGoal().id}#transactions`);
+    expect(screen.getByRole("link", { name: "Simulasi skenario" })).toHaveAttribute("href", "/portfolio/scenarios");
     await expectNoAxeViolations(container);
   });
 

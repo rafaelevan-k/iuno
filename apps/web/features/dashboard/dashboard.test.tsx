@@ -87,6 +87,7 @@ describe("the dashboard", () => {
     expect(await within(value).findByRole("img")).toHaveAttribute("data-points", "3");
     expect(await section("Perlu perhatian")).toHaveTextContent("Tidak ada yang perlu perhatianSudah diperiksa: kas, harga, dan alokasi, dana darurat, profil risiko.");
     expect(await section("Alokasi")).toHaveTextContent(/Kas58,54%Reksa dana pasar uang41,46%/);
+    expect(within(await section("Alokasi")).getByRole("link", { name: "Simulasikan kalau pasar turun" })).toHaveAttribute("href", "/portfolio/scenarios");
     expect(within(await section("Kepemilikan")).getByRole("link", { name: "Test Money Market Fund" })).toHaveAttribute("href", `/portfolio#instrument-${moneyMarketFund.id}`);
     expect(await section("Tujuan utama")).toHaveTextContent(/Dana pendidikan.*Rp\s3\.000\.000 terkumpul25%.*TargetRp\s12\.000\.000/);
     expect(await section("Setoran rutin")).toHaveTextContent(/Disetor bulan iniRp\s500\.000dari budget Rp\s200\.000/);

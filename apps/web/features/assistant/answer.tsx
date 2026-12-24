@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { requestAddress } from "@/features/recommendations/request-address";
+import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DATA_KINDS, stepFor } from "./data-kinds";
 import { Conclusion, Statements } from "./evidence";
@@ -50,6 +51,7 @@ export function Answer({ answer, sent, isLatest, kinds, onShare, onSuggest }: An
           <Statements title="Yang membuat alasannya tidak berlaku lagi" statements={watchFor} sent={sent} />
           {reviewOn !== null && <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="clock" className="mt-0.5 size-4 shrink-0 text-iuno-blue-soft" />Tinjau lagi paling lambat {formatDate(reviewOn)}.</p>}
           <Gaps gaps={missing} isLatest={isLatest} kinds={kinds} onShare={onShare} />
+          {topic === "scenario" && <Button asChild variant="secondary" className="justify-self-start"><Link href={SCENARIOS_PAGE}><Icon name="trend" />Coba skenario lain</Link></Button>}
           {isLatest && followUps.length > 0 && <FollowUps questions={followUps} onSuggest={onSuggest} />}
           <p className="m-0 flex items-start gap-3 text-xs leading-relaxed text-muted-foreground"><Icon name="spark" className="mt-0.5 size-4 shrink-0 text-iuno-blue-soft" /><span className="min-w-0 wrap-anywhere">Kalimatnya ditulis AI dari {writtenBy.provider.name} ({writtenBy.model}) dan angkanya sudah dicocokkan dengan data yang dikirim. Ini bukan ajakan membeli atau menjual.</span></p>
         </div>

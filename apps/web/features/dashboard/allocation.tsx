@@ -4,6 +4,7 @@ import { Percent } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { EmptyState } from "@/components/states/page-states";
 import { AllocationBar } from "@/features/portfolio/allocation-comparison";
+import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatPercentPoints } from "@/lib/format";
 import { describeDrift } from "./drift";
@@ -38,6 +39,7 @@ export function Allocation({ summary: { allocation, allocationDrift: drift } }: 
               ))}
             </ul>
             <DriftNote drift={drift} />
+            <Link href={SCENARIOS_PAGE} className="inline-flex min-h-touch items-center gap-1.5 justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4">Simulasikan kalau pasar turun<Icon name="arrow" className="size-3.5" /></Link>
           </div>
         )}
     </Section>

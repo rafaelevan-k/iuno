@@ -19,7 +19,8 @@ const signColor = (value: SignedProps["value"], signed?: boolean) => {
 export function Money({ value, currency, signed, fractionDigits, className, ...props }: SignedProps & { currency?: string; fractionDigits?: number }) {
   const text = formatMoney(value, { currency, signed, fractionDigits });
   if (text === null) return <Missing className={className} />;
-  return <data value={value ?? ""} className={cn("tabular-nums", signColor(value, signed), className)} {...props}>{text}</data>;
+  // Otherwise a line may end between the minus and the amount.
+  return <data value={value ?? ""} className={cn("tabular-nums whitespace-nowrap", signColor(value, signed), className)} {...props}>{text}</data>;
 }
 
 /** Takes percent, not a fraction. */

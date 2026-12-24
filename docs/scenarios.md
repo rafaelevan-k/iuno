@@ -74,3 +74,12 @@ Pemeriksaan [dana darurat dan kas](eligibility.md) diulang dengan keadaan yang b
 | `income_loss` | 0 | 0% | 100% selama 3 bulan | 0% |
 | `contribution_halved` | 0 | 0% | 0% | −50% |
 | `crisis` | 2 | 40% | 50% selama 6 bulan | 0% |
+
+## Halaman
+
+Halamannya ada di `/portfolio/scenarios`, ditautkan dari Portofolio, Dashboard, Tujuan, dan Assistant.
+
+- Alamatnya menyimpan pilihan: `?scenario=market_crash` untuk pilihan siap pakai, atau `?scenario=custom&market=30&rate=1&income=50&months=6&contribution=-20` untuk parameter sendiri. Parameter yang tidak berubah tidak ditulis.
+- Isian di luar batas tidak dikirim ke API. Hasil sebelumnya disembunyikan supaya tidak dikira hasil isian yang baru.
+- Asumsi yang tampil di samping hasil hanya yang dipakai skenario itu.
+- Hasil dihitung ulang setiap kali halaman dibuka dan setiap kali transaksi berubah.

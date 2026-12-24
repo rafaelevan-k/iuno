@@ -14,6 +14,7 @@ import {
 } from "@/lib/api/portfolio";
 import { goalKeys } from "./goals";
 import { instrumentKeys } from "./instruments";
+import { scenarioKeys } from "./scenarios";
 
 export const portfolioKeys = {
   all: ["portfolio"] as const,
@@ -54,10 +55,11 @@ export const useTransactionsFollowing = (recommendationId: string) =>
 /** One transaction with what happened to it. */
 export const useTransaction = (id: string) => useQuery({ queryKey: portfolioKeys.transaction(id), queryFn: () => getPortfolioTransaction(id) });
 
-/** The progress of a goal is calculated from the ledger. */
+/** The progress of a goal and a simulation are calculated from the ledger. */
 export function refreshLedger(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
   void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+  void queryClient.invalidateQueries({ queryKey: scenarioKeys.results });
 }
 
 /** The ledger on screen is behind, or the change may have been saved after all. */

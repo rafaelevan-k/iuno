@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { requestAddress } from "@/features/recommendations/request-address";
 import { isUsable } from "@/features/recommendations/request-values";
+import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
@@ -100,7 +101,7 @@ export default function Goals() {
                   />
                 ))}
               </div>
-              <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan. Pilih tujuannya saat mencatat, atau koreksi transaksi lama untuk menautkannya.</p>
+              <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan. Pilih tujuannya saat mencatat, atau koreksi transaksi lama untuk menautkannya. Untuk melihat apakah semuanya tetap tercapai kalau pasar turun atau pemasukanmu hilang, buka <Link href={SCENARIOS_PAGE} className="text-iuno-blue-soft underline underline-offset-4">Simulasi skenario</Link>.</p>
             </section>
           </>}
         <Archive onRestore={(goal, onRestored) => changeStatus(goal, "active", onRestored)} />

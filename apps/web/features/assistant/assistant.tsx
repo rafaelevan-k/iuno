@@ -1,12 +1,14 @@
 "use client";
 
 import { AskAssistantSchema, DEFAULT_ASSISTANT_DATA, MAX_MESSAGES_PER_THREAD, PROBLEM_CODES, type AssistantDataKind, type AssistantThread } from "@iuno/contracts";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
@@ -144,6 +146,7 @@ function Conversation({ thread, instrumentId, kinds, onShare, hasConnectionError
             <h2 id="assistant-start" className="m-0 font-display text-2xl font-normal tracking-title">Mau tanya apa?</h2>
             {fromAddress.error && <p role="alert" className="m-0 text-sm leading-relaxed text-negative">Instrumen yang ingin kamu tanyakan belum dapat dimuat, jadi sebutkan namanya di pertanyaanmu. {describeApiError(fromAddress.error)}</p>}
             <Suggestions questions={about === null ? STARTERS : aboutHolding(about.name)} onSuggest={suggest} />
+            <p className="m-0 text-sm leading-relaxed text-muted-foreground">Mau mencoba angkanya sendiri, tanpa AI? Buka <Link href={SCENARIOS_PAGE} className="text-iuno-blue-soft underline underline-offset-4">Simulasi skenario</Link>.</p>
           </section>
         )
         : <ol aria-label="Percakapan" className="m-0 grid list-none gap-5 p-0">

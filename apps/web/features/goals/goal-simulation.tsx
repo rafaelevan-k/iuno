@@ -3,7 +3,7 @@
 import type { Goal, GoalProjection } from "@iuno/contracts";
 import { parseDecimal } from "@iuno/domain/decimal";
 import { addMonths, MAX_PROJECTION_MONTHS, wholeMonthsUntil } from "@iuno/domain/goals";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Figure } from "@/components/data/figure";
 import { Money, Percent } from "@/components/data/values";
 import { Button } from "@/components/ui/button";
@@ -15,22 +15,11 @@ import { Slider } from "@/components/ui/slider";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate, formatMoney, NO_VALUE, signOf, todayInJakarta } from "@/lib/format";
 import { useGoalProjection } from "@/lib/queries/goals";
+import { useSettled } from "@/lib/use-settled";
 import { GoalWarnings } from "./goal-warnings";
 import { readSimulation, SLIDER_STEPS, sliderStep, type SimulationForm } from "./simulation";
 
-/** Long enough that moving a slider asks the API once, not at every step. */
-const PAUSE_MS = 300;
 const SHORTEST_SLIDER_MONTHS = 60;
-
-/** The last value, once it has not changed for a moment. */
-function useSettled<Value>(value: Value): Value {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setSettled(value), PAUSE_MS);
-    return () => window.clearTimeout(timeout);
-  }, [value]);
-  return settled;
-}
 
 /** Shows what another contribution or date would lead to, next to the plan as it is. Stores nothing. */
 export function GoalSimulation({ goal }: { goal: Goal }) {

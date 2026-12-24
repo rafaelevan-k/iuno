@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
+import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
 import { formatDateTime } from "@/lib/format";
@@ -84,8 +85,9 @@ export default function Portfolio() {
           <h1 className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display">Portofolio</h1>
           <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Kepemilikan, kas, biaya, dan hasil dihitung dari transaksi yang kamu catat. Iuno tidak pernah bertransaksi sendiri.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 xl:flex-none">
           <Button asChild variant="secondary"><Link href="/portfolio/import"><Icon name="upload" />Impor CSV</Link></Button>
+          <Button asChild variant="secondary"><Link href={SCENARIOS_PAGE}><Icon name="trend" />Simulasi skenario</Link></Button>
           <Button onClick={recordDeposit}><Icon name="plus" />Catat transaksi</Button>
         </div>
       </header>
