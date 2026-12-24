@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
 const ITEM = "grid min-w-0 gap-1 rounded-md p-3 text-sm";
 
 function Item({ notification, onOpen }: { notification: Notification; onOpen: () => void }) {
-  const { title, message, instrumentId, createdAt, readAt } = notification;
+  const { type, title, message, instrumentId, createdAt, readAt } = notification;
+  const href = type === "decision_review_due" ? "/behavior" : instrumentId === null ? null : `/explore/${instrumentId}`;
   const content = (
     <>
       <span className="flex items-center gap-2 font-strong text-foreground">
@@ -29,9 +30,9 @@ function Item({ notification, onOpen }: { notification: Notification; onOpen: ()
   );
   return (
     <li>
-      {instrumentId === null
+      {href === null
         ? <div className={ITEM}>{content}</div>
-        : <Link href={`/explore/${instrumentId}`} onClick={onOpen} className={cn(ITEM, "hover:bg-accent focus-visible:-outline-offset-3")}>{content}</Link>}
+        : <Link href={href} onClick={onOpen} className={cn(ITEM, "hover:bg-accent focus-visible:-outline-offset-3")}>{content}</Link>}
     </li>
   );
 }

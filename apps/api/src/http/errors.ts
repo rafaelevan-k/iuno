@@ -103,6 +103,11 @@ const problemDefinitions = {
     title: "Job conflict",
     defaultDetail: "The state of the job does not allow this.",
   },
+  [PROBLEM_CODES.reviewConflict]: {
+    status: 409,
+    title: "Review conflict",
+    defaultDetail: "The review is completed.",
+  },
   [PROBLEM_CODES.signalConflict]: {
     status: 409,
     title: "Signal conflict",

@@ -52,6 +52,7 @@ describe("core database schema", () => {
       "decision_logs",
       "behavior_signals",
       "journal_entries",
+      "outcome_reviews",
       "sync_operations",
       "audit_events",
       "indicator_values",

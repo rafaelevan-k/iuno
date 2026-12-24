@@ -36,7 +36,9 @@ export class DecisionService {
   async record(recommendationId: string, input: RecordDecision, context: Pick<MutationContext, "traceId">): Promise<RecommendationDecision> {
     const { action, explanation } = await this.find(recommendationId);
     if (input.decision === "accept" && action === "CONSIDER_BUY" && input.actualAmount === null) throw invalid("actualAmount", "Isi nominal yang benar-benar kamu pakai.");
-    if (input.decision === "accept" && action === "CONSIDER_BUY" && input.reason === null) await this.assertNotPaused(explanation);
+    const pausedUntil = input.decision === "accept" && action === "CONSIDER_BUY" ? await this.findPause(explanation) : null;
+    // The user can always go on, but has to say why.
+    if (pausedUntil !== null && input.reason === null) throw invalid("reason", "Rekomendasi ini masih dalam jeda pertimbangan. Tulis alasanmu untuk menerimanya sekarang.");
     if (input.decision === "defer" && input.reviewOn <= jakartaDateOf(new Date())) throw invalid("reviewOn", "Pilih tanggal setelah hari ini.");
     return toDecision(await this.decisions.add(recommendationId, {
       decision: input.decision,
@@ -44,13 +46,14 @@ export class DecisionService {
       reason: input.reason,
       emotionTag: input.emotion,
       reviewOn: input.decision === "defer" ? input.reviewOn : null,
+      pausedUntil,
     }, context));
   }
 
-  /** The user can always go on, but has to say why. */
-  private async assertNotPaused(explanation: unknown): Promise<void> {
+  /** The end of the pause that is not over yet. */
+  private async findPause(explanation: unknown): Promise<Date | null> {
     const pausedUntil = pauseOf(StoredPauseSchema.parse(explanation), await listSignalsInForce(this.sources), new Date());
-    if (pausedUntil !== null) throw invalid("reason", "Rekomendasi ini masih dalam jeda pertimbangan. Tulis alasanmu untuk menerimanya sekarang.");
+    return pausedUntil === null ? null : new Date(pausedUntil);
   }
 
   private async find(recommendationId: string) {

@@ -162,6 +162,17 @@ export {
   type JournalPosition,
   type JournalTexts,
 } from "./journal.js";
+export {
+  countReviewKeys,
+  encryptReviewsAgain,
+  listUserIdsWithNewDueReviews,
+  OutcomeReviewRepository,
+  type OutcomeReviewAnswer,
+  type OutcomeReviewDetailRow,
+  type OutcomeReviewListOptions,
+  type OutcomeReviewRow,
+  type OutcomeReviewSource,
+} from "./outcome-reviews.js";
 export { AiUsageRepository, deleteOldAiUsage, type AiModelUsage, type AiMonth, type AiOutcome, type AiReservation, type AiSubject } from "./ai-usage.js";
 export {
   AssistantRepository,

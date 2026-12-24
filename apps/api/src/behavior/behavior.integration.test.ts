@@ -13,7 +13,7 @@ import {
   type BehaviorSignalType,
 } from "@iuno/contracts";
 import { JobRepository } from "@iuno/db";
-import { auditEvents, behaviorSignals, financialProfiles, idempotencyRecords, journalEntries, marketSnapshots, recommendations, riskAssessments } from "@iuno/db/schema";
+import { auditEvents, behaviorSignals, decisionLogs, financialProfiles, idempotencyRecords, journalEntries, marketSnapshots, recommendations, riskAssessments } from "@iuno/db/schema";
 import { createTestDatabase, seedInstrument, seedRecommendation, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { IMPORT_FIELD_LABELS } from "@iuno/domain/imports";
 import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
@@ -449,6 +449,9 @@ describe("behavior signals", () => {
     const backdate = (table: typeof financialProfiles | typeof riskAssessments, days: number) => rewrite(table, () => database.db.update(table).set({ recordedAt: daysAgo(days), effectiveFrom: daysAgo(days) }));
     const accept = (id: string, reason?: string) => send("post", `/v1/recommendations/${id}/decision`, { decision: "accept", actualAmount: "200000", ...(reason === undefined ? {} : { reason }) });
 
+    /** What was left of the pause at each decision, the first one first. */
+    const pausesOf = async (id: string) => (await database.db.select().from(decisionLogs).where(eq(decisionLogs.recommendationId, id)).orderBy(decisionLogs.decidedAt)).map(({ pausedUntil }) => pausedUntil?.toISOString() ?? null);
+
     beforeEach(async () => {
       await completeProfile(app);
       await seedFund(database.db, "Obligasi Prima");
@@ -524,6 +527,8 @@ describe("behavior signals", () => {
       expect(refused.body.errors).toEqual([expect.objectContaining({ path: ["body", "reason"], message: expect.stringContaining("jeda pertimbangan") })]);
       await send("post", `/v1/recommendations/${recommendation.id}/decision`, { decision: "reject", reason: "Terlalu mahal" }).expect(201);
       await accept(recommendation.id, "Sudah direncanakan sejak bulan lalu").expect(201);
+      // A review tells later that this was before the pause was over.
+      expect(await pausesOf(recommendation.id)).toEqual([null, recommendation.pausedUntil]);
       // There is nothing to wait for without a purchase.
       expect(await recommend({ constraints: { excludedInstrumentIds: recommendation.purchases.map(({ instrument }) => instrument.id) } })).toMatchObject({ behavior: [], pausedUntil: null });
     });
@@ -539,6 +544,7 @@ describe("behavior signals", () => {
       await change(id);
       expect(await readRecommendation(id)).toMatchObject({ pausedUntil: null, behavior: [{ type: "fomo" }] });
       await accept(id).expect(201);
+      expect(await pausesOf(id)).toEqual([null]);
     });
 
     it("still gives an answer when patterns cannot be looked for", async () => {

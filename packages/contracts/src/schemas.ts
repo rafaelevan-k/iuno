@@ -53,6 +53,7 @@ const problemCodeValues = [
   "PROFILE_INCOMPLETE",
   "JOB_CONFLICT",
   "SIGNAL_CONFLICT",
+  "REVIEW_CONFLICT",
   "CONFIRMATION_REQUIRED",
   "JOURNAL_UNAVAILABLE",
   "ASSISTANT_UNAVAILABLE",
@@ -82,6 +83,7 @@ export const PROBLEM_CODES = {
   profileIncomplete: "PROFILE_INCOMPLETE",
   jobConflict: "JOB_CONFLICT",
   signalConflict: "SIGNAL_CONFLICT",
+  reviewConflict: "REVIEW_CONFLICT",
   confirmationRequired: "CONFIRMATION_REQUIRED",
   /** Nobody can read or write the journal until its key is on the server. */
   journalUnavailable: "JOURNAL_UNAVAILABLE",

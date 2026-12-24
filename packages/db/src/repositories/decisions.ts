@@ -2,10 +2,11 @@ import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { decisionLogs, recommendations } from "../schema/core.js";
-import { withUserTransaction } from "../transaction.js";
+import { withLockedUserTransaction } from "../transaction.js";
+import { followDecision } from "./outcome-reviews.js";
 
 export type DecisionRow = typeof decisionLogs.$inferSelect;
-export type DecisionRecord = Pick<DecisionRow, "decision" | "actualAmount" | "reason" | "emotionTag" | "reviewOn">;
+export type DecisionRecord = Pick<DecisionRow, "decision" | "actualAmount" | "reason" | "emotionTag" | "reviewOn" | "pausedUntil">;
 
 /** The last one counts. */
 export const lastDecisionFirst = [desc(decisionLogs.decidedAt), desc(decisionLogs.id)];
@@ -25,12 +26,14 @@ export class DecisionRepository {
 
   /** `recommendationId` must be one of this user's. */
   async add(recommendationId: string, record: DecisionRecord, { traceId }: { traceId: string }): Promise<DecisionRow> {
-    return withUserTransaction(this.db, { userId: this.ownerUserId, actorType: "user", traceId }, async (transaction) => {
+    // Reviews are planned while the journal is locked, and so is the one of a decision that is put off.
+    return withLockedUserTransaction(this.db, { userId: this.ownerUserId, actorType: "user", traceId }, "journal", async (transaction) => {
       const [added] = await transaction.insert(decisionLogs)
         // Not the start of the transaction, so that the order is the one in which they were stored.
         .values({ ...record, recommendationId, userId: this.ownerUserId, decidedAt: sql`clock_timestamp()` })
         .returning();
       if (added === undefined) throw new Error("The decision was not returned");
+      await followDecision(transaction, added);
       return added;
     });
   }

@@ -17,6 +17,7 @@ import { JournalCipher } from "../journal/cipher.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
 import { createRecommendation, reportFailedAttempt } from "../recommendations/create.js";
 import { CREATE_RECOMMENDATION } from "../recommendations/service.js";
+import { announceDueReviews } from "../reviews/reminders.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
 import { defineJob, JobError, type JobDefinition } from "./job.js";
 import type { RecurringJob } from "./jobs.js";
@@ -30,6 +31,8 @@ export const CHECK_ALERTS = "check_alerts";
 export const CALCULATE_METRICS = "calculate_metrics";
 /** For the owner of the job, or for everybody when it has none. */
 export const DETECT_BEHAVIOR = "detect_behavior";
+
+export const ANNOUNCE_REVIEWS = "announce_reviews";
 
 /** Without IDs it is about the whole catalog. */
 const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).optional() });
@@ -120,6 +123,11 @@ export const createJobDefinitions = (
     },
   }),
   defineJob({
+    type: ANNOUNCE_REVIEWS,
+    payload: NoPayloadSchema,
+    run: async (_payload, { jobId, signal }) => announceDueReviews(db, { traceId: `job:${jobId}`, signal }),
+  }),
+  defineJob({
     type: RECORD_PORTFOLIO_VALUES,
     payload: NoPayloadSchema,
     timeoutMs: 10 * 60_000,
@@ -160,4 +168,5 @@ export const recurringJobs: RecurringJob[] = [
   { type: CALCULATE_METRICS, periodOf: jakartaDateOf },
   // Time passes: evidence gets too old, and a holding old enough.
   { type: DETECT_BEHAVIOR, periodOf: jakartaDateOf },
+  { type: ANNOUNCE_REVIEWS, periodOf: jakartaDateOf },
 ];

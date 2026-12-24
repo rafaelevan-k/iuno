@@ -144,8 +144,8 @@ describe("what signals are found in", () => {
     }
     await journal.change(ids[2]!, { deletedAt: new Date() });
     expect(await journal.listEmotions()).toEqual([
-      { id: ids[1], instrumentId: null, transactionId: null, emotion: null, keyVersion: 1, createdAt: expect.any(Date) },
-      { id: ids[0], instrumentId: null, transactionId: null, emotion: sealed("e"), keyVersion: 1, createdAt: expect.any(Date) },
+      { id: ids[1], instrumentId: null, transactionId: null, recommendationId: null, emotion: null, keyVersion: 1, createdAt: expect.any(Date) },
+      { id: ids[0], instrumentId: null, transactionId: null, recommendationId: null, emotion: sealed("e"), keyVersion: 1, createdAt: expect.any(Date) },
     ]);
     const other = await seedUser(database.db, { identitySubject: "lain" });
     expect(await new JournalRepository(database.db, other.id).listEmotions()).toEqual([]);
@@ -154,7 +154,7 @@ describe("what signals are found in", () => {
   it("has the feeling of the last decision, when that was to accept", async () => {
     const decisions = new DecisionRepository(database.db, userId);
     const context = { traceId: "test" };
-    const accept = { decision: "accept", actualAmount: null, reason: null, emotionTag: "rushed", reviewOn: null };
+    const accept = { decision: "accept", actualAmount: null, reason: null, emotionTag: "rushed", reviewOn: null, pausedUntil: null };
     const reject = { ...accept, decision: "reject", reason: "Tidak jadi", emotionTag: "afraid" };
     const [kept, changed, silent] = [await seedRecommendation(database.db, userId), await seedRecommendation(database.db, userId), await seedRecommendation(database.db, userId)];
     await decisions.add(kept.id, reject, context);

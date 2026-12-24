@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, lte } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { riskAssessments } from "../schema/core.js";
@@ -50,6 +50,18 @@ export class RiskAssessmentRepository {
       ))
       .limit(1);
     return latest;
+  }
+
+  /** The version in effect at `at`. */
+  async findEffective(at: Date): Promise<RiskAssessmentRow | undefined> {
+    const [effective] = await this.db
+      .select()
+      .from(riskAssessments)
+      .where(and(eq(riskAssessments.userId, this.ownerUserId), lte(riskAssessments.effectiveFrom, at)))
+      // Later versions always start later, so the highest one applies.
+      .orderBy(desc(riskAssessments.version))
+      .limit(1);
+    return effective;
   }
 
   /** Newest first. */

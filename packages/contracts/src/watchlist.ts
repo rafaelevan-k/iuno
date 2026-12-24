@@ -68,9 +68,13 @@ export type Watchlist = z.infer<typeof WatchlistSchema>;
 
 export const WatchlistItemParamsSchema = z.strictObject({ itemId: z.uuid() });
 
+/** An alert of the watchlist, or a decision whose review is due. */
+export const NotificationTypeSchema = z.enum([...AlertTypeSchema.options, "decision_review_due"]);
+export type NotificationType = z.infer<typeof NotificationTypeSchema>;
+
 export const NotificationSchema = z.strictObject({
   id: z.uuid(),
-  type: AlertTypeSchema,
+  type: NotificationTypeSchema,
   title: z.string(),
   message: z.string(),
   /** What it is about. */

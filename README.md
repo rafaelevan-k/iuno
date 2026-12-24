@@ -100,6 +100,12 @@ Iuno mencari lima pola di keputusanmu, misalnya membeli setelah harga naik tajam
 lalu memberi jeda atau pengingat di rekomendasi. Aturan, bukti minimum, dan cara
 mengoreksinya ada di [docs/behavior.md](docs/behavior.md).
 
+## Tinjauan keputusan
+
+Tanggal tinjau di jurnal dan rekomendasi yang ditunda menjadi tinjauan. Iuno
+menilai cara keputusannya dibuat, terpisah dari untung ruginya. Aturannya ada di
+[docs/reviews.md](docs/reviews.md).
+
 ## AI
 
 AI menuliskan penjelasan rekomendasi dan menjawab pertanyaan di

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNotNull, isNull, lt, lte, ne, sql } from "drizzle
 import type { IunoDatabase } from "../client.js";
 import { instruments, journalEntries, recommendations, transactions, userSettings } from "../schema/core.js";
 import { withLockedUserTransaction, withUserTransaction } from "../transaction.js";
+import { followReviewDate } from "./outcome-reviews.js";
 
 export type JournalEntryRow = typeof journalEntries.$inferSelect;
 /** The texts of an entry, encrypted with the key of that version. */
@@ -15,7 +16,7 @@ export type JournalEntryDetailRow = JournalEntryRow & {
   recommendation: Pick<typeof recommendations.$inferSelect, "id" | "action" | "summary" | "createdAt"> | null;
 };
 
-export type JournalEmotionRow = Pick<JournalEntryRow, "id" | "instrumentId" | "transactionId" | "emotion" | "keyVersion" | "createdAt">;
+export type JournalEmotionRow = Pick<JournalEntryRow, "id" | "instrumentId" | "transactionId" | "recommendationId" | "emotion" | "keyVersion" | "createdAt">;
 
 export type JournalPosition = { createdAt: Date; id: string };
 export type JournalListOptions = {
@@ -112,8 +113,8 @@ export class JournalRepository {
 
   /** Everything that was noted down, the newest first, without the texts other than the feeling. */
   async listEmotions(): Promise<JournalEmotionRow[]> {
-    const { id, instrumentId, transactionId, emotion, keyVersion, createdAt } = journalEntries;
-    return this.db.select({ id, instrumentId, transactionId, emotion, keyVersion, createdAt }).from(journalEntries)
+    const { id, instrumentId, transactionId, recommendationId, emotion, keyVersion, createdAt } = journalEntries;
+    return this.db.select({ id, instrumentId, transactionId, recommendationId, emotion, keyVersion, createdAt }).from(journalEntries)
       .where(and(eq(journalEntries.userId, this.ownerUserId), isNull(journalEntries.deletedAt)))
       .orderBy(desc(createdAt), desc(id));
   }
@@ -124,12 +125,14 @@ export class JournalRepository {
     const now = sql`date_trunc('milliseconds', now())`;
     const [created] = await this.db.insert(journalEntries).values({ ...record, id, userId: this.ownerUserId, createdAt: now, updatedAt: now }).returning();
     if (created === undefined) throw new Error("The journal entry was not returned");
+    await followReviewDate(this.db, created);
     return created;
   }
 
   async change(id: string, change: JournalEntryRecord | { deletedAt: Date | null }): Promise<JournalEntryRow> {
     const [changed] = await this.db.update(journalEntries).set({ ...change, version: sql`${journalEntries.version} + 1` }).where(this.isOwn(id)).returning();
     if (changed === undefined) throw new Error("The journal entry was not returned");
+    await followReviewDate(this.db, changed);
     return changed;
   }
 

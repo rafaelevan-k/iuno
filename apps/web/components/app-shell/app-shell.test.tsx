@@ -271,6 +271,11 @@ describe("notifications", () => {
     expect(list().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/explore/${instrumentId}`]);
   });
 
+  it("leads from a decision that is due to where it is reviewed", async () => {
+    await openPanel([makeNotification({ type: "decision_review_due", title: "Saatnya meninjau keputusanmu", instrumentId })]);
+    expect(list().getByRole("link")).toHaveAttribute("href", "/behavior");
+  });
+
   it("marks everything up to the newest one on screen as read", async () => {
     const { user, state } = await openPanel([makeNotification(), makeNotification({ createdAt: minutesAgo(5) })]);
     await screen.findByRole("button", { name: "Notifikasi, 2 belum dibaca" });

@@ -492,6 +492,7 @@ export const marketSnapshots = pgTable(
 ).enableRLS();
 
 const alertTypes = sql.raw("('price_target', 'stale_price', 'review_due')");
+const notificationTypes = sql.raw("('price_target', 'stale_price', 'review_due', 'decision_review_due')");
 
 /** An instrument that the user follows, and why. */
 export const watchlistItems = pgTable(
@@ -577,7 +578,7 @@ export const notifications = pgTable(
   (table) => [
     index("notifications_user_created_idx").on(table.userId, table.createdAt),
     index("notifications_user_unread_idx").on(table.userId).where(sql`${table.readAt} is null`),
-    check("notifications_type_check", sql`${table.type} in ${alertTypes}`),
+    check("notifications_type_check", sql`${table.type} in ${notificationTypes}`),
   ],
 ).enableRLS();
 
@@ -1404,6 +1405,8 @@ export const decisionLogs = pgTable(
     emotionTag: text("emotion_tag"),
     /** When a deferred decision comes up again. */
     reviewOn: date("review_on"),
+    /** The pause of the recommendation, when it was not over yet. */
+    pausedUntil: instant("paused_until"),
     decidedAt: instant("decided_at").notNull().defaultNow(),
   },
   (table) => [
@@ -1514,6 +1517,57 @@ export const journalEntries = pgTable(
     index("journal_entries_key_version_idx").on(table.keyVersion),
     check("journal_entries_encrypted_check", sql`${isEncrypted(table.thesis)} and coalesce(${isEncrypted(table.emotion)}, true) and coalesce(${isEncrypted(table.expectation)}, true)`),
     check("journal_entries_version_check", sql`${table.version} >= 1 and ${table.keyVersion} >= 1`),
+  ],
+).enableRLS();
+
+/**
+ * Looking back at a decision. One that is open belongs to the review date of a
+ * journal entry or to a decision that was put off, and moves along with it.
+ */
+export const outcomeReviews = pgTable(
+  "outcome_reviews",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    journalEntryId: uuid("journal_entry_id").references(() => journalEntries.id, { onDelete: "cascade" }),
+    decisionId: uuid("decision_id").references(() => decisionLogs.id, { onDelete: "cascade" }),
+    /** As a date in Jakarta. */
+    dueOn: date("due_on").notNull(),
+    notifiedAt: instant("notified_at"),
+    completedAt: instant("completed_at"),
+    /** What the user answers. */
+    thesisStatus: text("thesis_status"),
+    triggersChecked: boolean("triggers_checked"),
+    /** Encrypted, with the key of that version. */
+    lesson: text("lesson"),
+    keyVersion: integer("key_version"),
+    /** How the decision was made and what became of it, as it was known when the review was completed. */
+    process: jsonb("process").$type<unknown[]>(),
+    outcomes: jsonb("outcomes").$type<unknown[]>(),
+    formulaVersion: text("formula_version"),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("outcome_reviews_user_completed_idx").on(table.userId, table.completedAt),
+    index("outcome_reviews_open_idx").on(table.userId, table.dueOn).where(sql`${table.completedAt} is null`),
+    uniqueIndex("outcome_reviews_open_entry_unique").on(table.journalEntryId).where(sql`${table.completedAt} is null`),
+    uniqueIndex("outcome_reviews_open_decision_unique").on(table.decisionId).where(sql`${table.completedAt} is null`),
+    index("outcome_reviews_entry_idx").on(table.journalEntryId),
+    index("outcome_reviews_decision_idx").on(table.decisionId),
+    index("outcome_reviews_key_version_idx").on(table.keyVersion),
+    check("outcome_reviews_source_check", sql`num_nonnulls(${table.journalEntryId}, ${table.decisionId}) = 1`),
+    check(
+      "outcome_reviews_completed_check",
+      sql`num_nonnulls(${table.completedAt}, ${table.thesisStatus}, ${table.triggersChecked}, ${table.process}, ${table.outcomes}, ${table.formulaVersion}) = case when ${table.completedAt} is null then 0 else 6 end`,
+    ),
+    check("outcome_reviews_thesis_status_check", sql`${table.thesisStatus} in ('holds', 'changed', 'broken')`),
+    check("outcome_reviews_lesson_check", sql`(${table.lesson} is null) = (${table.keyVersion} is null) and (${table.lesson} is null or (${isEncrypted(table.lesson)} and ${table.completedAt} is not null))`),
+    check("outcome_reviews_facts_check", sql`coalesce(jsonb_typeof(${table.process}), 'array') = 'array' and coalesce(jsonb_typeof(${table.outcomes}), 'array') = 'array'`),
+    check("outcome_reviews_version_check", sql`${table.version} >= 1`),
   ],
 ).enableRLS();
 
@@ -1730,6 +1784,7 @@ export const coreTables = [
   decisionLogs,
   behaviorSignals,
   journalEntries,
+  outcomeReviews,
   syncOperations,
   auditEvents,
   indicatorValues,

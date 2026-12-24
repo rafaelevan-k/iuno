@@ -5,7 +5,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { CALCULATE_METRICS, CHECK_ALERTS, createJobDefinitions, DELETE_EXPIRED_RECORDS, DETECT_BEHAVIOR, RECORD_PORTFOLIO_VALUES, recurringJobs } from "./definitions.js";
+import { ANNOUNCE_REVIEWS, CALCULATE_METRICS, CHECK_ALERTS, createJobDefinitions, DELETE_EXPIRED_RECORDS, DETECT_BEHAVIOR, RECORD_PORTFOLIO_VALUES, recurringJobs } from "./definitions.js";
 import { defineJob, JobError, retryDelayMs, type JobContext } from "./job.js";
 import { Jobs, type JobDispatcher } from "./jobs.js";
 import { createLocalDispatcher } from "./local-dispatcher.js";
@@ -224,7 +224,7 @@ describe("jobs", () => {
     };
     await jobs.tick(new Date("2026-12-23T08:05:00Z"));
     await jobs.tick(new Date("2026-12-23T08:59:00Z"));
-    expect(await started()).toEqual([[DELETE_EXPIRED_RECORDS, "succeeded"], [RECORD_PORTFOLIO_VALUES, "succeeded"], [CHECK_ALERTS, "succeeded"], [CALCULATE_METRICS, "succeeded"], [DETECT_BEHAVIOR, "succeeded"]]);
+    expect(await started()).toEqual([[DELETE_EXPIRED_RECORDS, "succeeded"], [RECORD_PORTFOLIO_VALUES, "succeeded"], [CHECK_ALERTS, "succeeded"], [CALCULATE_METRICS, "succeeded"], [DETECT_BEHAVIOR, "succeeded"], [ANNOUNCE_REVIEWS, "succeeded"]]);
     await jobs.tick(new Date("2026-12-23T09:00:00Z"));
     expect(await started()).toEqual([[DELETE_EXPIRED_RECORDS, "succeeded"]]);
     // Midnight in Jakarta: the day before can be valued.

@@ -68,6 +68,10 @@
       "types": "./dist/recommendation/index.d.ts",
       "import": "./dist/recommendation/index.js"
     },
+    "./reviews": {
+      "types": "./dist/reviews/index.d.ts",
+      "import": "./dist/reviews/index.js"
+    },
     "./scenarios": {
       "types": "./dist/scenarios/index.d.ts",
       "import": "./dist/scenarios/index.js"

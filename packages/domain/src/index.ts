@@ -13,5 +13,6 @@ export * from "./portfolio/index.js";
 export * from "./prices/index.js";
 export * from "./profile/index.js";
 export * from "./recommendation/index.js";
+export * from "./reviews/index.js";
 export * from "./scenarios/index.js";
 export * from "./watchlist/index.js";

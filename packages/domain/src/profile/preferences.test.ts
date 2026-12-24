@@ -37,7 +37,7 @@ describe("legal documents", () => {
   it.each([
     ["privacy_notice", "1", "privacy-notice-v1.md", "b5c50008618b33544665274ba9a0946eb1d27a6bf8d17c20f116d974d1d69422"],
     ["privacy_notice", "2", "privacy-notice-v2.md", "d331380593b438aab569232e72a9e540e8fcba94099db33daa957ce65936961c"],
-    ["privacy_notice", "3", "privacy-notice-v3.md", "b1d889584ab3a15e65ea339ce8f4ecbd53ebab09268840c41ff5270ea5b3de72"],
+    ["privacy_notice", "3", "privacy-notice-v3.md", "489fdb5a309bb9b5155e5814990e63b223e220abbf950eda996fb0052ab037a5"],
     ["disclaimer", "1", "disclaimer-v1.md", "88d74301590ed899a9802b1667e9f380be11835059f722345f2bfafd6ce7e6e6"],
   ])("keeps the text of %s version %s", (_type, version, file, hash) => {
     const text = readDocument(`legal/${file}`);

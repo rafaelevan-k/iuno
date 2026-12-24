@@ -28,7 +28,7 @@ const growth = (from: PricePoint, to: PricePoint) => Number(to.unitPrice) / Numb
 const inputsOf = (points: readonly PricePoint[]) => points.map(({ date, unitPrice }) => [date, String(unitPrice)]);
 
 /** The last price on or before the day. */
-function priceOn(points: readonly PricePoint[], date: string): PricePoint | undefined {
+export function priceOn(points: readonly PricePoint[], date: string): PricePoint | undefined {
   let [low, high] = [0, points.length];
   while (low < high) {
     const middle = (low + high) >> 1;

@@ -18,6 +18,7 @@ Iuno dipasang dan dijalankan oleh pemiliknya sendiri untuk satu akun. "Pengelola
 - **Tujuan, transaksi, dan preferensi** yang kamu isi.
 - **Jurnal:** alasan, harapan, dan perasaanmu, dalam bentuk terenkripsi.
 - **Pola keputusan:** pola yang ditemukan Iuno di transaksi, setoran, keputusan, dan jurnalmu. Yang disimpan adalah jenis polanya, rujukan ke buktinya, angka seperti kenaikan harga atau jumlah setoran, serta tanggapan dan catatanmu tentang pola itu. Isi jurnal dan perasaan yang kamu pilih tidak disalin ke sini.
+- **Tinjauan keputusan:** jawabanmu, nilai prosesnya, dan hasil transaksinya, termasuk nominal yang dibandingkan dengan budget-mu. Pelajaran yang kamu tulis disimpan terenkripsi.
 - **Percakapan dengan Assistant:** pertanyaanmu, jawabannya, dan data yang dikirim untuk menjawabnya, dalam bentuk terenkripsi.
 - **Pemakaian AI:** penyedia, model, jumlah token, biaya, dan waktunya, tanpa isi pertanyaan atau jawabannya.
 - **Persetujuan:** apa yang kamu setujui atau cabut, versi teksnya, dan waktunya.
@@ -49,7 +50,7 @@ AI tidak aktif sebelum kamu menyetujuinya. Iuno tetap menghitung portofolio dan 
 - **Untuk menjelaskan rekomendasi,** yang dikirim adalah fakta di balik rekomendasi itu, misalnya nominal, harga, dan dana daruratmu.
 - **Untuk menjawab pertanyaan di Assistant,** yang dikirim adalah pertanyaanmu, paling banyak tiga pertanyaan dan jawaban sebelumnya di percakapan yang sama, dan data yang dibutuhkan untuk menjawabnya: ringkasan portofolio dan kepemilikan, tujuan beserta namanya, kondisi keuangan, dan profil risiko. Setiap jenis data bisa kamu matikan sebelum bertanya. Setelah dijawab, kamu bisa melihat persis apa yang terkirim.
 - **Apa pun yang kamu ketik di pertanyaan ikut terkirim.** Jangan menulis password, nomor rekening, atau data orang lain di sana.
-- **Yang tidak pernah dikirim:** nama akun, email, transaksi satu per satu beserta catatannya, jawaban kuesioner, perasaan yang kamu catat di jurnal, dan pola keputusanmu. Rekomendasi yang ditahan karena pola keputusan dijelaskan oleh Iuno sendiri, tanpa AI. ID akunmu diganti kode acak yang tetap.
+- **Yang tidak pernah dikirim:** nama akun, email, transaksi satu per satu beserta catatannya, jawaban kuesioner, perasaan yang kamu catat di jurnal, pola keputusanmu, dan tinjauan keputusanmu. Rekomendasi yang ditahan karena pola keputusan dijelaskan oleh Iuno sendiri, tanpa AI. ID akunmu diganti kode acak yang tetap.
 - **Jurnal memerlukan persetujuan terpisah.** Setelah disetujui pun, hanya entri yang kamu izinkan yang ikut, dan hanya kalau kamu menyalakannya untuk pertanyaan itu.
 - Data yang sudah diterima penyedia AI mengikuti kebijakan penyedia itu. Mencabut persetujuan menghentikan pengiriman berikutnya, tetapi tidak menarik kembali data yang sudah terkirim.
 
