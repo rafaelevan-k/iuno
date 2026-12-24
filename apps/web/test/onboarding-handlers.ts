@@ -53,6 +53,8 @@ type InitialState = {
   goals?: Goal[];
   /** Who the AI consents were given for, when Iuno uses another provider by now. */
   consentsFor?: string;
+  /** What to know before agreeing to the provider in use. */
+  aiNotice?: string;
   /** The saved step; leave it out for someone who never started. */
   step?: OnboardingStep;
   completed?: boolean;
@@ -64,7 +66,7 @@ const aiProvider = { id: "contoh-ai", name: "Contoh AI" };
 const record = (type: ConsentType, documentVersion: string, provider = aiProvider.id): ConsentRecord => ({ type, provider: isAiConsent(type) ? provider : null, granted: true, documentVersion });
 
 /** The onboarding as the API runs it, with the same rules from `@iuno/domain`. `state` shows what the page did. */
-export function onboardingHandlers({ consents = [], consentsFor, outdated = [], profile = {}, baseline, assessment, goals, step, completed = false }: InitialState = {}) {
+export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outdated = [], profile = {}, baseline, assessment, goals, step, completed = false }: InitialState = {}) {
   const risk = riskProfileHandlers(assessment ?? (profile.risk_assessment ? assess(answerAll(1)) : null));
   const goal = goalHandlers(goals ?? (profile.active_goal ? [makeGoal()] : []), () => risk.state.assessment?.maxInstrumentRiskLevel ?? 7);
   const state = {
@@ -89,7 +91,7 @@ export function onboardingHandlers({ consents = [], consentsFor, outdated = [], 
       ({ type, provider: entry?.provider ?? null, status: consentStatusOf(entry), documentVersion: entry?.documentVersion ?? null, recordedAt: entry ? recordedAt : null });
     return fixture(ConsentListSchema, {
       documentVersions: CONSENT_DOCUMENT_VERSIONS,
-      aiProvider,
+      aiProvider: { ...aiProvider, notice: aiNotice ?? null },
       items: [
         toItem("privacy_notice", findConsent(state.consents, "privacy_notice", null)),
         toItem("disclaimer", findConsent(state.consents, "disclaimer", null)),

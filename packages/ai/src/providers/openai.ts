@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { Response, ResponseCreateParamsNonStreaming, ResponseUsage } from "openai/resources/responses/responses";
 
 import { AiError, withDeadline, type AiErrorCode, type AiProvider, type AiRequest, type AiResponse, type AiUsage } from "../provider.js";
+import { codeOf, countOf, detailOf, parseAnswer, retryAfterOf, unreachable } from "./shared.js";
 
 /** Fixed, so that no environment variable can send the data somewhere else. */
 const BASE_URL = "https://api.openai.com/v1";
@@ -63,11 +64,11 @@ function toBody({ model, instructions, input, output, user }: AiRequest): Respon
 function toUsage({ input_tokens, input_tokens_details, output_tokens, output_tokens_details }: ResponseUsage): AiUsage {
   return {
     inputTokens: input_tokens,
-    // Compatible servers and older models leave some of these out.
-    cachedInputTokens: input_tokens_details?.cached_tokens ?? 0,
-    cacheWriteTokens: input_tokens_details?.cache_write_tokens ?? 0,
+    // Older models leave some of these out.
+    cachedInputTokens: countOf(input_tokens_details?.cached_tokens),
+    cacheWriteTokens: countOf(input_tokens_details?.cache_write_tokens),
     outputTokens: output_tokens,
-    reasoningTokens: output_tokens_details?.reasoning_tokens ?? 0,
+    reasoningTokens: countOf(output_tokens_details?.reasoning_tokens),
   };
 }
 
@@ -84,32 +85,15 @@ function readAnswer({ id, model, status, error, incomplete_details, output, usag
   if (status !== "completed" || usage === undefined) throw new AiError("unavailable", { usage, detail: codeOf(status) });
 
   const text = contents.flatMap((content) => content.type === "output_text" ? [content.text] : []).join("");
-  try {
-    return { output: JSON.parse(text) as unknown, usage, model, requestId: id };
-  } catch {
-    throw new AiError("invalid_output", { usage, detail: "not_json" });
-  }
+  return parseAnswer(text, { usage, model, requestId: id });
 }
 
 function toAiError(error: unknown): AiError {
-  if (!(error instanceof OpenAI.APIError)) return new AiError("unavailable", { detail: error instanceof Error ? error.name : undefined });
+  if (!(error instanceof OpenAI.APIError)) return unreachable(error);
   const { status, code, type, headers } = error as InstanceType<typeof OpenAI.APIError>;
-  const details = { detail: [status, codeOf(code ?? type)].filter((part) => part !== undefined).join(" ") || undefined, retryAfterMs: retryAfterOf(headers) };
+  const details = { detail: detailOf(status, code ?? type), retryAfterMs: retryAfterOf(headers) };
   if (status === undefined || status >= 500) return new AiError("unavailable", details);
   if (status === 429) return new AiError([code, type].some((name) => name != null && QUOTA_CODES.has(name)) ? "quota_exhausted" : "rate_limited", details);
   if (status === 401 || status === 403) return new AiError("not_authorized", details);
   return new AiError("invalid_request", details);
-}
-
-/** Codes are fixed words. Anything else may repeat what was sent. */
-const codeOf = (value: string | null | undefined) => value != null && /^[a-z][a-z0-9_]{0,63}$/.test(value) ? value : undefined;
-
-/** Seconds or a date in the one, milliseconds in the other. */
-function retryAfterOf(headers: Headers | undefined): number | undefined {
-  const milliseconds = headers?.get("retry-after-ms");
-  if (milliseconds != null && /^\d+(\.\d+)?$/.test(milliseconds)) return Math.ceil(Number(milliseconds));
-  const value = headers?.get("retry-after");
-  if (value == null) return undefined;
-  const wait = /^\d+(\.\d+)?$/.test(value) ? Number(value) * 1_000 : Date.parse(value) - Date.now();
-  return Number.isNaN(wait) ? undefined : Math.max(0, Math.ceil(wait));
 }

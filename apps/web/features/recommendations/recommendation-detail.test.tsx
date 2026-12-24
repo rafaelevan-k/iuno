@@ -201,6 +201,8 @@ describe("a recommendation", () => {
 
   it.each<[ExplanationFallback, string]>([
     ["not_configured", "AI belum diatur di server Iuno"],
+    ["no_price", "harga model AI yang dipakai belum diisi di server"],
+    ["not_evaluated", "model AI yang dipakai belum lolos evaluasi Iuno"],
     ["turned_off", "AI sedang kamu matikan di pengaturan"],
     ["no_consent", "kamu belum mengizinkan pemrosesan oleh AI"],
     ["budget_used_up", "sisa budget AI bulan ini tidak cukup"],

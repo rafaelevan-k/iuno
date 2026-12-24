@@ -29,6 +29,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
     "@iuno/contracts": "workspace:*",
     "@iuno/domain": "workspace:*",
     "openai": "7.80.0",

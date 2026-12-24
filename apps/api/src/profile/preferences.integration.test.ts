@@ -99,7 +99,7 @@ describe("consents, settings, and onboarding API", () => {
       expect(await readConsents()).toEqual({
         documentVersions: { privacy_notice: "1", disclaimer: "1", ai_processing: "1", ai_journal_processing: "1" },
         // Whoever the server is set up to use.
-        aiProvider: { id: "openai", name: "OpenAI" },
+        aiProvider: { id: "openai", name: "OpenAI", notice: null },
         items: ["privacy_notice", "disclaimer"].map((type) => ({ type, provider: null, status: "not_given", documentVersion: null, recordedAt: null })),
       });
       expect(await mayUseAi()).toBe(false);

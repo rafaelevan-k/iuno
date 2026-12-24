@@ -30,7 +30,7 @@ import { factsOf } from "../instruments/service.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { moneyFromMinor, moneyToMinor } from "../portfolio/amounts.js";
 import { valueLedger, type ValuedLedger } from "../portfolio/value-ledger.js";
-import { SettingsService } from "../profile/settings.js";
+import { readSettings } from "../profile/settings.js";
 
 /** What a request asks for, apart from the columns that it has of its own. */
 export type StoredConstraints = RecommendationConstraints & {
@@ -126,7 +126,7 @@ export async function takeSnapshot(request: RecommendationRequestRow, { db, user
       new FinancialProfileRepository(moment, userId).find(request.financialProfileId),
       new RiskAssessmentRepository(moment, userId).find(request.riskAssessmentId),
       new GoalRepository(moment, userId).list({ status: "active" }),
-      new SettingsService(new UserSettingsRepository(moment, userId)).get(),
+      readSettings(new UserSettingsRepository(moment, userId)),
       valueLedger(new PortfolioRepository(moment, userId), { priceMaxAge }),
       new InstrumentRepository(moment, userId).listCandidates({ assetClasses: constraints.assetClasses ?? undefined, ids: constraints.instrumentIds ?? undefined }),
     ]);
@@ -158,7 +158,7 @@ type Gathered = {
   constraints: StoredConstraints;
   goal: GoalRow | undefined;
   goals: GoalRow[];
-  settings: Awaited<ReturnType<SettingsService["get"]>>;
+  settings: Awaited<ReturnType<typeof readSettings>>;
   ledger: ValuedLedger;
   candidates: CatalogInstrumentRow[];
   policy: RecommendationPolicy;

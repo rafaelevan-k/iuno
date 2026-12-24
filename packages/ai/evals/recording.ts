@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { AiError, type AiErrorCode, type AiProvider } from "../src/provider.js";
 import { buildExplanationContext } from "../src/explanation/context.js";
+import type { AiEvaluation } from "../src/evaluations.js";
 import type { AiProviderId } from "../src/models.js";
 import { wasAnswered, type Transcript } from "./evaluate.js";
 import { currentVersions, fingerprintOf, type Report } from "./gate.js";
@@ -69,8 +70,15 @@ function write(path: string, content: unknown) {
 /** Neither folder is there before the first model was asked. */
 const readAll = (folder: string): unknown[] => existsSync(pathOf(folder)) ? readdirSync(pathOf(folder)).filter((name) => name.endsWith(".json")).sort().map((name) => read(`${folder}/${name}`)) : [];
 
-export const fileNameOf = ({ provider, model }: Readonly<{ provider: string; model: string }>) => `${provider}--${model.replace(/[^\w.-]/g, "_")}.json`;
+/** A compatible server has a colon in its name, which no file on Windows can have. */
+const toFileName = (name: string) => name.replace(/[^\w.-]/g, "_");
+export const fileNameOf = ({ provider, model }: Readonly<{ provider: string; model: string }>) => `${toFileName(provider)}--${toFileName(model)}.json`;
 export const readRecordings = (): Recording[] => readAll("./recordings").map((content) => RecordingSchema.parse(content));
 export const saveRecording = (recording: Recording) => write(`./recordings/${fileNameOf(recording)}`, recording);
 export const readResults = () => readAll("./results") as Report[];
 export const saveResult = (report: Report) => write(`./results/${fileNameOf(report)}`, report);
+
+/** What the app has to know. An answer to an earlier prompt keeps the version of that prompt, so it does not count. */
+export const summarize = ({ provider, model, recordedOn, versions: { prompt, schema } }: Recording, { failures, versions: { validator } }: Report): AiEvaluation =>
+  ({ provider, model, judgedOn: recordedOn, isPassed: failures.length === 0, versions: { prompt, schema, validator } });
+export const saveEvaluations = (evaluations: readonly AiEvaluation[]) => write("../src/evaluations.json", evaluations);

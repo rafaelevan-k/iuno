@@ -93,6 +93,12 @@ describe("the consent step", () => {
     expect(state.recorded).toEqual([{ type: "ai_processing", provider: "contoh-ai", granted: false }]);
   });
 
+  it("warns about a provider that may use the data for something else", async () => {
+    open({ aiNotice: "Penyedia ini boleh memakai datamu untuk mengembangkan produknya." });
+    await ai();
+    expect(within(screen.getByRole("region", { name: /Penjelasan dari AI/ })).getByText("Penyedia ini boleh memakai datamu untuk mengembangkan produknya.")).toBeVisible();
+  });
+
   it("asks again when Iuno uses another provider", async () => {
     const { user, state } = open({ consents: [...AGREED, "ai_processing"], consentsFor: "yang-lama", step: "consent" });
     expect(await ai()).not.toBeChecked();

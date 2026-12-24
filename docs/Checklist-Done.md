@@ -445,6 +445,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Putuskan monthly OpenAI budget dan per-request token ceiling. Rp75.000 per bulan, 32.000 token masukan, dan 10.000 token keluaran.
 - [x] Putuskan apakah behavior journal opt-in per analisis atau default dengan consent. Opt-in per entri dan per analisis, di atas persetujuan terpisah.
 - [x] Integrasikan OpenAI Responses API hanya dari backend (belum dicoba dengan API key sungguhan).
+- [x] Dukung Anthropic, Google Gemini, dan server kompatibel-OpenAI dengan pilihan model per pengguna (belum dicoba dengan API key sungguhan; `docs/ai-providers.md`).
 - [x] Gunakan model/configuration dari environment, bukan browser.
 - [x] Buat strict JSON Schema untuk recommendation output.
 - [x] Kirim candidate IDs dan fact IDs, bukan universe instrumen terbuka.

@@ -5,7 +5,8 @@ import { formatDecimal } from "@iuno/domain/decimal";
 
 import { AiConfigSchema } from "../src/config.js";
 import { describeValue } from "../src/describe.js";
-import { createAiProvider } from "../src/providers/index.js";
+import { hasPrices } from "../src/models.js";
+import { createAiProviders } from "../src/providers/index.js";
 import { answersOf } from "./answers.js";
 import { CASES } from "./cases.js";
 import { judgeModel } from "./gate.js";
@@ -18,7 +19,7 @@ import { CATEGORIES } from "./scenario.js";
  * Asks a real model, which costs money. Only the made-up cases are sent. It
  * goes on where it stopped: answers that were recorded for this prompt are kept.
  */
-const USAGE = `Pemakaian: pnpm ai:eval:live --limit <rupiah> [--provider <id>] [--model <id>] [--only <kategori>] [--again]
+const USAGE = `Pemakaian: pnpm ai:eval:live --limit <rupiah> [--provider <id>] [--model <id>] [--only <kategori atau kasus>] [--again]
 Kategori: ${Object.keys(CATEGORIES).join(", ")}`;
 
 function stop(message: string): never {
@@ -36,21 +37,24 @@ function readOptions() {
 
 const { limit, provider: providerId, model: modelId, only, again } = readOptions();
 if (limit === undefined || !/^[1-9]\d{0,8}$/.test(limit)) stop(`Tulis batas biayanya dalam rupiah, misalnya --limit 50000.\n${USAGE}`);
-if (only !== undefined && !(only in CATEGORIES)) stop(USAGE);
+const chosen = only === undefined ? CASES : CASES.filter(({ id, category }) => id === only || category === only);
+if (chosen.length === 0) stop(USAGE);
 
 const environmentFile = fileURLToPath(new URL("../../../.env", import.meta.url));
 if (existsSync(environmentFile)) process.loadEnvFile(environmentFile);
-const config = AiConfigSchema.safeParse({ ...process.env, ...(providerId === undefined ? {} : { AI_PROVIDER: providerId }), ...(modelId === undefined ? {} : { AI_MODEL: modelId }) });
+// The model in .env belongs to the provider in .env.
+const config = AiConfigSchema.safeParse({ ...process.env, ...(providerId === undefined ? {} : { AI_PROVIDER: providerId, AI_MODEL: "" }), ...(modelId === undefined ? {} : { AI_MODEL: modelId }) });
 if (!config.success) stop(config.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join("\n"));
-const provider = createAiProvider(config.data);
-if (provider === null) stop(`API key untuk ${config.data.model.provider} belum ada di .env. Tidak ada yang dikirim.`);
+const { defaultModel: model, idrPerUsd } = config.data;
+const provider = createAiProviders(config.data).get(model.provider);
+if (provider === undefined) stop(`API key untuk ${model.provider} belum ada di .env. Tidak ada yang dikirim.`);
+if (!hasPrices(model)) stop(`Harga ${model.id} belum diisi di .env, jadi batas biaya tidak bisa dijaga. Tidak ada yang dikirim.`);
 
-const { model, idrPerUsd } = config.data;
 const identity = { provider: model.provider, model: model.id };
 const today = new Date().toISOString().slice(0, 10);
 const known = readRecordings().find((candidate) => fileNameOf(candidate) === fileNameOf(identity));
 let recording = known !== undefined && isCurrent(known) ? { ...known, recordedOn: today } : emptyRecording(model.provider, model.id, today);
-const wanted = CASES.filter((evalCase) => (only === undefined || evalCase.category === only) && (again || !holds(recording, evalCase)));
+const wanted = chosen.filter((evalCase) => again || !holds(recording, evalCase));
 
 console.log(`${wanted.length} kasus akan dikirim ke ${model.provider} / ${model.id}, dengan batas ${describeValue(limit, "idr")}.`);
 const { spentMinor, stoppedBy } = await askAll(wanted, {

@@ -1,4 +1,4 @@
-import { PROBLEM_CODES, type Consent, type ConsentList, type RecordConsent } from "@iuno/contracts";
+import { PROBLEM_CODES, type AiRecipient, type Consent, type ConsentList, type RecordConsent } from "@iuno/contracts";
 import type { ConsentRepository, ConsentRow } from "@iuno/db";
 import {
   CONSENT_DOCUMENT_VERSIONS,
@@ -38,7 +38,7 @@ function toConsent(type: ConsentType, provider: string | null, latest: LatestCon
   };
 }
 
-function toConsentList(latest: LatestConsent[], aiProvider: ConsentList["aiProvider"]): ConsentList {
+function toConsentList(latest: LatestConsent[], aiProvider: AiRecipient): ConsentList {
   return {
     documentVersions: CONSENT_DOCUMENT_VERSIONS,
     aiProvider,
@@ -52,17 +52,19 @@ function toConsentList(latest: LatestConsent[], aiProvider: ConsentList["aiProvi
 export class ConsentService {
   constructor(
     private readonly consents: ConsentRepository,
-    private readonly aiProvider: ConsentList["aiProvider"],
+    /** Who gets the data now. That changes with the model that the user chooses. */
+    private readonly findAiProvider: () => Promise<AiRecipient>,
   ) {}
 
   async list(): Promise<ConsentList> {
-    return toConsentList(await listLatestConsents(this.consents), this.aiProvider);
+    return toConsentList(await listLatestConsents(this.consents), await this.findAiProvider());
   }
 
   /** Records what changes; saying the same thing again changes nothing. */
   async record(input: RecordConsent, context: MutationContext): Promise<ConsentList> {
     const { type } = input;
     const provider = input.provider ?? null;
+    const aiProvider = await this.findAiProvider();
     return this.consents.withAppendTransaction(context, async (consents) => {
       const latest = await listLatestConsents(consents);
       if (input.granted) {
@@ -79,7 +81,7 @@ export class ConsentService {
           documentVersion: consent.documentVersion,
         })));
       }
-      return toConsentList(await listLatestConsents(consents), this.aiProvider);
+      return toConsentList(await listLatestConsents(consents), aiProvider);
     });
   }
 

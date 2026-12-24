@@ -1,6 +1,6 @@
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 
-import type { AiModel } from "./models.js";
+import type { PricedModel } from "./models.js";
 import type { AiUsage } from "./provider.js";
 
 /** Prices are per million tokens, so a price in millionths of a dollar times tokens is in this many digits of a dollar. */
@@ -24,14 +24,14 @@ function toCost(usd: bigint, idrPerUsd: string): AiCost {
 }
 
 /** What a request cost. `idrPerUsd` is what a dollar costs the user, tax included. */
-export function costOf({ prices }: AiModel, { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens }: AiUsage, idrPerUsd: string): AiCost {
+export function costOf({ prices }: PricedModel, { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens }: AiUsage, idrPerUsd: string): AiCost {
   const plainTokens = Math.max(0, inputTokens - cachedInputTokens - cacheWriteTokens);
   const usd = [[plainTokens, prices.input], [cachedInputTokens, prices.cachedInput], [cacheWriteTokens, prices.cacheWrite], [outputTokens, prices.output]] as const;
   return toCost(usd.reduce((sum, [tokens, price]) => sum + BigInt(tokens) * priceOf(price), 0n), idrPerUsd);
 }
 
 /** The most that a request with this much input can cost: all of it new, and an answer as long as it may be. */
-export function largestCostOf({ prices, limits }: AiModel, inputTokens: number, idrPerUsd: string): AiCost {
+export function largestCostOf({ prices, limits }: PricedModel, inputTokens: number, idrPerUsd: string): AiCost {
   const [input, cacheWrite] = [priceOf(prices.input), priceOf(prices.cacheWrite)];
   return toCost(BigInt(inputTokens) * (cacheWrite > input ? cacheWrite : input) + BigInt(limits.outputTokens) * priceOf(prices.output), idrPerUsd);
 }

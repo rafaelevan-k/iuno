@@ -1,0 +1,4 @@
+ALTER TABLE "user_settings" ADD COLUMN "ai_model" jsonb;--> statement-breakpoint
+ALTER TABLE "user_settings" ADD COLUMN "ai_backup_model" jsonb;--> statement-breakpoint
+ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_ai_model_check" CHECK ("user_settings"."ai_model" is null or coalesce(jsonb_typeof("user_settings"."ai_model" -> 'provider') = 'string' and jsonb_typeof("user_settings"."ai_model" -> 'id') = 'string', false));--> statement-breakpoint
+ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_ai_backup_model_check" CHECK ("user_settings"."ai_backup_model" is null or coalesce(jsonb_typeof("user_settings"."ai_backup_model" -> 'provider') = 'string' and jsonb_typeof("user_settings"."ai_backup_model" -> 'id') = 'string', false));

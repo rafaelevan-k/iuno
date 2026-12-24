@@ -9,7 +9,7 @@ import {
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS } from "@iuno/domain/prices";
 
-import { createAiRuntime } from "./ai/runtime.js";
+import { createAiRuntime, modelObstacle } from "./ai/runtime.js";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth/auth.js";
 import { createAuthenticator } from "./auth/authenticate.js";
@@ -39,7 +39,15 @@ const rateLimitStore =
   : config.upstashRedis && createUpstashRateLimitStore(config.upstashRedis);
 const priceSources = createPriceSources(config);
 const ai = createAiRuntime(config.ai);
-if (ai.provider === null) console.warn("AI is off, so recommendations use fixed sentences: set the API key of the provider in .env");
+const aiObstacle = modelObstacle(ai, ai.defaultModel);
+if (aiObstacle !== null) {
+  const steps = {
+    not_configured: "set the API key of the provider in .env",
+    no_price: "set the prices of the model in .env",
+    not_evaluated: "evaluate it with pnpm ai:eval:live and pnpm ai:eval --save, and start again",
+  };
+  console.warn(`The default AI model is off, so without another choice recommendations use fixed sentences: ${steps[aiObstacle]}`);
+}
 const jobs = new Jobs({
   repository: new JobRepository(database.db),
   definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai }),

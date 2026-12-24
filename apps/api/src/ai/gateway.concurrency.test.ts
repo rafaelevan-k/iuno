@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AiGateway } from "./gateway.js";
-import { createAiRuntime } from "./runtime.js";
+import { aiRuntimeWith } from "../testing/ai.js";
 
 const ROUNDS = 10;
 
@@ -43,9 +43,9 @@ describe("two requests for the last of a budget", () => {
     // An answer only comes once both have either asked or been refused, so neither has paid yet when the other one looks.
     let gate = createGate();
     const provider: AiProvider = { id: model.id, generate: async (request) => { gate.arrive(); await gate.opened; return model.generate(request); } };
-    const runtime = { ...createAiRuntime(), provider };
+    const runtime = aiRuntimeWith([provider]);
     const { context } = buildExplanationContext(EXAMPLE_INPUT);
-    const prepared: PreparedTask<unknown> = prepareTask(EXPLANATION_TASK, { model: runtime.model, context });
+    const prepared: PreparedTask<unknown> = prepareTask(EXPLANATION_TASK, { model: runtime.defaultModel, context });
 
     for (let round = 0; round < ROUNDS; round += 1) {
       const { id: userId } = await seedUser(db);

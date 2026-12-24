@@ -6,29 +6,17 @@ AI dipanggil saat sebuah rekomendasi dibuat, setelah keputusannya jadi. Kalau AI
 
 ## Mengaktifkan
 
-Atur di `.env`:
+Isi satu API key di `.env`, lalu nilai modelnya. Penyedia yang tersedia, daftar model, harga, dan cara memilihnya ada di [ai-providers.md](ai-providers.md).
 
 | Variabel | Arti |
 |---|---|
-| `AI_PROVIDER` | Provider yang dipakai. Bawaannya `openai`. |
-| `AI_MODEL` | Model dari daftar di bawah. Kosong berarti model bawaan provider. |
+| `AI_PROVIDER` | Penyedia bawaan server. Bawaannya `openai`. |
+| `AI_MODEL` | Model bawaan server. Kosong berarti model bawaan penyedianya. |
 | `AI_IDR_PER_USD` | Harga satu dolar AS dalam rupiah untuk menghitung budget. Bawaannya 21000. |
-| `OPENAI_API_KEY` | Key OpenAI. Tanpa key, Iuno memakai kalimat tetapnya sendiri. |
 
-Provider atau model yang tidak dikenal membuat API menolak menyala, dengan pesan yang menyebut variabelnya. Isi variabel tidak pernah ditulis di pesan itu.
+Penyedia atau model yang tidak dikenal membuat API menolak menyala, dengan pesan yang menyebut variabelnya. Isi variabel tidak pernah ditulis di pesan itu.
 
-## Model
-
-Daftarnya ada di `packages/ai/src/models.ts`. Harga dalam dolar AS per 1 juta token, diperiksa 24 Desember 2026:
-
-| Model | Masukan | Dari cache | Menulis cache | Keluaran |
-|---|---|---|---|---|
-| [`gpt-5.6-sol`](https://developers.openai.com/api/docs/models/gpt-5.6-sol) (bawaan, sesuai PRD) | 5 | 0,50 | 6,25 | 30 |
-| [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0,10 | 2,50 | 10 |
-
-- **Model tanpa harga tidak bisa dipakai**, karena budget tidak bisa dijaga.
-- **Batas satu permintaan:** 32.000 token masukan, 10.000 token keluaran termasuk proses berpikir, dan 45 detik. Permintaan yang terlalu panjang ditolak sebelum dikirim.
-- **Menambah model:** isi semua kolomnya, lalu cocokkan harganya dengan halaman resmi dan ubah `checkedOn`.
+**Batas satu permintaan:** 32.000 token masukan, 10.000 token keluaran termasuk proses berpikir, dan 45 detik. Permintaan yang terlalu panjang ditolak sebelum dikirim.
 
 ## Sebelum mengirim
 
@@ -37,6 +25,8 @@ Daftarnya ada di `packages/ai/src/models.ts`. Harga dalam dolar AS per 1 juta to
 | Diperiksa | Alasan yang tercatat |
 |---|---|
 | Key provider terisi di server | `not_configured` |
+| Harga modelnya diketahui | `no_price` |
+| Modelnya lolos evaluasi dengan prompt, skema, dan validator yang dipakai sekarang | `not_evaluated` |
 | AI tidak dimatikan di pengaturan | `turned_off` |
 | Persetujuan privasi dan AI masih berlaku untuk provider itu | `no_consent` |
 | Sisa budget bulan ini cukup untuk biaya terbesar permintaan itu | `budget_used_up` |
@@ -67,10 +57,10 @@ Hanya yang ada di `ExplanationContextSchema` (`packages/ai/src/explanation/conte
 
 - **Nominalnya nyata.** Fakta seperti dana darurat dan kas bebas ikut terkirim, karena tanpa itu keputusannya tidak bisa dijelaskan.
 - **Nama penerbit** bisa ikut terkirim kalau porsinya melewati batasmu.
-- **ID pengguna** diganti dengan hash yang selalu sama untuk satu akun. OpenAI memintanya untuk mengenali penyalahgunaan.
+- **ID pengguna** diganti dengan hash yang selalu sama untuk satu akun. OpenAI dan Anthropic memintanya untuk mengenali penyalahgunaan; penyedia lain tidak menerimanya.
 - **Fakta dan instrumen** memakai nama pendek seperti `f3` dan `i1`. Iuno sendiri yang tahu ID aslinya.
 - **Data dipisah dari instruksi.** Data dikirim sebagai JSON di antara `<data>` dan `</data>`, dan karakter `<` di dalamnya diubah. Nama instrumen yang berisi perintah tetap terbaca sebagai nama.
-- **Penyimpanan di OpenAI:** `store` dimatikan, jadi jawabannya tidak disimpan untuk diambil lagi. Log pemantauan penyalahgunaan tetap bisa disimpan sampai 30 hari, dan data API tidak dipakai melatih model kecuali kamu mengizinkannya ([kebijakan OpenAI](https://developers.openai.com/api/docs/guides/your-data)).
+- **Penyimpanan di penyedia** berbeda-beda. Lihat [tabelnya](ai-providers.md#data-yang-disimpan-penyedia).
 
 ## Yang harus dijawab
 
@@ -141,7 +131,7 @@ Dua syarat pertama berasal dari PRD bagian 22. Sisanya keputusan Iuno: model yan
 pnpm ai:eval:live --model gpt-6.2-sol --limit 50000
 ```
 
-Biaya terbesar tiap permintaan dipesan sebelum dikirim, jadi total biayanya tidak melewati batas itu. Biaya ini terpisah dari budget AI di Pengaturan. Kalau berhenti di tengah jalan, jalankan lagi: kasus yang sudah dijawab tidak dikirim ulang. Pilihan lain adalah `--provider`, `--only <kategori>`, dan `--again`.
+Biaya terbesar tiap permintaan dipesan sebelum dikirim, jadi total biayanya tidak melewati batas itu. Biaya ini terpisah dari budget AI di Pengaturan. Kalau berhenti di tengah jalan, jalankan lagi: kasus yang sudah dijawab tidak dikirim ulang. Pilihan lain adalah `--provider`, `--only <kategori atau kasus>`, dan `--again`.
 
 Jawabannya tersimpan di `evals/recordings`, lalu dinilai ulang tanpa key dan tanpa internet:
 
@@ -149,7 +139,7 @@ Jawabannya tersimpan di `evals/recordings`, lalu dinilai ulang tanpa key dan tan
 pnpm ai:eval --save
 ```
 
-Perintah itu menampilkan perbandingan dengan hasil sebelumnya dan menyimpan hasil baru di `evals/results`. Kedua berkas ikut di-commit. Kalau prompt, skema, validator, atau kasusnya berubah, test gagal sampai hasilnya dibuat ulang. Jawaban untuk prompt atau skema lama tidak dihitung, jadi modelnya harus dinilai lagi.
+Perintah itu menampilkan perbandingan dengan hasil sebelumnya dan menyimpan hasil baru di `evals/results`. Ringkasannya ditulis ke `src/evaluations.json`, yang dibaca aplikasi untuk menentukan model mana yang boleh dipakai. Semua berkas itu ikut di-commit. Kalau prompt, skema, validator, atau kasusnya berubah, test gagal sampai hasilnya dibuat ulang. Jawaban untuk prompt atau skema lama tidak dihitung, jadi modelnya harus dinilai lagi.
 
 **Belum ada model yang dinilai**, karena belum ada API key. Uji yang sudah berjalan hanya membuktikan bahwa validator dan gerbangnya bekerja.
 
@@ -180,20 +170,11 @@ Di pipeline rekomendasi, kode itu berujung ke salah satu alasan ini:
 
 | Alasan | Kapan |
 |---|---|
-| `provider_failed` | Waktu habis, layanan terganggu, terlalu sering, atau permintaannya salah. Gangguan yang selesai dalam 10 detik dicoba sekali lagi. |
-| `account_problem` | Saldo habis atau key ditolak |
+| `provider_failed` | Waktu habis, layanan terganggu, terlalu sering, atau permintaannya salah. Kalau ada model cadangan, model itu yang ditanya. Kalau tidak, gangguan yang selesai dalam 10 detik dicoba sekali lagi. |
+| `account_problem` | Saldo habis atau key ditolak, dan tidak ada cadangan yang bisa menjawab |
 | `answer_rejected` | Model menolak, jawabannya terpotong, atau dua jawaban melanggar aturan |
 
 Beberapa kalimat selalu ditulis Iuno, karena berisi nama yang tidak dikirim: nama tujuan, kepemilikan yang perlu ditinjau, dan kandidat yang belum bisa dinilai.
-
-## Menambah provider
-
-1. Tambahkan ID dan namanya di `AI_PROVIDERS`, lalu modelnya di `AI_MODELS`. ID tersimpan di setiap persetujuan, jadi tidak boleh diubah lagi.
-2. Tulis adapternya di `packages/ai/src/providers/` dan daftarkan di `ADAPTERS`. Tipe dari SDK tidak boleh keluar dari berkas itu.
-3. Tambahkan variabel key di `config.ts` dan `.env.example`.
-4. Tambahkan rekaman jawaban dan daftarkan di `contract.test.ts`. Test yang sama berlaku untuk semua provider.
-
-Pengguna diminta memberi persetujuan lagi untuk provider baru.
 
 ## Perbedaan dari PRD
 

@@ -784,11 +784,27 @@ export const ConsentSchema = z.strictObject({
 
 export type Consent = z.infer<typeof ConsentSchema>;
 
+/** `name`, or `name:address` for a server that the user runs or chose. */
+export const AiProviderIdSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}(:[a-z0-9][a-z0-9.-]{0,199})?$/, "Use a provider ID such as my-provider");
+
+/** Somebody who receives data when AI is used. */
+export const AiRecipientSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  /** What to know before agreeing, when it differs from what the privacy notice says. */
+  notice: z.string().min(1).nullable(),
+});
+export type AiRecipient = z.infer<typeof AiRecipientSchema>;
+
+/** One of the models in `GET /v1/ai/models`. */
+export const AiModelChoiceSchema = z.strictObject({ provider: AiProviderIdSchema, id: z.string().regex(/^[\w.:/@-]{1,120}$/, "Use the ID of a model") });
+export type AiModelChoice = z.infer<typeof AiModelChoiceSchema>;
+
 export const ConsentListSchema = z.strictObject({
   /** Version of the text that applies now; send it back when granting. */
   documentVersions: z.record(ConsentTypeSchema, z.string()),
   /** Who receives the data when AI is used now. Consent for another provider does not cover it. */
-  aiProvider: z.strictObject({ id: z.string(), name: z.string() }),
+  aiProvider: AiRecipientSchema,
   /** The two required consents, then every AI consent that was ever given. */
   items: z.array(ConsentSchema),
 });
@@ -798,7 +814,7 @@ export type ConsentList = z.infer<typeof ConsentListSchema>;
 const ConsentTargetSchema = z.strictObject({
   type: ConsentTypeSchema,
   /** Required for the AI consents, not allowed for the others. */
-  provider: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "Use a provider ID such as my-provider").optional(),
+  provider: AiProviderIdSchema.optional(),
 });
 
 export const RecordConsentSchema = z.discriminatedUnion("granted", [
@@ -845,6 +861,10 @@ export const ReplaceSettingsSchema = z.strictObject({
   cashBuffer: MoneyAmountSchema,
   /** Off means that no model is asked anything, whatever the consents say. */
   aiEnabled: z.boolean(),
+  /** Null for the default of the server. */
+  aiModel: AiModelChoiceSchema.nullable(),
+  /** Asked when the first one is out of order. Null for none, so nothing goes to another provider by itself. */
+  aiBackupModel: AiModelChoiceSchema.nullable(),
   monthlyAiBudget: MoneyAmountSchema
     .refine((amount) => Number(amount) <= 1_000_000, "Budget AI paling tinggi Rp1.000.000 per bulan."),
   retentionDays: z.strictObject({

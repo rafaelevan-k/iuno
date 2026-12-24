@@ -7,13 +7,17 @@ const sources = readdirSync(new URL(".", import.meta.url), { recursive: true, en
 
 describe("the libraries of providers", () => {
   it("are only known to the adapters", () => {
-    const users = sources.filter(({ text }) => /from "openai/.test(text)).map(({ path }) => path);
-    expect(users).toEqual(["providers/openai.ts"]);
+    const users = sources.filter(({ text }) => /from "(openai|@anthropic-ai\/|@google\/)/.test(text)).map(({ path }) => path);
+    expect(users.sort()).toEqual(["providers/anthropic.ts", "providers/compatible.ts", "providers/openai.ts"]);
   });
 
-  it("do not show in what an adapter offers", () => {
-    const { text } = sources.find(({ path }) => path === "providers/openai.ts")!;
-    const exported = text.split(/\r?\n/).filter((line) => line.startsWith("export "));
-    expect(exported).toEqual(["export function createOpenAiProvider({ apiKey, fetch }: { apiKey: string; fetch?: typeof globalThis.fetch }): AiProvider {"]);
+  it.each([
+    ["openai", "export function createOpenAiProvider({ apiKey, fetch }: { apiKey: string; fetch?: typeof globalThis.fetch }): AiProvider {"],
+    ["anthropic", "export function createAnthropicProvider({ apiKey, fetch }: { apiKey: string; fetch?: typeof globalThis.fetch }): AiProvider {"],
+    ["google", "export function createGoogleProvider({ apiKey, fetch = globalThis.fetch }: { apiKey: string; fetch?: typeof globalThis.fetch }): AiProvider {"],
+    ["compatible", "export function createCompatibleProvider({ baseUrl, apiKey, model: { provider: id }, fetch }: CompatibleServer & Readonly<{ fetch?: typeof globalThis.fetch }>): AiProvider {"],
+  ])("do not show in what the adapter of %s offers", (name, offer) => {
+    const { text } = sources.find(({ path }) => path === `providers/${name}.ts`)!;
+    expect(text.split(/\r?\n/).filter((line) => line.startsWith("export "))).toEqual([offer]);
   });
 });

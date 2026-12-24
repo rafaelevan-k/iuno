@@ -33,6 +33,10 @@ Bawaan: Rp0. Jumlah kas yang tidak boleh dipakai untuk membeli, di luar dana dar
 
 Bawaan: menyala. Ini saklar utama: kalau dimatikan, tidak ada yang dikirim ke penyedia AI mana pun, apa pun persetujuan yang pernah kamu berikan. Menyalakannya saja belum mengirim apa pun; persetujuan per penyedia tetap diperlukan.
 
+## Model AI
+
+Bawaan: `aiModel` kosong, jadi model bawaan server yang dipakai. `aiBackupModel` juga kosong, jadi tidak ada data yang berpindah ke penyedia lain saat model utama terganggu. Hanya model yang lolos evaluasi dan yang penyedianya sudah kamu setujui yang bisa dipilih. Penjelasan lengkapnya ada di [ai-providers.md](ai-providers.md#pilihan-pengguna).
+
 ## Budget AI per bulan
 
 Bawaan: Rp75.000 untuk gabungan semua penyedia, paling tinggi Rp1.000.000. Rp0 berarti AI tidak dipakai. Biaya terbesar satu permintaan dipesan dulu, jadi AI bisa berhenti sedikit sebelum budget habis. Cara menghitungnya ada di [ai.md](ai.md#budget).

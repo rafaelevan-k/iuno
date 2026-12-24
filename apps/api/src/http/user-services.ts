@@ -1,3 +1,4 @@
+import { describeAiProvider } from "@iuno/ai";
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
   ConsentRepository,
@@ -25,7 +26,8 @@ import {
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
 import type { RequestHandler, Response } from "express";
 
-import { createAiRuntime, describeProvider, type AiRuntime } from "../ai/runtime.js";
+import { AiModelService, type AiModelOperations } from "../ai/models.js";
+import { chooseModels, createAiRuntime, type AiRuntime } from "../ai/runtime.js";
 import { AiUsageService, type AiUsageOperations } from "../ai/usage.js";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
@@ -87,6 +89,7 @@ export type UserServices = {
   decisions: DecisionOperations;
   journal: JournalOperations;
   consents: ConsentOperations;
+  aiModels: AiModelOperations;
   aiUsage: AiUsageOperations;
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
@@ -124,6 +127,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
     }
   };
   return (userId) => {
+    const settings = new SettingsService(new UserSettingsRepository(db, userId), { consents: new ConsentRepository(db, userId), ai });
     const riskAssessments = new RiskAssessmentService(new RiskAssessmentRepository(db, userId), new FinancialProfileRepository(db, userId));
     const onboarding = new OnboardingService({
       onboarding: new OnboardingRepository(db, userId),
@@ -157,12 +161,13 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         ledger: new PortfolioRepository(db, userId),
         goals: new GoalRepository(db, userId),
         financialProfiles: new FinancialProfileRepository(db, userId),
-        settings: new SettingsService(new UserSettingsRepository(db, userId)),
+        settings,
         priceMaxAge: maxAge,
       }),
-      consents: new ConsentService(new ConsentRepository(db, userId), describeProvider(ai.model.provider)),
+      consents: new ConsentService(new ConsentRepository(db, userId), async () => describeAiProvider(chooseModels(ai, await settings.get()).main.provider)),
+      aiModels: new AiModelService(db, userId, ai),
       aiUsage: new AiUsageService(db, userId, ai),
-      settings: new SettingsService(new UserSettingsRepository(db, userId)),
+      settings,
       onboarding,
       recommendations: new RecommendationService({
         userId,

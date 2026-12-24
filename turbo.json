@@ -25,6 +25,11 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/goals.md", "$TURBO_ROOT$/docs/legal/**", "$TURBO_ROOT$/docs/risk-profile.md", "$TURBO_ROOT$/docs/settings.md"],
       "outputs": []
     },
+    "@iuno/ai#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.example", "$TURBO_ROOT$/docs/ai-providers.md"],
+      "outputs": []
+    },
     "@iuno/web#build": {
       "dependsOn": ["^build"],
       "env": ["IUNO_API_URL"],

@@ -18,6 +18,10 @@ export const DEFAULT_SETTINGS = {
   cashBuffer: "0",
   /** Does nothing without a consent and a key. */
   aiEnabled: true,
+  /** Null for the default of the server. */
+  aiModel: null,
+  /** Null for none: nothing goes to another provider by itself. */
+  aiBackupModel: null,
   monthlyAiBudget: "75000",
   retentionDays: {
     assistantConversations: 90,

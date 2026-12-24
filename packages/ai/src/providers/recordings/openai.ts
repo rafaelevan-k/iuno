@@ -1,12 +1,11 @@
 import { EXAMPLE_OUTPUT } from "../../testing/index.js";
+import type { Recording, Situation } from "./replay.js";
 
 /*
  * What the Responses API answers, cut down to what matters here. Written after
  * its reference, because there was no key to record real answers with:
  * https://developers.openai.com/api/docs/api-reference/responses
  */
-
-type Recording = Readonly<{ status: number; headers?: Record<string, string>; body: unknown }>;
 
 const usage = {
   input_tokens: 3_120, input_tokens_details: { cached_tokens: 1_024, cache_write_tokens: 0 },
@@ -48,20 +47,4 @@ export const OPENAI_RECORDINGS = {
   modelGone: failure(404, { type: "invalid_request_error", code: "model_not_found" }),
   spendLimit: failure(429, { type: "billing_error", code: "project_spend_limit_exceeded" }),
   oddCode: failure(400, { type: "invalid_request_error", code: "RAHASIA: isi permintaan" }),
-} satisfies Record<string, Recording>;
-
-export type OpenAiRecording = keyof typeof OPENAI_RECORDINGS;
-
-/** Stands in for the network. Remembers what was sent, and never answers "silence". */
-export function replay(name: OpenAiRecording | "silence") {
-  const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
-  const fetch: typeof globalThis.fetch = (url, init) => {
-    sent.push({ url: String(url), headers: new Headers(init?.headers), body: JSON.parse(init?.body as string) as Record<string, unknown> });
-    if (name === "silence") return new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")), { once: true });
-    });
-    const { status, headers, body }: Recording = OPENAI_RECORDINGS[name];
-    return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } }));
-  };
-  return { fetch, sent };
-}
+} satisfies Record<string, Recording> & Record<Situation, Recording>;

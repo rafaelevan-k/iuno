@@ -34,6 +34,7 @@ export type AiCorrection = Readonly<{
 
 /** Checked and ready to go, but not sent yet, so that its cost can be judged first. */
 export type PreparedTask<Output> = Readonly<{
+  model: AiModel;
   /** At least as many as it will be charged for. */
   inputTokens: number;
   send(to: Readonly<{ provider: AiProvider; userId: string; signal?: AbortSignal | undefined }>): Promise<Omit<AiResponse, "output"> & Readonly<{ output: Output }>>;
@@ -83,7 +84,7 @@ export function prepareTask<Context, Output>(task: AiTask<Context, Output>, { mo
   if (inputTokens > model.limits.inputTokens) throw new AiError("invalid_request", { detail: "too_long" });
 
   return {
-    inputTokens,
+    model, inputTokens,
     async send({ provider, userId, signal }) {
       if (model.provider !== provider.id) throw new TypeError(`${model.id} does not run at ${provider.id}`);
       const response = await provider.generate({ model, instructions: task.instructions, input, output: { name: task.name, schema }, user: pseudonymOf(userId), signal });

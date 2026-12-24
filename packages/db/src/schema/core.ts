@@ -206,6 +206,9 @@ export const consents = pgTable(
   ],
 ).enableRLS();
 
+const isModelChoice = (column: AnyPgColumn) =>
+  sql`${column} is null or coalesce(jsonb_typeof(${column} -> 'provider') = 'string' and jsonb_typeof(${column} -> 'id') = 'string', false)`;
+
 /** One row per user, written with the first change; see `DEFAULT_SETTINGS`. */
 export const userSettings = pgTable(
   "user_settings",
@@ -224,6 +227,10 @@ export const userSettings = pgTable(
     excludedIssuers: jsonb("excluded_issuers").$type<string[]>().notNull(),
     cashBuffer: money("cash_buffer").notNull(),
     aiEnabled: boolean("ai_enabled").notNull().default(true),
+    /** Null for the default of the server. */
+    aiModel: jsonb("ai_model").$type<{ provider: string; id: string }>(),
+    /** Null for none. */
+    aiBackupModel: jsonb("ai_backup_model").$type<{ provider: string; id: string }>(),
     monthlyAiBudget: money("monthly_ai_budget").notNull(),
     retentionDays: jsonb("retention_days").$type<Record<string, number>>().notNull(),
     behaviorSignals: jsonb("behavior_signals").$type<Record<string, boolean>>().notNull(),
@@ -241,6 +248,8 @@ export const userSettings = pgTable(
       "user_settings_amounts_check",
       sql`${table.cashBuffer} >= 0 and ${table.monthlyAiBudget} >= 0`,
     ),
+    check("user_settings_ai_model_check", isModelChoice(table.aiModel)),
+    check("user_settings_ai_backup_model_check", isModelChoice(table.aiBackupModel)),
   ],
 ).enableRLS();
 

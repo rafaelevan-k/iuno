@@ -1,9 +1,10 @@
-import { AiError, costOf, largestCostOf, type AiErrorCode, type PreparedTask } from "@iuno/ai";
+import { AiError, costOf, hasPrices, largestCostOf, type AiErrorCode, type PreparedTask } from "@iuno/ai";
 import type { AiObstacle } from "@iuno/contracts";
-import { AiUsageRepository, type IunoDatabase } from "@iuno/db";
+import { AiUsageRepository, UserSettingsRepository, type IunoDatabase } from "@iuno/db";
+import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 
-import { findStanding, MAX_REQUESTS_PER_RECOMMENDATION } from "./budget.js";
-import type { AiRuntime } from "./runtime.js";
+import { findObstacle, MAX_REQUESTS_PER_RECOMMENDATION, readPermissions } from "./budget.js";
+import { chooseModels, type AiRuntime, type ChosenModels } from "./runtime.js";
 
 /** Nothing was worked out, so nothing has to be paid. After anything else the cost is what the provider says, or unknown. */
 const FREE_FAILURES: ReadonlySet<AiErrorCode> = new Set(["rate_limited", "quota_exhausted", "not_authorized", "unavailable", "invalid_request"]);
@@ -25,10 +26,10 @@ export type Answer<Output, Verdict> =
   | Readonly<{ status: "not_asked"; obstacle: AiObstacle | "too_many_requests" }>;
 
 /**
- * The only way to a model. Before anything is sent it makes sure that the user
- * agreed to it, that AI is on, and that the budget holds the most that this
- * request can cost; that amount is set aside first, so requests at the same
- * time cannot spend the same money.
+ * The only way to a model. Before anything is sent it makes sure that the model
+ * passed its evaluation, that the user agreed to its provider, that AI is on,
+ * and that the budget holds the most that this request can cost; that amount is
+ * set aside first, so requests at the same time cannot spend the same money.
  */
 export class AiGateway {
   constructor(
@@ -37,21 +38,25 @@ export class AiGateway {
     private readonly owner: Readonly<{ userId: string; traceId: string }>,
   ) {}
 
-  get model() {
-    return this.runtime.model;
+  /** Whom the user wants to be asked. Whether that is possible only shows in `ask`. */
+  async chooseModels(): Promise<ChosenModels> {
+    return chooseModels(this.runtime, await new UserSettingsRepository(this.db, this.owner.userId).get() ?? DEFAULT_SETTINGS);
   }
 
   async ask<Output, Verdict extends Readonly<{ violations: readonly Readonly<{ code: string }>[] }>>(
     { prepared, promptVersion, recommendationRequestId, judge, signal, limitMs }: Question<Output, Verdict>,
   ): Promise<Answer<Output, Verdict>> {
-    const { provider, model, idrPerUsd } = this.runtime;
+    const { providers, idrPerUsd } = this.runtime;
     const { userId, traceId } = this.owner;
-    if (provider === null) return { status: "not_asked", obstacle: "not_configured" };
+    const { model } = prepared;
+    const provider = providers.get(model.provider);
+    if (provider === undefined) return { status: "not_asked", obstacle: "not_configured" };
+    if (!hasPrices(model)) return { status: "not_asked", obstacle: "no_price" };
 
     const reservedCost = largestCostOf(model, prepared.inputTokens, idrPerUsd).idr;
     const usage = new AiUsageRepository(this.db, userId);
     const reservation = await usage.withBudgetTransaction({ traceId }, async (own, transaction) => {
-      const { obstacle } = await findStanding(transaction, userId, this.runtime, reservedCost);
+      const obstacle = findObstacle(this.runtime, await readPermissions(transaction, userId), model, () => reservedCost);
       if (obstacle !== null) return { obstacle };
       // Counts what an earlier attempt of the same job sent, so a crash that repeats itself does not keep spending.
       if (await own.countForRecommendation(recommendationRequestId) >= MAX_REQUESTS_PER_RECOMMENDATION) return { obstacle: "too_many_requests" as const };

@@ -1,5 +1,5 @@
 import { costOf, largestCostOf } from "../src/cost.js";
-import type { AiModel } from "../src/models.js";
+import type { PricedModel } from "../src/models.js";
 import type { AiProvider } from "../src/provider.js";
 import { parseDecimal } from "@iuno/domain/decimal";
 
@@ -19,7 +19,7 @@ const AT_ONCE = 3;
  */
 export async function askAll(cases: readonly EvalCase[], { provider, model, idrPerUsd, limit, onAnswer }: Readonly<{
   provider: AiProvider;
-  model: AiModel;
+  model: PricedModel;
   idrPerUsd: string;
   /** In rupiah, for everything together. */
   limit: string;

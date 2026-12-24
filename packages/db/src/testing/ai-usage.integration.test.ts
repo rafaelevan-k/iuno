@@ -58,7 +58,7 @@ describe("AiUsageRepository", () => {
     for (const days of [1, 100, 364, 366]) await keep(days);
     expect(await deleteOldAiUsage(database.db, 365)).toBe(1);
     await new UserSettingsRepository(database.db, userId).save({
-      maxAssetClassExposure: {}, maxIssuerExposure: "10", excludedInstrumentIds: [], excludedIssuers: [], cashBuffer: "0", aiEnabled: true, monthlyAiBudget: "1", retentionDays: { aiUsageLogs: 62 }, behaviorSignals: {},
+      maxAssetClassExposure: {}, maxIssuerExposure: "10", excludedInstrumentIds: [], excludedIssuers: [], cashBuffer: "0", aiEnabled: true, aiModel: null, aiBackupModel: null, monthlyAiBudget: "1", retentionDays: { aiUsageLogs: 62 }, behaviorSignals: {},
     });
     expect(await deleteOldAiUsage(database.db, 365)).toBe(2);
     expect(await database.db.select().from(aiUsageEvents)).toHaveLength(1);

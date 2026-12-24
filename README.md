@@ -96,9 +96,11 @@ tidak aktif. Cara membuat, menyimpan, dan mengganti kuncinya ada di
 
 ## AI
 
-AI hanya menuliskan penjelasan, dan mati sampai `OPENAI_API_KEY` diisi di `.env`
-serta kamu menyetujuinya. Data yang dikirim, pilihan model, dan harganya ada di
-[docs/ai.md](docs/ai.md).
+AI hanya menuliskan penjelasan. AI mati sampai key salah satu penyedia (OpenAI,
+Anthropic, Google Gemini, atau server yang kompatibel dengan OpenAI) diisi di
+`.env`, modelnya lolos evaluasi, dan kamu menyetujuinya. Cara mengaktifkan, model,
+dan harganya ada di [docs/ai-providers.md](docs/ai-providers.md); data yang dikirim
+dan cara memeriksa jawabannya ada di [docs/ai.md](docs/ai.md).
 
 ## Menyiapkan database Supabase
 

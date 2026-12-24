@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { EVALUATIONS } from "../src/evaluations.js";
 import { validateExplanation } from "../src/validation/index.js";
 import type { FakeAnswer } from "../src/testing/index.js";
 import { answersOf } from "./answers.js";
@@ -7,8 +8,8 @@ import { CASES } from "./cases.js";
 import { runCase, type Judge, type Subject } from "./evaluate.js";
 import { judgeModel, judgeValidator } from "./gate.js";
 import { MEASURE_NAMES, MEASURES, VIOLATION_CODES } from "./measures.js";
-import { fileNameOf, readRecordings, readResults } from "./recording.js";
-import { careful, caseOf, wrongAnswer } from "./testing/answering.js";
+import { emptyRecording, fileNameOf, readRecordings, readResults, summarize } from "./recording.js";
+import { careful, caseOf, MODEL, wrongAnswer } from "./testing/answering.js";
 
 const ALL = { passed: CASES.length, total: CASES.length };
 const identity = { provider: "openai", model: "gpt-5.6-sol" };
@@ -101,5 +102,23 @@ describe("the results that are kept", () => {
     const reports = await Promise.all(readRecordings().map(async (recording) => judgeModel(await answersOf(recording), { provider: recording.provider, model: recording.model })));
     const byName = (left: { provider: string; model: string }, right: { provider: string; model: string }) => fileNameOf(left).localeCompare(fileNameOf(right));
     expect(readResults().sort(byName), "Run pnpm ai:eval --save").toEqual(reports.sort(byName));
+  });
+
+  it("are what the app goes by", () => {
+    const results = new Map(readResults().map((report) => [fileNameOf(report), report]));
+    const expected = readRecordings().flatMap((recording) => { const report = results.get(fileNameOf(recording)); return report === undefined ? [] : [summarize(recording, report)]; });
+    expect(EVALUATIONS, "Run pnpm ai:eval --save, not an editor").toEqual(expected);
+  });
+
+  it("can be kept for a server with a colon in its name", () => {
+    expect(fileNameOf({ provider: "compatible:openrouter.ai", model: "vendor/model:free" })).toBe("compatible_openrouter.ai--vendor_model_free.json");
+  });
+
+  it("only let a model through that failed nothing", async () => {
+    const recording = emptyRecording("openai", MODEL.id, "2026-12-24");
+    const report = judgeModel([], { provider: "openai", model: MODEL.id });
+    expect(report.failures.length).toBeGreaterThan(0);
+    expect(summarize(recording, report)).toMatchObject({ provider: "openai", model: MODEL.id, judgedOn: "2026-12-24", isPassed: false });
+    expect(summarize(recording, { ...report, failures: [] })).toMatchObject({ isPassed: true, versions: { prompt: recording.versions.prompt, schema: recording.versions.schema, validator: report.versions.validator } });
   });
 });

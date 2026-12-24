@@ -10,11 +10,12 @@ import { createTestDatabase, seedInstrument, seedTransaction, seedUser, type Tes
 import { asc, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-import { createAiRuntime, type AiRuntime } from "../ai/runtime.js";
+import type { AiRuntime } from "../ai/runtime.js";
 import { createApp } from "../app.js";
 import { createUserServices } from "../http/user-services.js";
 import { createJobDefinitions, DELETE_EXPIRED_RECORDS } from "../jobs/definitions.js";
 import { Jobs } from "../jobs/jobs.js";
+import { aiRuntimeWith } from "../testing/ai.js";
 import { browser, signedInAs } from "../testing/browser.js";
 import { completeProfile, inMonths, post, seedFund } from "../testing/recommendations.js";
 import { createRecommendation } from "./create.js";
@@ -52,7 +53,7 @@ describe("an explanation by AI", () => {
   /** From now on this is what the model answers. */
   function use(answer: Parameters<typeof createFakeProvider>[0], changes: Partial<AiRuntime> = {}) {
     provider = createFakeProvider(answer);
-    const ai = { ...createAiRuntime(), provider, ...changes };
+    const ai = aiRuntimeWith([provider], changes);
     // Nothing runs by itself, so a test decides when the work is done.
     jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db, { jobs, ai }) });
@@ -188,7 +189,7 @@ describe("an explanation by AI", () => {
 
     it("without a key", async () => {
       const before = provider;
-      use(truthful, { provider: null });
+      use(truthful, { providers: new Map() });
       provider = before;
       await expectOwnWords("not_configured");
     });
@@ -241,8 +242,9 @@ describe("an explanation by AI", () => {
     });
 
     it("counts what was set aside when nobody knows what it cost", async () => {
-      const { model } = createAiRuntime();
-      use("silence", { model: { ...model, timeoutMs: 30 } });
+      const { defaultModel } = aiRuntimeWith([]);
+      const impatient = { ...defaultModel, timeoutMs: 30 };
+      use("silence", { models: [impatient], defaultModel: impatient });
       expect(reasonOf(await recommend())).toBe("provider_failed");
       expect(provider.requests).toHaveLength(1);
       const [event] = await events();
@@ -299,7 +301,7 @@ describe("an explanation by AI", () => {
       expect((await readJob(requestId)).recommendationId).toBeNull();
 
       const again = createFakeProvider(truthful);
-      await createRecommendation(database.db, { requestId, userId, traceId: "job:test" }, { ai: { ...ai, provider: again } });
+      await createRecommendation(database.db, { requestId, userId, traceId: "job:test" }, { ai: aiRuntimeWith([again], { models: ai.models, defaultModel: ai.defaultModel }) });
       expect((await readJob(requestId)).status).toBe("completed");
       expect(again.requests).toHaveLength(1);
     });
@@ -307,7 +309,7 @@ describe("an explanation by AI", () => {
     it("stops asking after two requests, also when the process keeps dying", async () => {
       const ai = use("silence");
       const { id: requestId } = await ask();
-      const dead = { recommendationRequestId: requestId, purpose: "recommendation", provider: "openai", model: ai.model.id, promptVersion: "explanation-prompt-v1", reservedCost: "100", idrPerUsd: "21000" };
+      const dead = { recommendationRequestId: requestId, purpose: "recommendation", provider: "openai", model: ai.defaultModel.id, promptVersion: "explanation-prompt-v1", reservedCost: "100", idrPerUsd: "21000" };
       for (let count = 0; count < 2; count += 1) await new AiUsageRepository(database.db, userId).reserve(dead);
       await work();
       const { recommendationId } = await readJob(requestId);

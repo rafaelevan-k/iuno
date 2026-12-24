@@ -51,6 +51,9 @@ const FALLBACK_AFTER: Readonly<Record<AiErrorCode, ExplanationFallback>> = {
   invalid_output: "answer_rejected",
 };
 
+/** The provider is out of order, not the answer, so somebody else may do better. */
+const isOutOfOrder = (reason: ExplanationFallback) => reason === "provider_failed" || reason === "account_problem";
+
 type InputFacts = ExplanationInput["facts"];
 
 /** The decision as the AI package knows it. Facts keep the keys that the claims use. */
@@ -170,7 +173,8 @@ export async function writeExplanation(snapshot: DecisionSnapshot, decision: Dec
   }
 
   async function askForSentences(ai: AiGateway): Promise<Written> {
-    const { model } = ai;
+    const { main, backup } = await ai.chooseModels();
+    let model = main;
     const deadline = Date.now() + AI_LIMIT_MS;
     const known = new Set(own.facts.map(({ key }) => key));
     const cited = [...own.reasons, ...own.risks, ...own.assumptions, ...own.invalidationTriggers, ...own.confidence].flatMap(({ facts }) => facts);
@@ -215,6 +219,11 @@ export async function writeExplanation(snapshot: DecisionSnapshot, decision: Dec
       }
       const { code, detail, retryAfterMs } = answer.error;
       reason = FALLBACK_AFTER[code];
+      if (backup !== null && model !== backup && isOutOfOrder(reason)) {
+        // The user chose this one for such a moment. `ask` still looks at its consent, its evaluation, and the budget.
+        model = backup;
+        continue;
+      }
       if (code === "invalid_output") {
         correction = correctionOfShape(detail);
         continue;

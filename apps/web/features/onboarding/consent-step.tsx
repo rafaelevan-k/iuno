@@ -90,6 +90,7 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim fakta yang diperlukan untuk menjelaskan rekomendasi ke {aiProvider.name}, tanpa nama, email, atau seluruh riwayat transaksimu. Tanpa izin ini, semua perhitungan tetap berjalan.</p>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Fakta itu berisi nominal seperti kas bebas dan dana daruratmu. Nama tujuan dan isi jurnalmu tidak ikut. Izin ini bisa kamu cabut kapan saja, dan setelah itu tidak ada lagi yang dikirim.</p>
         </div>
+        {aiProvider.notice !== null && <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" /><span>{aiProvider.notice}</span></p>}
         <ConsentCheckbox control={control} name="ai_processing" label={`Saya mengizinkan pemrosesan oleh ${aiProvider.name}.`} disabled={save.isPending} />
       </section>
 
