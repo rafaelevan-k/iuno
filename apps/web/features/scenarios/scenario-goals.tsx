@@ -1,8 +1,8 @@
 import type { ScenarioResult } from "@iuno/contracts";
 import Link from "next/link";
 import { useId } from "react";
+import { IconDisc } from "@/components/data/icon-disc";
 import { Money, Percent } from "@/components/data/values";
-import { Icon } from "@/components/icons";
 import { formatDate, formatMoney, signOf } from "@/lib/format";
 import { BeforeAfter, type Comparison } from "./before-after";
 
@@ -29,12 +29,12 @@ function GoalOutcome({ goal }: { goal: ScenarioGoal }) {
     (signOf(before.shortfallAmount) > 0 || signOf(after.shortfallAmount) > 0) && { label: "Kekurangan", before: <Money value={before.shortfallAmount} />, after: <Money value={after.shortfallAmount} /> },
   ];
   return (
-    <article aria-labelledby={id} className="grid min-w-0 content-start gap-4 rounded-xl border border-border bg-panel p-4 xs:p-5">
+    <article aria-labelledby={id} className="grid min-w-0 content-start gap-5 rounded-xl bg-card p-5 shadow-lit sm:p-6">
       <div className="grid gap-1">
-        <h3 id={id} className="m-0 text-base font-strong wrap-anywhere">{name}</h3>
+        <h3 id={id} className="m-0 text-lg font-strong wrap-anywhere">{name}</h3>
         <p className="m-0 text-xs text-muted-foreground">Target <Money value={targetAmount} /></p>
       </div>
-      <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name={isBad ? "alert" : after.reachesTarget ? "check" : "info"} className={`mt-0.5 size-4 shrink-0 ${isBad ? "text-warning" : after.reachesTarget ? "text-positive" : "text-iuno-blue-soft"}`} />{text}</p>
+      <div className="flex items-center gap-3"><IconDisc icon={isBad ? "alert" : after.reachesTarget ? "check" : "info"} tone={isBad ? "warning" : after.reachesTarget ? "positive" : "default"} /><p className="m-0 min-w-0 leading-snug font-medium">{text}</p></div>
       <BeforeAfter label={`Dampak ke ${name}`} rows={rows.filter((row) => row !== false)} />
     </article>
   );
@@ -43,7 +43,7 @@ function GoalOutcome({ goal }: { goal: ScenarioGoal }) {
 export function ScenarioGoals({ goals }: { goals: readonly ScenarioGoal[] }) {
   return (
     <section aria-labelledby="scenario-goals" className="grid min-w-0 gap-4">
-      <h2 id="scenario-goals" className="m-0 font-display text-2xl font-normal tracking-title">Tujuan</h2>
+      <h2 id="scenario-goals" className="m-0 text-section font-strong tracking-title">Tujuan</h2>
       {goals.length === 0
         ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Belum ada tujuan yang aktif untuk dibandingkan. <Link href="/goals" className="text-iuno-blue-soft underline underline-offset-4">Buka Tujuan</Link></p>
         : goals.map((goal) => <GoalOutcome key={goal.id} goal={goal} />)}

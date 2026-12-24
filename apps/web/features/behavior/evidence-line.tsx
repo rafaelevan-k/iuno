@@ -2,8 +2,8 @@ import type { BehaviorEvidence } from "@iuno/contracts";
 import { BEHAVIOR_RULES } from "@iuno/domain/behavior";
 import Link from "next/link";
 import { recommendationPage } from "@/features/recommendations/request-address";
-import { formatDate, formatMoney, formatPercent, signOf } from "@/lib/format";
 import { journalEntryPage } from "@/lib/behavior-address";
+import { formatDate, formatMoney, formatPercent, signOf } from "@/lib/format";
 
 type EvidenceLink = { label: string; href: string };
 type Described = { text: string; links: EvidenceLink[] };

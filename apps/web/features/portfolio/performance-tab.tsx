@@ -21,7 +21,7 @@ import { PerformanceMetrics } from "./performance-metrics";
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div role="note" className="flex items-start gap-3 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">
+    <div role="note" className="flex items-start gap-3 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">
       <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />
       <div className="grid min-w-0 gap-1">{children}</div>
     </div>
@@ -46,12 +46,12 @@ function PerformanceHistory({ performance, summary }: { performance: PortfolioPe
   const [asTable, setAsTable] = useState(false);
   const { points, from, to, interval, assumedDeposits, priceCoverage } = performance;
   const drawable = points.length > 1;
-  if (from === null) return <EmptyState icon="activity" title="Belum ada kinerja untuk dihitung" description="Catat setoran atau pembelian pertamamu. Perkembangannya dihitung sejak hari itu." className="rounded-xl border border-border" />;
+  if (from === null) return <EmptyState icon="activity" title="Belum ada kinerja untuk dihitung" description="Catat setoran atau pembelian pertamamu. Perkembangannya dihitung sejak hari itu." className="rounded-xl bg-card shadow-lit" />;
   return (
     <>
       <div className="grid min-w-0 gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="m-0 text-sm text-muted-foreground">{formatDate(from)} – {formatDate(to)}{interval === "week" && " · satu titik per minggu"}</p>
+          <p className="m-0 text-sm text-muted-foreground">{formatDate(from)} – {formatDate(to)}{interval === "week" && ", satu titik per minggu"}</p>
           {drawable && <Button variant="ghost" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>Tampilkan sebagai tabel</Button>}
         </div>
         {!drawable && <p className="m-0 text-sm text-muted-foreground">Baru ada satu hari dalam periode ini. Grafiknya muncul mulai besok.</p>}
@@ -89,10 +89,8 @@ export function PerformanceTab({ summary }: { summary: PortfolioSummary }) {
   return (
     <section aria-labelledby="performance-heading" className="grid min-w-0 gap-6">
       <div className="grid gap-4">
-        <div className="grid gap-1">
-          <h2 id="performance-heading" className="m-0 font-display text-2xl font-normal tracking-title">Kinerja</h2>
-          <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Jarak antara nilai dan setoran bersih adalah untung atau rugimu. Menambah setoran tidak dihitung sebagai keuntungan.</p>
-        </div>
+        <h2 id="performance-heading" className="sr-only">Kinerja</h2>
+        <p className="m-0 max-w-[68ch] text-sm text-muted-foreground">Jarak antara nilai dan setoran bersih adalah untung atau rugimu. Menambah setoran tidak dihitung sebagai keuntungan.</p>
         <PeriodChoice value={period} onChange={(value) => changeAddress((url) => url.searchParams.set("period", value))} />
       </div>
       {query.isError && <ErrorState as="h3" title="Kinerja belum dapat dimuat" description={describeApiError(query.error)} retrying={query.isFetching} onRetry={() => void query.refetch()} />}

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states/page-states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeApiError } from "@/lib/api/errors";
@@ -17,17 +16,15 @@ type SectionProps = {
 /** A part of the dashboard. Each one loads by itself, so one that fails leaves the others alone. */
 export function Section({ id, title, link, className, children }: SectionProps) {
   return (
-    <section aria-labelledby={id} className={cn("grid min-w-0 content-start gap-4", className)}>
+    <section aria-labelledby={id} className={cn("grid min-w-0 content-start gap-3", className)}>
       <div className="flex min-h-touch items-center justify-between gap-4">
-        <h2 id={id} className="m-0 font-display text-2xl font-normal tracking-title">{title}</h2>
-        {link && <Link href={link.href} className="inline-flex min-h-touch shrink-0 items-center gap-1.5 text-sm text-iuno-blue-soft underline-offset-4 hover:underline">{link.label}<Icon name="arrow" className="size-3.5" /></Link>}
+        <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
+        {link && <Link href={link.href} className="inline-flex min-h-touch shrink-0 items-center text-sm font-medium text-iuno-blue-soft underline-offset-4 hover:underline">{link.label}</Link>}
       </div>
       {children}
     </section>
   );
 }
-
-export const panel = "min-w-0 rounded-xl border border-border bg-panel p-5 shadow-card sm:p-6";
 
 type Loaded<Data> = { data: Data | undefined; error: unknown; isFetching: boolean; refetch: () => unknown };
 

@@ -256,7 +256,9 @@ describe("saving", () => {
     await isSaved();
     expect(await screen.findByText("Gaji Desember")).toBeInTheDocument();
     expect(requests.sent[0]?.body).toMatchObject({ grossAmount: "250000.50", notes: "Gaji Desember", goalId: goal.id });
-    expect(screen.getByRole("button", { name: "Catat transaksi" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Catat transaksi" })).toHaveFocus();
+    // The list that the user was looking at is still open.
+    expect(window.location.search).toBe("?tab=transactions");
   });
 
   it("reloads the ledger, and the catalog only when it grew", async () => {

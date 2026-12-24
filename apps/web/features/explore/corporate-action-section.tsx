@@ -68,7 +68,7 @@ export function CancelCorporateAction({ action, onDone }: { action: CorporateAct
           {describeRatio(action)}, {formatDate(effectiveDate)}. {type === "bond_maturity" ? "Nilainya kembali memakai harga pasar terakhir." : "Unit dan biaya rata-ratamu kembali seperti sebelum aksi ini dicatat."} Catatannya tetap terlihat di daftar.
         </DialogDescription>
       </DialogHeader>
-      {error && <p role="alert" className="m-0 rounded-md border border-negative/30 bg-negative/5 px-4 py-3 text-sm leading-relaxed">{describeApiError(error)}</p>}
+      {error && <p role="alert" className="m-0 rounded-md bg-negative/10 px-4 py-3 text-sm leading-relaxed">{describeApiError(error)}</p>}
       <DialogFooter>
         <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
         <Button variant="destructive" disabled={isPending} onClick={() => mutate({ instrumentId, actionId: id, idempotencyKey: keyFor(id) }, { onSuccess: onDone })}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</Button>

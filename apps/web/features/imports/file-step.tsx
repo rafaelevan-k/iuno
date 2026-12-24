@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Icon } from "@/components/icons";
+import { IconDisc } from "@/components/data/icon-disc";
 import { cn } from "@/lib/utils";
 import { openCsvFile, type CsvFile } from "./files";
 
@@ -24,13 +24,13 @@ export function FileStep({ onOpened, children }: { onOpened: (file: CsvFile) => 
     <div className="grid gap-5">
       <p id={`${id}-hint`} className="m-0 text-sm leading-relaxed text-muted-foreground">File CSV, paling besar 2 MB dan 5.000 baris. Isinya diperiksa dulu; belum ada yang disimpan sampai kamu menyetujuinya.</p>
       <div
-        className={cn("relative grid justify-items-center gap-2 rounded-xl border border-dashed border-input p-6 text-center transition-colors focus-within:border-iuno-blue focus-within:ring-3 focus-within:ring-ring/50", dragging && "border-iuno-blue bg-iuno-blue/8")}
+        className={cn("relative grid justify-items-center gap-2 rounded-xl border border-dashed border-input px-6 py-10 text-center transition-colors focus-within:border-iuno-blue focus-within:ring-3 focus-within:ring-ring/50", dragging && "border-iuno-blue bg-iuno-blue/8")}
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => { event.preventDefault(); setDragging(false); void open(event.dataTransfer.files[0]); }}
       >
-        <Icon name="upload" className="size-6 text-iuno-blue-soft" />
-        <label htmlFor={id} className="text-sm font-strong">{opening ? "Membuka file…" : "Pilih file CSV"}</label>
+        <IconDisc icon="upload" tone="default" className="mb-2 size-14 [&_svg]:size-6" />
+        <label htmlFor={id} className="text-lg font-strong">{opening ? "Membuka file…" : "Pilih file CSV"}</label>
         <p className="m-0 text-xs text-muted-foreground">atau seret ke sini</p>
         {/* Covers the whole area, so pressing anywhere opens the file dialog. */}
         <input

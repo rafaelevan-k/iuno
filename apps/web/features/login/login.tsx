@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { Brand } from "@/components/brand";
+import { RisingMoon } from "@/components/data/moon";
+import { NightPanel, PhoneSky, panelText, panelTitle } from "@/components/night-panel";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,7 +15,9 @@ import { createAccount, getAccount, signInWithGoogle, signInWithPasskey, signInW
 import { describeAuthError, describeReturnedError } from "@/lib/auth/errors";
 import { leaveFor } from "@/lib/auth/leave";
 import { loginPath } from "@/lib/auth/redirect";
+import { moonShareAt } from "@/lib/moon-phase";
 import { useSignInOptions } from "@/lib/queries/session";
+import { useNow } from "@/lib/use-now";
 
 const MINIMUM_PASSWORD_LENGTH = 12;
 
@@ -25,6 +29,7 @@ type LoginProps = {
 };
 
 export function Login({ next, expired = false, returnedError }: LoginProps) {
+  const now = useNow();
   const options = useSignInOptions();
   const [twoFactor, setTwoFactor] = useState(false);
   const [pending, setPending] = useState(false);
@@ -53,26 +58,31 @@ export function Login({ next, expired = false, returnedError }: LoginProps) {
     setPending(false);
   }
 
+  const tonight = now === null ? 0 : moonShareAt(now);
   const creating = options.data?.registrationOpen === true;
   const heading = twoFactor ? "Masukkan kode verifikasi" : creating ? "Buat akunmu" : "Masuk ke Iuno";
 
   return (
-    <main className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
-      <aside className="hidden flex-col justify-between border-r border-border bg-on-moon bg-[radial-gradient(circle_at_20%_35%,rgba(75,141,255,0.24),transparent_21rem)] px-14 py-10 lg:flex">
-        <Brand />
-        <p className="m-0 max-w-[440px] font-display text-5xl leading-none tracking-display">Ruang untuk berpikir jernih.</p>
-        <p className="m-0 max-w-[400px] text-sm leading-relaxed text-muted-foreground">Data keuanganmu hanya terbuka untuk akunmu. Iuno tidak pernah bertransaksi sendiri.</p>
-      </aside>
+    <main className="relative isolate grid min-h-dvh overflow-x-clip bg-background text-foreground lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
+      {/* The moon as it stands tonight. */}
+      <NightPanel share={tonight}>
+        <Brand href="/" label="Iuno, halaman depan" />
+        <>
+          <p className={panelTitle}>Ruang untuk berpikir jernih.</p>
+          <p className={panelText}>Data keuanganmu hanya terbuka untuk akunmu. Iuno tidak pernah bertransaksi sendiri.</p>
+        </>
+      </NightPanel>
 
+      <PhoneSky />
       <div className="grid content-center justify-items-center gap-8 px-6 py-10">
-        <div className="w-full max-w-[400px] lg:hidden"><Brand /></div>
+        <div className="flex w-full max-w-[400px] items-end justify-between gap-4 lg:hidden"><Brand href="/" label="Iuno, halaman depan" /><RisingMoon share={tonight} className="m-1 size-24" /></div>
         <section className="grid w-full max-w-[400px] gap-6" aria-labelledby="login-heading">
           <div className="grid gap-2">
-            <h1 id="login-heading" className="m-0 font-display text-4xl font-normal tracking-display">{heading}</h1>
+            <h1 id="login-heading" className="m-0 text-[clamp(1.75rem,1.5rem+1vw,2.25rem)] leading-tight font-semibold tracking-hero">{heading}</h1>
             {creating && !twoFactor && <p className="m-0 text-sm leading-relaxed text-muted-foreground">Pakai email yang diatur sebagai pemilik Iuno. Akun hanya bisa dibuat sekali.</p>}
           </div>
-          {expired && !twoFactor && error === null && <p role="status" className="m-0 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">Sesimu sudah berakhir. Masuk lagi untuk melanjutkan.</p>}
-          {error !== null && <p role="alert" className="m-0 rounded-md border border-negative/30 bg-negative/5 px-4 py-3 text-sm leading-relaxed">{error}</p>}
+          {expired && !twoFactor && error === null && <p role="status" className="m-0 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">Sesimu sudah berakhir. Masuk lagi untuk melanjutkan.</p>}
+          {error !== null && <p role="alert" className="m-0 rounded-md bg-negative/10 px-4 py-3 text-sm leading-relaxed">{error}</p>}
 
           {options.isPending && <LoginSkeleton />}
           {options.isError && !options.data && (
@@ -109,15 +119,6 @@ function describeOptionsError(error: Error) {
   return error instanceof IunoApiError && error.code === "SERVICE_UNAVAILABLE" && error.problem
     ? "Login belum diatur di server. Isi IUNO_OWNER_EMAIL dan BETTER_AUTH_SECRET di berkas .env, lalu nyalakan ulang API."
     : describeApiError(error);
-}
-
-function Brand() {
-  return (
-    <Link href="/" className="flex w-max items-center gap-2.5 text-foreground no-underline" aria-label="Iuno, halaman depan">
-      <span aria-hidden="true" className="relative size-8 overflow-hidden rounded-full bg-moon after:absolute after:-top-1.5 after:-right-2.5 after:size-8 after:rounded-full after:bg-on-moon" />
-      <strong className="text-xl tracking-title">Iuno</strong>
-    </Link>
-  );
 }
 
 function LoginSkeleton() {

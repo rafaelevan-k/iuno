@@ -15,7 +15,7 @@ const DrawerDescription = DialogDescription;
 const DrawerFooter = DialogFooter;
 
 const drawerVariants = cva(
-  "fixed z-100 flex flex-col gap-5 overflow-y-auto border-iuno-blue-soft/22 bg-popover p-6 text-popover-foreground shadow-dialog outline-none data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=open]:duration-(--duration-slow)",
+  "fixed z-100 flex flex-col gap-5 overflow-y-auto border-border bg-popover p-6 text-popover-foreground shadow-dialog outline-none data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=open]:duration-(--duration-slow)",
   {
     variants: {
       side: {

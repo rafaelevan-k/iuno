@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { InstrumentPicker } from "@/features/portfolio/instrument-picker";
-import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { describeInstrument } from "@/lib/asset-classes";
 import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 
 type InstrumentChoiceProps = {
@@ -40,8 +40,8 @@ export function InstrumentChoice({ label, hint, instruments, unavailable, select
             const instrument = instruments?.find((item) => item.id === instrumentId);
             const name = instrument?.name ?? "Instrumen";
             return (
-              <li key={instrumentId} className="flex items-center justify-between gap-3 rounded-md border border-border py-1 pr-1 pl-3">
-                <span className="grid min-w-0 gap-0.5 text-sm"><strong className="font-strong wrap-anywhere">{name}</strong>{instrument && <span className="text-xs text-muted-foreground">{ASSET_CLASS_LABELS[instrument.assetClass]}{instrument.symbol && ` · ${instrument.symbol}`}</span>}</span>
+              <li key={instrumentId} className="flex items-center justify-between gap-3 rounded-md bg-iuno-blue/8 py-1 pr-1 pl-3">
+                <span className="grid min-w-0 gap-0.5 text-sm"><strong className="font-strong wrap-anywhere">{name}</strong>{instrument && <span className="text-xs text-muted-foreground">{describeInstrument(instrument)}</span>}</span>
                 <IconButton icon="close" label={`Lepas ${name}`} disabled={disabled} onClick={() => { onChange(selected.filter((other) => other !== instrumentId)); focus(() => searching ? search.current : add.current); }} />
               </li>
             );

@@ -7,8 +7,10 @@ import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Figure } from "@/components/data/figure";
+import { HeroAmount } from "@/components/data/hero-amount";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
@@ -58,24 +60,22 @@ export default function Goals() {
 
   return (
     <div className="grid gap-8">
-      <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end md:gap-8">
-        <div className="grid gap-3">
-          <p className="m-0 flex items-center gap-2 font-mono text-xs font-semibold tracking-eyebrow text-iuno-blue-soft uppercase"><Icon name="target" className="size-4" />Rencana</p>
-          <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display outline-none">Tujuan finansial</h1>
-          <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Setiap tujuan punya target, tanggal, dan prioritasnya sendiri. Iuno menghitung kontribusinya dan memeriksa apakah alokasinya cocok.</p>
-        </div>
-        <Button id={ADD_BUTTON} disabled={goals === undefined} onClick={() => setOpened({ kind: "form", goal: null, from: ADD_BUTTON })}><Icon name="plus" />Tambah tujuan</Button>
-      </header>
+      <PageHeader
+        title="Tujuan finansial"
+        about="Iuno menghitung setoran yang dibutuhkan tiap tujuan, dan memeriksa apakah alokasinya cocok."
+        headingRef={heading}
+        actions={<Button id={ADD_BUTTON} variant="secondary" disabled={goals === undefined} onClick={() => setOpened({ kind: "form", goal: null, from: ADD_BUTTON })}><Icon name="plus" />Tambah tujuan</Button>}
+      />
 
       {error && <ErrorState title={goals ? "Tujuan terbaru belum dapat dimuat" : "Tujuan belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
       {goals === undefined ? !error && <ContentSkeleton shape="list" /> : <>
         {goals.length === 0
-          ? <EmptyState as="h2" icon="target" title="Belum ada tujuan" description="Beri nama untuk uang yang sedang kamu kumpulkan, misalnya dana darurat atau biaya wisuda." action={<Button onClick={() => setOpened({ kind: "form", goal: null, from: ADD_BUTTON })}><Icon name="plus" />Buat tujuan pertama</Button>} className="rounded-xl border border-border" />
+          ? <EmptyState as="h2" icon="target" title="Belum ada tujuan" description="Beri nama untuk uang yang sedang kamu kumpulkan, misalnya dana darurat atau biaya wisuda." action={<Button onClick={() => setOpened({ kind: "form", goal: null, from: ADD_BUTTON })}><Icon name="plus" />Buat tujuan pertama</Button>} className="rounded-xl bg-card shadow-lit" />
           : <>
             <Totals goals={goals.filter(({ status }) => status === "active")} />
-            <section aria-labelledby="goal-list" className="grid gap-4">
-              <h2 id="goal-list" className="m-0 font-display text-2xl font-normal tracking-title">Daftar tujuan</h2>
-              <div className="grid gap-4 xl:grid-cols-2">
+            <section aria-labelledby="goal-list" className="grid gap-5">
+              <h2 id="goal-list" className="m-0 text-section font-strong tracking-title">Daftar tujuan</h2>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,430px),1fr))] gap-4">
                 {goals.map((goal) => (
                   <GoalCard
                     key={goal.id}
@@ -96,12 +96,12 @@ export default function Goals() {
                     footer={<>
                       {isUsable(goal) && <Button asChild variant="secondary"><Link href={requestAddress({ goalId: goal.id })} aria-label={`Minta rekomendasi untuk ${goal.name}`}><Icon name="spark" />Minta rekomendasi</Link></Button>}
                       {goal.status !== "completed" && <Button id={buttonId(goal, "simulate")} variant="outline" aria-label={`Simulasi ${goal.name}`} onClick={() => setOpened({ kind: "simulation", goal, from: buttonId(goal, "simulate") })}><Icon name="trend" />Simulasi</Button>}
-                      <Button asChild variant="ghost"><Link href={`/portfolio?goal=${goal.id}#transactions`} aria-label={`Riwayat kontribusi ${goal.name}`}>Riwayat kontribusi<Icon name="arrow" /></Link></Button>
+                      <Button asChild variant="ghost"><Link href={`/portfolio?goal=${goal.id}#transactions`} aria-label={`Riwayat kontribusi ${goal.name}`}>Riwayat kontribusi</Link></Button>
                     </>}
                   />
                 ))}
               </div>
-              <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan. Pilih tujuannya saat mencatat, atau koreksi transaksi lama untuk menautkannya. Untuk melihat apakah semuanya tetap tercapai kalau pasar turun atau pemasukanmu hilang, buka <Link href={SCENARIOS_PAGE} className="text-iuno-blue-soft underline underline-offset-4">Simulasi skenario</Link>.</p>
+              <p className="m-0 max-w-[68ch] text-sm text-muted-foreground">Dana terkumpul dihitung dari transaksi yang ditautkan ke tujuan. Pilih tujuannya saat mencatat, atau koreksi transaksi lama untuk menautkannya. Untuk melihat apakah semuanya tetap tercapai kalau pasar turun atau pemasukanmu hilang, buka <Link href={SCENARIOS_PAGE} className="text-iuno-blue-soft underline underline-offset-4">Simulasi skenario</Link>.</p>
             </section>
           </>}
         <Archive onRestore={(goal, onRestored) => changeStatus(goal, "active", onRestored)} />
@@ -138,8 +138,6 @@ const toMinor = (amount: string) => parseDecimal(amount, MONEY_FRACTION_DIGITS);
 const fromMinor = (minor: bigint) => formatDecimal(minor, MONEY_FRACTION_DIGITS);
 const sum = (amounts: (string | null)[]) => amounts.reduce((total, amount) => total + toMinor(amount ?? "0"), BigInt(0));
 
-const TOTAL_PANEL = "m-0 rounded-xl border border-border bg-panel p-5";
-
 /** The active goals together, next to what is available for them. */
 function Totals({ goals }: { goals: Goal[] }) {
   const { data: baseline, isPending, isError } = useFinancialBaseline();
@@ -149,17 +147,19 @@ function Totals({ goals }: { goals: Goal[] }) {
   const required = sum(goals.map(({ plan }) => plan.requiredMonthlyContribution));
   const overdue = goals.filter(({ plan }) => plan.overdue).length;
   return (
-    <section aria-label="Semua tujuan aktif" className="grid gap-3 md:grid-cols-3">
-      <dl className={TOTAL_PANEL}><Figure term="Terkumpul" note={describeMissing(goals, missing)} className={TOTAL_VALUE}><Money value={fromMinor(funded)} /></Figure></dl>
-      <dl className={TOTAL_PANEL}><Figure term="Kontribusi yang dibutuhkan per bulan" note={overdue > 0 ? `Belum termasuk ${overdue} tujuan yang tanggalnya sudah lewat` : `Untuk ${goals.length} tujuan aktif`} className={TOTAL_VALUE}><Money value={fromMinor(required)} /></Figure></dl>
-      {isPending
-        ? <Skeleton className="h-28 rounded-xl" />
-        : <dl className={TOTAL_PANEL}><Figure term="Budget investasi per bulan" note={isError ? "Belum dapat dimuat" : describeBudget(baseline, required)} className={TOTAL_VALUE}><Money value={baseline?.investableBudget} /></Figure></dl>}
+    <section aria-label="Semua tujuan aktif" className="grid gap-6">
+      <div className="grid gap-2 [--text-hero:clamp(2rem,1.6rem+1.7vw,2.75rem)]">
+        <h2 className="m-0 text-sm font-medium text-muted-foreground">Terkumpul untuk semua tujuan aktif</h2>
+        <HeroAmount value={fromMinor(funded)} />
+        <p className="m-0 text-xs text-muted-foreground">{describeMissing(goals, missing)}</p>
+      </div>
+      <dl className="m-0 grid gap-x-4 gap-y-5 border-t border-border pt-5 xs:grid-cols-2">
+        <Figure term="Kontribusi yang dibutuhkan per bulan" note={overdue > 0 ? `Belum termasuk ${overdue} tujuan yang tanggalnya sudah lewat` : `Untuk ${goals.length} tujuan aktif`}><Money value={fromMinor(required)} /></Figure>
+        <Figure term="Budget investasi per bulan" note={isPending ? "Memuat…" : isError ? "Belum dapat dimuat" : describeBudget(baseline, required)}><Money value={baseline?.investableBudget} /></Figure>
+      </dl>
     </section>
   );
 }
-
-const TOTAL_VALUE = "text-2xl";
 
 function describeMissing(goals: Goal[], missing: bigint) {
   if (goals.length === 0) return "Tidak ada tujuan yang aktif";
@@ -213,8 +213,8 @@ function Archive({ onRestore }: { onRestore: (goal: Goal, onRestored: () => void
           : data.length === 0
             ? <p className="m-0 text-sm text-muted-foreground">Arsipnya kosong.</p>
             : <ul className="m-0 grid w-full list-none gap-3 p-0">{data.map((goal) => (
-              <li key={goal.id} className="flex items-center justify-between gap-4 rounded-xl border border-border bg-panel p-4 sm:p-5">
-                <div className="grid min-w-0 gap-1"><strong className="font-strong wrap-anywhere">{goal.name}</strong><span className="text-sm text-muted-foreground"><Money value={goal.targetAmount} /> · diarsipkan {formatDate(goal.archivedAt)}</span></div>
+              <li key={goal.id} className="flex items-center justify-between gap-4 rounded-xl bg-card shadow-lit p-4 sm:p-5">
+                <div className="grid min-w-0 gap-1"><strong className="font-strong wrap-anywhere">{goal.name}</strong><span className="text-sm text-muted-foreground"><Money value={goal.targetAmount} />, diarsipkan {formatDate(goal.archivedAt)}</span></div>
                 <Button variant="secondary" aria-label={`Pulihkan ${goal.name}`} onClick={() => onRestore(goal, () => toggle.current?.focus())}>Pulihkan</Button>
               </li>
             ))}</ul>)}

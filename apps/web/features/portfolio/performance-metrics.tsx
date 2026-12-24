@@ -16,7 +16,7 @@ export function PerformanceMetrics({ performance }: { performance: PortfolioPerf
   const tooShort = "Muncul setelah uangmu bekerja satu tahun, karena sebelum itu angkanya menyesatkan.";
   return (
     <div className="grid gap-3">
-      <dl aria-label="Ukuran kinerja" className="m-0 grid gap-x-6 gap-y-6 rounded-xl border border-border bg-panel p-5 xs:grid-cols-2 sm:p-6 xl:grid-cols-4">
+      <dl aria-label="Ukuran kinerja" className="m-0 grid gap-x-8 gap-y-7 border-t border-border pt-6 xs:grid-cols-2 xl:grid-cols-4">
         <Figure term="Return" note="Hasil investasi tanpa terpengaruh setoran dan penarikan."><Percent signed value={returnPercent} /></Figure>
         <Figure term="Untung/rugi" note="Perubahan nilai setelah setoran bersih dikeluarkan."><Money signed value={gain} /></Figure>
         <Figure term="Setoran bersih" note="Uang yang masuk dikurangi yang ditarik pada periode ini."><Money value={netDeposits} /></Figure>

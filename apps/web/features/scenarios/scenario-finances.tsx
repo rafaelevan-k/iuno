@@ -7,8 +7,8 @@ import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatMoney, formatNumber, formatPercent, NO_VALUE, signOf } from "@/lib/format";
 import { BeforeAfter, type Comparison } from "./before-after";
 
-const card = "grid min-w-0 gap-4 rounded-xl border border-border bg-panel p-4 xs:p-5";
-const heading = "m-0 font-display text-2xl font-normal tracking-title";
+const card = "grid min-w-0 gap-4";
+const heading = "m-0 text-section font-strong tracking-title";
 
 const Warning = ({ children }: { children: React.ReactNode }) => (
   <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" /><span>{children}</span></p>

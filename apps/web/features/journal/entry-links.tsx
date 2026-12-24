@@ -21,8 +21,8 @@ type Option = { id: string; label: string };
 type LinkedTransaction = Pick<PortfolioTransaction, "id" | "type" | "grossAmount" | "occurredAt"> & { instrument?: PortfolioTransaction["instrument"] };
 
 export const describeTransaction = ({ type, instrument, grossAmount, occurredAt }: LinkedTransaction) =>
-  [TYPE_LABELS[type], instrument?.name, formatMoney(grossAmount), formatDate(occurredAt)].filter(Boolean).join(" · ");
-export const describeRecommendation = ({ action, createdAt }: Pick<NonNullable<JournalEntry["recommendation"]>, "action" | "createdAt">) => `${ACTIONS[action].label} · ${formatDate(createdAt)}`;
+  [TYPE_LABELS[type], instrument?.name, formatMoney(grossAmount), formatDate(occurredAt)].filter(Boolean).join(", ");
+export const describeRecommendation = ({ action, createdAt }: Pick<NonNullable<JournalEntry["recommendation"]>, "action" | "createdAt">) => `${ACTIONS[action].label}, ${formatDate(createdAt)}`;
 
 type EntryLinksProps = {
   control: Control<JournalValues>;

@@ -39,9 +39,9 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
 
   return (
     <div className="grid gap-6">
-      <section aria-labelledby="record-transactions" className="grid gap-5 rounded-xl border border-border bg-panel p-5 sm:p-6">
+      <section aria-labelledby="record-transactions" className="grid gap-5 rounded-xl bg-card shadow-lit p-5 sm:p-6">
         <div className="grid gap-2">
-          <h2 id="record-transactions" className="m-0 font-display text-2xl font-normal tracking-title">Catat satu per satu</h2>
+          <h2 id="record-transactions" className="m-0 text-section font-strong tracking-title">Catat satu per satu</h2>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Mulai dari setoran kas sebesar uang yang kamu pakai, lalu catat pembeliannya. Tanpa setoran, saldo kasnya menjadi minus. Iuno hanya mencatat dan tidak menjalankan transaksi.</p>
         </div>
         {failed[0] && <ErrorState as="h3" title="Catatan transaksimu belum dapat dimuat" description={describeApiError(failed[0].error)} retrying={failed.some((query) => query.isFetching)} onRetry={() => { for (const query of failed) void query.refetch(); }} />}
@@ -54,7 +54,7 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
               <ul aria-label="Transaksi terbaru" className="m-0 grid list-none gap-0 border-t border-border p-0">
                 {transactions.data.items.map((transaction) => (
                   <li key={transaction.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-3 text-sm">
-                    <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{TYPE_LABELS[transaction.type]}{transaction.instrument && ` · ${transaction.instrument.name}`}</span><DateTime value={transaction.occurredAt} className="text-xs text-muted-foreground" /></span>
+                    <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{TYPE_LABELS[transaction.type]}{transaction.instrument && `, ${transaction.instrument.name}`}</span><DateTime value={transaction.occurredAt} className="text-xs text-muted-foreground" /></span>
                     <Money value={transaction.grossAmount} />
                   </li>
                 ))}
@@ -68,8 +68,8 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
         </div>
       </section>
 
-      <section aria-labelledby="import-transactions" className="grid gap-5 rounded-xl border border-border bg-panel p-5 sm:p-6">
-        <h2 id="import-transactions" className="m-0 font-display text-2xl font-normal tracking-title">Impor dari CSV</h2>
+      <section aria-labelledby="import-transactions" className="grid gap-5 rounded-xl bg-card shadow-lit p-5 sm:p-6">
+        <h2 id="import-transactions" className="m-0 text-section font-strong tracking-title">Impor dari CSV</h2>
         <ImportFlow />
       </section>
 

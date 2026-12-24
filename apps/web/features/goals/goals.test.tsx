@@ -136,7 +136,7 @@ describe("the list of goals", () => {
     ];
     const { unmount } = await open(goals, { budget: { ...baseline, investableBudget: "1000000" } });
     const totals = () => within(screen.getByRole("region", { name: "Semua tujuan aktif" }));
-    expect(figure(totals(), "Terkumpul")).toHaveTextContent(/Rp\s3\.000\.000,50.*Masih kurang Rp\s14\.999\.999,50 untuk semua target/);
+    expect(screen.getByRole("region", { name: "Semua tujuan aktif" })).toHaveTextContent(/Rp\s3\.000\.000,50.*Masih kurang Rp\s14\.999\.999,50 untuk semua target/);
     expect(figure(totals(), "Kontribusi yang dibutuhkan per bulan")).toHaveTextContent(/Rp\s1\.249\.999,96.*Untuk 2 tujuan aktif/);
     expect(figure(totals(), "Budget investasi per bulan")).toHaveTextContent(/Rp\s1\.000\.000.*Kurang Rp\s249\.999,96 dari yang dibutuhkan/);
     unmount();
@@ -152,7 +152,7 @@ describe("the list of goals", () => {
   it("does not count what one goal has too much for another", async () => {
     const reached = makeGoal({}, { fundedAmount: "15000000" });
     const { unmount } = await open([reached, makeGoal({ name: "Laptop", targetAmount: "6000000" }, { id: LAPTOP })]);
-    const total = () => figure(within(screen.getByRole("region", { name: "Semua tujuan aktif" })), "Terkumpul");
+    const total = () => screen.getByRole("region", { name: "Semua tujuan aktif" });
     expect(total()).toHaveTextContent(/Rp\s15\.000\.000.*Masih kurang Rp\s6\.000\.000 untuk semua target/);
     unmount();
     await open([reached]);
@@ -233,7 +233,7 @@ describe("changing a goal", () => {
     expect(shown.at(-1)).toContain("Tujuan ini sudah diubah dari tempat lain");
     scrolled.mockRestore();
     expect(figure(latest, "Target")).toHaveTextContent(text("Rp 20.000.000"));
-    expect(figure(latest, "Prioritas")).toHaveTextContent("4 · Kurang penting");
+    expect(figure(latest, "Prioritas")).toHaveTextContent("4, kurang penting");
     expect(latest.queryByText("Nama tujuan")).toBeNull();
     expect(latest.queryByText("Tanggal target")).toBeNull();
     expect(dialog().getByRole("alert")).toBeVisible();
@@ -309,7 +309,7 @@ describe("changing a goal", () => {
     await user.click(dialog().getByRole("button", { name: "Arsipkan" }));
     await waitFor(() => expect(screen.queryByRole("article", { name: "Dana pendidikan" })).toBeNull());
     expect(sent).toEqual([{ method: "DELETE", path: `/api/v1/goals/${makeGoal().id}`, key: expect.any(String), ifMatch: '"1"' }]);
-    expect(card("Laptop").getByText("Prioritas 2 · Penting")).toBeVisible();
+    expect(card("Laptop").getByText("Prioritas 2, penting")).toBeVisible();
     // Its button is gone.
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
 

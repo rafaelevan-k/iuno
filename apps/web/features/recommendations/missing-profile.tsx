@@ -28,9 +28,9 @@ export function findMissingParts(onboarding: Onboarding, assessment: RiskAssessm
 
 export function MissingProfile({ parts, back }: { parts: readonly MissingPart[]; back: string }) {
   return (
-    <section aria-labelledby="missing-heading" className="grid gap-5 rounded-xl border border-warning/30 bg-warning/5 p-5 sm:p-6">
+    <section aria-labelledby="missing-heading" className="grid gap-5 rounded-xl bg-warning/10 p-5 sm:p-6">
       <div className="grid gap-2">
-        <h2 id="missing-heading" className="m-0 font-display text-2xl font-normal tracking-title">Lengkapi dulu {parts.length} hal ini</h2>
+        <h2 id="missing-heading" className="m-0 text-section font-strong tracking-title">Lengkapi dulu {parts.length} hal ini</h2>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">Tanpa data ini, Iuno tidak bisa menghitung nominal yang aman untukmu.</p>
       </div>
       <ul className="m-0 grid list-none gap-4 p-0">

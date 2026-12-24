@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -122,15 +122,15 @@ export function PriceImport() {
 
   return (
     <div className="grid gap-8">
-      <header className="grid justify-items-start gap-3">
-        <Link href={back} className="inline-flex min-h-touch items-center gap-2 text-sm text-iuno-blue-soft underline-offset-4 hover:underline"><Icon name="chevron" className="size-4 rotate-180" />{wanted === undefined ? "Jelajahi" : instrument?.name ?? "Instrumen"}</Link>
-        <h1 className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display">Impor harga</h1>
-        <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground wrap-anywhere">{wanted === undefined ? "Masukkan harga atau NAB banyak instrumen sekaligus dari file CSV. Instrumennya harus sudah ada di katalog." : <>Masukkan riwayat harga atau NAB dari file CSV. Semua baris dianggap milik {instrument?.name ?? "instrumen ini"}.</>}</p>
-      </header>
-      <section aria-labelledby="price-import" className="grid min-w-0 gap-5 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
+      <PageHeader
+        back={{ href: back, label: wanted === undefined ? "Jelajahi" : instrument?.name ?? "Instrumen" }}
+        title="Impor harga"
+        about={wanted === undefined ? "Masukkan harga atau NAB banyak instrumen sekaligus dari file CSV. Instrumennya harus sudah ada di katalog." : <>Masukkan riwayat harga atau NAB dari file CSV. Semua baris dianggap milik {instrument?.name ?? "instrumen ini"}.</>}
+      />
+      <section aria-labelledby="price-import" className="grid min-w-0 gap-5 rounded-xl bg-card shadow-lit p-4 xs:p-5 sm:p-6">
         <div className="grid gap-1">
           <p className="m-0 text-xs text-muted-foreground">Langkah {ORDER.indexOf(stage.step) + 1} dari {ORDER.length}</p>
-          <h2 id="price-import" ref={heading} tabIndex={-1} className="m-0 font-display text-xl font-normal tracking-title outline-none">{STEPS[stage.step]}</h2>
+          <h2 id="price-import" ref={heading} tabIndex={-1} className="m-0 text-section font-strong tracking-title outline-none">{STEPS[stage.step]}</h2>
         </div>
         {stage.step === "file" && (
           <FileStep onOpened={(file) => setStage({ step: "format", file, choice: null })}>

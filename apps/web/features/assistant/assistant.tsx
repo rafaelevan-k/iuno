@@ -4,6 +4,7 @@ import { AskAssistantSchema, DEFAULT_ASSISTANT_DATA, MAX_MESSAGES_PER_THREAD, PR
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Icon } from "@/components/icons";
@@ -53,10 +54,10 @@ export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocum
   }
   const latest = thread.data?.messages.at(-1);
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-8">
       <Header action={threadId !== null && <Button variant="secondary" className="md:shrink-0" onClick={startOver}><Icon name="plus" />Percakapan baru</Button>} />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.8fr)]">
-        <div className="grid min-w-0 gap-5">
+      <div className="grid items-start gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-8">
           {usage && <AiObstacle usage={usage} privacyNotice={privacyNotice} onSolved={() => focusIn(threadId, "textarea")} />}
           {threadId !== null && thread.data === undefined
             ? thread.error === null
@@ -73,7 +74,7 @@ export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocum
                 onAsked={(receipt) => { show(receipt.threadId); focusAfterRender(() => document.getElementById(questionId(receipt.messageId))); }}
               />}
         </div>
-        <aside aria-label="Data, budget, dan riwayat" className="grid min-w-0 gap-5">
+        <aside aria-label="Data, budget, dan riwayat" className="grid min-w-0 gap-10">
           <DataScope
             options={options.data} error={options.error} retrying={options.isFetching} onRetry={() => void options.refetch()}
             kinds={kinds} onToggle={toggle} lastSent={latest?.sent ?? null}
@@ -95,13 +96,7 @@ export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocum
 }
 
 const Header = ({ action }: { action?: React.ReactNode }) => (
-  <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
-    <div className="grid gap-3">
-      <h1 className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display">Iuno Assistant</h1>
-      <p className="m-0 max-w-[620px] leading-relaxed text-muted-foreground">Tanya tentang portofolio, tujuan, dan kondisi keuanganmu. Iuno yang menghitung angkanya, AI hanya menyusun jawabannya, dan tidak ada transaksi yang dilakukan dari sini.</p>
-    </div>
-    {action}
-  </header>
+  <PageHeader title="Iuno Assistant" about="Iuno yang menghitung angkanya, AI hanya menyusun jawabannya. Tidak ada transaksi yang dilakukan dari sini." actions={action} />
 );
 
 type ConversationProps = {
@@ -138,18 +133,27 @@ function Conversation({ thread, instrumentId, kinds, onShare, hasConnectionError
   const suggest = (question: string) => { setText(question); document.getElementById(QUESTION)?.focus(); };
 
   if (fromAddress.isLoading) return <ContentSkeleton shape="rows" />;
+  const composer = (
+    <Composer
+      text={text} onChange={setText} onAsk={() => send(text, about)} about={about} onForgetAbout={() => setIsAboutForgotten(true)}
+      kinds={kinds} estimate={estimate} remaining={remaining} isSending={ask.isPending}
+      blocked={isBlocked ? "AI belum bisa dipakai. Lihat keterangan di atas." : isOpen ? "Tunggu jawabannya selesai, atau batalkan dulu." : null}
+      error={ask.error && describeApiError(ask.error)}
+    />
+  );
   return (
-    <div data-conversation={thread?.id ?? "new"} className="grid min-w-0 gap-5">
+    <div data-conversation={thread?.id ?? "new"} className="grid min-w-0 gap-8">
       {latest === undefined
         ? (
-          <section aria-labelledby="assistant-start" className="grid gap-4 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
-            <h2 id="assistant-start" className="m-0 font-display text-2xl font-normal tracking-title">Mau tanya apa?</h2>
+          <section aria-labelledby="assistant-start" className="grid gap-5">
+            <h2 id="assistant-start" className="m-0 text-[clamp(1.75rem,1.4rem+1.5vw,2.5rem)] leading-tight font-semibold tracking-hero">Mau tanya apa?</h2>
             {fromAddress.error && <p role="alert" className="m-0 text-sm leading-relaxed text-negative">Instrumen yang ingin kamu tanyakan belum dapat dimuat, jadi sebutkan namanya di pertanyaanmu. {describeApiError(fromAddress.error)}</p>}
+            {composer}
             <Suggestions questions={about === null ? STARTERS : aboutHolding(about.name)} onSuggest={suggest} />
             <p className="m-0 text-sm leading-relaxed text-muted-foreground">Mau mencoba angkanya sendiri, tanpa AI? Buka <Link href={SCENARIOS_PAGE} className="text-iuno-blue-soft underline underline-offset-4">Simulasi skenario</Link>.</p>
           </section>
         )
-        : <ol aria-label="Percakapan" className="m-0 grid list-none gap-5 p-0">
+        : <ol aria-label="Percakapan" className="m-0 grid list-none gap-12 p-0">
             {messages.map((message) => (
               <li key={message.id} className="min-w-0">
                 <Message
@@ -162,13 +166,8 @@ function Conversation({ thread, instrumentId, kinds, onShare, hasConnectionError
           </ol>}
       {isOpen && hasConnectionError && <p role="alert" className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="offline" className="mt-0.5 size-4 shrink-0 text-warning" />Status terbaru belum dapat dimuat. Iuno mencoba lagi sendiri, dan jawabannya tetap disusun.</p>}
       {isFull
-        ? <p className="m-0 rounded-xl border border-border bg-panel p-5 text-sm leading-relaxed">Percakapan ini sudah berisi {MAX_MESSAGES_PER_THREAD} pertanyaan. Mulai percakapan baru untuk bertanya lagi.</p>
-        : <Composer
-            text={text} onChange={setText} onAsk={() => send(text, about)} about={about} onForgetAbout={() => setIsAboutForgotten(true)}
-            kinds={kinds} estimate={estimate} remaining={remaining} isSending={ask.isPending}
-            blocked={isBlocked ? "AI belum bisa dipakai. Lihat keterangan di atas." : isOpen ? "Tunggu jawabannya selesai, atau batalkan dulu." : null}
-            error={ask.error && describeApiError(ask.error)}
-          />}
+        ? <p className="m-0 rounded-xl bg-card p-5 text-sm leading-relaxed shadow-lit">Percakapan ini sudah berisi {MAX_MESSAGES_PER_THREAD} pertanyaan. Mulai percakapan baru untuk bertanya lagi.</p>
+        : latest !== undefined && composer}
     </div>
   );
 }

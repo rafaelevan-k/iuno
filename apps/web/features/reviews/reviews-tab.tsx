@@ -1,28 +1,30 @@
 import type { DecisionQuality, OutcomeReviewItem, OutcomeReviewStatus } from "@iuno/contracts";
 import Link from "next/link";
+import { IconDisc } from "@/components/data/icon-disc";
+import { Moon, RisingMoon } from "@/components/data/moon";
+import { CONFIDENCE_LABELS } from "@/components/data/status";
+import { DateTime } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CONFIDENCE_LABELS } from "@/components/data/status";
-import { DateTime } from "@/components/data/values";
-import { reviewPage } from "@/lib/behavior-address";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
+import { reviewPage } from "@/lib/behavior-address";
 import { formatDate } from "@/lib/format";
 import { useDecisionQuality, useReviews } from "@/lib/queries/reviews";
 import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { CHECKS, describeScore, sourceOf, THESES, titleOf } from "./review-texts";
 
-const heading = "m-0 font-display text-2xl font-normal tracking-title";
+const heading = "m-0 text-section font-strong tracking-title";
 const text = "m-0 max-w-[680px] text-sm leading-relaxed text-muted-foreground";
 const linkId = (id: string) => `review-${id}`;
 
 /** Decisions to look back on, and how well they were made. */
 export function ReviewsTab() {
   return (
-    <div className="grid gap-10">
+    <div className="grid gap-14">
       <section aria-labelledby="open-reviews" className="grid gap-5">
         <div className="grid gap-2">
           <h2 id="open-reviews" className={heading}>Perlu ditinjau</h2>
@@ -65,15 +67,19 @@ function ReviewList({ status, label, empty }: { status: OutcomeReviewStatus; lab
 function ReviewCard({ review }: { review: OutcomeReviewItem }) {
   const { id, status, dueOn, isDue, completedAt, reasoning, score } = review;
   return (
-    <li className="relative grid gap-3 rounded-xl border border-border bg-panel p-4 transition-colors hover:bg-white/2 xs:p-5">
-      <p className="m-0 text-xs text-muted-foreground">{sourceOf(review)}</p>
-      <h3 className="m-0 text-base font-strong wrap-anywhere"><Link id={linkId(id)} href={reviewPage(id)} className="[--touch-min:0] after:absolute after:inset-0 hover:underline underline-offset-4">{titleOf(review)}</Link></h3>
-      {reasoning !== null && <p className="m-0 line-clamp-2 text-sm leading-relaxed text-muted-foreground wrap-anywhere">{reasoning}</p>}
-      <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {status === "open"
-          ? <Badge variant={isDue ? "default" : "neutral"}><Icon name="clock" />{isDue ? "Bisa diisi sejak" : "Mulai"} {formatDate(dueOn)}</Badge>
-          : <>{score !== null && <Badge>Proses {CONFIDENCE_LABELS[score.level].toLowerCase()} · {score.met} dari {score.assessed}</Badge>}<span>Diisi <DateTime value={completedAt} /></span></>}
-      </p>
+    <li className="group relative flex items-start gap-4 rounded-xl bg-card p-4 shadow-lit transition-colors hover:bg-crater xs:p-5 sm:gap-5">
+      {score === null ? <IconDisc icon={status === "open" ? "clock" : "check"} tone={isDue ? "default" : "neutral"} /> : <Moon share={score.met / score.assessed} className="size-11" />}
+      <div className="grid min-w-0 flex-1 gap-1.5">
+        <p className="m-0 text-xs text-muted-foreground">{sourceOf(review)}</p>
+        <h3 className="m-0 text-lg leading-snug font-strong wrap-anywhere"><Link id={linkId(id)} href={reviewPage(id)} className="text-foreground [--touch-min:0] after:absolute after:inset-0 after:rounded-xl">{titleOf(review)}</Link></h3>
+        {reasoning !== null && <p className="m-0 line-clamp-2 max-w-[70ch] text-sm leading-relaxed text-muted-foreground wrap-anywhere">{reasoning}</p>}
+        <p className="m-0 mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {status === "open"
+            ? <Badge variant={isDue ? "default" : "neutral"}><Icon name="clock" />{isDue ? "Bisa diisi sejak" : "Mulai"} {formatDate(dueOn)}</Badge>
+            : <>{score !== null && <Badge>Proses {CONFIDENCE_LABELS[score.level].toLowerCase()}, {score.met} dari {score.assessed}</Badge>}<span>Diisi <DateTime value={completedAt} /></span></>}
+        </p>
+      </div>
+      <Icon name="chevron" className="mt-3.5 hidden size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-slow) group-hover:translate-x-1 sm:block" />
     </li>
   );
 }
@@ -94,12 +100,15 @@ function Quality() {
 
 function QualityFacts({ quality: { score, scored, minimumScored, completed, since, checks, theses } }: { quality: DecisionQuality }) {
   return (
-    <div className="grid gap-6 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
-      <div className="grid gap-1">
+    <div className="grid gap-8 rounded-xl bg-card p-5 shadow-lit sm:p-7">
+      <div className="flex items-center gap-5 sm:gap-7">
+        {score !== null && <RisingMoon share={score.met / score.assessed} className="m-1 size-16 sm:size-22" />}
+        <div className="grid min-w-0 gap-1">
         {score === null
           ? <p className="m-0 leading-relaxed">Nilai keseluruhan muncul setelah {minimumScored} tinjauan punya nilai. Sekarang ada {scored}.</p>
-          : <><p className="m-0 font-display text-3xl">{CONFIDENCE_LABELS[score.level]}</p><p className="m-0 text-sm">{describeScore(score)}</p></>}
+          : <><p className="m-0 text-[2rem] leading-tight font-semibold tracking-hero">{CONFIDENCE_LABELS[score.level]}</p><p className="m-0 text-sm">{describeScore(score)}</p></>}
         <p className="m-0 text-xs text-muted-foreground">Dari {completed} tinjauan yang diisi sejak {formatDate(since)}.</p>
+        </div>
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <Counts title="Pemeriksaan" rows={checks.map(({ check, met, assessed }) => ({ name: CHECKS[check], value: assessed === 0 ? "Belum dinilai" : `${met} dari ${assessed}` }))} />

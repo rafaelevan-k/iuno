@@ -1,4 +1,5 @@
 import type { ProcessCheck, ProcessScore } from "@iuno/contracts";
+import { RisingMoon } from "@/components/data/moon";
 import { CONFIDENCE_LABELS } from "@/components/data/status";
 import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +9,7 @@ import { CHECKS, describeScore, RESULTS } from "./review-texts";
 export function ProcessChecks({ checks, score }: { checks: readonly ProcessCheck[]; score: ProcessScore | null }) {
   return (
     <div className="grid gap-5">
-      {score !== null && <div className="grid gap-1"><p className="m-0 font-display text-3xl">{CONFIDENCE_LABELS[score.level]}</p><p className="m-0 text-sm text-muted-foreground">{describeScore(score)}. Yang tidak berlaku atau belum bisa dinilai tidak dihitung.</p></div>}
+      {score !== null && <div className="flex items-center gap-5 sm:gap-7"><RisingMoon share={score.met / score.assessed} className="m-1 size-16 sm:size-22" /><div className="grid min-w-0 gap-1"><p className="m-0 text-[2rem] leading-tight font-semibold tracking-hero">{CONFIDENCE_LABELS[score.level]}</p><p className="m-0 text-sm text-muted-foreground">{describeScore(score)}. Yang tidak berlaku atau belum bisa dinilai tidak dihitung.</p></div></div>}
       <ul aria-label="Pemeriksaan proses" className="m-0 grid list-none gap-0 p-0">
         {checks.map(({ check, result, text }) => {
           const { label, icon, tone } = RESULTS[result];

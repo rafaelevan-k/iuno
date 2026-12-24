@@ -13,7 +13,7 @@ export function WatchButton({ instrument, onOpen }: { instrument: Instrument; on
   const item = items?.find((watched) => watched.instrument.id === instrument.id) ?? null;
   const id = watchButtonId(instrument.id);
   return (
-    <Button id={id} variant="ghost" disabled={items === undefined} aria-label={item ? `Dipantau, ubah pantauan ${instrument.name}` : `Pantau ${instrument.name}`} onClick={() => onOpen({ kind: "watch", instrument, item, from: id })}>
+    <Button id={id} variant="ghost" className="px-3" disabled={items === undefined} aria-label={item ? `Dipantau, ubah pantauan ${instrument.name}` : `Pantau ${instrument.name}`} onClick={() => onOpen({ kind: "watch", instrument, item, from: id })}>
       {item ? <><Icon name="check" />Dipantau</> : "Pantau"}
     </Button>
   );

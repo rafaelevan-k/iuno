@@ -1,10 +1,9 @@
 "use client";
 
 import type { ScenarioOptions } from "@iuno/contracts";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { ErrorState } from "@/components/states/page-states";
 import { describeApiError } from "@/lib/api/errors";
@@ -26,8 +25,8 @@ function CustomScenario({ initial, limits }: { initial: ScenarioForm; limits: Sc
   useEffect(() => { if (parameters !== null) changeAddress((url) => writeScenario(url, CUSTOM, parameters)); }, [parameters]);
   return (
     <>
-      <section aria-labelledby="scenario-custom" className="grid gap-5 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
-        <h2 id="scenario-custom" className="m-0 font-display text-2xl font-normal tracking-title">Yang berubah</h2>
+      <section aria-labelledby="scenario-custom" className="grid gap-5 rounded-xl bg-card p-5 shadow-lit sm:p-7">
+        <h2 id="scenario-custom" className="m-0 text-section font-strong tracking-title">Yang berubah</h2>
         <ScenarioFields form={form} limits={limits} errors={errors} onChange={(part) => setForm((now) => ({ ...now, ...part }))} />
       </section>
       <ScenarioOutcome parameters={parameters} />
@@ -55,13 +54,7 @@ export default function Scenarios() {
   const { data, error, isFetching, refetch } = useScenarioOptions();
   return (
     <div className="grid gap-8">
-      <header className="grid gap-5">
-        <Link href="/portfolio" className="inline-flex min-h-touch items-center gap-2 justify-self-start text-sm text-iuno-blue-soft underline-offset-4 hover:underline"><Icon name="chevron" className="size-4 rotate-180" />Portofolio</Link>
-        <div className="grid gap-3">
-          <h1 className="m-0 font-display text-[clamp(30px,4vw,46px)] leading-tight font-normal tracking-display">Simulasi skenario</h1>
-          <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Coba keadaan yang buruk sebelum terjadi, dan lihat dampaknya ke portofolio dan rencanamu. Ini simulasi, bukan perkiraan, dan tidak ada datamu yang berubah.</p>
-        </div>
-      </header>
+      <PageHeader back={{ href: "/portfolio", label: "Portofolio" }} title="Simulasi skenario" about="Lihat dampak keadaan yang buruk ke portofolio dan rencanamu. Ini simulasi, bukan perkiraan, dan tidak ada datamu yang berubah." />
       {data === undefined
         ? error === null ? <ContentSkeleton shape="rows" /> : <ErrorState title="Simulasi belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />
         : <Simulation options={data} />}

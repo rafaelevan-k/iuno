@@ -71,7 +71,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   const id = useId();
   return (
     <fieldset className="m-0 grid min-w-0 gap-5 border-0 border-t border-border p-0 pt-6" aria-describedby={hint ? id : undefined}>
-      <legend className="float-left w-full p-0 font-display text-xl">{title}</legend>
+      <legend className="text-section font-strong tracking-title float-left w-full p-0">{title}</legend>
       {hint && <p id={id} className="m-0 -mt-3 text-sm leading-relaxed text-muted-foreground">{hint}</p>}
       {children}
     </fieldset>

@@ -8,7 +8,7 @@ Iuno Investment Assistant dikelola sebagai monorepo pnpm + Turborepo.
 apps/
   api/        # Express REST API
   web/        # Next.js PWA
-docs/         # PRD dan checklist implementasi
+docs/         # PRD, aturan produk dan desain, checklist implementasi
 packages/
   ai/         # Prompt, skema, dan adapter model AI
   config/     # Shared environment validation

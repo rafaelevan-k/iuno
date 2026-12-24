@@ -92,7 +92,7 @@ export function GoalSimulation({ goal }: { goal: Goal }) {
       </div>
 
       {failed[0] && (
-        <div role="alert" className="grid justify-items-start gap-3 rounded-md border border-negative/30 bg-negative/5 px-4 py-3 text-sm leading-relaxed">
+        <div role="alert" className="grid justify-items-start gap-3 rounded-md bg-negative/10 px-4 py-3 text-sm leading-relaxed">
           Simulasi belum dapat dihitung. {describeApiError(failed[0].error)}
           <Button variant="secondary" disabled={failed.some(({ isFetching }) => isFetching)} onClick={() => { for (const query of failed) void query.refetch(); }}>Coba lagi</Button>
         </div>

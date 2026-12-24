@@ -1,5 +1,5 @@
 import type { ComparisonIssue, Instrument, InstrumentComparison } from "@iuno/contracts";
-import { Icon } from "@/components/icons";
+import { IconDisc } from "@/components/data/icon-disc";
 import { formatDate } from "@/lib/format";
 import { describeMonths, listNames } from "./labels";
 
@@ -31,11 +31,14 @@ export function ComparisonNotes({ comparison: { issues, instruments, pricesThrou
   if (issues.length === 0) return null;
   const shown = instruments.map(({ instrument }) => instrument);
   return (
-    <section aria-label={comparable ? "Yang perlu diperhatikan" : "Belum bisa dibandingkan"} className="grid gap-3 rounded-xl border border-warning/30 bg-warning/5 p-4 xs:p-5">
-      <h2 className="m-0 flex items-center gap-2 text-base font-strong"><Icon name="alert" className="size-4 shrink-0 text-warning" />{comparable ? "Yang perlu diperhatikan" : "Belum bisa dibandingkan"}</h2>
-      <ul className="m-0 grid list-none gap-2 p-0 text-sm leading-relaxed">
+    <section aria-label={comparable ? "Yang perlu diperhatikan" : "Belum bisa dibandingkan"} className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-lit sm:flex-row sm:p-6">
+      <IconDisc icon="alert" tone="warning" />
+      <div className="grid min-w-0 gap-2">
+        <h2 className="m-0 text-lg font-strong tracking-title">{comparable ? "Yang perlu diperhatikan" : "Belum bisa dibandingkan"}</h2>
+      <ul className="m-0 grid max-w-[80ch] list-none gap-2 p-0 text-sm leading-relaxed text-muted-foreground">
         {issues.map((issue) => <li key={issue.code === "unknown" ? issue.fact : issue.code}>{describeIssue(issue, shown, pricesThrough)}</li>)}
       </ul>
+      </div>
     </section>
   );
 }

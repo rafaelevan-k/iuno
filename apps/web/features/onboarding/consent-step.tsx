@@ -85,9 +85,9 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
         </DocumentCard>
       ))}
 
-      <section aria-labelledby="ai-consent" className="grid gap-4 rounded-xl border border-border p-5 sm:p-6">
+      <section aria-labelledby="ai-consent" className="grid gap-4 rounded-xl bg-card p-5 shadow-lit sm:p-7">
         <div className="grid gap-2">
-          <h2 id="ai-consent" className="m-0 font-display text-2xl font-normal tracking-title">Penjelasan dari AI <span className="font-sans text-sm tracking-normal text-muted-foreground">(opsional)</span></h2>
+          <h2 id="ai-consent" className="m-0 text-section font-strong tracking-title">Penjelasan dari AI <span className="font-sans text-sm tracking-normal text-muted-foreground">(opsional)</span></h2>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim data yang diperlukan ke {aiProvider.name} untuk menjelaskan rekomendasi dan menjawab pertanyaanmu di Assistant. Nama akun, email, dan transaksi satu per satu tidak ikut. Tanpa izin ini, semua perhitungan tetap berjalan, tetapi Assistant tidak bisa menjawab.</p>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Data itu berisi nominal seperti kas bebas dan dana daruratmu. Pertanyaan di Assistant juga membawa nama tujuanmu, kecuali kamu mematikannya. Jurnal butuh izin tersendiri. Izin ini bisa kamu cabut kapan saja, dan setelah itu tidak ada lagi yang dikirim.</p>
         </div>
@@ -106,8 +106,8 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
 function DocumentCard({ title, document, consent, children }: { title: string; document: LegalDocument; consent: Consent | undefined; children: React.ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid min-w-0 gap-4 rounded-xl border border-border bg-panel p-5 sm:p-6">
-      <h2 id={id} className="m-0 font-display text-2xl font-normal tracking-title">{title}</h2>
+    <section aria-labelledby={id} className="grid min-w-0 gap-4 rounded-xl bg-card shadow-lit p-5 sm:p-6">
+      <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
       <LegalText label={`Isi ${title}`}>{document.content}</LegalText>
       {isGranted(consent)
         ? <p className="m-0 flex items-center gap-2 text-sm text-positive"><Icon name="check" className="size-4 shrink-0" />Kamu sudah menyetujui versi {document.version} pada {formatDate(consent?.recordedAt)}.</p>

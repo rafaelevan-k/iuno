@@ -228,10 +228,10 @@ function TransactionFields({ editing, instruments, initialType = "cash_deposit",
               {(props) => <Input {...props} maxLength={160} autoComplete="off" readOnly={busy} {...register("instrumentName")} />}
             </Field>
             {(same || similar.length > 0) && (
-              <div role="status" className="grid gap-3 rounded-md border border-warning/30 bg-warning/5 p-3 text-sm sm:col-span-2">
+              <div role="status" className="grid gap-3 rounded-md bg-warning/10 p-3 text-sm sm:col-span-2">
                 <p className="m-0">{same ? "Instrumen ini sudah ada di katalog:" : "Mirip dengan yang sudah ada. Pakai yang sama supaya modal dan laba/ruginya tidak terpecah:"}</p>
                 <ul className="m-0 grid list-none gap-2 p-0">{(same ? [same] : similar.slice(0, 3)).map((item) => (
-                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 wrap-anywhere">{item.name}{item.symbol && ` · ${item.symbol}`}</span><Button variant="secondary" disabled={busy} aria-label={`Pakai ${item.name}`} onClick={() => selectInstrument(item.id)}>Pakai ini</Button></li>
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 wrap-anywhere">{item.name}{item.symbol && ` (${item.symbol})`}</span><Button variant="secondary" disabled={busy} aria-label={`Pakai ${item.name}`} onClick={() => selectInstrument(item.id)}>Pakai ini</Button></li>
                 ))}</ul>
               </div>
             )}

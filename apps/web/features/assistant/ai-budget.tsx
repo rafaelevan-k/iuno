@@ -8,8 +8,8 @@ import { signOf } from "@/lib/format";
 export function AiBudget({ usage: { budget }, estimate }: { usage: AiUsage; estimate: AssistantOptions["estimate"] | undefined }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid min-w-0 gap-4 rounded-xl border border-border bg-panel p-4 text-sm leading-relaxed xs:p-5">
-      <h2 id={id} className="m-0 font-display text-xl font-normal tracking-title">Budget AI bulan ini</h2>
+    <section aria-labelledby={id} className="grid min-w-0 gap-4 text-sm leading-relaxed">
+      <h2 id={id} className="m-0 text-section font-strong tracking-title">Budget AI bulan ini</h2>
       <Progress aria-labelledby={id} value={Number(budget.used)} max={Number(budget.limit) || 1} />
       <dl className="m-0 grid gap-2">
         <Row term="Terpakai"><Money value={budget.used} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} /></Row>

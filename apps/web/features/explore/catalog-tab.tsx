@@ -4,6 +4,7 @@ import type { Instrument } from "@iuno/contracts";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { PriceQualityBadge } from "@/components/data/price-quality";
 import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
 import { Money } from "@/components/data/values";
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
-import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { describeInstrument } from "@/lib/asset-classes";
 import { changeAddress } from "@/lib/change-address";
 import { formatAge, formatDate } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
@@ -32,7 +33,7 @@ import { Unknown } from "./unknown";
 import { WatchButton } from "./watch-button";
 import { BudgetHint } from "./watch-facts";
 
-const COLUMNS = ["Instrumen", "Minimum pembelian", "Harga terakhir", "Tanggal harga", "Data instrumen"];
+const COLUMNS = ["Instrumen", "Minimum pembelian", "Harga terakhir", "Data instrumen", "Tindakan"];
 const HEADING = "catalog-heading";
 const editButtonId = (id: string) => `instrument-${id}-edit`;
 
@@ -41,30 +42,41 @@ type Comparing = { checked: boolean; disabled: boolean; onChange: (checked: bool
 function InstrumentRow({ instrument, gap, comparing, watch, onEdit }: { instrument: Instrument; gap: string | null; comparing: Comparing; watch: React.ReactNode; onEdit: () => void }) {
   const { name, symbol, assetClass, price, metadata, minimumPurchase, status } = instrument;
   return (
-    <StackedRow>
+    <StackedRow interactive>
       <StackedRowHeader>
-        <Link href={`/explore/${instrument.id}`} className="block text-base font-strong wrap-anywhere text-foreground underline-offset-4 hover:underline xl:text-sm">{name}</Link>
-        <span className="mt-1 block text-xs text-muted-foreground">{ASSET_CLASS_LABELS[assetClass]}{symbol && ` · ${symbol}`}</span>
-        {status !== "active" && <Badge variant="neutral" className="mt-2">{INSTRUMENT_STATUSES[status]}</Badge>}
-        <label className="mt-2 flex min-h-touch w-max cursor-pointer items-center gap-3 text-xs text-muted-foreground has-disabled:cursor-not-allowed has-disabled:opacity-55">
-          <Checkbox aria-label={`Bandingkan ${name}`} checked={comparing.checked} disabled={comparing.disabled} onCheckedChange={(checked) => comparing.onChange(checked === true)} />Bandingkan
-        </label>
+        <div className="flex items-start gap-3">
+          <InstrumentMark instrument={instrument} />
+          <div className="grid min-w-0 justify-items-start gap-0.5">
+            <Link href={`/explore/${instrument.id}`} className="text-base font-strong wrap-anywhere text-foreground [--touch-min:0] after:absolute after:inset-0 after:rounded-xl xl:text-sm">{name}</Link>
+            <span className="text-xs text-muted-foreground">{describeInstrument({ symbol, assetClass })}</span>
+            {status !== "active" && <Badge variant="neutral" className="mt-1.5">{INSTRUMENT_STATUSES[status]}</Badge>}
+          </div>
+        </div>
       </StackedRowHeader>
       <StackedCell label="Minimum pembelian">
-        {minimumPurchase === null ? <Unknown /> : <Money value={minimumPurchase} className="font-strong" />}
+        {minimumPurchase === null ? <Unknown /> : <Money value={minimumPurchase} />}
         {gap !== null && <span className="mt-1 block text-xs text-warning"><Money value={gap} /> di atas budget bulananmu</span>}
       </StackedCell>
-      <StackedCell label="Harga terakhir">{price === null ? <Unknown /> : <Money value={price.unitPrice} fractionDigits={8} className="font-strong" />}</StackedCell>
-      <StackedCell label="Tanggal harga" className="col-span-2">
-        <PriceQualityBadge quality={price?.quality ?? "unavailable"} />
-        {price !== null && <span className="mt-1.5 block text-xs text-muted-foreground wrap-anywhere"><time dateTime={price.asOf}>{formatDate(price.asOf)}</time> ({formatAge(price.asOf)})<br />Sumber: {price.source}</span>}
+      <StackedCell label="Harga terakhir">
+        {price === null ? <PriceQualityBadge quality="unavailable" /> : <>
+          <Money value={price.unitPrice} fractionDigits={8} className="font-strong" />
+          <span className="mt-0.5 block text-xs text-muted-foreground wrap-anywhere"><time dateTime={price.asOf}>{formatDate(price.asOf)}</time> ({formatAge(price.asOf)})<br />Sumber: {price.source}</span>
+          {/* A price that can be relied on needs no more than its date. */}
+          {price.quality !== "valid" && <PriceQualityBadge quality={price.quality} className="mt-1.5" />}
+        </>}
       </StackedCell>
-      <StackedCell label="Data instrumen" className="col-span-2 xl:max-w-64">
+      <StackedCell label="Data instrumen" className="col-span-2 xl:max-w-52">
         <Badge variant={metadata.status === "complete" ? "positive" : "neutral"}>{METADATA_STATUSES[metadata.status]}</Badge>
-        {metadata.status === "partial" && <span className="mt-1.5 block text-xs text-muted-foreground">{describeMissing(metadata.missing)}</span>}
-        <div className="mt-3 flex flex-wrap gap-2 xl:justify-end">
+        {metadata.status === "partial" && metadata.missing.length > 0 && <span className="mt-1.5 block text-xs text-muted-foreground">{describeMissing(metadata.missing)}</span>}
+        <Button id={editButtonId(instrument.id)} variant="link" className="relative z-10 flex px-0 text-xs xl:ml-auto xl:min-h-8" aria-label={`${metadata.status === "complete" ? "Ubah" : "Lengkapi"} data ${name}`} onClick={onEdit}>{metadata.status === "complete" ? "Ubah data" : "Lengkapi data"}</Button>
+      </StackedCell>
+      <StackedCell label="Tindakan" className="col-span-2 xl:py-2.5">
+        {/* Above the link that covers the row. */}
+        <div className="relative z-10 -mx-2 flex flex-wrap items-center gap-x-1 xl:-mr-3 xl:ml-0 xl:flex-nowrap xl:justify-end">
+          <label className="flex min-h-touch cursor-pointer items-center gap-2.5 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground has-disabled:cursor-not-allowed has-disabled:opacity-55">
+            <Checkbox aria-label={`Bandingkan ${name}`} checked={comparing.checked} disabled={comparing.disabled} onCheckedChange={(checked) => comparing.onChange(checked === true)} />Bandingkan
+          </label>
           {watch}
-          <Button id={editButtonId(instrument.id)} variant="secondary" aria-label={`${metadata.status === "complete" ? "Ubah" : "Lengkapi"} data ${name}`} onClick={onEdit}>{metadata.status === "complete" ? "Ubah data" : "Lengkapi data"}</Button>
         </div>
       </StackedCell>
     </StackedRow>
@@ -93,11 +105,9 @@ export function CatalogTab({ onOpen, onAdd }: { onOpen: OpenForm; onAdd: () => v
 
   return (
     <section aria-labelledby={HEADING} className="grid gap-5">
-      <div className="grid gap-1">
-        <h2 id={HEADING} tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Daftar instrumen</h2>
-        <p role="status" className="m-0 text-sm text-muted-foreground">{instruments && !isPlaceholderData ? hasNextPage ? `${instruments.length} instrumen pertama dimuat` : `${instruments.length} instrumen${filtered ? " cocok" : ""}` : error ? "" : "Memuat instrumen…"}</p>
-      </div>
+      <h2 id={HEADING} tabIndex={-1} className="sr-only">Daftar instrumen</h2>
       <CatalogFilterBar filters={filters} onChange={change} monthlyBudget={baseline?.investableBudget} />
+      <p role="status" className="m-0 text-sm text-muted-foreground">{instruments && !isPlaceholderData ? hasNextPage ? `${instruments.length} instrumen pertama dimuat` : `${instruments.length} instrumen${filtered ? " cocok" : ""}` : error ? "" : "Memuat instrumen…"}</p>
       {baseline === null && <BudgetHint />}
       {error && !isFetchNextPageError && <ErrorState title={instruments ? "Data terbaru belum dapat dimuat" : "Katalog belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
       {instruments === undefined ? !error && <ContentSkeleton shape="rows" /> : instruments.length === 0

@@ -52,14 +52,14 @@ function Status({ job, connectionError }: { job: RecommendationJob; connectionEr
   return (
     <section aria-labelledby="status-heading" className="grid max-w-[760px] gap-6">
       <header className="grid gap-3">
-        <h1 ref={heading} tabIndex={-1} id="status-heading" className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display outline-none">{title}</h1>
+        <h1 ref={heading} tabIndex={-1} id="status-heading" className="m-0 text-page font-strong tracking-title outline-none">{title}</h1>
         {/* Always there, so a screen reader notices every change. */}
         <p role="status" className="m-0 text-base leading-relaxed">{text}</p>
         <p className="m-0 text-sm text-muted-foreground">Diminta {formatDateTime(job.requestedAt)}{job.completedAt !== null && `, berakhir ${formatDateTime(job.completedAt)}`}.</p>
       </header>
 
       {recommendation.data?.action === "INSUFFICIENT_DATA" && (
-        <ul aria-label="Yang kurang" className="m-0 grid list-none gap-2 rounded-xl border border-warning/30 bg-warning/5 p-5 text-sm leading-relaxed">
+        <ul aria-label="Yang kurang" className="m-0 grid list-none gap-2 rounded-xl bg-warning/10 p-5 text-sm leading-relaxed">
           {recommendation.data.reasons.map((reason) => <li key={`${reason.code} ${reason.text}`} className="wrap-anywhere">{reason.text}</li>)}
         </ul>
       )}

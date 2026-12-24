@@ -26,17 +26,17 @@ export function ImportHistory() {
   const items = history.data?.pages.flatMap((page) => page.items);
   return (
     <section aria-labelledby={HEADING} className="grid gap-5">
-      <h2 id={HEADING} tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Riwayat impor</h2>
+      <h2 id={HEADING} tabIndex={-1} className="m-0 text-section font-strong tracking-title outline-none">Riwayat impor</h2>
       {history.isError && <ErrorState as="h3" title="Riwayat impor belum dapat dimuat" description={describeApiError(history.error)} retrying={history.isFetching} onRetry={() => void (history.isFetchNextPageError ? history.fetchNextPage() : history.refetch())} />}
       {items === undefined ? !history.isError && <ContentSkeleton shape="rows" /> : items.length === 0
         ? <EmptyState icon="upload" title="Belum ada impor" description="File yang sudah disimpan ke ledger muncul di sini, dan bisa dibatalkan seluruhnya." />
         : (
           <ul aria-labelledby={HEADING} className="m-0 grid list-none gap-3 p-0">
             {items.map((batch) => (
-              <li key={batch.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-xl border border-border bg-panel p-4">
+              <li key={batch.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-xl bg-card shadow-lit p-4">
                 <div className="grid min-w-0 gap-1">
                   <span className="text-base font-strong wrap-anywhere">{batch.fileName}</span>
-                  <span className="text-xs text-muted-foreground">{batch.importedCount} transaksi · <DateTime value={batch.committedAt} /></span>
+                  <span className="text-xs text-muted-foreground">{batch.importedCount} transaksi, <DateTime value={batch.committedAt} /></span>
                 </div>
                 {batch.status === "rolled_back"
                   ? <Badge variant="negative">Dibatalkan</Badge>
@@ -70,7 +70,7 @@ function RollbackConfirmation({ batch, onClose }: { batch: ImportBatch; onClose:
           <DialogDescription className="wrap-anywhere">{batch.importedCount} transaksi dari {batch.fileName} tidak lagi dihitung. Riwayatnya tetap disimpan.</DialogDescription>
         </DialogHeader>
         {error && (
-          <div role="alert" className="grid gap-3 rounded-md border border-negative/30 bg-negative/5 p-4 text-sm leading-relaxed">
+          <div role="alert" className="grid gap-3 rounded-md bg-negative/10 p-4 text-sm leading-relaxed">
             <p className="m-0">{describeApiError(error)}</p>
             {blockers.length > 0 && <ul className="m-0 grid list-disc gap-1 pl-5">{blockers.slice(0, SHOWN_REASONS).map(({ id, message }) => <li key={id} className="wrap-anywhere">{message}</li>)}{blockers.length > SHOWN_REASONS && <li>dan {blockers.length - SHOWN_REASONS} transaksi lain</li>}</ul>}
           </div>

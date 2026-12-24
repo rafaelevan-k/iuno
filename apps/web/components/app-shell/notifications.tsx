@@ -57,7 +57,7 @@ export function Notifications() {
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) void refetch(); }}>
       <PopoverTrigger aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : "Notifikasi"}>
         <Icon name="bell" />
-        {unread > 0 && <span aria-hidden="true" data-slot="unread" className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-pill bg-iuno-blue px-1 text-xs font-strong text-background">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span aria-hidden="true" data-slot="unread" className="absolute top-0.5 right-0.5 grid h-5 min-w-5 place-items-center rounded-pill bg-iuno-blue-soft px-1 text-xs font-strong text-background">{unread > 9 ? "9+" : unread}</span>}
       </PopoverTrigger>
       <PopoverContent aria-label="Notifikasi" className="flex max-h-(--radix-popover-content-available-height) flex-col gap-2 p-2">
         <div className="flex min-h-touch items-center justify-between gap-3 pl-3">

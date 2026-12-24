@@ -6,9 +6,9 @@ import { Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { behaviorTab } from "@/lib/behavior-address";
 import { recommendationPage } from "@/features/recommendations/request-address";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { behaviorTab } from "@/lib/behavior-address";
 import { EMOTION_LABELS } from "@/lib/emotions";
 import { formatDate, todayInJakarta } from "@/lib/format";
 import { describeRecommendation, describeTransaction } from "./entry-links";
@@ -45,7 +45,7 @@ export function EntryPanel({ entry, removing, onEdit, onRemove }: EntryPanelProp
       )}
       {(instrument ?? transaction ?? recommendation) !== null && (
         <Section title="Tentang">
-          {instrument !== null && <Link href={`/explore/${instrument.id}`} className={link}>{instrument.name} · {ASSET_CLASS_LABELS[instrument.assetClass]}</Link>}
+          {instrument !== null && <Link href={`/explore/${instrument.id}`} className={link}>{instrument.name}, {ASSET_CLASS_LABELS[instrument.assetClass]}</Link>}
           {transaction !== null && <p className={text}>{describeTransaction(transaction)}</p>}
           {recommendation !== null && <Link href={recommendationPage(recommendation.id)} className={link}>Rekomendasi: {describeRecommendation(recommendation)}</Link>}
         </Section>
@@ -61,20 +61,29 @@ export function EntryPanel({ entry, removing, onEdit, onRemove }: EntryPanelProp
 
 export const entryButtonId = (id: string) => `journal-${id}`;
 
+/** The day, large, as on the page of a diary. The full date stands in the text. */
+function DayMark({ value }: { value: string }) {
+  const [day, month] = (formatDate(value) ?? "").split(" ");
+  return <span aria-hidden="true" className="hidden w-14 shrink-0 justify-items-center gap-0.5 rounded-lg bg-crater py-2 shadow-lit transition-colors group-hover:bg-night-raised xs:grid"><span className="text-xl leading-none font-semibold tabular-nums">{day}</span><span className="text-xs text-muted-foreground">{month}</span></span>;
+}
+
 /** An entry in the list, shortened. The whole card opens it. */
 export function EntryCard({ entry, onOpen }: { entry: JournalEntry; onOpen: () => void }) {
   const { id, thesis, emotion, reviewOn, instrument, aiAllowed, createdAt } = entry;
   return (
-    <li className="relative grid gap-3 rounded-xl border border-border bg-panel p-4 transition-colors hover:bg-white/2 xs:p-5">
-      <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"><DateTime value={createdAt} />{instrument !== null && <span className="wrap-anywhere">{instrument.name}</span>}</p>
-      <button type="button" id={entryButtonId(id)} data-slot="journal-entry" aria-haspopup="dialog" onClick={onOpen} className="line-clamp-3 cursor-pointer rounded-xs bg-transparent p-0 text-left text-base leading-relaxed whitespace-pre-line text-foreground wrap-anywhere after:absolute after:inset-0">{thesis}</button>
-      {(emotion !== null || reviewOn !== null || aiAllowed) && (
-        <p className="m-0 flex flex-wrap gap-2">
-          {emotion !== null && <Badge variant="neutral">{EMOTION_LABELS[emotion]}</Badge>}
-          {reviewOn !== null && <Badge variant={isDue(entry) ? "default" : "neutral"}><Icon name="clock" />{isDue(entry) ? "Perlu ditinjau sejak" : "Tinjau"} {formatDate(reviewOn)}</Badge>}
-          {aiAllowed && <Badge variant="neutral"><Icon name="spark" />Boleh dibaca AI</Badge>}
-        </p>
-      )}
+    <li className="group relative flex items-start gap-4 rounded-xl bg-card p-4 shadow-lit transition-colors hover:bg-crater xs:p-5 sm:gap-6 sm:p-6">
+      <DayMark value={createdAt} />
+      <div className="grid min-w-0 flex-1 justify-items-start gap-3">
+        <button type="button" id={entryButtonId(id)} data-slot="journal-entry" aria-haspopup="dialog" onClick={onOpen} className="line-clamp-3 cursor-pointer rounded-xs bg-transparent p-0 text-left text-lg leading-relaxed whitespace-pre-line text-foreground wrap-anywhere after:absolute after:inset-0 after:rounded-xl">{thesis}</button>
+        <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"><DateTime value={createdAt} />{instrument !== null && <span className="wrap-anywhere">{instrument.name}</span>}</p>
+        {(emotion !== null || reviewOn !== null || aiAllowed) && (
+          <p className="m-0 flex flex-wrap gap-2">
+            {emotion !== null && <Badge variant="neutral">{EMOTION_LABELS[emotion]}</Badge>}
+            {reviewOn !== null && <Badge variant={isDue(entry) ? "default" : "neutral"}><Icon name="clock" />{isDue(entry) ? "Perlu ditinjau sejak" : "Tinjau"} {formatDate(reviewOn)}</Badge>}
+            {aiAllowed && <Badge variant="neutral"><Icon name="spark" />Boleh dibaca AI</Badge>}
+          </p>
+        )}
+      </div>
     </li>
   );
 }

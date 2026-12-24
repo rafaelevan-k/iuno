@@ -2,12 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
+import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Journal } from "@/features/journal/journal";
 import { ReviewsTab } from "@/features/reviews/reviews-tab";
+import { BEHAVIOR_TABS, type BehaviorTab } from "@/lib/behavior-address";
 import { changeAddress } from "@/lib/change-address";
 import { useDecisionQuality } from "@/lib/queries/reviews";
-import { BEHAVIOR_TABS, type BehaviorTab } from "@/lib/behavior-address";
 import { SignalsTab } from "./signals-tab";
 
 const isTab = (value: string | null): value is BehaviorTab => value !== null && Object.hasOwn(BEHAVIOR_TABS, value);
@@ -21,10 +22,7 @@ export default function Behavior() {
 
   return (
     <div className="grid gap-8">
-      <header className="grid gap-3">
-        <h1 className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display">Jurnal & perilaku</h1>
-        <p className="m-0 max-w-[650px] leading-relaxed text-muted-foreground">Catat alasanmu, lihat pola di keputusanmu, lalu tengok lagi bagaimana keputusan itu dibuat.</p>
-      </header>
+      <PageHeader title="Jurnal & perilaku" about="Catat alasanmu, lihat pola di keputusanmu, lalu tengok lagi bagaimana keputusan itu dibuat." />
       <Tabs value={tab} onValueChange={openTab} className="gap-6">
         <TabsList aria-label="Bagian jurnal dan perilaku">
           <TabsTrigger value="journal">{BEHAVIOR_TABS.journal}</TabsTrigger>

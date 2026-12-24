@@ -1,6 +1,7 @@
 import type { AssistantMessage } from "@iuno/contracts";
 import { useEffect, useRef } from "react";
 import { DateTime } from "@/components/data/values";
+import { WaitingMoon } from "@/components/data/moon";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { describeApiError } from "@/lib/api/errors";
@@ -36,12 +37,14 @@ export function Message({ message, isLatest, againBlocked, onAskAgain, ...action
 
   const canAskAgain = isLatest && (status === "failed" || status === "cancelled" || answer?.outcome === "insufficient_data");
   return (
-    <article aria-labelledby={questionId(id)} className="grid min-w-0 gap-5 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
-      <header className="grid gap-2 border-b border-border pb-4">
+    <article aria-labelledby={questionId(id)} className="grid min-w-0 gap-6">
+      <header className="grid gap-4">
+        <div className="grid max-w-[60ch] gap-1 justify-self-end rounded-2xl rounded-br-xs bg-crater px-5 py-3.5 shadow-lit">
         <p className="m-0 text-xs text-muted-foreground">Kamu bertanya <DateTime value={askedAt} />{instrument !== null && <span className="wrap-anywhere"> tentang {instrument.name}</span>}</p>
         <h2 ref={heading} id={questionId(id)} tabIndex={-1} className="m-0 scroll-my-32 text-lg leading-relaxed font-strong whitespace-pre-line wrap-anywhere outline-none">{question}</h2>
+        </div>
         {/* Always there, so a screen reader notices every change. */}
-        <p role="status" className="m-0 flex items-center gap-2 text-sm text-muted-foreground">{isOpen && <span aria-hidden="true" className="size-2 shrink-0 animate-pulse rounded-pill bg-iuno-blue-soft motion-reduce:animate-none" />}{describeStatus(message)}</p>
+        <p role="status" className="m-0 flex items-center gap-2 text-sm text-muted-foreground">{isOpen && <WaitingMoon />}{describeStatus(message)}</p>
       </header>
 
       {isOpen && (

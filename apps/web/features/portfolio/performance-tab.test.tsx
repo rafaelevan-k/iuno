@@ -185,7 +185,7 @@ describe("the performance tab", () => {
     server.use(http.get("*/v1/portfolio/performance", ({ request }) => problem(request, 404, "RESOURCE_NOT_FOUND", "Tidak ada.")));
     const { user } = await open();
     expect(screen.getByText("Kinerja belum dapat dimuat")).toBeInTheDocument();
-    expect(screen.getByText("Nilai portofolio", { selector: "dt" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nilai portofolio" })).toBeInTheDocument();
     serve({});
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));
     expect(await chart()).toBeInTheDocument();

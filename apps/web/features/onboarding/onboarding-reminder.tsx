@@ -11,7 +11,7 @@ export function OnboardingReminder() {
 
   const done = data.steps.filter(({ status }) => status === "done").length;
   return (
-    <section aria-labelledby="onboarding-reminder" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-iuno-blue-soft/25 bg-iuno-blue/8 px-5 py-4">
+    <section aria-labelledby="onboarding-reminder" className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-iuno-blue/16 px-5 py-4 shadow-lit">
       <div className="grid gap-1">
         <h2 id="onboarding-reminder" className="m-0 text-base font-strong">{data.status === "completed" ? "Ada data yang perlu dilengkapi" : "Onboarding belum selesai"}</h2>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">

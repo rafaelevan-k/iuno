@@ -4,7 +4,8 @@ import { MAXIMUM_COMPARED, MINIMUM_COMPARED, type AssetClass, type Instrument } 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useRef } from "react";
-import { Icon } from "@/components/icons";
+import { InstrumentMark } from "@/components/data/instrument-mark";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { describeApiError } from "@/lib/api/errors";
-import { ASSET_CLASS_LABELS, INSTRUMENT_CLASS_LABELS } from "@/lib/asset-classes";
+import { ASSET_CLASS_LABELS, INSTRUMENT_CLASS_LABELS, describeInstrument } from "@/lib/asset-classes";
 import { changeAddress } from "@/lib/change-address";
 import { formatDate } from "@/lib/format";
 import { useComparison, useInstruments } from "@/lib/queries/instruments";
@@ -58,10 +59,11 @@ function Chosen({ instruments, onRemove }: { instruments: Instrument[]; onRemove
   return (
     <ul aria-label="Instrumen yang dipilih" className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
       {instruments.map(({ id, name, symbol, assetClass }) => (
-        <li key={id} className="flex items-start justify-between gap-3 rounded-xl border border-border bg-panel p-4">
-          <span className="grid min-w-0 gap-1 pt-1.5">
+        <li key={id} className="flex items-center gap-4 rounded-xl bg-card p-4 shadow-lit">
+          <InstrumentMark instrument={{ name, symbol, assetClass }} />
+          <span className="grid min-w-0 flex-1 gap-1">
             <Link href={`/explore/${id}`} className="font-strong text-foreground underline-offset-4 wrap-anywhere hover:underline">{name}</Link>
-            <span className="text-xs text-muted-foreground">{ASSET_CLASS_LABELS[assetClass]}{symbol && ` · ${symbol}`}</span>
+            <span className="text-xs text-muted-foreground">{describeInstrument({ symbol, assetClass })}</span>
           </span>
           <IconButton icon="close" label={`Keluarkan ${name} dari perbandingan`} className="shrink-0" onClick={() => onRemove(id)} />
         </li>
@@ -103,16 +105,13 @@ export default function Comparison() {
 
   return (
     <div className="grid gap-8">
-      <header className="grid gap-5">
-        <Link href="/explore" className="inline-flex min-h-touch items-center gap-2 justify-self-start text-sm text-iuno-blue-soft underline-offset-4 hover:underline"><Icon name="chevron" className="size-4 rotate-180" />Jelajahi</Link>
-        <div className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end md:gap-8">
-          <div className="grid gap-3">
-            <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-[clamp(30px,4vw,46px)] leading-tight font-normal tracking-display outline-none">Bandingkan instrumen</h1>
-            <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Taruh dua sampai empat instrumen sejenis berdampingan. Iuno menunjukkan perbedaannya, bukan memilihkan yang terbaik.</p>
-          </div>
-          {comparison?.comparable && <Button variant="secondary" onClick={() => void copyAddress()}>Salin tautan</Button>}
-        </div>
-      </header>
+      <PageHeader
+        back={{ href: "/explore", label: "Jelajahi" }}
+        title="Bandingkan instrumen"
+        about="Dua sampai empat instrumen sejenis, berdampingan. Iuno menunjukkan perbedaannya, bukan memilihkan yang terbaik."
+        headingRef={heading}
+        actions={comparison?.comparable && <Button variant="secondary" onClick={() => void copyAddress()}>Salin tautan</Button>}
+      />
 
       {ids === null
         ? <EmptyState as="h2" icon="search" title="Tautannya tidak bisa dibaca" description={`Perbandingan memuat paling banyak ${MAXIMUM_COMPARED} instrumen, dan alamatnya mungkin terpotong.`} action={<Button onClick={() => { show([]); heading.current?.focus(); }}>Pilih dari awal</Button>} />

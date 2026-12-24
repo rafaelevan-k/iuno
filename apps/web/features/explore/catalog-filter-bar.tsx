@@ -82,7 +82,7 @@ export function CatalogFilterBar(props: FilterProps) {
         {count > 0 && <Button variant="ghost" onClick={clear}>Hapus filter</Button>}
       </div>
       {wide
-        ? <div id={panel} hidden={!shown} className={cn("grid gap-4 rounded-xl border border-border bg-panel p-4 md:grid-cols-2 xl:grid-cols-4", !shown && "hidden")}><FilterFields {...props} /></div>
+        ? <div id={panel} hidden={!shown} className={cn("grid gap-4 rounded-xl bg-card shadow-lit p-4 md:grid-cols-2 xl:grid-cols-4", !shown && "hidden")}><FilterFields {...props} /></div>
         : (
           <Drawer open={shown} onOpenChange={setOpen}>
             <DrawerContent side="bottom" onCloseAutoFocus={(event) => { event.preventDefault(); toggle.current?.focus(); }}>

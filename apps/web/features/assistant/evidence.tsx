@@ -7,10 +7,10 @@ function Fact({ fact: { label, value, asOf, source }, name }: { fact: AssistantF
   return (
     <li className="grid min-w-0 gap-0.5 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground first:border-t-0 first:pt-0">
       <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm text-foreground">
-        <span className="min-w-0 wrap-anywhere">{label}{name != null && <span className="text-muted-foreground"> · {name}</span>}</span>
+        <span className="min-w-0 wrap-anywhere">{label}{name != null && <span className="text-muted-foreground">, {name}</span>}</span>
         <strong className="font-strong wrap-anywhere">{value}</strong>
       </p>
-      <p className="m-0 wrap-anywhere">{source !== null && `Harga dari ${source} · `}<DateTime value={asOf} /></p>
+      <p className="m-0 wrap-anywhere">{source !== null && `Harga dari ${source}, `}<DateTime value={asOf} /></p>
     </li>
   );
 }
@@ -19,7 +19,7 @@ const Entry = ({ writtenAt }: { writtenAt: string }) => <li className="text-sm l
 const Term = ({ term, meaning }: { term: string; meaning: string }) => <li className="grid gap-0.5 text-sm leading-relaxed"><strong className="font-strong">{term}</strong><span className="text-muted-foreground">{meaning}</span></li>;
 
 const SUMMARY = "flex min-h-touch cursor-pointer items-center text-iuno-blue-soft underline-offset-4 hover:underline";
-const LIST = "m-0 mb-2 grid list-none gap-3 rounded-lg border border-border bg-white/2 p-4";
+const LIST = "m-0 mb-2 grid list-none gap-3 rounded-lg bg-crater/50 p-4";
 
 /** Opens to what a statement rests on. Shows nothing for one that rests on nothing. */
 function Evidence({ refs, sent }: { refs: readonly string[]; sent: AssistantSent | null }) {
@@ -50,8 +50,8 @@ export function Statements({ title, note, statements, sent }: StatementsProps) {
       <div className="grid gap-0.5"><h3 id={id} className="m-0 text-base font-strong">{title}</h3>{note && <p className="m-0 text-xs leading-relaxed text-muted-foreground">{note}</p>}</div>
       <ul className="m-0 grid list-none gap-3 p-0">
         {statements.map(({ text, refs }, index) => (
-          <li key={`${index} ${text}`} className="grid min-w-0 gap-1 border-l-2 border-iuno-blue/30 pl-4">
-            <p className="m-0 text-sm leading-relaxed wrap-anywhere">{text}</p>
+          <li key={`${index} ${text}`} className="grid min-w-0 gap-1 border-l-2 border-iuno-blue-soft/35 pl-4">
+            <p className="m-0 max-w-[70ch] text-base leading-relaxed wrap-anywhere">{text}</p>
             <Evidence refs={refs} sent={sent} />
           </li>
         ))}
@@ -62,7 +62,7 @@ export function Statements({ title, note, statements, sent }: StatementsProps) {
 
 /** The answer itself, larger than its parts. */
 export const Conclusion = ({ statement: { text, refs }, sent }: { statement: AssistantStatement; sent: AssistantSent | null }) => (
-  <div className="grid min-w-0 gap-1"><p className="m-0 text-base leading-relaxed wrap-anywhere">{text}</p><Evidence refs={refs} sent={sent} /></div>
+  <div className="grid min-w-0 gap-1"><p className="m-0 max-w-[62ch] text-xl leading-relaxed font-medium wrap-anywhere text-pretty">{text}</p><Evidence refs={refs} sent={sent} /></div>
 );
 
 /** What a fact is about; those about the user come first. */

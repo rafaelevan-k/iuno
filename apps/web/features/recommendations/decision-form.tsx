@@ -14,8 +14,8 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { StepActions } from "@/components/ui/step-actions";
 import { Textarea } from "@/components/ui/textarea";
-import { behaviorTab } from "@/lib/behavior-address";
 import { describeApiError, fieldErrorsOf } from "@/lib/api/errors";
+import { behaviorTab } from "@/lib/behavior-address";
 import { formatDateTime, formatMoney, signOf, todayInJakarta } from "@/lib/format";
 import { useRecordDecision } from "@/lib/queries/recommendations";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -107,7 +107,7 @@ export function DecisionForm({ recommendation: { id, action, purchases, investab
       if (first) setFocus(first);
     })(event)}>
       {paused && (
-        <section aria-label="Jeda pertimbangan" className="grid gap-2 rounded-md border border-iuno-blue/25 bg-iuno-blue/5 p-4 text-sm leading-relaxed">
+        <section aria-label="Jeda pertimbangan" className="grid gap-2 rounded-md bg-iuno-blue/16 p-4 text-sm leading-relaxed">
           <p className="m-0 flex items-start gap-3"><Icon name="clock" className="mt-0.5 size-4 shrink-0 text-iuno-blue-soft" /><span><strong className="block font-strong">Jeda pertimbangan sampai {formatDateTime(pausedUntil)}</strong>Beberapa pembelianmu terjadi tak lama setelah harganya naik tajam. Kamu bisa menunggu, menundanya, atau tetap melanjutkan sekarang dengan menulis alasan.</span></p>
           <Link href={behaviorTab("patterns")} className="inline-flex min-h-touch items-center justify-self-start pl-7 text-iuno-blue-soft underline-offset-4 hover:underline">Lihat atau koreksi polanya</Link>
         </section>
@@ -129,7 +129,7 @@ export function DecisionForm({ recommendation: { id, action, purchases, investab
 
       {decision !== null && (
         <div className="grid items-start gap-5 sm:grid-cols-2">
-          {decision === "accept" && stale !== null && <p role="status" className="m-0 rounded-md border border-warning/30 bg-warning/5 p-4 text-sm leading-relaxed sm:col-span-2">{stale}</p>}
+          {decision === "accept" && stale !== null && <p role="status" className="m-0 rounded-md bg-warning/10 p-4 text-sm leading-relaxed sm:col-span-2">{stale}</p>}
           {decision === "accept" && buys && <>
             <Controller control={control} name="actualAmount" render={({ field }) => (
               <Field label="Nominal yang kamu beli" hint={`Boleh berbeda dari usulan Iuno, ${formatMoney(proposed)}. Belum termasuk biaya.`} error={errors.actualAmount?.message} className="sm:col-span-2">

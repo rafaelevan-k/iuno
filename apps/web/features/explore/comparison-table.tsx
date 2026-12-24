@@ -1,11 +1,12 @@
 import type { Instrument, InstrumentComparison, InstrumentMetric, MetricType } from "@iuno/contracts";
 import Link from "next/link";
 import { useId } from "react";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { PriceQualityBadge } from "@/components/data/price-quality";
 import { Money, Percent, Quantity } from "@/components/data/values";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
-import { ASSET_CLASS_LABELS, isFund } from "@/lib/asset-classes";
+import { isFund, describeInstrument } from "@/lib/asset-classes";
 import { formatAge, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { COUPON_SCHEDULES, describeFee, describeHorizon, describeLockUp, describeMissing, describeSettlement, INSTRUMENT_STATUSES, LIQUIDITY_ACCESS, METADATA_STATUSES } from "./labels";
@@ -127,7 +128,7 @@ export function ComparisonTable({ instruments, onRemove }: { instruments: Compar
   const caption = useId();
   const groups = groupsFor(instruments[0]!.instrument.assetClass);
   return (
-    <div role="region" aria-labelledby={caption} tabIndex={0} className="overflow-x-auto rounded-xl border border-border bg-panel focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+    <div role="region" aria-labelledby={caption} tabIndex={0} className="overflow-x-auto rounded-xl bg-card shadow-lit focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption id={caption} className="sr-only">Perbandingan instrumen</caption>
         <thead>
@@ -136,9 +137,10 @@ export function ComparisonTable({ instruments, onRemove }: { instruments: Compar
             {instruments.map(({ instrument }) => (
               <th key={instrument.id} scope="col" className="min-w-44 px-4 py-4 text-left align-top font-normal">
                 <span className="flex items-start justify-between gap-2">
-                  <span className="grid min-w-0 gap-1 pt-2">
+                  <span className="grid min-w-0 gap-1">
+                    <InstrumentMark instrument={instrument} className="mb-2" />
                     <Link href={`/explore/${instrument.id}`} className="text-base leading-snug font-strong text-foreground underline-offset-4 wrap-anywhere hover:underline">{instrument.name}</Link>
-                    <span className="text-xs text-muted-foreground">{ASSET_CLASS_LABELS[instrument.assetClass]}{instrument.symbol && ` · ${instrument.symbol}`}</span>
+                    <span className="text-xs text-muted-foreground">{describeInstrument(instrument)}</span>
                     {instrument.status !== "active" && <Badge variant="warning" className="mt-1 justify-self-start">{INSTRUMENT_STATUSES[instrument.status]}</Badge>}
                   </span>
                   <IconButton icon="close" label={`Keluarkan ${instrument.name} dari perbandingan`} className="-mr-2 shrink-0" onClick={() => onRemove(instrument.id)} />
@@ -150,11 +152,11 @@ export function ComparisonTable({ instruments, onRemove }: { instruments: Compar
         {groups.map(({ title, note, rows }, index) => (
           <tbody key={title}>
             <tr>
-              <th scope="rowgroup" className={cn(sticky, "border-t bg-secondary py-3 align-top font-normal")}>
-                <span className="font-display text-base leading-snug sm:text-lg">{title}</span>{note && <Note>{note}</Note>}
+              <th scope="rowgroup" className={cn(sticky, "border-t border-border pt-9 pb-3 align-bottom font-normal")}>
+                <span className="text-base font-strong tracking-title sm:text-lg">{title}</span>{note && <Note>{note}</Note>}
               </th>
               {/* The names again for the eye: on a phone the top of the table is long gone. */}
-              {instruments.map(({ instrument }) => <td key={instrument.id} className="min-w-44 border-t border-border bg-secondary px-4 py-3 align-top text-xs leading-relaxed text-muted-foreground"><span aria-hidden="true" className="line-clamp-2">{index > 0 && instrument.name}</span></td>)}
+              {instruments.map(({ instrument }) => <td key={instrument.id} className="min-w-44 border-t border-border px-4 pt-9 pb-3 align-bottom text-xs leading-relaxed text-muted-foreground"><span aria-hidden="true" className="line-clamp-2">{index > 0 && instrument.name}</span></td>)}
             </tr>
             {rows.map(({ label, note: explanation, cell }) => (
               <tr key={label}>

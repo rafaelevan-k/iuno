@@ -25,7 +25,7 @@ function Toaster() {
           icon: "mt-0.5 shrink-0",
           content: "grid gap-1",
           title: "text-sm font-strong",
-          description: "text-body leading-normal text-muted-foreground",
+          description: "text-sm leading-normal text-muted-foreground",
           actionButton: "ml-auto min-h-touch shrink-0 cursor-pointer self-center rounded-md px-3 text-sm font-strong text-iuno-blue-soft hover:text-foreground focus-visible:-outline-offset-3",
           closeButton: "absolute top-1.5 right-1.5 grid size-touch cursor-pointer place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:-outline-offset-3",
         },

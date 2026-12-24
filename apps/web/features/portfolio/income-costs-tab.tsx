@@ -35,14 +35,12 @@ export function IncomeCostsTab({ incomeAndCosts }: { incomeAndCosts: PortfolioSu
   const rest = withoutInstrument(incomeAndCosts);
   return (
     <section aria-labelledby="income-heading" className="grid gap-5">
-      <div className="grid gap-1">
-        <h2 id="income-heading" className="m-0 font-display text-2xl font-normal tracking-title">Pendapatan dan biaya</h2>
-        <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">Sejak transaksi pertama. Dividen dan kupon dihitung sebelum biaya dan pajak. Biaya dan pajak jual beli sudah ikut di modal dan laba/rugi, jadi jangan dikurangkan lagi.</p>
-      </div>
+      <h2 id="income-heading" className="sr-only">Pendapatan dan biaya</h2>
+      <p className="m-0 max-w-[68ch] text-sm text-muted-foreground">Sejak transaksi pertama. Dividen dan kupon dihitung sebelum biaya dan pajak. Biaya dan pajak jual beli sudah ikut di modal dan laba/rugi, jadi jangan dikurangkan lagi.</p>
       {isEmpty(incomeAndCosts)
-        ? <EmptyState icon="journal" title="Belum ada pendapatan atau biaya" description="Dividen, kupon, biaya, dan pajak dari transaksimu akan terkumpul di sini." className="rounded-xl border border-border" />
+        ? <EmptyState icon="journal" title="Belum ada pendapatan atau biaya" description="Dividen, kupon, biaya, dan pajak dari transaksimu akan terkumpul di sini." className="rounded-xl bg-card shadow-lit" />
         : <>
-          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 rounded-xl border border-border bg-panel p-5 sm:grid-cols-4 sm:p-6">
+          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
             {kinds.map((kind) => <Figure key={kind} term={`Total ${KINDS[kind].toLowerCase()}`}><Money value={incomeAndCosts[kind]} /></Figure>)}
           </dl>
           <StackedTable label="Pendapatan dan biaya per instrumen" columns={["Instrumen", ...kinds.map((kind) => KINDS[kind])]}>

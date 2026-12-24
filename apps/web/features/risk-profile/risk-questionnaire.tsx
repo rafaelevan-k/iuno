@@ -74,10 +74,10 @@ export function RiskQuestionnaireForm({ questionnaire, answers: given, onChange,
   const { label, meaning, intro } = DIMENSIONS[section.dimension];
   return (
     <div className="grid gap-6">
-      <section aria-labelledby={titleId} className="grid gap-7 rounded-xl border border-border bg-panel p-5 sm:p-6">
+      <section aria-labelledby={titleId} className="grid gap-7 rounded-xl bg-card shadow-lit p-5 sm:p-6">
         <div className="grid gap-2">
           <p role="status" className="m-0 text-xs text-muted-foreground">Bagian {index + 1} dari {sections.length}</p>
-          <h2 id={titleId} tabIndex={-1} className="m-0 scroll-mt-32 font-display text-2xl font-normal tracking-title outline-none">{label}</h2>
+          <h2 id={titleId} tabIndex={-1} className="m-0 text-section font-strong tracking-title scroll-mt-32 outline-none">{label}</h2>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">{meaning} {intro}</p>
         </div>
         {section.questions.map((question) => (

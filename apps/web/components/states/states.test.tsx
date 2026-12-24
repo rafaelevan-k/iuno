@@ -32,7 +32,7 @@ describe("page states", () => {
   it("leads out of an unknown address", async () => {
     const { container } = render(<NotFound />);
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buka dashboard" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "Buka Ringkasan" })).toHaveAttribute("href", "/dashboard");
     await expectNoAxeViolations(container);
   });
 });

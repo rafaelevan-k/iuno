@@ -98,7 +98,7 @@ function Purchases({ recommendation: { id, request, purchases }, decision }: { r
         <ul aria-label="Transaksi yang mengikuti rekomendasi ini" className="m-0 grid list-none gap-0 p-0">
           {recorded.map(({ id, type, instrument, grossAmount, occurredAt }) => (
             <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border py-3 text-sm first:border-t-0 first:pt-0">
-              <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{instrument?.name ?? TYPE_LABELS[type]}</span><span className="text-xs text-muted-foreground">{TYPE_LABELS[type]} · <DateTime value={occurredAt} /></span></span>
+              <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{instrument?.name ?? TYPE_LABELS[type]}</span><span className="text-xs text-muted-foreground">{TYPE_LABELS[type]}, <DateTime value={occurredAt} /></span></span>
               <Money value={grossAmount} />
             </li>
           ))}

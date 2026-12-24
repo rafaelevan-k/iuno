@@ -67,7 +67,7 @@ async function open(world?: World) {
   await settled();
   return page;
 }
-const SECTIONS = ["Nilai portofolio", "Perlu perhatian", "Tujuan utama", "Setoran rutin", "Rekomendasi terakhir", "Alokasi", "Kepemilikan"];
+const SECTIONS = ["Nilai portofolio", "Tujuan utama", "Perlu perhatian", "Setoran rutin", "Rekomendasi terakhir", "Alokasi", "Kepemilikan"];
 
 beforeEach(() => {
   localStorage.clear();
@@ -89,8 +89,8 @@ describe("the dashboard", () => {
     expect(await section("Alokasi")).toHaveTextContent(/Kas58,54%Reksa dana pasar uang41,46%/);
     expect(within(await section("Alokasi")).getByRole("link", { name: "Simulasikan kalau pasar turun" })).toHaveAttribute("href", "/portfolio/scenarios");
     expect(within(await section("Kepemilikan")).getByRole("link", { name: "Test Money Market Fund" })).toHaveAttribute("href", `/portfolio#instrument-${moneyMarketFund.id}`);
-    expect(await section("Tujuan utama")).toHaveTextContent(/Dana pendidikan.*Rp\s3\.000\.000 terkumpul25%.*TargetRp\s12\.000\.000/);
-    expect(await section("Setoran rutin")).toHaveTextContent(/Disetor bulan iniRp\s500\.000dari budget Rp\s200\.000/);
+    expect(await section("Tujuan utama")).toHaveTextContent(/Dana pendidikan25% terkumpulRp\s3\.000\.000 dari Rp\s12\.000\.000/);
+    expect(await section("Setoran rutin")).toHaveTextContent(/Rp\s500\.000dari budget Rp\s200\.000 bulan ini/);
     expect(await section("Rekomendasi terakhir")).toHaveTextContent("Kamu belum mencatat keputusan.");
     expect(container.querySelector("mark")).toBeNull();
     await expectNoAxeViolations(container);
@@ -196,7 +196,7 @@ describe("the greeting", () => {
     ["2026-12-24T17:00:00Z", "Selamat malam", "Jumat, 25 Desember 2026"],
   ])("follows the clock in Jakarta: %s", async (instant, greeting, day) => {
     at(instant);
-    expect(await screen.findByRole("heading", { name: `${greeting}, Pemilik.` })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: `${greeting}, Pemilik` })).toBeInTheDocument();
     expect(screen.getByText(day)).toHaveAttribute("datetime", new Date(Date.parse(instant) + 7 * 3_600_000).toISOString().slice(0, 10));
   });
 
@@ -215,7 +215,7 @@ describe("the greeting", () => {
     client.setQueryData(sessionKeys.account, { id: crypto.randomUUID(), name: "Pemilik Lama", email: "owner@example.com" });
     const onRecoverableError = vi.fn();
     const root = await act(async () => hydrateRoot(container, page(client), { onRecoverableError }));
-    expect(container).toHaveTextContent(/Selamat (pagi|siang|sore|malam), Pemilik\./);
+    expect(container).toHaveTextContent(/Selamat (pagi|siang|sore|malam), Pemilik/);
     expect(onRecoverableError).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
@@ -325,7 +325,7 @@ describe("what needs attention", () => {
   it("names the difference next to the allocation once it is over the limit", async () => {
     await open({ summary: { allocationDrift: drift("12.5", true) } });
     expect(await section("Alokasi")).toHaveTextContent("Reksa dana obligasi 12,5 poin persentase di atas target, melebihi batas 5 poin persentase.");
-    expect(await section("Alokasi")).toHaveTextContent("10% · target 22,5%");
+    expect(await section("Alokasi")).toHaveTextContent("10% target 22,5%");
   });
 
   it("does not judge the allocation without a target", async () => {
@@ -393,14 +393,14 @@ describe("the main goal", () => {
     await open({ goals: [makeGoal({ name: "Ketiga", priority: 3 }, { id: crypto.randomUUID() }), makeGoal({ name: "Dijeda", priority: 1 }, { id: crypto.randomUUID(), status: "paused" }), makeGoal({ name: "Kedua", priority: 2 }, { id: crypto.randomUUID() })] });
     const goal = await section("Tujuan utama");
     expect(within(goal).getByRole("heading", { level: 3 })).toHaveTextContent("Kedua");
-    expect(goal).toHaveTextContent("Ada 1 tujuan aktif lain");
-    expect(goal).toHaveTextContent(/Dibutuhkan per bulanRp/);
+    expect(goal).toHaveTextContent("ada 1 tujuan aktif lain");
+    expect(goal).toHaveTextContent(/Butuh Rp\s[\d.]+ per bulan sampai/);
   });
 
   it("says when it is reached or too late", async () => {
     const { unmount } = await open({ goals: [makeGoal({}, { fundedAmount: "15000000" })] });
-    expect(await section("Tujuan utama")).toHaveTextContent(/Tercapai.*125%/);
-    expect(await section("Tujuan utama")).not.toHaveTextContent("Dibutuhkan per bulan");
+    expect(await section("Tujuan utama")).toHaveTextContent(/125% terkumpul.*Tercapai/);
+    expect(await section("Tujuan utama")).not.toHaveTextContent("Butuh");
     unmount();
     await open({ goals: [makeGoal({ targetDate: inMonths(-1) })] });
     expect(await section("Tujuan utama")).toHaveTextContent("Tenggat terlewat");
@@ -421,7 +421,7 @@ describe("the deposits", () => {
 
   it("name every month, also for who cannot see the moons", async () => {
     await open({ contributions: makeContributions(["100000", "0", "250000.5"], { firstMonth: "2026-10" }) });
-    const months = within(await section("Setoran rutin")).getAllByRole("listitem").map((item) => item.textContent?.replace(/\s/g, " "));
+    const months = within(await section("Setoran rutin")).getAllByRole("listitem").map((item) => item.querySelector(".sr-only")?.textContent?.replace(/\s/g, " "));
     expect(months).toHaveLength(12);
     expect(months.slice(-4)).toEqual(["September 2026: sebelum setoran pertama", "Oktober 2026: Rp 100.000", "November 2026: tidak ada setoran", "Desember 2026: Rp 250.000,50"]);
   });
@@ -429,14 +429,13 @@ describe("the deposits", () => {
   it("are compared with the budget only when there is one", async () => {
     const { unmount } = await open({ contributions: makeContributions(["150000"]) });
     const deposits = await section("Setoran rutin");
-    expect(within(deposits).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "75");
+    expect(deposits).toHaveTextContent(/Rp\s150\.000dari budget Rp\s200\.000/);
     expect(deposits).not.toHaveTextContent("Lebih dari budget");
     unmount();
     const more = await open({ contributions: makeContributions(["200002"]) });
     expect(await section("Setoran rutin")).toHaveTextContent("Lebih dari budget bulananmu.");
     more.unmount();
     await open({ baseline: { ...enoughSaved, investableBudget: "0" } });
-    expect(within(await section("Setoran rutin")).queryByRole("progressbar")).toBeNull();
     expect(await section("Setoran rutin")).not.toHaveTextContent("dari budget");
   });
 

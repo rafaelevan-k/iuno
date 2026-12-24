@@ -68,8 +68,8 @@ export function InvestableCash({ amounts, baseline, financesPage, className }: {
   const notices = result === null ? [] : describe(result);
 
   return (
-    <section aria-labelledby="investable-heading" className={cn("grid content-start gap-5 rounded-xl border border-border p-5 sm:p-6", className)}>
-      <h2 id="investable-heading" className="m-0 font-display text-2xl font-normal tracking-title">Dana yang bisa diinvestasikan</h2>
+    <section aria-labelledby="investable-heading" className={cn("grid content-start gap-5 rounded-xl bg-card p-5 shadow-lit sm:p-6", className)}>
+      <h2 id="investable-heading" className="m-0 text-section font-strong tracking-title">Dana yang bisa diinvestasikan</h2>
       <dl className="m-0 grid gap-3">
         <Row term="Nominal yang diminta" value={amount || null} />
         <Row term="Kas bebas" value={usableMinor === null ? null : fromMinor(usableMinor)} note={need > BigInt(0) ? `Sudah dikurangi kebutuhan likuiditas ${rupiah(need)} dari kondisi keuanganmu` : undefined} />
@@ -78,7 +78,7 @@ export function InvestableCash({ amounts, baseline, financesPage, className }: {
         <Row minus term="Cadangan kas" value={settings.data?.cashBuffer ?? null} note="Batas dari pengaturanmu" />
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border pt-4">
           <dt className="text-sm font-strong">Bisa diinvestasikan</dt>
-          <dd className="m-0 font-display text-3xl font-normal tracking-title"><Money value={result && fromMinor(result.availableCashMinor)} /></dd>
+          <dd className="m-0 text-[clamp(1.75rem,1.4rem+1.2vw,2.25rem)] leading-tight font-semibold tracking-hero text-moonlight"><Money value={result && fromMinor(result.availableCashMinor)} /></dd>
         </div>
       </dl>
 
@@ -91,7 +91,7 @@ export function InvestableCash({ amounts, baseline, financesPage, className }: {
       {/* Always there, so a screen reader notices when something appears in it. */}
       <div role="status" className="grid gap-3 empty:hidden">
         {[...notices, ...(isAboveBudget ? [`Nominal ini di atas budget investasi bulananmu, ${formatMoney(baseline.investableBudget)}. Pastikan memang sengaja.`] : [])].map((notice) => (
-          <p key={notice} className="m-0 flex items-start gap-3 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">
+          <p key={notice} className="m-0 flex items-start gap-3 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">
             <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" /><span>{notice}</span>
           </p>
         ))}

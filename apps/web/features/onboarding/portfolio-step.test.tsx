@@ -64,7 +64,7 @@ it("records a transaction with the dialog from the portfolio", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   const list = within(screen.getByRole("list", { name: "Transaksi terbaru" }));
   expect(await list.findByText("Rp 750.000")).toBeInTheDocument();
-  expect(list.getByText(/Subscription reksa dana · Test Money Market Fund/)).toBeInTheDocument();
+  expect(list.getByText(/Subscription reksa dana, Test Money Market Fund/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Lanjutkan" }));
   await isOnStep(6);
 });

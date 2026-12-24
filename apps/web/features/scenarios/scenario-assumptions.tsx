@@ -1,6 +1,6 @@
 import type { ScenarioResult } from "@iuno/contracts";
-import { Icon } from "@/components/icons";
 import { DateTime, Percent } from "@/components/data/values";
+import { Icon } from "@/components/icons";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatPercent, signOf } from "@/lib/format";
 
@@ -17,8 +17,8 @@ const Part = ({ title, children }: { title: string; children: React.ReactNode })
 export function ScenarioAssumptions({ result: { assumptions, parameters, calculatedAt } }: { result: ScenarioResult }) {
   const { marketSensitivity, annualReturnPercent, version } = assumptions;
   return (
-    <aside aria-labelledby="scenario-assumptions" className="grid content-start gap-4 rounded-xl border border-border bg-panel p-4 text-sm leading-relaxed xs:p-5 xl:sticky xl:top-24">
-      <h2 id="scenario-assumptions" className="m-0 font-display text-xl font-normal tracking-title">Asumsi yang dipakai</h2>
+    <aside aria-labelledby="scenario-assumptions" className="grid content-start gap-4 text-sm leading-relaxed xl:sticky xl:top-8">
+      <h2 id="scenario-assumptions" className="m-0 text-section font-strong tracking-title">Asumsi yang dipakai</h2>
       <p className="m-0 flex items-start gap-3"><Icon name="info" className="mt-1 size-4 shrink-0 text-iuno-blue-soft" /><span><strong className="font-strong">Ini simulasi, bukan perkiraan.</strong> Angkanya menjawab “bagaimana kalau”, bukan apa yang akan terjadi. Kejadian sebenarnya bisa lebih buruk.</span></p>
       {signOf(parameters.marketDropPercent) > 0 && (
         <Part title="Kalau harga saham turun">

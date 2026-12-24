@@ -181,7 +181,7 @@ describe("the outcome", () => {
     const { container } = await open({}, "?scenario=crisis");
     await said("Harga saham turun 40%, suku bunga naik 2 poin persentase, dan pemasukan turun 50% selama 6 bulan: nilai portofoliomu turun Rp 4.000.000 (26,66%), dan 1 tujuan tidak lagi tercapai tepat waktu.");
     const portfolio = screen.getByRole("region", { name: "Nilai portofolio" });
-    expect(within(portfolio).getAllByRole("definition").map((figure) => figure.textContent!.replace(/\s/g, " "))).toEqual(["Rp 15.000.000", "Rp 11.000.000", "-Rp 4.000.000 (-26,66%)"]);
+    expect(within(portfolio).getAllByRole("definition").map((figure) => figure.textContent!.replace(/\s/g, " "))).toEqual(["Rp 11.000.000", "Rp 15.000.000", "-Rp 4.000.000 (-26,66%)"]);
     expect(values("Perubahan per instrumen", /Saham Nusantara/)).toEqual(["Rp 10.000.000", "Rp 6.000.000", "-Rp 4.000.000"]);
     expect(row("Perubahan per instrumen", /Saham Nusantara/)).toHaveTextContent("Turun 40% karena pasar. Dampak suku bunga tidak dihitung untuk saham.");
     expect(row("Perubahan per instrumen", /Dana Kas/)).toHaveTextContent("Tidak terpengaruh skenario ini");
@@ -211,7 +211,7 @@ describe("the outcome", () => {
     const { user, container } = await open({}, "?scenario=market_correction");
     await said(/turun 20%/);
     const chart = screen.getByRole("list", { name: "Nilai per kelas aset" });
-    expect(within(chart).getAllByRole("listitem")[0]).toHaveTextContent(/^SahamSekarang: Rp\s10\.000\.000 · 66,66%Setelah simulasi: Rp\s8\.000\.000 · 61,53%$/);
+    expect(within(chart).getAllByRole("listitem")[0]).toHaveTextContent(/^SahamSekarang: Rp\s10\.000\.000, 66,66%Setelah simulasi: Rp\s8\.000\.000, 61,53%$/);
     // The longest bar is the largest value of both sides.
     expect([...chart.querySelectorAll<HTMLElement>("li:first-child i")].map(({ style }) => style.width)).toEqual(["100%", "80%"]);
     await user.click(screen.getByRole("button", { name: "Tampilkan sebagai tabel" }));

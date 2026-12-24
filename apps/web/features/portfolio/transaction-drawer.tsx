@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeApiError } from "@/lib/api/errors";
-import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { describeInstrument } from "@/lib/asset-classes";
 import { signOf } from "@/lib/format";
 import { useGoals } from "@/lib/queries/goals";
 import { useTransaction } from "@/lib/queries/portfolio";
@@ -40,7 +40,7 @@ export function TransactionDetails({ transaction, onEdit, onVoid }: TransactionD
     <>
       <DrawerHeader>
         <DrawerTitle className="wrap-anywhere">{instrument?.name ?? TYPE_LABELS[type]}</DrawerTitle>
-        <DrawerDescription>{instrument ? `${TYPE_LABELS[type]} · ${ASSET_CLASS_LABELS[instrument.assetClass]}${instrument.symbol ? ` · ${instrument.symbol}` : ""}` : "Tanpa instrumen"}</DrawerDescription>
+        <DrawerDescription>{instrument ? `${TYPE_LABELS[type]}, ${describeInstrument(instrument)}` : "Tanpa instrumen"}</DrawerDescription>
       </DrawerHeader>
       {isVoided && <Badge variant="negative">Dibatalkan <DateTime value={transaction.voidedAt} /></Badge>}
       <Section title="Rincian">

@@ -5,8 +5,10 @@ import { useIsMutating } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { Figure } from "@/components/data/figure";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { Money, Percent, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { PageSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +23,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useInstrument } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
+import { cn } from "@/lib/utils";
 import { budgetGap } from "./budget-gap";
 import { compareAddress } from "./compared-ids";
 import { CorporateActionForm } from "./corporate-action-form";
@@ -34,17 +37,18 @@ import { Unknown } from "./unknown";
 import { WatchForm } from "./watch-form";
 import { WatchPanel } from "./watch-panel";
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+/** Raised when there is something to do in it. */
+function Panel({ title, raised = false, children }: { title: string; raised?: boolean; children: React.ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid min-w-0 content-start gap-5 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
-      <h2 id={id} className="m-0 font-display text-xl font-normal tracking-title">{title}</h2>
+    <section aria-labelledby={id} className={cn("grid min-w-0 content-start gap-5", raised && "rounded-xl bg-card p-5 shadow-lit sm:p-6")}>
+      <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
       {children}
     </section>
   );
 }
 
-const Facts = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid gap-x-4 gap-y-5 xs:grid-cols-2">{children}</dl>;
+const Facts = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid gap-x-8 gap-y-5 xs:grid-cols-2">{children}</dl>;
 
 /** A fact with its name. `null` is unknown, which is not the same as nothing. */
 const Fact = ({ term, note, children }: { term: string; note?: string | undefined; children: React.ReactNode }) =>
@@ -80,35 +84,85 @@ function Detail({ instrument }: { instrument: Instrument }) {
   const open = (next: Form) => { opener.current = document.activeElement as HTMLElement | null; setForm(next); };
 
   return (
-    <div className="grid gap-8">
-      <header className="grid gap-5">
-        <Link href="/explore" className="inline-flex min-h-touch items-center gap-2 justify-self-start text-sm text-iuno-blue-soft underline-offset-4 hover:underline"><Icon name="chevron" className="size-4 rotate-180" />Jelajahi</Link>
-        <div className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end md:gap-8">
-          <div className="grid min-w-0 gap-3">
-            <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-[clamp(30px,4vw,46px)] leading-tight font-normal tracking-display wrap-anywhere outline-none">{name}</h1>
-            <p className="m-0 text-sm leading-relaxed text-muted-foreground wrap-anywhere">{[ASSET_CLASS_LABELS[assetClass], symbol, issuerOrManager].filter(Boolean).join(" · ")}</p>
-            {status !== "active" && <Badge variant="warning" className="justify-self-start">{INSTRUMENT_STATUSES[status]}</Badge>}
-          </div>
-          <div className="flex flex-wrap gap-3 md:shrink-0 md:flex-nowrap">
-            <Button asChild variant="secondary"><Link href={compareAddress([instrument.id])}>Bandingkan</Link></Button>
-            <Button variant="secondary" onClick={() => open("facts")}>{metadata.status === "complete" ? "Ubah data" : "Lengkapi data"}</Button>
-            <Button onClick={() => open("price")}><Icon name="plus" />Catat {isFund(assetClass) ? "NAB" : "harga"}</Button>
-          </div>
-        </div>
-      </header>
+    <div className="grid gap-12">
+      <PageHeader
+        back={{ href: "/explore", label: "Jelajahi" }}
+        title={<span className="flex items-center gap-4"><InstrumentMark instrument={instrument} className="size-12 text-xs sm:size-14 sm:text-sm" /><span className="min-w-0">{name}</span></span>}
+        about={[ASSET_CLASS_LABELS[assetClass], symbol, issuerOrManager].filter(Boolean).join(", ")}
+        headingRef={heading}
+        actions={<>
+          <Button asChild variant="secondary"><Link href={compareAddress([instrument.id])}>Bandingkan</Link></Button>
+          <Button variant="secondary" onClick={() => open("facts")}>{metadata.status === "complete" ? "Ubah data" : "Lengkapi data"}</Button>
+          <Button variant="secondary" onClick={() => open("price")}><Icon name="plus" />Catat {isFund(assetClass) ? "NAB" : "harga"}</Button>
+        </>}
+      >
+        {status !== "active" && <Badge variant="warning" className="justify-self-start">{INSTRUMENT_STATUSES[status]}</Badge>}
+      </PageHeader>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,.75fr)]">
-        <Panel title={isFund(assetClass) ? "NAB" : "Harga"}>
-          <PriceSection instrument={instrument} onRecord={() => open("price")} />
-          <Link href={`/explore/import?instrument=${instrument.id}`} className="inline-flex min-h-touch items-center gap-2 justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4"><Icon name="upload" className="size-4" />Impor riwayat harga dari CSV</Link>
-        </Panel>
-        <div className="grid gap-4">
-          <Panel title="Kepemilikanmu">
+      <div className="grid items-start gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 gap-14">
+          <Panel title={isFund(assetClass) ? "NAB" : "Harga"}>
+            <PriceSection instrument={instrument} onRecord={() => open("price")} />
+            <Link href={`/explore/import?instrument=${instrument.id}`} className="inline-flex min-h-touch items-center gap-2 justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4"><Icon name="upload" className="size-4" />Impor riwayat harga dari CSV</Link>
+          </Panel>
+          <div className="grid items-start gap-x-14 gap-y-12 md:grid-cols-2">
+            <Panel title="Profil">
+              <Facts>
+                <Fact term="Tingkat risiko" note="1 paling rendah, 7 paling tinggi">{instrument.riskLevel === null ? null : `${instrument.riskLevel} dari 7`}</Fact>
+                <Fact term="Jangka waktu minimum">{instrument.horizonMonthsMinimum === null ? null : describeHorizon(instrument.horizonMonthsMinimum)}</Fact>
+                <Fact term={assetClass === "equity" ? "Sektor" : "Kategori"}>{instrument.category}</Fact>
+                <Fact term="Tolok ukur">{instrument.benchmark}</Fact>
+              </Facts>
+            </Panel>
+            {isBond && (
+              <Panel title="Obligasi">
+                <Facts>
+                  <Fact term="Kupon per tahun">{instrument.couponRate === null ? null : <Percent value={instrument.couponRate} fractionDigits={6} />}</Fact>
+                  <Fact term="Kupon dibayar">{instrument.couponsPerYear && COUPON_SCHEDULES[instrument.couponsPerYear]}</Fact>
+                  <Fact term="Pokok per unit">{instrument.faceValue === null ? null : <Money value={instrument.faceValue} />}</Fact>
+                  <Fact term="Jatuh tempo">{instrument.maturityDate === null ? null : <time dateTime={instrument.maturityDate}>{formatDate(instrument.maturityDate)}</time>}</Fact>
+                  <Fact term="Rating">{instrument.rating}</Fact>
+                </Facts>
+              </Panel>
+            )}
+            <Panel title="Biaya">
+              <Facts>
+                <Fact term="Beli">{fees && describeFee(fees.buy)}</Fact>
+                <Fact term="Jual">{fees && describeFee(fees.sell)}</Fact>
+                {isFund(assetClass) && <Fact term="Pengelolaan per tahun" note="Sudah dipotong di dalam NAB">{fees?.annualPercent ? <Percent value={fees.annualPercent} /> : null}</Fact>}
+              </Facts>
+            </Panel>
+            <Panel title="Likuiditas">
+              <Facts>
+                <Fact term="Bisa dijual">{liquidity && LIQUIDITY_ACCESS[liquidity.access]}</Fact>
+                <Fact term="Uang diterima">{liquidity && describeSettlement(liquidity)}</Fact>
+                <Fact term="Tidak bisa dijual selama">{liquidity && describeLockUp(liquidity)}</Fact>
+              </Facts>
+              {liquidity?.notes && <p className="m-0 text-sm leading-relaxed text-muted-foreground wrap-anywhere">{liquidity.notes}</p>}
+            </Panel>
+            <Panel title="Sumber data">
+              <div className="grid justify-items-start gap-2 text-sm leading-relaxed">
+                <Badge variant={metadata.status === "complete" ? "positive" : "neutral"}>{METADATA_STATUSES[metadata.status]}</Badge>
+                <p className="m-0 text-muted-foreground wrap-anywhere">
+                  {metadata.verifiedOn === null ? "Belum ada yang memeriksa data instrumen ini, jadi semuanya masih belum diketahui." : <>Diperiksa <time dateTime={metadata.verifiedOn}>{formatDate(metadata.verifiedOn)}</time>. Sumber: {metadata.source}.</>}
+                </p>
+                {metadata.status === "partial" && metadata.missing.length > 0 && <p className="m-0 text-muted-foreground">{describeMissing(metadata.missing)}.</p>}
+              </div>
+            </Panel>
+          </div>
+          {actionTypesOf(assetClass).length > 0 && (
+            <Panel title="Aksi korporasi">
+              <CorporateActionSection instrument={instrument} onRecord={() => open("action")} onCancel={(cancel) => open({ cancel })} />
+            </Panel>
+          )}
+        </div>
+        <div className="grid min-w-0 gap-8">
+          <Panel title="Kepemilikanmu" raised>
             {summary.data ? <Position holding={summary.data.holdings.find((holding) => holding.instrument.id === instrument.id)} />
               : summary.isError ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Kepemilikanmu belum dapat dimuat. {describeApiError(summary.error)}</p>
               : <p role="status" className="m-0 text-sm text-muted-foreground">Memuat kepemilikan…</p>}
           </Panel>
-          <Panel title="Watchlist"><WatchPanel instrument={instrument} onEdit={(watch) => open({ watch })} /></Panel>
+          <Panel title="Watchlist" raised><WatchPanel instrument={instrument} onEdit={(watch) => open({ watch })} /></Panel>
           <Panel title="Pembelian">
             <Facts>
               <Fact term="Minimum pembelian" note={gap === null ? undefined : `${formatMoney(gap)} di atas budget bulananmu`}>{minimumPurchase === null ? null : <Money value={minimumPurchase} />}</Fact>
@@ -117,57 +171,6 @@ function Detail({ instrument }: { instrument: Instrument }) {
             {status === "active" && <Button asChild variant="secondary" className="justify-self-start"><Link href={requestAddress({ instrumentIds: [instrument.id] })}><Icon name="spark" />Minta rekomendasi</Link></Button>}
           </Panel>
         </div>
-      </div>
-
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        {actionTypesOf(assetClass).length > 0 && (
-          <Panel title="Aksi korporasi">
-            <CorporateActionSection instrument={instrument} onRecord={() => open("action")} onCancel={(cancel) => open({ cancel })} />
-          </Panel>
-        )}
-        <Panel title="Profil">
-          <Facts>
-            <Fact term="Tingkat risiko" note="1 paling rendah, 7 paling tinggi">{instrument.riskLevel === null ? null : `${instrument.riskLevel} dari 7`}</Fact>
-            <Fact term="Jangka waktu minimum">{instrument.horizonMonthsMinimum === null ? null : describeHorizon(instrument.horizonMonthsMinimum)}</Fact>
-            <Fact term={assetClass === "equity" ? "Sektor" : "Kategori"}>{instrument.category}</Fact>
-            <Fact term="Tolok ukur">{instrument.benchmark}</Fact>
-          </Facts>
-        </Panel>
-        {isBond && (
-          <Panel title="Obligasi">
-            <Facts>
-              <Fact term="Kupon per tahun">{instrument.couponRate === null ? null : <Percent value={instrument.couponRate} fractionDigits={6} />}</Fact>
-              <Fact term="Kupon dibayar">{instrument.couponsPerYear && COUPON_SCHEDULES[instrument.couponsPerYear]}</Fact>
-              <Fact term="Pokok per unit">{instrument.faceValue === null ? null : <Money value={instrument.faceValue} />}</Fact>
-              <Fact term="Jatuh tempo">{instrument.maturityDate === null ? null : <time dateTime={instrument.maturityDate}>{formatDate(instrument.maturityDate)}</time>}</Fact>
-              <Fact term="Rating">{instrument.rating}</Fact>
-            </Facts>
-          </Panel>
-        )}
-        <Panel title="Biaya">
-          <Facts>
-            <Fact term="Beli">{fees && describeFee(fees.buy)}</Fact>
-            <Fact term="Jual">{fees && describeFee(fees.sell)}</Fact>
-            {isFund(assetClass) && <Fact term="Pengelolaan per tahun" note="Sudah dipotong di dalam NAB">{fees?.annualPercent ? <Percent value={fees.annualPercent} /> : null}</Fact>}
-          </Facts>
-        </Panel>
-        <Panel title="Likuiditas">
-          <Facts>
-            <Fact term="Bisa dijual">{liquidity && LIQUIDITY_ACCESS[liquidity.access]}</Fact>
-            <Fact term="Uang diterima">{liquidity && describeSettlement(liquidity)}</Fact>
-            <Fact term="Tidak bisa dijual selama">{liquidity && describeLockUp(liquidity)}</Fact>
-          </Facts>
-          {liquidity?.notes && <p className="m-0 text-sm leading-relaxed text-muted-foreground wrap-anywhere">{liquidity.notes}</p>}
-        </Panel>
-        <Panel title="Sumber data">
-          <div className="grid justify-items-start gap-2 text-sm leading-relaxed">
-            <Badge variant={metadata.status === "complete" ? "positive" : "neutral"}>{METADATA_STATUSES[metadata.status]}</Badge>
-            <p className="m-0 text-muted-foreground wrap-anywhere">
-              {metadata.verifiedOn === null ? "Belum ada yang memeriksa data instrumen ini, jadi semuanya masih belum diketahui." : <>Diperiksa <time dateTime={metadata.verifiedOn}>{formatDate(metadata.verifiedOn)}</time>. Sumber: {metadata.source}.</>}
-            </p>
-            {metadata.status === "partial" && <p className="m-0 text-muted-foreground">{describeMissing(metadata.missing)}.</p>}
-          </div>
-        </Panel>
       </div>
 
       <Dialog open={form !== null} onOpenChange={(isOpen) => { if (!isOpen && !saving) setForm(null); }}>

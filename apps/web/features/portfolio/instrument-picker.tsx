@@ -5,14 +5,13 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { fieldClassName } from "@/components/ui/input";
-import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { describeInstrument } from "@/lib/asset-classes";
 import { searchInstruments, type KnownInstrument } from "@/lib/instrument-search";
 import { cn } from "@/lib/utils";
 
 const SHOWN = 30;
 const NEW = "new-instrument";
 
-const describe = ({ assetClass, symbol }: KnownInstrument) => `${ASSET_CLASS_LABELS[assetClass]}${symbol ? ` · ${symbol}` : ""}`;
 
 type InstrumentPickerProps = {
   /** Undefined until the catalog has loaded. */
@@ -42,7 +41,7 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, optio
   if (selected) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-        <span className="grid min-w-0 gap-0.5 text-sm"><strong className="font-strong wrap-anywhere">{selected.name}</strong><span className="text-xs text-muted-foreground">{describe(selected)}</span></span>
+        <span className="grid min-w-0 gap-0.5 text-sm"><strong className="font-strong wrap-anywhere">{selected.name}</strong><span className="text-xs text-muted-foreground">{describeInstrument(selected)}</span></span>
         <Button variant="secondary" disabled={disabled} aria-label={optional ? "Lepas instrumen" : "Ganti instrumen"} onClick={() => { setQuery(""); onSelect(""); }}>{optional ? "Lepas" : "Ganti"}</Button>
       </div>
     );
@@ -65,7 +64,7 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, optio
       <Command.List label="Instrumen yang cocok" className={cn("max-h-56 overflow-y-auto rounded-md border border-border p-1", waiting && "hidden")}>
         {shown.map((instrument) => (
           <Command.Item key={instrument.id} value={instrument.id} onSelect={() => { setQuery(""); onSelect(instrument.id); }} className={ITEM}>
-            <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{instrument.name}</span><span className="text-xs text-muted-foreground">{describe(instrument)}</span></span>
+            <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{instrument.name}</span><span className="text-xs text-muted-foreground">{describeInstrument(instrument)}</span></span>
           </Command.Item>
         ))}
         {onNew && (

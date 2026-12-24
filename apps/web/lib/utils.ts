@@ -1,14 +1,15 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-// Without these names, tailwind-merge reads `text-caption` as a text color and
+// Without these names, tailwind-merge reads `text-section` as a text color and
 // drops a real color that comes before it.
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["micro", "caption", "label", "detail", "body", "lead", "title", "figure"],
+      text: ["tick", "section", "page", "hero"],
       radius: ["pill"],
-      shadow: ["card", "dialog", "toast", "glow"],
+      shadow: ["lit", "dialog", "toast"],
+      tracking: ["title", "hero"],
       "font-weight": ["strong"],
     },
   },

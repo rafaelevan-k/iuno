@@ -35,7 +35,7 @@ const SERVER_PROBLEMS: Record<Exclude<Obstacle, "no_consent" | "turned_off" | "b
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid min-w-0 gap-3 rounded-xl border border-warning/30 bg-warning/5 p-4 text-sm leading-relaxed xs:p-5">
+    <section aria-labelledby={id} className="grid min-w-0 gap-3 rounded-xl bg-warning/10 p-4 text-sm leading-relaxed xs:p-5">
       <h2 id={id} data-ai-obstacle tabIndex={-1} className="m-0 flex scroll-my-32 items-start gap-3 text-base font-strong outline-none"><Icon name="info" className="mt-0.5 size-5 shrink-0 text-warning" />{title}</h2>
       <div className="grid justify-items-start gap-3">{children}</div>
     </section>

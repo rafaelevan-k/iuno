@@ -221,12 +221,12 @@ describe("goals on record", () => {
     const { user, state } = await open({ goals: [education()] });
     await user.click(screen.getByRole("button", { name: "Tambah tujuan" }));
     expect(screen.getByRole("heading", { name: "Tujuan baru" })).toHaveFocus();
-    expect(screen.getByRole("combobox", { name: "Prioritas" })).toHaveTextContent("2 · Penting");
+    expect(screen.getByRole("combobox", { name: "Prioritas" })).toHaveTextContent("2, penting");
     await user.type(field("Nama tujuan"), "Dana darurat");
     await user.type(field("Target"), "6000000");
     await user.type(dateField(), inMonths(6));
     await user.click(screen.getByRole("combobox", { name: "Prioritas" }));
-    await user.click(await screen.findByRole("option", { name: "1 · Paling penting" }));
+    await user.click(await screen.findByRole("option", { name: "1, paling penting" }));
     await user.click(save());
 
     await screen.findByRole("heading", { name: "Tujuanmu" });

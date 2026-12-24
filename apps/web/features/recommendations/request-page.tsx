@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { ErrorState } from "@/components/states/page-states";
 import { describeApiError } from "@/lib/api/errors";
@@ -17,10 +18,7 @@ import { RequestForm } from "./request-form";
 export default function RequestPage() {
   return (
     <div className="grid gap-8">
-      <header className="grid gap-3">
-        <h1 className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display">Minta rekomendasi</h1>
-        <p className="m-0 max-w-[640px] text-sm leading-relaxed text-muted-foreground">Sebutkan uangnya, dan Iuno menilai instrumen di katalog terhadap tujuan, risiko, dan batasmu. Hasilnya menjelaskan apa yang masuk akal, termasuk kalau sebaiknya belum membeli.</p>
-      </header>
+      <PageHeader title="Minta rekomendasi" about="Sebutkan uangnya, lalu Iuno menilai instrumen di katalog terhadap tujuan, risiko, dan batasmu. Hasilnya bisa juga saran untuk belum membeli." />
       <Content />
     </div>
   );

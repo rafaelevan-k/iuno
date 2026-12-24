@@ -12,6 +12,7 @@ export type IconName =
   | "bell"
   | "search"
   | "plus"
+  | "minus"
   | "arrow"
   | "shield"
   | "clock"
@@ -27,6 +28,8 @@ export type IconName =
   | "offline"
   | "sync"
   | "more"
+  | "eye"
+  | "eye-off"
   | "moon";
 
 type IconProps = SVGProps<SVGSVGElement> & { name: IconName };
@@ -44,6 +47,7 @@ export function Icon({ name, ...props }: IconProps) {
     bell: <><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></>,
     search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>,
     plus: <><path d="M12 5v14M5 12h14" /></>,
+    minus: <><path d="M5 12h14" /></>,
     arrow: <><path d="M5 12h14M14 7l5 5-5 5" /></>,
     shield: <><path d="M12 3 4.5 6v5.5c0 4.8 3.2 8 7.5 9.5 4.3-1.5 7.5-4.7 7.5-9.5V6L12 3Z" /><path d="m8.5 12 2.2 2.2 4.8-5" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
@@ -57,6 +61,8 @@ export function Icon({ name, ...props }: IconProps) {
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.1" /></>,
     offline: <><path d="M5 12.5a10 10 0 0 1 4-2.4M19 12.5a10 10 0 0 0-5-2.7M8.5 16a5 5 0 0 1 7 0M12 19.5v.1M4 4l16 16" /></>,
     sync: <><path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" /></>,
+    eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></>,
+    "eye-off": <><path d="M9.5 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6.2 7.3A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.5-1.200M10 10a3 3 0 0 0 4 4M4 4l16 16" /></>,
     upload: <><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></>,
     more: <><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="2.6" /></>,
     moon: <><path d="M20.5 15.2A8.8 8.8 0 0 1 8.8 3.5 9 9 0 1 0 20.5 15.2Z" /></>,

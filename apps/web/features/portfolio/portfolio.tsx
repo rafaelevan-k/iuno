@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Figure } from "@/components/data/figure";
-import { Money } from "@/components/data/values";
+import { HeroAmount } from "@/components/data/hero-amount";
+import { DateTime, Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
@@ -15,7 +17,6 @@ import { toast } from "@/components/ui/toast";
 import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
-import { formatDateTime } from "@/lib/format";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import { CashIncompleteNotice } from "./cash-incomplete-notice";
@@ -31,18 +32,19 @@ const TABS = { holdings: "Kepemilikan", performance: "Kinerja", transactions: "T
 type Tab = keyof typeof TABS;
 const isTab = (value: string | null): value is Tab => value !== null && Object.hasOwn(TABS, value);
 
-/** Hundreds of millions fit next to each other on a phone. */
-const AMOUNT = "text-lead xs:text-base sm:text-lg";
-
 function Totals({ summary, updating }: { summary: PortfolioSummary; updating: boolean }) {
   return (
-    <section aria-label="Ringkasan" aria-busy={updating} className="rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
-      <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-5 xs:gap-x-4 *:first:col-span-2 xl:grid-cols-3 2xl:grid-cols-5 2xl:*:first:col-span-1">
-        <Figure term="Nilai portofolio" note={`Per ${formatDateTime(summary.asOf)}`}><Money value={summary.totalValue} /></Figure>
-        <Figure className={AMOUNT} term="Kas tercatat" note={`${summary.transactionCount} transaksi aktif`}><Money value={summary.cashBalance} /></Figure>
-        <Figure className={AMOUNT} term="Modal tercatat" note="Untuk unit yang masih dimiliki"><Money value={summary.investedAmount} /></Figure>
-        <Figure className={AMOUNT} term="Laba/rugi belum terealisasi" note="Memakai harga terakhir"><Money signed value={summary.unrealizedPnl} /></Figure>
-        <Figure className={AMOUNT} term="Laba/rugi terealisasi" note="Dari unit yang sudah dijual"><Money signed value={summary.realizedPnl} /></Figure>
+    <section aria-label="Ringkasan" aria-busy={updating} className="grid gap-6">
+      <div className="grid gap-2 [--text-hero:clamp(2rem,1.6rem+1.7vw,2.75rem)]">
+        <h2 className="m-0 text-sm font-medium text-muted-foreground">Nilai portofolio</h2>
+        <HeroAmount value={summary.totalValue} />
+        <p className="m-0 text-xs text-muted-foreground">Per <DateTime value={summary.asOf} />, dari {summary.transactionCount} transaksi aktif</p>
+      </div>
+      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 xl:grid-cols-4">
+        <Figure term="Kas tercatat"><Money value={summary.cashBalance} /></Figure>
+        <Figure term="Modal tercatat" note="Untuk unit yang masih dimiliki"><Money value={summary.investedAmount} /></Figure>
+        <Figure term="Laba/rugi belum terealisasi" note="Memakai harga terakhir"><Money signed value={summary.unrealizedPnl} /></Figure>
+        <Figure term="Laba/rugi terealisasi" note="Dari unit yang sudah dijual"><Money signed value={summary.realizedPnl} /></Figure>
       </dl>
     </section>
   );
@@ -79,18 +81,14 @@ export default function Portfolio() {
 
   return (
     <div className="grid gap-8">
-      <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end md:gap-8">
-        <div className="grid gap-3">
-          <p className="m-0 flex items-center gap-2 font-mono text-xs font-semibold tracking-eyebrow text-iuno-blue-soft uppercase"><Icon name="portfolio" className="size-4" />Ledger</p>
-          <h1 className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display">Portofolio</h1>
-          <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Kepemilikan, kas, biaya, dan hasil dihitung dari transaksi yang kamu catat. Iuno tidak pernah bertransaksi sendiri.</p>
-        </div>
-        <div className="flex flex-wrap gap-3 xl:flex-none">
+      <PageHeader
+        title="Portofolio"
+        about="Semuanya dihitung dari transaksi yang kamu catat. Iuno tidak pernah bertransaksi sendiri."
+        actions={<>
           <Button asChild variant="secondary"><Link href="/portfolio/import"><Icon name="upload" />Impor CSV</Link></Button>
           <Button asChild variant="secondary"><Link href={SCENARIOS_PAGE}><Icon name="trend" />Simulasi skenario</Link></Button>
-          <Button onClick={recordDeposit}><Icon name="plus" />Catat transaksi</Button>
-        </div>
-      </header>
+        </>}
+      />
       {failed[0] && <ErrorState title={summary ? "Data terbaru belum dapat dimuat" : "Data portofolio belum dapat dimuat"} description={describeApiError(failed[0].error)} retrying={loading} onRetry={() => failed.forEach((query) => void query.refetch())} />}
       {summary === undefined ? !summaryQuery.isError && <ContentSkeleton shape="list" /> : <>
         <CashIncompleteNotice gap={summary.cashIncomplete} action={<Button variant="secondary" onClick={recordDeposit}>Catat setoran</Button>} />

@@ -8,6 +8,7 @@ import { Money } from "@/components/data/values";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeApiError } from "@/lib/api/errors";
 import { isFund } from "@/lib/asset-classes";
@@ -35,14 +36,12 @@ export function PriceSection({ instrument, onRecord }: { instrument: Instrument;
     <div className="grid min-w-0 gap-5">
       <div className="grid gap-2">
         <p className="m-0 text-sm text-muted-foreground">{term}</p>
-        <p className="m-0 flex flex-wrap items-center gap-3"><Money value={price.unitPrice} fractionDigits={8} className="font-display text-[34px] leading-tight wrap-anywhere" /><PriceQualityBadge quality={price.quality} /></p>
-        <p className="m-0 text-sm text-muted-foreground"><time dateTime={price.asOf}>{formatDate(price.asOf)}</time> ({formatAge(price.asOf)}) · Sumber: {price.source}</p>
+        <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-2"><Money value={price.unitPrice} fractionDigits={8} className="text-[clamp(2rem,1.5rem+2vw,3.25rem)] leading-none font-semibold tracking-hero wrap-anywhere" /><PriceQualityBadge quality={price.quality} /></p>
+        <p className="m-0 text-sm text-muted-foreground"><time dateTime={price.asOf}>{formatDate(price.asOf)}</time> ({formatAge(price.asOf)}). Sumber: {price.source}</p>
         {price.quality === "stale" && <p className="m-0 text-sm text-warning">Harga ini sudah terlalu lama. Nilai portofoliomu masih memakainya sampai ada harga baru.</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Rentang waktu" className="flex flex-wrap gap-2">
-          {Object.entries(PRICE_RANGES).map(([value, label]) => <Button key={value} variant={range === value ? "secondary" : "outline"} aria-pressed={range === value} className={cn(range === value && "border-iuno-blue/45")} onClick={() => setRange(value as PriceRange)}>{label}</Button>)}
-        </div>
+        <Segmented label="Rentang waktu" options={PRICE_RANGES} value={range} onChange={setRange} />
         {prices !== undefined && prices.length > 1 && <Button variant="ghost" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>Tampilkan sebagai tabel</Button>}
       </div>
       {history.isError && <ErrorState as="h3" title="Riwayat harga belum dapat dimuat" description={describeApiError(history.error)} retrying={history.isFetching} onRetry={() => void history.refetch()} />}

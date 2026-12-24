@@ -82,8 +82,8 @@ export function RequestForm({ start, goals: allGoals, baseline, assessment, inst
   // Read-only instead of disabled: a disabled field cannot take the focus when the API rejects it. Stays so while the next page opens.
   const busy = request.isPending || request.isSuccess;
   return (
-    <form noValidate className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,.8fr)]" onSubmit={(event) => void handleSubmit(submit)(event)}>
-      {notices.length > 0 && <ul className="col-span-full m-0 grid list-none gap-1 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>}
+    <form noValidate className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,1fr)_360px]" onSubmit={(event) => void handleSubmit(submit)(event)}>
+      {notices.length > 0 && <ul className="col-span-full m-0 grid list-none gap-1 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>}
 
       <fieldset className={PANEL}>
         <legend className={LEGEND}>Uang dan tujuannya</legend>
@@ -141,9 +141,9 @@ export function RequestForm({ start, goals: allGoals, baseline, assessment, inst
         </Field>
       </fieldset>
 
-      <InvestableCash amounts={{ amount, confirmedFreeCash, committedPurchases }} baseline={baseline} financesPage={withReturn(FINANCES_PAGE, address)} className="xl:sticky xl:top-24 xl:row-span-2" />
+      <InvestableCash amounts={{ amount, confirmedFreeCash, committedPurchases }} baseline={baseline} financesPage={withReturn(FINANCES_PAGE, address)} className="xl:sticky xl:top-8 xl:row-span-2" />
 
-      <div className="grid gap-4">
+      <div className="grid gap-12">
         <fieldset className={PANEL}>
           <legend className={LEGEND}>Yang dinilai</legend>
           <InstrumentChoice
@@ -243,6 +243,6 @@ function describeDropped({ goalId, instrumentIds = [] }: RequestStart, goals: re
   ];
 }
 
-const PANEL = "m-0 grid min-w-0 gap-6 rounded-xl border border-border bg-panel p-5 sm:p-6";
-const LEGEND = cn("float-left w-full p-0 font-display text-2xl tracking-title");
+const PANEL = "m-0 grid min-w-0 gap-6 border-0 p-0";
+const LEGEND = cn("text-section font-strong tracking-title float-left w-full p-0");
 const FIELD_LAYOUT = "sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:gap-8";

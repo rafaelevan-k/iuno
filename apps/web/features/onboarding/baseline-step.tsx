@@ -150,8 +150,8 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secon
     <form noValidate className="grid gap-6" onSubmit={(event) => void handleSubmit(submit)(event)}>
       <p className="m-0 text-sm leading-relaxed text-muted-foreground">Semua nominal dalam Rupiah. Perkiraan sudah cukup, dan kamu bisa mengubahnya nanti. Isi 0 kalau memang tidak ada.</p>
       {SECTIONS.map(({ title, fields }, index) => (
-        <fieldset key={title} className="m-0 grid min-w-0 gap-6 rounded-xl border border-border bg-panel p-5 sm:p-6">
-          <legend className="float-left w-full p-0 font-display text-2xl tracking-title">{title}</legend>
+        <fieldset key={title} className="m-0 grid min-w-0 gap-6 rounded-xl bg-card shadow-lit p-5 sm:p-6">
+          <legend className="text-section font-strong tracking-title float-left w-full p-0">{title}</legend>
           {fields.map(({ name, ...field }) => (
             <Controller
               key={name}
@@ -209,8 +209,8 @@ function Summary({ control }: { control: Control<FinancialBaselineForm, unknown,
   const exceeds = cashFlow !== null && investableBudgetMinor !== null && budgetExceedsSurplus({ ...cashFlow, investableBudgetMinor });
 
   return (
-    <section aria-labelledby="baseline-summary" className="grid gap-5 rounded-xl border border-border p-5 sm:p-6">
-      <h2 id="baseline-summary" className="m-0 font-display text-2xl font-normal tracking-title">Ringkasan</h2>
+    <section aria-labelledby="baseline-summary" className="grid gap-5 rounded-xl bg-card p-5 shadow-lit sm:p-7">
+      <h2 id="baseline-summary" className="m-0 text-section font-strong tracking-title">Ringkasan</h2>
       <dl className="m-0 grid gap-5 sm:grid-cols-3">
         <Figure term="Sisa kas per bulan" note="Pemasukan dikurangi pengeluaran">
           <Money value={cashFlow && fromMinor(monthlySurplus(cashFlow))} />
@@ -225,7 +225,7 @@ function Summary({ control }: { control: Control<FinancialBaselineForm, unknown,
       {/* Always there, so a screen reader notices when the warning appears. */}
       <div role="status">
         {exceeds && (
-          <p className="m-0 flex items-start gap-3 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">
+          <p className="m-0 flex items-start gap-3 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">
             <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />
             Budget investasi melebihi sisa kas bulananmu. Kamu tetap bisa menyimpannya, tetapi sebaiknya periksa lagi.
           </p>

@@ -144,7 +144,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
 
       <div ref={outcome} className="grid gap-4">
         {newer !== null && basis !== null && (
-          <section aria-label="Versi terbaru" className="grid gap-3 rounded-md border border-warning/30 bg-warning/5 p-4 text-sm leading-relaxed">
+          <section aria-label="Versi terbaru" className="grid gap-3 rounded-md bg-warning/10 p-4 text-sm leading-relaxed">
             <p role="alert" className="m-0">Entri ini diubah dari tempat lain pada <DateTime value={newer.updatedAt} />. Isinya sekarang:</p>
             <blockquote className="m-0 max-h-40 overflow-y-auto border-l-2 border-border pl-4 whitespace-pre-line wrap-anywhere" tabIndex={0}>{[newer.thesis, newer.expectation].filter(Boolean).join("\n\n")}</blockquote>
             <div className="flex flex-wrap gap-2">
@@ -165,7 +165,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
 function RestoredDraft({ savedAt, outdated, disabled, onDiscard }: { savedAt: string; outdated: boolean; disabled: boolean; onDiscard: () => void }) {
   const [asking, setAsking] = useState(false);
   return (
-    <section aria-label="Draf" className="grid gap-3 rounded-md border border-iuno-blue/25 bg-iuno-blue/5 p-4 text-sm leading-relaxed">
+    <section aria-label="Draf" className="grid gap-3 rounded-md bg-iuno-blue/16 p-4 text-sm leading-relaxed">
       <p role="status" className="m-0">Draf dari <DateTime value={savedAt} /> dipulihkan.{outdated && " Entri ini sudah berubah sejak draf itu ditulis. Kalau disimpan, draf ini menggantikan isinya yang sekarang."}</p>
       {/* The same button asks and confirms, so the focus stays on it. */}
       <div className="flex flex-wrap gap-2">
@@ -184,7 +184,7 @@ function AiPermission({ checked, onChange, onBlur, disabled, ref }: AiPermission
   const consents = useConsents().data;
   const isAgreed = consents?.items.some(({ type, provider, status }) => type === "ai_journal_processing" && provider === consents.aiProvider.id && status === "granted");
   return (
-    <div className="flex items-start gap-3 rounded-md border border-border p-4">
+    <div className="flex items-start gap-3 rounded-lg bg-iuno-blue/8 p-4">
       <Checkbox ref={ref} id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} onBlur={onBlur} disabled={disabled} aria-describedby={`${id}-hint`} className="mt-0.5" />
       <div className="grid gap-1.5">
         <label htmlFor={id} className="cursor-pointer text-sm font-strong">Izinkan AI membaca entri ini</label>

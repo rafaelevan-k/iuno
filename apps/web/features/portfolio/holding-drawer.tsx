@@ -7,7 +7,7 @@ import { DateTime, Money, Percent, Quantity } from "@/components/data/values";
 import { Badge } from "@/components/ui/badge";
 import { DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { askAboutPage } from "@/features/assistant/assistant-address";
-import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { describeInstrument } from "@/lib/asset-classes";
 import { formatAge, formatDate } from "@/lib/format";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -28,7 +28,7 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
     <DrawerContent>
       <DrawerHeader>
         <DrawerTitle className="wrap-anywhere">{instrument.name}</DrawerTitle>
-        <DrawerDescription>{ASSET_CLASS_LABELS[instrument.assetClass]}{instrument.symbol && ` · ${instrument.symbol}`}</DrawerDescription>
+        <DrawerDescription>{describeInstrument(instrument)}</DrawerDescription>
       </DrawerHeader>
       <Section title="Kepemilikan">
         <Figures>

@@ -1,9 +1,10 @@
 import type { Recommendation, RecommendedPurchase } from "@iuno/contracts";
 import Link from "next/link";
 import { Figure } from "@/components/data/figure";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { Money, Quantity } from "@/components/data/values";
 import { describeMonths } from "@/features/explore/labels";
-import { ASSET_CLASS_LABELS, isFund } from "@/lib/asset-classes";
+import { isFund, describeInstrument } from "@/lib/asset-classes";
 import { formatNumber } from "@/lib/format";
 import { sum, toMinor } from "./purchase-amounts";
 
@@ -20,10 +21,13 @@ function Purchase({ purchase }: { purchase: RecommendedPurchase }) {
   const byAmount = isFund(instrument.assetClass);
   const lots = lotsOf(purchase);
   return (
-    <li className="grid gap-5 rounded-lg border border-border bg-white/2 p-4 xs:p-5">
-      <div className="grid gap-1">
-        <h3 className="m-0 text-lg font-strong wrap-anywhere"><Link href={`/explore/${instrument.id}`} className="inline-flex min-h-touch items-center text-foreground underline-offset-4 hover:underline">{instrument.name}</Link></h3>
-        <p className="m-0 text-xs text-muted-foreground">{[ASSET_CLASS_LABELS[instrument.assetClass], instrument.symbol].filter(Boolean).join(" · ")}</p>
+    <li className="grid gap-5 rounded-lg bg-crater/50 p-4 xs:p-5">
+      <div className="flex items-center gap-3">
+        <InstrumentMark instrument={instrument} />
+        <div className="grid min-w-0 gap-0.5">
+          <h3 className="m-0 text-lg leading-snug font-strong wrap-anywhere"><Link href={`/explore/${instrument.id}`} className="text-foreground underline-offset-4 [--touch-min:0] hover:underline">{instrument.name}</Link></h3>
+          <p className="m-0 text-xs text-muted-foreground">{describeInstrument(instrument)}</p>
+        </div>
       </div>
       <dl className={figures}>
         <Figure term="Nominal"><Money value={amount} /></Figure>
@@ -49,7 +53,7 @@ export function MoneyPlan({ recommendation: { request, investableCash, remaining
       </dl>
       {purchases.length > 0 && <ul className="m-0 grid list-none gap-3 p-0">{purchases.map((purchase) => <Purchase key={purchase.instrument.id} purchase={purchase} />)}</ul>}
       {saving !== null && (
-        <div className="grid gap-4 rounded-lg border border-border bg-white/2 p-4 xs:p-5">
+        <div className="grid gap-4 rounded-lg bg-crater/50 p-4 xs:p-5">
           <h3 className="m-0 text-lg font-strong wrap-anywhere">{saving.instrument === null ? "Untuk dana darurat" : `Untuk ${saving.instrument.name}`}</h3>
           <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3">
             <Figure term="Harus tersedia"><Money value={saving.requiredAmount} /></Figure>

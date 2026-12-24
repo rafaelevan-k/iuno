@@ -1,9 +1,10 @@
 import type { CandidateScore, Recommendation, RecommendationCandidate } from "@iuno/contracts";
 import Link from "next/link";
+import { InstrumentMark } from "@/components/data/instrument-mark";
+import { CONFIDENCE_LABELS } from "@/components/data/status";
 import { Progress } from "@/components/ui/progress";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatNumber } from "@/lib/format";
-import { CONFIDENCE_LABELS } from "@/components/data/status";
 import { Evidence, type Names } from "./evidence";
 import { COMPONENTS, formatMeasure, KIND_LABELS, labelOf, SCORE_GAPS } from "./score-labels";
 
@@ -12,10 +13,13 @@ type Component = CandidateScore["components"][number];
 const summaryStyle = "flex min-h-touch cursor-pointer items-center text-sm text-iuno-blue-soft underline-offset-4 hover:underline";
 
 const NameOf = ({ instrument }: Pick<RecommendationCandidate, "instrument">) => (
-  <p className="m-0 min-w-0 leading-relaxed wrap-anywhere">
-    <Link href={`/explore/${instrument.id}`} className="inline-flex min-h-touch items-center font-strong text-foreground underline-offset-4 hover:underline">{instrument.name}</Link>
-    <span className="block text-xs text-muted-foreground">{ASSET_CLASS_LABELS[instrument.assetClass]}</span>
-  </p>
+  <div className="flex min-w-0 items-center gap-3">
+    <InstrumentMark instrument={instrument} />
+    <p className="m-0 min-w-0 leading-snug wrap-anywhere">
+      <Link href={`/explore/${instrument.id}`} className="font-strong text-foreground underline-offset-4 [--touch-min:0] hover:underline">{instrument.name}</Link>
+      <span className="block text-xs text-muted-foreground">{ASSET_CLASS_LABELS[instrument.assetClass]}</span>
+    </p>
+  </div>
 );
 
 function ComponentScore({ component: { component, weight, score, measures }, facts, names }: { component: Component; facts: Recommendation["facts"]; names: Names }) {
@@ -24,7 +28,7 @@ function ComponentScore({ component: { component, weight, score, measures }, fac
   return (
     <li className="grid gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-        <span className="text-sm">{label} <span className="text-xs text-muted-foreground">· bobot {formatNumber(String(weight))}%</span></span>
+        <span className="text-sm">{label} <span className="text-xs text-muted-foreground">(bobot {formatNumber(String(weight))}%)</span></span>
         <strong className="text-sm font-strong">{score === null ? "Tidak ada data" : `${formatNumber(score)} dari 100`}</strong>
       </div>
       {score !== null && <Progress aria-hidden="true" value={Number(score)} />}

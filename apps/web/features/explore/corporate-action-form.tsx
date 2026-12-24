@@ -46,7 +46,7 @@ function Effect({ instrumentId, action }: { instrumentId: string; action: Record
   const when = upcoming ? "sekarang" : `sebelum ${formatDate(action.effectiveDate)}`;
   const effect = holding && effectOn(holding, action);
   return (
-    <section aria-label="Pengaruh ke kepemilikanmu" aria-live="polite" aria-busy={!data && !error} className="grid gap-4 rounded-xl border border-border bg-white/2 p-4 text-sm leading-relaxed">
+    <section aria-label="Pengaruh ke kepemilikanmu" aria-live="polite" aria-busy={!data && !error} className="grid gap-4 rounded-xl bg-crater/50 p-4 text-sm leading-relaxed">
       {error ? <p className="m-0 text-muted-foreground">Pengaruhnya belum dapat dihitung. {describeApiError(error)}</p>
         : !data ? <p className="m-0 text-muted-foreground">Menghitung pengaruhnya…</p>
         : !holding || !effect ? <p className="m-0 text-muted-foreground">Kamu tidak memiliki instrumen ini {when}, jadi unitmu tidak berubah. Riwayat harganya tetap disesuaikan.</p>

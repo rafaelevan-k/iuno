@@ -14,7 +14,7 @@ type PatternSwitchesProps = {
 export function PatternSwitches({ settings, changing, onChange }: PatternSwitchesProps) {
   const groupId = useId();
   return (
-    <ul className="m-0 grid list-none gap-0 rounded-xl border border-border bg-panel px-4 py-1 xs:px-5 sm:px-6">
+    <ul className="m-0 grid list-none gap-0 rounded-xl bg-card px-5 py-1 shadow-lit sm:px-7">
       {BehaviorSignalTypeSchema.options.map((type) => {
         const id = `${groupId}-${type}`;
         return (

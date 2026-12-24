@@ -65,7 +65,8 @@ describe("the list", () => {
     const good = row("Dana Kas Harian");
     expect(good.getByText("Rp 10.000")).toBeInTheDocument();
     expect(good.getByText("Rp 1.523,4567")).toBeInTheDocument();
-    expect(good.getByText("Terkini")).toBeInTheDocument();
+    // Only what is wrong with a price is worth a label.
+    expect(good.queryByText(/Terkini|Kedaluwarsa/)).toBeNull();
     expect(good.getByText(/Sumber: Situs manajer investasi/)).toBeInTheDocument();
     expect(good.getByText("Lengkap")).toBeInTheDocument();
 
@@ -81,7 +82,7 @@ describe("the list", () => {
     useCatalog([bond]);
     await renderExplore();
     const unknown = row("Obligasi Ritel");
-    expect(unknown.getAllByText("Belum diketahui")).toHaveLength(2);
+    expect(unknown.getByText("Belum diketahui")).toBeInTheDocument();
     expect(unknown.getByText("Belum ada harga pasar")).toBeInTheDocument();
     expect(unknown.getByText("Belum diperiksa")).toBeInTheDocument();
     expect(rows()[0]).not.toHaveTextContent("Rp");

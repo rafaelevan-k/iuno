@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
 import { DateTime, Money, Quantity } from "@/components/data/values";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
@@ -67,16 +68,19 @@ function TransactionRow({ transaction, onOpen }: { transaction: PortfolioTransac
   const { type, instrument, notes, voidedAt } = transaction;
   const label = TYPE_LABELS[type];
   return (
-    <StackedRow className={cn("transition-colors hover:bg-white/2", voidedAt !== null && "text-muted-foreground")}>
+    <StackedRow interactive className={cn(voidedAt !== null && "text-muted-foreground")}>
       <StackedRowHeader>
         {/* The whole row opens the panel, so the button itself needs no minimum height (`data-slot`). */}
-        <button type="button" id={transactionButtonId(transaction.id)} data-slot="transaction-trigger" aria-haspopup="dialog" onClick={onOpen} className="flex w-full cursor-pointer items-start justify-between gap-3 rounded-xs bg-transparent p-0 text-left text-inherit after:absolute after:inset-0">
-          <span className="min-w-0 text-base font-strong wrap-anywhere xl:text-sm"><span className="sr-only">Rincian</span> {instrument?.name ?? label}</span>
-          <Icon name="chevron" className="mt-1 size-4 shrink-0 text-muted-foreground xl:hidden" />
+        <button type="button" id={transactionButtonId(transaction.id)} data-slot="transaction-trigger" aria-haspopup="dialog" onClick={onOpen} className="flex w-full cursor-pointer items-center gap-3 rounded-xs bg-transparent p-0 text-left text-inherit after:absolute after:inset-0">
+          <InstrumentMark instrument={instrument} className={cn(voidedAt !== null && "opacity-50")} />
+          <span className="min-w-0 flex-1 text-base font-strong wrap-anywhere xl:text-sm"><span className="sr-only">Rincian</span> {instrument?.name ?? label}</span>
+          <Icon name="chevron" className="size-4 shrink-0 text-muted-foreground xl:hidden" />
         </button>
-        {instrument && <span className="mt-1 block text-xs text-muted-foreground">{label}</span>}
-        {notes && <span className="mt-1 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">{notes}</span>}
-        {voidedAt !== null && <Badge variant="negative" className="mt-2">Dibatalkan</Badge>}
+        {(instrument || notes || voidedAt !== null) && <div className="grid justify-items-start gap-1 pl-14 text-xs text-muted-foreground">
+          {instrument && <span>{label}</span>}
+          {notes && <span className="line-clamp-2 wrap-anywhere">{notes}</span>}
+          {voidedAt !== null && <Badge variant="negative">Dibatalkan</Badge>}
+        </div>}
       </StackedRowHeader>
       <StackedCell label="Waktu" className="col-span-2"><DateTime value={transaction.occurredAt} /></StackedCell>
       <StackedCell label="Unit" className={transaction.quantity === null ? "hidden" : "col-span-2"}><Quantity value={transaction.quantity} /></StackedCell>
@@ -126,11 +130,9 @@ export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTa
 
   return (
     <section id="transactions" aria-labelledby={HEADING} className="grid gap-5">
-      <div className="grid gap-1">
-        <h2 id={HEADING} tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Riwayat transaksi</h2>
-        <p role="status" className="m-0 text-sm text-muted-foreground">{items && !isPlaceholderData ? hasNextPage ? `${items.length} transaksi terbaru dimuat` : `${items.length} transaksi${filtered ? " cocok" : ""}` : "Memuat transaksi…"}</p>
-      </div>
+      <h2 id={HEADING} tabIndex={-1} className="sr-only">Riwayat transaksi</h2>
       <TransactionFilterBar filters={filters} instruments={instruments} onChange={change} />
+      <p role="status" className="m-0 text-sm text-muted-foreground">{items && !isPlaceholderData ? hasNextPage ? `${items.length} transaksi terbaru dimuat` : `${items.length} transaksi${filtered ? " cocok" : ""}` : "Memuat transaksi…"}</p>
       {error && !isFetchNextPageError && <ErrorState title={items ? "Transaksi terbaru belum dapat dimuat" : "Transaksi belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
       {items === undefined ? !error && <ContentSkeleton shape="rows" /> : items.length === 0
         ? <EmptyList filters={filters} filtered={filtered} onClear={() => { change(NO_FILTERS); document.getElementById(HEADING)?.focus(); }} />

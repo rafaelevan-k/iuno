@@ -222,7 +222,7 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
       <div className={cn("grid gap-6", !inDialog && PANEL)}>
         {inDialog
           ? <DialogTitle className="pr-12">{title}</DialogTitle>
-          : <h2 id={`${id}-title`} data-slot="goal-title" tabIndex={-1} className="m-0 scroll-mt-32 font-display text-2xl font-normal tracking-title outline-none">{title}</h2>}
+          : <h2 id={`${id}-title`} data-slot="goal-title" tabIndex={-1} className="m-0 text-section font-strong tracking-title scroll-mt-32 outline-none">{title}</h2>}
         <Field label="Nama tujuan" hint="Misalnya dana darurat, biaya wisuda, atau DP rumah." error={errors.name?.message} className={FIELD_LAYOUT}>
           {(props) => <Input {...props} maxLength={80} autoComplete="off" readOnly={busy} {...register("name")} />}
         </Field>
@@ -264,7 +264,7 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
       </div>
 
       <fieldset className={cn("m-0 grid min-w-0 gap-5 border-0 p-0", inDialog ? "border-t border-border pt-6" : PANEL)} aria-describedby={`${id}-allocation-hint`}>
-        <legend className="float-left w-full p-0 font-display text-2xl tracking-title">Target alokasi</legend>
+        <legend className="text-section font-strong tracking-title float-left w-full p-0">Target alokasi</legend>
         <div className="grid justify-items-start gap-3">
           <p id={`${id}-allocation-hint`} className="m-0 text-sm leading-relaxed text-muted-foreground">
             Porsi tiap kelas aset untuk tujuan ini. {suggestion === null
@@ -307,7 +307,7 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
 
       <div ref={outcome} className="grid gap-6">
         {newer !== null && newer.changes.length > 0 && (
-          <section aria-labelledby={`${id}-latest`} className="grid justify-items-start gap-4 rounded-lg border border-warning/30 bg-warning/5 p-4 sm:p-5">
+          <section aria-labelledby={`${id}-latest`} className="grid justify-items-start gap-4 rounded-lg bg-warning/10 p-4 sm:p-5">
             <h3 id={`${id}-latest`} className="m-0 text-base font-strong">Yang berubah di versi terbaru</h3>
             <dl className="m-0 grid w-full gap-4 sm:grid-cols-2">{newer.changes.map(({ term, value }) => <Figure key={term} term={term} className="text-sm">{value}</Figure>)}</dl>
             <Button variant="secondary" disabled={busy} onClick={() => takeLatest(newer)}>Pakai versi terbaru</Button>
@@ -323,7 +323,7 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
   );
 }
 
-const PANEL = "rounded-xl border border-border bg-panel p-5 sm:p-6";
+const PANEL = "rounded-xl bg-card shadow-lit p-5 sm:p-6";
 const FIELD_LAYOUT = "sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:gap-8";
 
 function describeSaveError(error: unknown, basis: Goal | null) {

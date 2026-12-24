@@ -24,17 +24,17 @@ export function ThreadList({ currentId, onOpen, onCurrentDeleted }: ThreadListPr
   const [target, setTarget] = useState<AssistantThreadItem | null>(null);
   const items = data?.pages.flatMap((page) => page.items);
   return (
-    <section aria-labelledby={HEADING} className="grid min-w-0 gap-4 rounded-xl border border-border bg-panel p-4 xs:p-5">
-      <h2 id={HEADING} tabIndex={-1} className="m-0 scroll-my-32 font-display text-xl font-normal tracking-title outline-none">Percakapan sebelumnya</h2>
+    <section aria-labelledby={HEADING} className="grid min-w-0 gap-4">
+      <h2 id={HEADING} tabIndex={-1} className="m-0 text-section font-strong tracking-title scroll-my-32 outline-none">Percakapan sebelumnya</h2>
       {items === undefined && error === null && <div role="status" aria-busy="true"><span className="sr-only">Memuat percakapan…</span><Skeleton className="h-32 rounded-lg" /></div>}
       {items?.length === 0 && <p className="m-0 text-sm leading-relaxed text-muted-foreground">Belum ada. Pertanyaanmu tersimpan di sini, terenkripsi.</p>}
       {items !== undefined && items.length > 0 && (
-        <ul aria-labelledby={HEADING} className="m-0 grid list-none gap-1 p-0">
+        <ul aria-labelledby={HEADING} className="-mx-3 my-0 grid list-none gap-1 p-0">
           {items.map((thread) => (
-            <li key={thread.id} className={cn("flex items-center gap-1 rounded-md", thread.id === currentId && "bg-iuno-blue/10")}>
-              <Link href={conversationPage(thread.id)} aria-current={thread.id === currentId ? "page" : undefined} onClick={() => onOpen(thread.id)} className="grid min-h-touch min-w-0 flex-1 content-center gap-0.5 rounded-md px-3 py-2 text-foreground hover:bg-white/3">
+            <li key={thread.id} className={cn("flex items-center gap-1 rounded-md", thread.id === currentId ? "bg-crater shadow-lit" : "transition-colors hover:bg-card")}>
+              <Link href={conversationPage(thread.id)} aria-current={thread.id === currentId ? "page" : undefined} onClick={() => onOpen(thread.id)} className="grid min-h-touch min-w-0 flex-1 content-center gap-0.5 rounded-md px-3 py-2 text-foreground">
                 <span className="line-clamp-2 text-sm leading-snug wrap-anywhere">{thread.title}</span>
-                <span className="text-xs text-muted-foreground">{thread.messageCount} pertanyaan · {formatAge(thread.lastAskedAt)}</span>
+                <span className="text-xs text-muted-foreground">{thread.messageCount} pertanyaan, {formatAge(thread.lastAskedAt)}</span>
               </Link>
               <IconButton icon="close" label={`Hapus percakapan: ${thread.title}`} onClick={() => setTarget(thread)} />
             </li>

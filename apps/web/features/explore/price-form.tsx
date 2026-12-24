@@ -64,7 +64,7 @@ export function PriceForm({ instrument, onSaved }: { instrument: Instrument; onS
       )} />
       <Field label="Sumber" hint="Misalnya situs manajer investasi atau aplikasi sekuritas." error={errors.source?.message}>{(props) => <Input {...props} maxLength={200} autoComplete="off" readOnly={busy} {...register("source")} />}</Field>
       {warnings && (
-        <div role="alert" className="grid gap-2 rounded-xl border border-warning/35 bg-warning/8 p-4 text-sm leading-relaxed">
+        <div role="alert" className="grid gap-2 rounded-xl bg-warning/10 p-4 text-sm leading-relaxed">
           <strong className="font-strong">Harga ini terlihat tidak wajar</strong>
           <ul className="m-0 grid list-disc gap-1 pl-5">{warnings.map((message) => <li key={message}>{message}</li>)}</ul>
           <p className="m-0">Belum ada yang disimpan. Kalau memang benar, simpan lagi untuk mengonfirmasi.</p>

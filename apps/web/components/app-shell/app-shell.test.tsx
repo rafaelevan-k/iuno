@@ -54,6 +54,19 @@ describe("navigation", () => {
     }
   });
 
+  it.each([
+    ["/dashboard", "", "/dashboard"],
+    // The new entry belongs to the list that is open, and to its goal.
+    ["/portfolio?tab=transactions&goal=1#transactions", "tab=transactions&goal=1&", "/portfolio"],
+  ])("offers to record a transaction from %s", async (address_, kept, path) => {
+    const { user } = await renderShell(address_);
+    const links = screen.getAllByRole("link", { name: "Catat transaksi" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "/portfolio?add=transaction");
+    await user.click(links[0]!);
+    expect(address()).toBe(path === "/portfolio" ? `/portfolio?${kept}add=transaction#transactions` : path);
+  });
+
   it("has no detectable accessibility problems", async () => {
     const { container } = await renderShell();
     await expectNoAxeViolations(container);
@@ -63,9 +76,9 @@ describe("navigation", () => {
 describe("drawer", () => {
   async function openDrawer() {
     const view = await renderShell();
-    button("Buka navigasi").focus();
+    button("Menu").focus();
     await view.user.keyboard("{Enter}");
-    return { ...view, drawer: await screen.findByRole("dialog", { name: "Navigasi" }) };
+    return { ...view, drawer: await screen.findByRole("dialog", { name: "Menu" }) };
   }
 
   it("keeps the focus inside", async () => {
@@ -77,8 +90,8 @@ describe("drawer", () => {
       expect(drawer).toContainElement(document.activeElement as HTMLElement);
       seen.add(document.activeElement);
     }
-    // Every link, the brand, the profile, and the close button had a turn.
-    expect(seen.size).toBe(primaryNavigation.length + 3);
+    // Every link, the profile, and the close button had a turn.
+    expect(seen.size).toBe(primaryNavigation.length + 2);
     await user.tab({ shift: true });
     expect(drawer).toContainElement(document.activeElement as HTMLElement);
   });
@@ -87,7 +100,7 @@ describe("drawer", () => {
     const { user } = await openDrawer();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(button("Buka navigasi")).toHaveFocus();
+    expect(button("Menu")).toHaveFocus();
   });
 
   it("closes when a page is chosen, also from the profile menu", async () => {
@@ -95,7 +108,7 @@ describe("drawer", () => {
     await user.click(within(drawer).getByRole("link", { name: "Tujuan" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await user.click(button("Buka navigasi"));
+    await user.click(button("Menu"));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(OWNER.name) }));
     await user.click(await screen.findByRole("menuitem", { name: "Pengaturan" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

@@ -18,7 +18,7 @@ const HEADING = "patterns-heading";
 const SWITCHES = "pattern-switches-heading";
 /** The card that had the focus may be gone. */
 const focusList = () => document.getElementById(HEADING)?.focus();
-const heading = "m-0 font-display text-2xl font-normal tracking-title outline-none scroll-mt-32";
+const heading = "m-0 text-section font-strong tracking-title outline-none scroll-mt-32";
 const text = "m-0 max-w-[680px] text-sm leading-relaxed text-muted-foreground";
 const list = "m-0 grid list-none gap-4 p-0";
 
@@ -69,7 +69,7 @@ export function SignalsTab() {
   const cards = (signals: readonly BehaviorSignal[]) => signals.map((signal) => <SignalCard key={signal.id} signal={signal} isOn={isOn?.[signal.type] ?? true} actions={actionsFor(signal)} />);
 
   return (
-    <div className="grid gap-10">
+    <div className="grid gap-14">
       <section aria-labelledby={HEADING} className="grid gap-5">
         <div className="grid gap-2">
           <h2 id={HEADING} tabIndex={-1} className={heading}>Pola di keputusanmu</h2>
@@ -133,7 +133,7 @@ function RemoveConfirmation({ signal, onClose }: { signal: BehaviorSignal; onClo
           <DialogTitle>Hapus pola ini?</DialogTitle>
           <DialogDescription>{SIGNALS[signal.type].name}. Isinya dan catatanmu dihapus, dan tidak bisa dikembalikan. Bukti yang sama tidak memunculkannya lagi. Transaksi dan jurnalmu tidak berubah.</DialogDescription>
         </DialogHeader>
-        {error && <p role="alert" className="m-0 rounded-md border border-negative/30 bg-negative/5 p-4 text-sm leading-relaxed">{describeApiError(error)}</p>}
+        {error && <p role="alert" className="m-0 rounded-md bg-negative/10 p-4 text-sm leading-relaxed">{describeApiError(error)}</p>}
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
           <Button variant="destructive" disabled={isPending} onClick={remove}>{isPending ? "Menghapus…" : "Ya, hapus"}</Button>

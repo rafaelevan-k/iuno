@@ -131,10 +131,10 @@ describe("a recommendation", () => {
     await user.click(summary);
     const rows = within(claim).getAllByRole("listitem").map((row) => row.textContent.replace(/\s/g, " "));
     expect(rows).toEqual([
-      "Nominal pembelian · Obligasi PrimaRp 160.000Rumus: Bagian uang yang paling mendekatkan portofolio ke target tanpa melewati batasmu. Versi allocation-v1.Sumber: Hitungan Iuno · 23 Des 2026, 17.00 WIB",
-      "Harga per unit · Obligasi PrimaRp 1.523,4567Sumber: harga dari eodhd · 23 Des 2026, 17.00 WIB",
-      "Porsi sekarang · Reksa dana obligasi12,5%Rumus: Nilai kelas aset ini ÷ nilai seluruh portofolio. Versi decision-v1.Sumber: Hitungan Iuno · 23 Des 2026, 17.00 WIB",
-      "Target porsi · Reksa dana obligasi80%Rumus: Target alokasi tujuanmu. Selama dana darurat belum penuh, seluruhnya pasar uang. Versi decision-v1.Sumber: Hitungan Iuno · 23 Des 2026, 17.00 WIB",
+      "Nominal pembelian, Obligasi PrimaRp 160.000Rumus: Bagian uang yang paling mendekatkan portofolio ke target tanpa melewati batasmu. Versi allocation-v1.Sumber: Hitungan Iuno, 23 Des 2026, 17.00 WIB",
+      "Harga per unit, Obligasi PrimaRp 1.523,4567Sumber: harga dari eodhd, 23 Des 2026, 17.00 WIB",
+      "Porsi sekarang, Reksa dana obligasi12,5%Rumus: Nilai kelas aset ini ÷ nilai seluruh portofolio. Versi decision-v1.Sumber: Hitungan Iuno, 23 Des 2026, 17.00 WIB",
+      "Target porsi, Reksa dana obligasi80%Rumus: Target alokasi tujuanmu. Selama dana darurat belum penuh, seluruhnya pasar uang. Versi decision-v1.Sumber: Hitungan Iuno, 23 Des 2026, 17.00 WIB",
     ]);
     expect(within(bare).queryByText(/angka di baliknya/)).toBeNull();
     await expectNoAxeViolations(container);

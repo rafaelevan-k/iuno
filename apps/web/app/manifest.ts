@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Iuno Investment Assistant",
     short_name: "Iuno",
-    description: "Co-pilot keputusan investasi personal yang nominal-aware dan dapat ditelusuri.",
+    description: "Ruang untuk berpikir jernih sebelum berinvestasi.",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#050814",
-    theme_color: "#050814",
+    background_color: "#0f1328",
+    theme_color: "#0f1328",
     lang: "id",
     orientation: "portrait-primary",
     icons: [

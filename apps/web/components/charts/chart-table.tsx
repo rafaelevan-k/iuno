@@ -17,10 +17,10 @@ type ChartTableProps = {
 /** The figures of a chart, for who would rather read than look. */
 export function ChartTable({ label, columns, rows, noun }: ChartTableProps) {
   const [all, setAll] = useState(false);
-  const style = (index: number) => cn("px-3 py-3 font-normal xs:px-4", columns[index]?.align === "right" ? "text-right" : "text-left");
+  const style = (index: number) => cn("px-3 py-3 font-normal first:pl-0 last:pr-0 xs:px-4", columns[index]?.align === "right" ? "text-right" : "text-left");
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm" aria-label={label}>
           <thead><tr className="text-xs text-muted-foreground">{columns.map(({ name }, index) => <th key={name} scope="col" className={style(index)}>{name}</th>)}</tr></thead>
           <tbody>

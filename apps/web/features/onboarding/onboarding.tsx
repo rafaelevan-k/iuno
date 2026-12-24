@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FinancialBaselineForm, Onboarding as OnboardingProgress } from "@iuno/contracts";
+import { Brand } from "@/components/brand";
+import { Moon } from "@/components/data/moon";
 import { Icon } from "@/components/icons";
+import { NightPanel, PhoneSky, panelText, panelTitle } from "@/components/night-panel";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RiskProfile } from "@/features/risk-profile/risk-profile";
 import type { RiskAnswers } from "@/features/risk-profile/risk-questionnaire";
-import type { OnboardingStep } from "@/lib/api/onboarding";
 import { describeApiError } from "@/lib/api/errors";
+import type { OnboardingStep } from "@/lib/api/onboarding";
 import { HOME } from "@/lib/auth/redirect";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import type { LegalDocuments } from "@/lib/legal-documents";
@@ -28,17 +31,22 @@ export function Onboarding({ documents }: { documents: LegalDocuments }) {
   const router = useRouter();
   const { data, error, isFetching, refetch } = useOnboarding();
   const finished = data !== undefined && isOnboardingFinished(data);
+  const progress = data === undefined ? 0 : shareDone(data);
 
   useEffect(() => { if (finished) router.replace(HOME); }, [finished, router]);
 
   return (
-    <main className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(260px,0.6fr)_minmax(0,1.4fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col justify-between border-r border-border bg-on-moon bg-[radial-gradient(circle_at_20%_35%,rgba(75,141,255,0.24),transparent_21rem)] px-10 py-10 lg:flex">
-        <Brand />
-        <p className="m-0 max-w-[420px] font-display text-5xl leading-none tracking-display">Kenali batas aman sebelum mencari peluang.</p>
-        <p className="m-0 max-w-[380px] text-sm leading-relaxed text-muted-foreground">Setiap langkah tersimpan di akunmu. Kamu bisa berhenti kapan saja dan melanjutkan dari perangkat lain.</p>
-      </aside>
+    <main className="relative isolate grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(300px,0.62fr)_minmax(0,1.38fr)]">
+      {/* The moon rises and fills with every step that is done. */}
+      <NightPanel share={progress} height={progress} className="sticky top-0 h-dvh">
+        <Brand href="/" label="Iuno, halaman depan" />
+        <>
+          <p className={panelTitle}>Kenali batas aman sebelum mencari peluang.</p>
+          <p className={panelText}>Setiap langkah tersimpan di akunmu. Kamu bisa berhenti kapan saja dan melanjutkan dari perangkat lain.</p>
+        </>
+      </NightPanel>
 
+      <PhoneSky />
       <div className="grid min-w-0 content-start gap-8 px-5 py-6 sm:px-10 lg:py-10 xl:px-16">
         <TopBar />
         {data === undefined
@@ -50,6 +58,8 @@ export function Onboarding({ documents }: { documents: LegalDocuments }) {
     </main>
   );
 }
+
+const shareDone = ({ steps }: OnboardingProgress) => steps.filter(({ status }) => status === "done").length / steps.length;
 
 function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; documents: LegalDocuments }) {
   const goToStep = useGoToStep();
@@ -88,11 +98,11 @@ function Steps({ onboarding, documents }: { onboarding: OnboardingProgress; docu
   return (
     <>
       <StepList onboarding={onboarding} current={current} disabled={goToStep.isPending} onSelect={goTo} />
-      <section aria-labelledby="step-heading" className="grid w-full max-w-[720px] gap-7 justify-self-center">
-        <div className="grid gap-3">
+      <section aria-labelledby="step-heading" className="grid w-full max-w-[720px] gap-9 justify-self-center">
+        <div className="grid gap-2">
           {/* Stays in place between steps, so screen readers announce the new number. */}
-          <p role="status" className="m-0 text-sm font-strong text-iuno-blue-soft">Langkah {index + 1} dari {ids.length}</p>
-          <h1 id="step-heading" ref={heading} tabIndex={-1} className="m-0 scroll-mt-32 font-display text-4xl leading-tight font-normal tracking-display outline-none">{title}</h1>
+          <div className="mb-1 flex items-center gap-3"><Moon share={shareDone(onboarding)} className="size-8 lg:hidden" /><p role="status" className="m-0 text-sm font-medium text-muted-foreground">Langkah {index + 1} dari {ids.length}</p></div>
+          <h1 id="step-heading" ref={heading} tabIndex={-1} className="m-0 scroll-mt-32 text-[clamp(1.75rem,1.5rem+1vw,2.375rem)] leading-tight font-semibold tracking-hero text-balance outline-none">{title}</h1>
           <p className="m-0 max-w-[600px] text-sm leading-relaxed text-muted-foreground">{description}</p>
         </div>
         {current === "consent"
@@ -134,7 +144,7 @@ function StepList({ onboarding, current, disabled, onSelect }: { onboarding: Onb
                   "grid size-7 shrink-0 place-items-center rounded-full border border-input text-xs",
                   status === "done" && "border-iuno-blue-soft/50 text-iuno-blue-soft",
                   status === "locked" && "border-dashed",
-                  active && "border-iuno-blue-soft bg-iuno-blue-soft text-on-moon",
+                  active && "border-moonlight bg-moonlight font-semibold text-on-moon",
                 )}>
                   {status === "done" && !active ? <Icon name="check" className="size-3.5" /> : index + 1}
                 </span>
@@ -154,20 +164,11 @@ function TopBar() {
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-4 lg:justify-end">
-        <div className="lg:hidden"><Brand /></div>
+        <Brand href="/" label="Iuno, halaman depan" className="lg:hidden" />
         <Button variant="ghost" className="-mr-4" disabled={leaving} onClick={() => void leave()}>{leaving ? "Keluar…" : "Keluar"}</Button>
       </div>
       {error !== null && <p role="alert" className="m-0 text-sm text-negative">{error}</p>}
     </div>
-  );
-}
-
-function Brand() {
-  return (
-    <Link href="/" className="flex w-max items-center gap-2.5 text-foreground no-underline" aria-label="Iuno, halaman depan">
-      <span aria-hidden="true" className="relative size-8 overflow-hidden rounded-full bg-moon after:absolute after:-top-1.5 after:-right-2.5 after:size-8 after:rounded-full after:bg-on-moon" />
-      <strong className="text-xl tracking-title">Iuno</strong>
-    </Link>
   );
 }
 

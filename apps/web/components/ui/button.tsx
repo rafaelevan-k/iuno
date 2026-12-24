@@ -3,18 +3,18 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex min-h-touch shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-strong whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-(--duration-base) focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex min-h-touch shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-strong whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] duration-(--duration-base) focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring active:not-disabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-(--duration-slow) hover:not-disabled:[&_svg]:scale-112",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground enabled:hover:-translate-y-px enabled:hover:shadow-[0_8px_25px_rgba(167,199,255,0.14)]",
-        secondary: "border border-border bg-secondary text-secondary-foreground enabled:hover:border-iuno-blue/35",
-        outline: "border border-border bg-transparent text-muted-foreground enabled:hover:border-iuno-blue/35 enabled:hover:text-foreground",
-        ghost: "bg-transparent text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground",
-        destructive: "border border-destructive/32 bg-[rgba(112,31,48,0.32)] text-[#ffdce0] enabled:hover:border-destructive/60",
-        link: "bg-transparent text-iuno-blue-soft underline-offset-4 enabled:hover:underline",
+        primary: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] hover:not-disabled:bg-moon-halo hover:not-disabled:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_28px_-8px_rgba(247,226,173,0.55)]",
+        secondary: "bg-secondary text-secondary-foreground shadow-lit hover:not-disabled:bg-iuno-blue/25",
+        outline: "border border-border bg-transparent text-foreground hover:not-disabled:bg-accent",
+        ghost: "bg-transparent text-muted-foreground hover:not-disabled:bg-accent hover:not-disabled:text-foreground",
+        destructive: "bg-destructive/16 text-negative hover:not-disabled:bg-destructive/26",
+        link: "bg-transparent text-iuno-blue-soft underline-offset-4 hover:not-disabled:underline",
       },
-      size: { default: "px-4", lg: "min-h-13 px-6 text-base", icon: "size-touch p-0 [&_svg]:size-5" },
+      size: { default: "px-4.5", lg: "min-h-13 px-6 text-base", icon: "size-touch p-0 [&_svg]:size-5" },
     },
     defaultVariants: { variant: "primary", size: "default" },
   },

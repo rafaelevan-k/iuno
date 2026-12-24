@@ -44,7 +44,7 @@ export function AllocationShift({ from, summary }: { from: string; summary: Port
   return (
     <section aria-labelledby="shift-heading" className="grid gap-4">
       <div className="grid gap-1">
-        <h3 id="shift-heading" className="m-0 font-display text-xl font-normal tracking-title">Pergeseran alokasi</h3>
+        <h3 id="shift-heading" className="m-0 text-section font-strong tracking-title">Pergeseran alokasi</h3>
         <p className="m-0 max-w-[720px] text-sm leading-relaxed text-muted-foreground">
           Porsi tiap kelas aset pada {start} dibanding sekarang. Porsi bisa bergeser karena harga berubah, walaupun kamu tidak bertransaksi. {hasTarget ? "Target berasal dari gabungan tujuan aktifmu hari ini." : "Target muncul setelah ada tujuan aktif."}
         </p>

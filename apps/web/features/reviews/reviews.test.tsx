@@ -53,7 +53,7 @@ describe("the list of reviews", () => {
     expect(within(due!).getByRole("link")).toHaveAttribute("href", `/behavior/reviews/${reviews[1]!.id}`);
     expect(later).toHaveTextContent(`Rekomendasi yang ditundaRekomendasi yang ditundaMulai ${formatDate(shiftDate(9))}`);
     const [scored, unscored] = list("Tinjauan yang sudah diisi");
-    expect(scored).toHaveTextContent(/Proses sedang · 3 dari 4Diisi 24 Des 2026/);
+    expect(scored).toHaveTextContent(/Proses sedang, 3 dari 4Diisi 24 Des 2026/);
     expect(unscored).not.toHaveTextContent("Proses");
     // The process is what is judged; how much it brought in is on the page of the review.
     expect(container).not.toHaveTextContent(/2,5%|0,4%/);

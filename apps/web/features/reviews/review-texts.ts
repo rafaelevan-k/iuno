@@ -15,8 +15,8 @@ type Tone = React.ComponentProps<typeof Badge>["variant"];
 export const RESULTS: Record<ProcessCheck["result"], { label: string; icon: IconName; tone: Tone }> = {
   met: { label: "Terpenuhi", icon: "check", tone: "default" },
   not_met: { label: "Belum terpenuhi", icon: "info", tone: "neutral" },
-  not_applicable: { label: "Tidak berlaku", icon: "more", tone: "neutral" },
-  unknown: { label: "Belum bisa dinilai", icon: "more", tone: "neutral" },
+  not_applicable: { label: "Tidak berlaku", icon: "minus", tone: "neutral" },
+  unknown: { label: "Belum bisa dinilai", icon: "minus", tone: "neutral" },
 };
 
 export const THESES: Record<ThesisStatus, { label: string; about: string }> = {

@@ -1,2 +1,8 @@
-import { ModulePage } from "@/components/module-page/module-page";
-export default function SystemHealthPage() { return <ModulePage eyebrow="Diagnostics" title="Kesehatan sistem" description="Pantau freshness feed, antrean sinkronisasi, job analisis, dan penggunaan AI dari satu tempat." icon="activity" primaryAction="Segarkan status" stats={[{label:"Sumber sehat",value:"4 / 4",note:"Pemeriksaan 18.10 WIB"},{label:"Sync queue",value:"0",note:"Tidak ada operasi tertunda"},{label:"AI bulan ini",value:"Rp12.400",note:"16,5% dari budget"}]} sectionTitle="Layanan dan sumber" items={[{title:"Market data EOD",description:"Snapshot instrumen dan benchmark",meta:"Pembaruan terakhir 18.02 WIB",status:"Sehat"},{title:"Bank Indonesia & OJK",description:"Suku bunga dan publikasi resmi",meta:"Pembaruan terakhir 17.40 WIB",status:"Sehat"},{title:"AI orchestrator",description:"Synthesis, schema, dan grounding validator",meta:"p75 13,8 detik",status:"Sehat"}]} asideTitle="Stale harus terlihat." asideCopy="Saat sumber bermasalah, Iuno menurunkan confidence atau memblokir rekomendasi—bukan menebak data yang hilang." />; }
+import type { Metadata } from "next";
+import { SystemHealth } from "@/features/system-health/system-health";
+
+export const metadata: Metadata = { title: "Kesehatan sistem" };
+
+export default function SystemHealthPage() {
+  return <SystemHealth />;
+}

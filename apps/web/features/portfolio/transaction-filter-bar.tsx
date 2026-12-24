@@ -46,7 +46,7 @@ export function TransactionFilterBar({ filters, instruments, onChange }: FilterB
         <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}><Icon name="chevron" className={cn("transition-transform", open && "rotate-90")} />Filter{hidden > 0 && ` (${hidden})`}</Button>
         {count > 0 && <Button variant="ghost" onClick={() => { setText(""); onChange(NO_FILTERS); }}>Hapus filter</Button>}
       </div>
-      <div id={panel} hidden={!open} className={cn("grid gap-4 rounded-xl border border-border bg-panel p-4 xs:grid-cols-2 lg:grid-cols-3", !open && "hidden")}>
+      <div id={panel} hidden={!open} className={cn("grid gap-4 rounded-xl bg-card shadow-lit p-4 xs:grid-cols-2 lg:grid-cols-3", !open && "hidden")}>
         <Choice label="Jenis" value={filters.type ?? ANY} onChange={(value) => onChange({ type: value === ANY ? undefined : value as PortfolioTransactionType })}>
           <SelectItem value={ANY}>Semua jenis</SelectItem>
           {TYPE_GROUPS.map(({ label, types }) => <SelectGroup key={label}><SelectLabel>{label}</SelectLabel>{types.map((type) => <SelectItem key={type} value={type}>{TYPE_LABELS[type]}</SelectItem>)}</SelectGroup>)}

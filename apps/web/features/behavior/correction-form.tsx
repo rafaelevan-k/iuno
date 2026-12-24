@@ -8,9 +8,9 @@ import { Field } from "@/components/ui/field";
 import { StepActions } from "@/components/ui/step-actions";
 import { Textarea } from "@/components/ui/textarea";
 import { describeApiError, isOutdated } from "@/lib/api/errors";
+import { behaviorTab } from "@/lib/behavior-address";
 import { useCorrectSignal } from "@/lib/queries/behavior";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
-import { behaviorTab } from "@/lib/behavior-address";
 import { describeEvidence } from "./evidence-line";
 import { SIGNALS } from "./signal-texts";
 

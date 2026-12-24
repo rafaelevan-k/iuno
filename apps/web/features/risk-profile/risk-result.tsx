@@ -34,27 +34,27 @@ export function RiskResult({ assessment, focusTitle }: RiskResultProps) {
   const setsLimit = (dimension: RiskDimension) => (dimension === "capacity" || dimension === "willingness") && scores[dimension] === riskLimitScore;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-12">
       {reassessmentReasons.length > 0 && (
-        <p className="m-0 flex items-start gap-3 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed">
+        <p className="m-0 flex items-start gap-3 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">
           <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />
           <span>{reassessmentReasons.map((reason) => REASSESSMENT_REASONS[reason]).join(" ")} Sebaiknya jawab lagi kuesionernya.</span>
         </p>
       )}
 
-      <section aria-labelledby="risk-limit" className="grid gap-4 rounded-xl border border-border bg-panel p-5 sm:p-6">
-        <h2 id="risk-limit" ref={title} tabIndex={-1} className="m-0 scroll-mt-32 font-display text-2xl font-normal tracking-title outline-none">Batas risikomu</h2>
-        <p className="m-0"><strong className="font-display text-5xl font-normal tracking-display">{riskLimitScore}</strong> <span className="text-sm text-muted-foreground">dari 100</span></p>
+      <section aria-labelledby="risk-limit" className="grid gap-3 rounded-xl bg-card p-5 shadow-lit sm:p-7">
+        <h2 id="risk-limit" ref={title} tabIndex={-1} className="m-0 text-section font-strong tracking-title scroll-mt-32 outline-none">Batas risikomu</h2>
+        <p className="m-0"><strong className="text-6xl leading-none font-semibold tracking-hero tabular-nums">{riskLimitScore}</strong> <span className="text-sm text-muted-foreground">dari 100</span></p>
         <p className="m-0 text-sm leading-relaxed">{explainLimit(scores)}</p>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan batas ini, instrumen yang cocok untukmu paling tinggi bertingkat risiko {maxInstrumentRiskLevel} dari {HIGHEST_RISK_LEVEL}. Dinilai {formatDate(effectiveFrom)}.</p>
       </section>
 
-      <section aria-labelledby="risk-dimensions" className="grid gap-5 rounded-xl border border-border p-5 sm:p-6">
+      <section aria-labelledby="risk-dimensions" className="grid gap-6">
         <div className="grid gap-2">
-          <h2 id="risk-dimensions" className="m-0 font-display text-2xl font-normal tracking-title">Lima hal yang dinilai</h2>
+          <h2 id="risk-dimensions" className="m-0 text-section font-strong tracking-title">Lima hal yang dinilai</h2>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Makin tinggi nilainya, makin besar ruang untuk risiko. Nilai rendah bukan kekurangan; artinya kamu lebih cocok dengan investasi yang lebih stabil.</p>
         </div>
-        <ul className="m-0 grid list-none gap-5 p-0">
+        <ul className="m-0 grid list-none gap-6 p-0">
           {RiskDimensionSchema.options.map((dimension) => (
             <li key={dimension} className="grid gap-2">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -63,7 +63,7 @@ export function RiskResult({ assessment, focusTitle }: RiskResultProps) {
                 <p className="m-0 ml-auto text-sm tabular-nums">{scores[dimension]} <span className="text-muted-foreground">dari 100</span></p>
               </div>
               {/* The number next to the label says the same. */}
-              <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-pill bg-iuno-blue-soft/15">
+              <div aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-iuno-blue-soft/15">
                 <div className={cn("h-full rounded-pill", setsLimit(dimension) ? "bg-iuno-blue-soft" : "bg-iuno-blue-soft/50")} style={{ width: `${scores[dimension]}%` }} />
               </div>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{DIMENSIONS[dimension].meaning}</p>

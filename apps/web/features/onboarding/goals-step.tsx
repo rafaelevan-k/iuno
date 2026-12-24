@@ -74,7 +74,7 @@ function LoadedGoalsStep({ opened, onOpenedChange, pending, error, onBack, onCon
       ) : (
         <>
           <section aria-labelledby="goal-list" className="grid gap-4">
-            <h2 id="goal-list" data-slot="goal-title" tabIndex={-1} className="m-0 scroll-mt-32 font-display text-2xl font-normal tracking-title outline-none">Tujuanmu</h2>
+            <h2 id="goal-list" data-slot="goal-title" tabIndex={-1} className="m-0 text-section font-strong tracking-title scroll-mt-32 outline-none">Tujuanmu</h2>
             {goals.map((goal) => (
               <GoalCard key={goal.id} goal={goal} action={<Button variant="secondary" disabled={pending} aria-label={`Ubah ${goal.name}`} onClick={() => onOpenedChange({ goal })}>Ubah</Button>} />
             ))}

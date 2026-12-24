@@ -1,1 +1,1 @@
-export const Unknown = () => <span className="text-muted-foreground">Belum diketahui</span>;
+export const Unknown = () => <span className="whitespace-nowrap text-muted-foreground">Belum diketahui</span>;

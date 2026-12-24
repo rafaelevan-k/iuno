@@ -34,9 +34,9 @@ export function SignalCard({ signal, isOn, actions }: { signal: BehaviorSignal; 
   const { busy } = actions;
   return (
     <li>
-      <article aria-labelledby={titleId} className="grid gap-5 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
+      <article aria-labelledby={titleId} className="grid gap-5 rounded-xl bg-card p-5 shadow-lit sm:p-7">
         <div className="grid gap-3">
-          <h3 id={titleId} className="m-0 font-display text-xl font-normal tracking-title">{name}</h3>
+          <h3 id={titleId} className="m-0 text-section font-strong tracking-title">{name}</h3>
           {(answer !== null || !isInForce) && (
             <p className="m-0 flex flex-wrap items-center gap-2">
               {answer !== null && <Badge variant="neutral">{answer}</Badge>}
@@ -44,7 +44,7 @@ export function SignalCard({ signal, isOn, actions }: { signal: BehaviorSignal; 
               {!isInForce && <span className="text-xs text-muted-foreground">Terakhir berubah <DateTime value={updatedAt} /></span>}
             </p>
           )}
-          <p className="m-0 leading-relaxed">{summary}</p>
+          <p className="m-0 max-w-[62ch] text-lg leading-relaxed text-pretty">{summary}</p>
         </div>
         <Confidence level={confidence} reason="Seberapa banyak buktinya, bukan seberapa kuat polanya." />
         <dl className="m-0 grid gap-4 sm:grid-cols-2">
@@ -57,7 +57,7 @@ export function SignalCard({ signal, isOn, actions }: { signal: BehaviorSignal; 
           <Button variant="ghost" className="justify-self-start" aria-expanded={open} aria-controls={evidenceId} onClick={() => setOpen(!open)}>{open ? "Tutup bukti" : `Lihat ${evidence.length} bukti`}</Button>
           <ul id={evidenceId} hidden={!open} aria-label="Bukti" className={open ? "m-0 grid list-none gap-4 p-0" : undefined}>{evidence.map((item) => <EvidenceLine key={item.key} evidence={item} />)}</ul>
         </div>
-        <div role="group" aria-label={`Tanggapanmu: ${name}`} className="grid gap-2 border-t border-border pt-5">
+        <div role="group" aria-label={`Tanggapanmu: ${name}`} className="grid gap-3 border-t border-border pt-5">
           {isInForce && <p className="m-0 text-sm text-muted-foreground">Apakah ini menggambarkan keputusanmu?</p>}
           <div className="flex flex-wrap gap-2">
             {isInForce && status !== "confirmed" && <Button variant="secondary" disabled={busy} onClick={actions.onConfirm}>Benar</Button>}

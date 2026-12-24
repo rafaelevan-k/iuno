@@ -33,7 +33,7 @@ async function renderPortfolio() {
 }
 
 const table = () => screen.getByRole("table", { name: "Kepemilikan aktif" });
-const shownNames = () => within(table()).getAllByRole("rowheader").map((header) => within(header).getByRole("button").textContent?.replace("Rincian ", ""));
+const shownNames = () => within(table()).getAllByRole("rowheader").map((header) => /Rincian (.+?), /.exec(within(header).getByRole("button").textContent)?.[1]);
 const choose = async (user: ReturnType<typeof userEvent.setup>, list: string, option: string) => {
   await user.click(screen.getByRole("combobox", { name: list }));
   await user.click(await screen.findByRole("option", { name: option }));
@@ -134,7 +134,7 @@ describe("holdings", () => {
     serve({ holdings });
     await renderPortfolio();
     const [, market, bond] = within(table()).getAllByRole("row").slice(1);
-    expect(market).toHaveTextContent(/131,2804 unit× Rp\s1\.618,67 · harga 20 Des 2026/);
+    expect(market).toHaveTextContent(/131,2804 unit× Rp\s1\.618,67, harga 20 Des 2026/);
     expect(bond).toHaveTextContent("harga transaksi 20 Des 2026");
   });
 });
@@ -142,7 +142,7 @@ describe("holdings", () => {
 describe("the details of a holding", () => {
   const open = async (name: string) => {
     const view = await renderPortfolio();
-    await view.user.click(screen.getByRole("button", { name: `Rincian ${name}` }));
+    await view.user.click(screen.getByRole("button", { name: new RegExp(`^Rincian ${name}`) }));
     return { ...view, panel: screen.getByRole("dialog", { name }) };
   };
   const figure = (panel: HTMLElement, term: string) => within(panel).getByText(term, { selector: "dt" }).parentElement;
@@ -174,7 +174,7 @@ describe("the details of a holding", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: `Rincian ${moneyMarketFund.name}` })).toHaveFocus();
+    expect(screen.getByRole("button", { name: new RegExp(`^Rincian ${moneyMarketFund.name}`) })).toHaveFocus();
   });
 
   it("say that there is no market price, and what is used instead", async () => {
@@ -198,14 +198,14 @@ describe("the allocation", () => {
     ] } });
     await renderPortfolio();
     expect(screen.getByRole("heading", { name: "Alokasi dibanding target" })).toBeVisible();
-    expect(item("Kas")).toHaveTextContent(/58,54% · target 50%8,54 poin persentase di atas target \(Rp\s43\.750,50\)/);
-    expect(item("Reksa dana obligasi")).toHaveTextContent(/0% · target 8,54%8,54 poin persentase di bawah target \(Rp\s43\.750,50\)/);
+    expect(item("Kas")).toHaveTextContent(/58,54% dari target 50%8,54 poin persentase di atas target \(Rp\s43\.750,50\)/);
+    expect(item("Reksa dana obligasi")).toHaveTextContent(/0% dari target 8,54%8,54 poin persentase di bawah target \(Rp\s43\.750,50\)/);
     expect(item("Reksa dana pasar uang")).toHaveTextContent("Sesuai target");
   });
 
   it("is shown without a comparison when there is no target", async () => {
     await renderPortfolio();
-    expect(item("Kas")).toHaveTextContent(/58,54% · Rp\s300\.000/);
+    expect(item("Kas")).toHaveTextContent(/58,54% Rp\s300\.000/);
     expect(screen.getByText(/Selisih terhadap target muncul setelah ada tujuan aktif/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Buka Tujuan" })).toHaveAttribute("href", "/goals");
   });

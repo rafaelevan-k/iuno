@@ -102,7 +102,7 @@ describe("asking", () => {
     await waitFor(() => expect(screen.getByText("Terpakai").parentElement).toHaveTextContent(/Rp\s15\.200/));
     expect(record.loaded.filter((path) => path.endsWith("/v1/ai/usage"))).toHaveLength(usageLoads + 1);
     expect(button("Tanyakan")).toBeEnabled();
-    expect(await screen.findByRole("link", { name: /^Apakah dana daruratku cukup\? ?1 pertanyaan · hari ini$/ })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("link", { name: /^Apakah dana daruratku cukup\? ?1 pertanyaan, hari ini$/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("goes on in the same conversation, still about the same instrument", async () => {
@@ -237,7 +237,7 @@ describe("an answer", () => {
     expect(evidence).not.toBeVisible();
     await user.click(within(withEvidence!).getByText("Lihat 3 data di baliknya"));
     expect(evidence).toBeVisible();
-    expect(evidence).toHaveTextContent(/Porsi · Reksa Dana Contoh40%Harga dari Harga manual · 24 Des 2026/);
+    expect(evidence).toHaveTextContent(/Porsi, Reksa Dana Contoh40%Harga dari Harga manual, 24 Des 2026/);
     expect(evidence).toHaveTextContent(/Entri jurnal dari 20 Des 2026/);
     expect(evidence).toHaveTextContent("NABHarga satu unit.");
     expect(evidence).not.toHaveTextContent("Dana darurat");

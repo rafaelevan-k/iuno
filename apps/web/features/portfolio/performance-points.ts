@@ -21,7 +21,7 @@ export function toPerformancePoints(points: readonly Point[]): PerformancePoint[
   }));
 }
 
-const VALUE_COLOR = "var(--color-iuno-blue)";
+const VALUE_COLOR = "var(--color-iuno-blue-soft)";
 const LINES = {
   // Drawn first, so the value stays on top.
   netDeposits: { key: "netDeposits", label: "Setoran bersih", color: "var(--color-moon-muted)", dash: "2 4" },

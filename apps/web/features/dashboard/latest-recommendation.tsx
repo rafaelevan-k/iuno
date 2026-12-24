@@ -14,7 +14,7 @@ import { formatAge, formatDate, todayInJakarta } from "@/lib/format";
 import { useAmountsHidden } from "@/lib/hidden-amounts";
 import { useDecisions, useLatestRecommendation } from "@/lib/queries/recommendations";
 import { Amount } from "./amount";
-import { Loading, panel, Section } from "./section";
+import { Loading, Section } from "./section";
 
 /** Left out while it is not known: the recommendation itself matters more. */
 function LastDecision({ recommendationId }: { recommendationId: string }) {
@@ -36,19 +36,19 @@ function RecommendationCard({ item }: { item: RecommendationListItem }) {
   const hidden = useAmountsHidden();
   const { label, icon, tone, meaning } = ACTIONS[item.action];
   return (
-    <article className={`${panel} grid gap-6`}>
-      <div className="grid content-start gap-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Badge variant={tone}><Icon name={icon} />{label}</Badge><span className="text-xs text-muted-foreground"><DateTime value={item.createdAt} /> · {formatAge(item.createdAt)}</span></div>
-        <h3 className="m-0 font-display text-xl leading-snug font-normal wrap-anywhere">{hidden ? meaning : item.summary}</h3>
-        {!hidden && <p className="m-0 text-sm leading-relaxed text-muted-foreground">{meaning}</p>}
+    <article className="grid gap-6 rounded-2xl bg-card p-5 shadow-lit sm:p-8 xl:grid-cols-[minmax(0,1fr)_280px] xl:gap-12">
+      <div className="grid content-start gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Badge variant={tone}><Icon name={icon} />{label}</Badge><span className="text-xs text-muted-foreground">{formatAge(item.createdAt)}, <DateTime value={item.createdAt} /></span></div>
+        <h3 className="m-0 mt-1 text-page font-strong tracking-title text-balance wrap-anywhere">{hidden ? meaning : item.summary}</h3>
+        {!hidden && <p className="m-0 max-w-[62ch] text-sm text-muted-foreground">{meaning}</p>}
         <LastDecision recommendationId={item.id} />
-        <Button asChild variant="secondary" className="justify-self-start"><Link href={recommendationPage(item.id)}>Buka rekomendasi<Icon name="arrow" /></Link></Button>
+        <Button asChild variant="secondary" className="mt-3 justify-self-start"><Link href={recommendationPage(item.id)}>Buka rekomendasi</Link></Button>
       </div>
-      <dl className="m-0 grid grid-cols-2 gap-5 border-t border-border pt-5 sm:grid-cols-4">
-        <Figure className="text-base" term="Untuk">{item.goal === null ? "Semua tujuan aktif" : item.goal.name}</Figure>
-        <Figure className="text-base" term="Diajukan"><Amount value={item.amount} /></Figure>
-        <Figure className="text-base" term="Sisa kas"><Amount value={item.remainingCash} /></Figure>
-        <Figure className="text-base" term="Keyakinan">{CONFIDENCE_LABELS[item.confidence]}</Figure>
+      <dl className="m-0 grid grid-cols-2 content-center gap-5 border-t border-border pt-6 sm:grid-cols-4 xl:grid-cols-2 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-12">
+        <Figure term="Untuk">{item.goal === null ? "Semua tujuan aktif" : item.goal.name}</Figure>
+        <Figure term="Diajukan"><Amount value={item.amount} /></Figure>
+        <Figure term="Sisa kas"><Amount value={item.remainingCash} /></Figure>
+        <Figure term="Keyakinan">{CONFIDENCE_LABELS[item.confidence]}</Figure>
       </dl>
     </article>
   );
@@ -60,7 +60,7 @@ export function LatestRecommendation() {
     <Section id="dashboard-recommendation" title="Rekomendasi terakhir" link={{ href: HISTORY_PAGE, label: "Lihat riwayat" }}>
       <Loading query={query} what="Rekomendasi" className="h-80">
         {(item) => item === null
-          ? <EmptyState icon="spark" title="Belum ada rekomendasi" description="Isi nominal dan tujuannya, lalu Iuno memeriksa pilihan yang ada di katalogmu." action={<Button asChild variant="secondary"><Link href={REQUEST_PAGE}>Minta yang pertama</Link></Button>} className="rounded-xl border border-border" />
+          ? <EmptyState icon="spark" title="Belum ada rekomendasi" description="Isi nominal dan tujuannya, lalu Iuno memeriksa pilihan yang ada di katalogmu." action={<Button asChild variant="secondary"><Link href={REQUEST_PAGE}>Minta yang pertama</Link></Button>} className="rounded-2xl bg-card shadow-lit" />
           : <RecommendationCard item={item} />}
       </Loading>
     </Section>

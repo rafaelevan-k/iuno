@@ -122,7 +122,7 @@ export function ReviewStep({ file, batch, onBack, onChecked, onImported }: Revie
       )}
       {rows.hasNextPage && !rows.isPlaceholderData && <Button variant="secondary" className="justify-self-center" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{rows.isFetchingNextPage ? "Memuat…" : "Muat baris berikutnya"}</Button>}
       {outdated && (
-        <section role="alert" className="grid justify-items-start gap-3 rounded-xl border border-negative/30 bg-negative/5 p-4 text-sm leading-relaxed">
+        <section role="alert" className="grid justify-items-start gap-3 rounded-xl bg-negative/10 p-4 text-sm leading-relaxed">
           <p className="m-0">{refused.length > 0 ? describeApiError(commit.error) : "Hasil pemeriksaan ini sudah lewat 24 jam. Belum ada yang disimpan."}</p>
           {refused.length > 0 && <ul className="m-0 grid list-disc gap-1 pl-5">{refused.slice(0, SHOWN_REASONS).map(({ rowNumber, message }) => <li key={rowNumber}>Baris {rowNumber}: {message}</li>)}{refused.length > SHOWN_REASONS && <li>dan {refused.length - SHOWN_REASONS} baris lain</li>}</ul>}
           <Button variant="secondary" disabled={busy} onClick={checkAgain}>{recheck.isPending ? "Memeriksa…" : "Periksa ulang file"}</Button>
@@ -158,7 +158,7 @@ function ReviewRow({ row, checked, disabled, onToggle }: { row: ImportRow; check
             : <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={onToggle} />}
           <div className="grid min-w-0 gap-1">
             <label htmlFor={status === "error" ? undefined : id} className="text-base font-strong wrap-anywhere xl:text-sm"><span className="font-normal text-muted-foreground">{rowNumber}.</span> {name}</label>
-            {transaction?.instrument && <span className="text-xs text-muted-foreground">{label}{transaction.instrument.id === null && " · instrumen baru"}</span>}
+            {transaction?.instrument && <span className="text-xs text-muted-foreground">{label}{transaction.instrument.id === null && ", instrumen baru"}</span>}
             {transaction?.notes && <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">{transaction.notes}</span>}
             {issues.length > 0 && <ul className="m-0 grid list-none gap-1 p-0 text-sm text-negative">{issues.map(({ field, message }) => <li key={`${field}:${message}`} className="wrap-anywhere">{message}</li>)}</ul>}
             {duplicateOf && <span className="text-sm text-warning">{"rowNumber" in duplicateOf ? `Sama dengan baris ${duplicateOf.rowNumber}.` : "Sama dengan transaksi yang sudah tercatat."}</span>}

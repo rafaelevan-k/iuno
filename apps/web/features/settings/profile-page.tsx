@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { FinancialBaselineForm } from "@iuno/contracts";
-import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { toast } from "@/components/ui/toast";
 import { BaselineStep } from "@/features/onboarding/baseline-step";
 import { RiskProfile } from "@/features/risk-profile/risk-profile";
@@ -25,13 +24,9 @@ function useReturn() {
 
 function ProfilePage({ title, description, back, children }: { title: string; description: string; back: string; children: React.ReactNode }) {
   return (
-    <div className="grid max-w-[760px] gap-8">
-      <header className="grid gap-3">
-        <Link href={back} className="inline-flex min-h-touch items-center gap-2 justify-self-start text-sm text-iuno-blue-soft underline-offset-4 hover:underline"><Icon name="chevron" className="size-4 rotate-180" />Kembali</Link>
-        <h1 className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display">{title}</h1>
-        <p className="m-0 text-sm leading-relaxed text-muted-foreground">{description}</p>
-      </header>
-      {children}
+    <div className="grid gap-10">
+      <PageHeader back={{ href: back, label: "Kembali" }} title={title} about={description} />
+      <div className="grid max-w-[760px] gap-8">{children}</div>
     </div>
   );
 }

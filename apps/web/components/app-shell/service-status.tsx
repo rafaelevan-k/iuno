@@ -6,7 +6,7 @@ import { useServiceStatus } from "@/lib/queries/service";
 import styles from "./app-shell.module.css";
 
 /** Says only what was checked: whether the services answer, not how old the market data is. */
-function describe({ isPending, error }: ReturnType<typeof useServiceStatus>): { state: "checking" | "up" | "down"; text: string } {
+export function describeService({ isPending, error }: ReturnType<typeof useServiceStatus>): { state: "checking" | "up" | "down"; text: string } {
   if (isPending) return { state: "checking", text: "Memeriksa layanan…" };
   if (error === null) return { state: "up", text: "Layanan terhubung" };
   // Too many requests, for example: the API answered, but not to the question.
@@ -17,10 +17,10 @@ function describe({ isPending, error }: ReturnType<typeof useServiceStatus>): { 
 
 export function ServiceStatus() {
   const status = useServiceStatus();
-  const { state, text } = describe(status);
+  const { state, text } = describeService(status);
   const checkedAt = Math.max(status.dataUpdatedAt, status.errorUpdatedAt);
   return (
-    <div className={styles.serviceStatus} data-state={state}>
+    <div className={styles.status} data-state={state}>
       <span><i aria-hidden="true" /> {text}</span>
       {checkedAt > 0 && <small>Dicek <DateTime value={new Date(checkedAt).toISOString()} /></small>}
     </div>

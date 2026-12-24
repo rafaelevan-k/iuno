@@ -42,7 +42,7 @@ export function FormatFields<Name extends string>({ file, fields, numbers, choic
   const sampleOf = (header: string | undefined) => {
     const index = header === undefined ? -1 : file.headers.indexOf(header);
     const values = [...new Set(file.samples.map((cells) => cells[index] ?? "").filter(Boolean))].slice(0, 3);
-    return values.length === 0 ? null : `Contoh: ${values.join(" · ")}`;
+    return values.length === 0 ? null : `Contoh: ${values.join(", ")}`;
   };
   function choose(name: Name, header: string) {
     const next = { ...columns };

@@ -4,12 +4,13 @@ import type { RecommendationAction, RecommendationListItem } from "@iuno/contrac
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useRef } from "react";
+import { IconDisc } from "@/components/data/icon-disc";
 import { CONFIDENCE_LABELS } from "@/components/data/status";
 import { DateTime, Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Choice } from "@/components/ui/choice";
 import { SelectItem } from "@/components/ui/select";
@@ -30,19 +31,20 @@ const show = (action: RecommendationAction | undefined) => changeAddress((url) =
 function Item({ item }: { item: RecommendationListItem }) {
   const { label, icon, tone } = ACTIONS[item.action];
   return (
-    <li className="relative grid gap-3 rounded-xl border border-border bg-panel p-4 transition-colors hover:bg-white/2 xs:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Badge variant={tone}><Icon name={icon} />{label}</Badge>
-        <span className="text-xs text-muted-foreground"><DateTime value={item.createdAt} /></span>
+    <li className="group relative flex items-start gap-4 rounded-xl bg-card p-4 shadow-lit transition-colors hover:bg-crater xs:p-5 sm:gap-5">
+      <IconDisc icon={icon} tone={tone} />
+      <div className="grid min-w-0 flex-1 gap-1.5">
+        <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-4 text-sm"><span className="text-muted-foreground">{label}</span><DateTime value={item.createdAt} className="text-xs text-muted-foreground" /></p>
+        {/* The whole card opens the recommendation. */}
+        <h2 className="m-0 max-w-[68ch] text-lg leading-snug font-strong"><Link id={linkId(item.id)} href={recommendationPage(item.id)} className="text-foreground wrap-anywhere after:absolute after:inset-0 after:rounded-xl">{item.summary}</Link></h2>
+        <p className="m-0 mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <span className="wrap-anywhere">{item.goal === null ? "Semua tujuan aktif" : `Tujuan ${item.goal.name}`}</span>
+          <span>Diajukan <Money value={item.amount} /></span>
+          <span>Sisa kas <Money value={item.remainingCash} /></span>
+          <span>Keyakinan {CONFIDENCE_LABELS[item.confidence].toLowerCase()}</span>
+        </p>
       </div>
-      {/* The whole card opens the recommendation. */}
-      <h2 className="m-0 text-base leading-relaxed font-normal"><Link id={linkId(item.id)} href={recommendationPage(item.id)} className="text-foreground wrap-anywhere after:absolute after:inset-0">{item.summary}</Link></h2>
-      <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="wrap-anywhere">{item.goal === null ? "Semua tujuan aktif" : `Tujuan ${item.goal.name}`}</span>
-        <span>Diajukan <Money value={item.amount} /></span>
-        <span>Sisa kas <Money value={item.remainingCash} /></span>
-        <span>Keyakinan {CONFIDENCE_LABELS[item.confidence].toLowerCase()}</span>
-      </p>
+      <Icon name="chevron" className="mt-3 hidden size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-slow) group-hover:translate-x-1 sm:block" />
     </li>
   );
 }
@@ -65,13 +67,12 @@ export default function RecommendationHistory() {
 
   return (
     <div className="grid gap-6">
-      <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
-        <div className="grid gap-3">
-          <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display outline-none">Rekomendasi</h1>
-          <p className="m-0 max-w-[620px] leading-relaxed text-muted-foreground">Semua hasil analisismu, termasuk yang menyarankan untuk tidak membeli. Isinya tidak berubah walaupun harga atau kondisimu berubah.</p>
-        </div>
-        <Button asChild className="md:shrink-0"><Link href={REQUEST_PAGE}><Icon name="spark" />Minta rekomendasi</Link></Button>
-      </header>
+      <PageHeader
+        title="Rekomendasi"
+        about="Semua hasil analisismu, termasuk saran untuk tidak membeli. Isinya tetap seperti saat dibuat."
+        headingRef={heading}
+        actions={<Button asChild><Link href={REQUEST_PAGE}><Icon name="spark" />Minta rekomendasi</Link></Button>}
+      />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="w-full xs:w-64">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,17 +26,15 @@ export default function Explore() {
 
   return (
     <div className="grid gap-8">
-      <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end md:gap-8">
-        <div className="grid gap-3">
-          <p className="m-0 flex items-center gap-2 font-mono text-xs font-semibold tracking-eyebrow text-iuno-blue-soft uppercase"><Icon name="compass" className="size-4" />Katalog</p>
-          <h1 ref={heading} tabIndex={-1} className="m-0 font-display text-[clamp(36px,4vw,50px)] leading-tight font-normal tracking-display outline-none">Jelajahi instrumen</h1>
-          <p className="m-0 max-w-[650px] text-sm leading-relaxed text-muted-foreground">Reksa dana, obligasi, dan saham yang kamu catat, beserta dari mana datanya dan seberapa baru. Daftar ini bukan rekomendasi untuk membeli.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
+      <PageHeader
+        title="Jelajahi instrumen"
+        about="Reksa dana, obligasi, dan saham yang kamu catat. Daftar ini bukan rekomendasi untuk membeli."
+        headingRef={heading}
+        actions={<>
           <Button asChild variant="secondary"><Link href="/explore/import"><Icon name="upload" />Impor harga</Link></Button>
-          <Button id={ADD_BUTTON} onClick={add}><Icon name="plus" />Tambah instrumen</Button>
-        </div>
-      </header>
+          <Button id={ADD_BUTTON} variant="secondary" onClick={add}><Icon name="plus" />Tambah instrumen</Button>
+        </>}
+      />
 
       <Tabs value={tab} onValueChange={openTab} className="gap-6">
         <TabsList aria-label="Bagian Jelajahi">

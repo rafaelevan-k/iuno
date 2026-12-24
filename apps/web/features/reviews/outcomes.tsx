@@ -7,7 +7,7 @@ const describeReturn = (percent: string | null) => formatPercent(percent, { sign
 const HEADLINES = { buy: "Perubahan harga", sell: "Hasil penjualan" } as const;
 
 function Value({ term, percent }: { term: string; percent: string | null }) {
-  return <div className="grid gap-1"><dt className="text-xs text-muted-foreground wrap-anywhere">{term}</dt><dd className="m-0 text-lg tabular-nums">{percent === null ? <><span aria-hidden="true">{NO_VALUE}</span><span className="sr-only">Tidak tersedia</span></> : describeReturn(percent)}</dd></div>;
+  return <div className="grid gap-1"><dt className="text-xs text-muted-foreground wrap-anywhere">{term}</dt><dd className="m-0 text-xl font-strong tabular-nums">{percent === null ? <><span aria-hidden="true">{NO_VALUE}</span><span className="sr-only">Tidak tersedia</span></> : describeReturn(percent)}</dd></div>;
 }
 
 /** What became of what was bought or sold. */

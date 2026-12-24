@@ -37,7 +37,7 @@ export function ImportFlow({ afterImport }: { /** Where to go next, beside impor
     <div className="grid min-w-0 gap-5">
       <div className="grid gap-1">
         <p className="m-0 text-xs text-muted-foreground">Langkah {position + 1} dari {ORDER.length}</p>
-        <h3 ref={heading} tabIndex={-1} className="m-0 font-display text-xl font-normal tracking-title outline-none">{STEPS[stage.step]}</h3>
+        <h3 ref={heading} tabIndex={-1} className="m-0 text-section font-strong tracking-title outline-none">{STEPS[stage.step]}</h3>
       </div>
       {stage.step === "file" && (
         <FileStep onOpened={(file) => setStage({ step: "mapping", file, format: null })}>

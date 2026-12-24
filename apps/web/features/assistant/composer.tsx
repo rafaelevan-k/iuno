@@ -39,7 +39,7 @@ export function Composer({ text, onChange, onAsk, about, onForgetAbout, kinds, e
     onAsk();
   };
   return (
-    <form noValidate aria-label="Tanya Assistant" className="grid min-w-0 gap-4 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    <form noValidate aria-label="Tanya Assistant" className="grid min-w-0 gap-3 rounded-2xl bg-card p-4 shadow-lit ring-1 ring-iuno-blue-soft/25 transition-shadow duration-(--duration-slow) has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/60 xs:p-5 sm:p-6" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <Field
         id={QUESTION}
         label="Pertanyaanmu"
@@ -48,7 +48,7 @@ export function Composer({ text, onChange, onAsk, about, onForgetAbout, kinds, e
       >
         {(control) => (
           <Textarea
-            {...control} className="scroll-my-40" rows={3} maxLength={MAX_QUESTION_LENGTH} value={text}
+            {...control} className="scroll-my-40 border-transparent bg-transparent px-0 text-lg focus-visible:border-transparent focus-visible:ring-0 md:text-lg" rows={3} maxLength={MAX_QUESTION_LENGTH} value={text}
             placeholder="Misalnya: Apakah dana daruratku sudah cukup?"
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }}
@@ -66,7 +66,7 @@ export function Composer({ text, onChange, onAsk, about, onForgetAbout, kinds, e
         <button type="button" className="inline-flex min-h-touch cursor-pointer items-center text-iuno-blue-soft underline underline-offset-4" onClick={() => document.getElementById(SCOPE)?.focus()}>Ubah data</button>
       </p>
       {error !== null && <p role="alert" className="m-0 flex items-start gap-3 text-sm leading-relaxed text-negative"><Icon name="alert" className="mt-0.5 size-4 shrink-0" />{error}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
         <p id="assistant-cost" className="m-0 text-sm leading-relaxed text-muted-foreground">
           {blocked ?? <>
             {estimate == null ? "Biayanya belum bisa diperkirakan." : <>Sekitar <Money value={estimate.typical} fractionDigits={0} /> per pertanyaan.</>}

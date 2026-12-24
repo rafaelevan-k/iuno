@@ -1,0 +1,45 @@
+@reference "../../app/globals.css";
+
+/*
+ * The value of the portfolio is the surface of the sea, and the main goal the
+ * moon above it. The sky follows the time of day in Jakarta, and starts and
+ * ends in the color of the page.
+ */
+.scene {
+  /* Everything written here stands on a lighter sky than the rest of the page, so it is brighter too. */
+  --color-muted-foreground: var(--color-moon-muted-bright);
+  --color-positive: #a6ebca;
+  --color-negative: #ffc9c4;
+  --color-warning: #ffd2a8;
+
+  position: relative;
+  isolation: isolate;
+  width: 100cqi;
+  margin-inline: calc(50% - 50cqi);
+  margin-block-start: calc(-1 * var(--page-top));
+  padding-block-start: var(--page-top);
+  background: linear-gradient(180deg, var(--color-night), var(--sky) 34%, var(--horizon) 82%, var(--color-night) 100%);
+}
+
+/* One column on a phone, where the moon still stands above the water. */
+.sky { display: grid; grid-template: "greeting" "amount" "goal" "sea" / minmax(0, 1fr); row-gap: --spacing(7); }
+.inside { width: min(var(--page-width), 100% - 2 * var(--gutter)); margin-inline: auto; }
+.greeting { grid-area: greeting; }
+.value { display: grid; grid-area: amount / 1 / sea / -1; grid-template-rows: subgrid; }
+.amount { grid-row: 1; }
+.goal { grid-area: goal; }
+.sea { grid-row: 3; }
+
+@media (width >= theme(--breakpoint-xl)) {
+  .sky { grid-template: "greeting greeting" "amount goal" "sea sea" / minmax(0, 1fr) minmax(auto, 0); }
+  .value { pointer-events: none; }
+  .value > * { pointer-events: auto; }
+  .amount { padding-inline-end: 340px; align-self: center; }
+  .sea { grid-row: 2; }
+  .goal { width: 300px; justify-self: end; margin-inline-end: max(var(--gutter), (100cqi - var(--page-width)) / 2); }
+}
+
+.glints { display: none; }
+@media (width >= theme(--breakpoint-xl)) {
+  .glints { position: absolute; display: block; width: 180px; right: calc(max(var(--gutter), (100cqi - var(--page-width)) / 2) + 60px); bottom: 34px; }
+}

@@ -3,6 +3,7 @@
 import type { FinancialBaseline, WatchlistItem } from "@iuno/contracts";
 import Link from "next/link";
 import { useMemo, useRef } from "react";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { Icon } from "@/components/icons";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
@@ -10,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requestAddress } from "@/features/recommendations/request-address";
 import { describeApiError } from "@/lib/api/errors";
-import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
+import { describeInstrument } from "@/lib/asset-classes";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useWatchlist } from "@/lib/queries/watchlist";
 import type { OpenForm } from "./explore-dialog";
@@ -29,11 +30,12 @@ function WatchCard({ item, baseline, onEdit, onRemove, removing }: { item: Watch
   const { instrument, reason, note, alerts } = item;
   const { id, name, symbol, assetClass, status } = instrument;
   return (
-    <li className="grid min-w-0 content-start gap-5 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
+    <li className="grid min-w-0 content-start gap-5 rounded-xl bg-card shadow-lit p-4 xs:p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="grid min-w-0 flex-1 basis-48 justify-items-start gap-1">
+        <InstrumentMark instrument={instrument} />
+        <div className="grid min-w-0 flex-1 basis-40 justify-items-start gap-0.5">
           <h3 className="m-0 text-lg font-strong"><Link href={`/explore/${id}`} className="wrap-anywhere text-foreground underline-offset-4 hover:underline">{name}</Link></h3>
-          <p className="m-0 text-xs text-muted-foreground">{ASSET_CLASS_LABELS[assetClass]}{symbol && ` · ${symbol}`}</p>
+          <p className="m-0 text-xs text-muted-foreground">{describeInstrument({ symbol, assetClass })}</p>
           {status !== "active" && <Badge variant="warning" className="mt-1">{INSTRUMENT_STATUSES[status]}</Badge>}
         </div>
         <div className="flex shrink-0 gap-1">
@@ -59,8 +61,8 @@ export function WatchlistTab({ onOpen, onOpenCatalog }: { onOpen: OpenForm; onOp
   const waiting = items?.filter(({ alerts }) => alerts.length > 0).length ?? 0;
   return (
     <section aria-labelledby="watchlist-heading" className="grid gap-5">
-      <div className="grid gap-1">
-        <h2 ref={heading} id="watchlist-heading" tabIndex={-1} className="m-0 font-display text-2xl font-normal tracking-title outline-none">Watchlist</h2>
+      <div className="grid">
+        <h2 ref={heading} id="watchlist-heading" tabIndex={-1} className="sr-only">Watchlist</h2>
         <p role="status" className="m-0 text-sm text-muted-foreground">{items ? `${items.length} instrumen dipantau${waiting > 0 ? `, ${waiting} perlu perhatian` : ""}` : error ? "" : "Memuat watchlist…"}</p>
       </div>
       {baseline === null && items !== undefined && items.length > 0 && <BudgetHint />}

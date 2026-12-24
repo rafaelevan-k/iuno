@@ -1,51 +1,62 @@
-import Link from "next/link";
 import type { Goal } from "@iuno/contracts";
-import { Figure } from "@/components/data/figure";
+import Link from "next/link";
+import { RisingMoon } from "@/components/data/moon";
 import { Percent } from "@/components/data/values";
-import { EmptyState } from "@/components/states/page-states";
+import { ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { describeApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import { useGoals } from "@/lib/queries/goals";
+import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
-import { Loading, panel, Section } from "./section";
+import styles from "./scene.module.css";
+
+const activeGoals = (goals: readonly Goal[] = []) => goals.filter(({ status }) => status === "active");
+/** The API lists the most important one first. */
+export const mainGoalOf = (goals: readonly Goal[] | undefined) => activeGoals(goals)[0];
+/** More than all of it is still a full moon. */
+export const shareOf = ({ progress }: Goal) => Math.min(1, Number(progress.percent) / 100);
+
+const MOON = "size-22 xl:size-42";
+const muted = "m-0 text-sm text-muted-foreground";
 
 function GoalFigures({ goal: { name, targetAmount, targetDate, plan, progress }, others }: { goal: Goal; others: number }) {
   return (
-    <article className={`${panel} grid content-start gap-5`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="m-0 min-w-0 text-lg font-strong wrap-anywhere">{name}</h3>
-        {progress.reached ? <Badge variant="positive">Tercapai</Badge> : plan.overdue && <Badge variant="negative">Tenggat terlewat</Badge>}
-      </div>
-      <div className="grid gap-2">
-        <p className="m-0 flex items-baseline justify-between gap-4 text-sm"><span id="goal-progress"><Amount value={progress.fundedAmount} className="font-strong" /> terkumpul</span><Percent value={progress.percent} /></p>
-        {/* A percentage can exceed 100; a bar cannot. */}
-        <Progress aria-labelledby="goal-progress" value={Math.min(100, Number(progress.percent))} />
-      </div>
-      <dl className="m-0 grid grid-cols-2 gap-5">
-        <Figure className="text-base" term="Target"><Amount value={targetAmount} /></Figure>
-        <Figure className="text-base" term="Tenggat"><time dateTime={targetDate}>{formatDate(targetDate)}</time></Figure>
-        {!progress.reached && plan.requiredMonthlyContribution !== null && <Figure className="text-base" term="Dibutuhkan per bulan"><Amount value={plan.requiredMonthlyContribution} /></Figure>}
-      </dl>
-      {others > 0 && <p className="m-0 text-sm text-muted-foreground">Ada {others} tujuan aktif lain dengan prioritas setelah ini.</p>}
-    </article>
+    <>
+      <h3 className="m-0 text-section font-strong tracking-title text-balance wrap-anywhere">{name}</h3>
+      <p className="m-0 text-sm"><Percent value={progress.percent} className="font-strong" /> terkumpul</p>
+      <p className={muted}><Amount value={progress.fundedAmount} /> dari <Amount value={targetAmount} /></p>
+      {progress.reached
+        ? <Badge variant="positive" className="mt-1">Tercapai</Badge>
+        : plan.overdue
+          ? <Badge variant="negative" className="mt-1">Tenggat terlewat, {formatDate(targetDate)}</Badge>
+          : <p className={cn(muted, "text-balance")}>{plan.requiredMonthlyContribution !== null && <>Butuh <Amount value={plan.requiredMonthlyContribution} fractionDigits={0} /> per bulan </>}sampai <time dateTime={targetDate}>{formatDate(targetDate)}</time></p>}
+      <Link href="/goals" className="inline-flex min-h-touch items-center text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground">{others > 0 ? `Kelola, ada ${others} tujuan aktif lain` : "Kelola tujuan"}</Link>
+    </>
   );
 }
 
-/** The API lists the most important one first. */
 export function MainGoal() {
-  const query = useGoals();
+  const { data, error, isFetching, refetch } = useGoals();
+  const goal = mainGoalOf(data);
   return (
-    <Section id="dashboard-goal" title="Tujuan utama" link={{ href: "/goals", label: "Kelola" }}>
-      <Loading query={query} what="Tujuan" className="h-64">
-        {(goals) => {
-          const [first, ...others] = goals.filter(({ status }) => status === "active");
-          return first
-            ? <GoalFigures goal={first} others={others.length} />
-            : <EmptyState icon="target" title="Belum ada tujuan aktif" description="Tujuan memberi arah untuk nominal, jangka waktu, dan alokasimu." action={<Button asChild variant="secondary"><Link href="/goals">Buat tujuan</Link></Button>} className="rounded-xl border border-border" />;
-        }}
-      </Loading>
-    </Section>
+    <section aria-labelledby="dashboard-goal" className={cn(styles.goal, styles.inside, "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 xl:grid-cols-1 xl:justify-items-center xl:gap-y-5 xl:text-center")}>
+      {data === undefined && error === null ? <Skeleton className={cn(MOON, "rounded-full bg-crater/60")} /> : <RisingMoon share={goal ? shareOf(goal) : 0} className={MOON} />}
+      <div className="grid justify-items-start gap-0.5 xl:justify-items-center">
+        <h2 id="dashboard-goal" className="m-0 text-sm font-medium text-muted-foreground">Tujuan utama</h2>
+        {error !== null && <ErrorState as="h3" title={`Tujuan belum dapat ${data ? "diperbarui" : "dimuat"}`} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
+        {data === undefined
+          ? error === null && <Skeleton role="status" aria-busy="true" aria-label="Memuat tujuan" className="h-24 w-48 bg-crater/40" />
+          : goal
+            ? <GoalFigures goal={goal} others={activeGoals(data).length - 1} />
+            : <>
+              <h3 className="m-0 text-section font-strong tracking-title">Belum ada tujuan aktif</h3>
+              <p className={muted}>Bulan ini terisi seiring uang yang kamu kumpulkan untuk satu tujuan.</p>
+              <Button asChild variant="secondary" className="mt-3"><Link href="/goals">Buat tujuan</Link></Button>
+            </>}
+      </div>
+    </section>
   );
 }

@@ -8,7 +8,7 @@ import { makeGoal } from "@/test/goal-handlers";
 import { ledgerHandlers, scenarios } from "@/test/handlers";
 import { onboardingHandlers } from "@/test/onboarding-handlers";
 import { problem } from "@/test/problems";
-import { choose, dialog, openDetails, renderPortfolio } from "@/test/render-portfolio";
+import { choose, dialog, openDetails, openNewTransaction, renderPortfolio } from "@/test/render-portfolio";
 import { recordRequests } from "@/test/requests";
 import { server } from "@/test/server";
 
@@ -84,7 +84,7 @@ describe("the history of one goal", () => {
     const { user } = await renderPortfolio();
     expect(count()).toBe(1);
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Tujuan" })).toHaveTextContent("Dana pendidikan"));
-    await user.click(screen.getByRole("button", { name: "Catat transaksi" }));
+    await openNewTransaction(user);
     expect(dialog().getByRole("combobox", { name: /^Untuk tujuan/ })).toHaveTextContent("Dana pendidikan");
   });
 

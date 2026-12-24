@@ -14,3 +14,6 @@ export const INSTRUMENT_CLASS_LABELS: Record<Exclude<AssetClass, "cash">, string
 export const isFund = (assetClass: AssetClass) => assetClass.endsWith("_fund");
 
 export const ASSET_CLASS_LABELS: Record<AssetClass, string> = { cash: "Kas", ...INSTRUMENT_CLASS_LABELS };
+
+/** What stands below the name of an instrument. */
+export const describeInstrument = ({ symbol, assetClass }: { symbol?: string | null; assetClass: AssetClass }) => `${symbol ? `${symbol}, ` : ""}${ASSET_CLASS_LABELS[assetClass]}`;

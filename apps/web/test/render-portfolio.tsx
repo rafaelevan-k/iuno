@@ -1,14 +1,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect } from "vitest";
+import { AddTransaction } from "@/components/app-shell/add-transaction";
 import { Toaster } from "@/components/ui/toast";
 import Portfolio from "@/features/portfolio/portfolio";
 import { renderPage } from "./render";
 
-/** The page with its toasts, once everything has loaded. */
+/** The page with its toasts and the button of the app frame, once everything has loaded. */
 export async function renderPortfolio() {
   const user = userEvent.setup();
-  const view = renderPage(<><Portfolio /><Toaster /></>);
+  const view = renderPage(<><AddTransaction>Catat transaksi</AddTransaction><Portfolio /><Toaster /></>);
   await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
   return { user, ...view };
 }
@@ -16,7 +17,8 @@ export async function renderPortfolio() {
 export const dialog = () => within(screen.getByRole("dialog"));
 
 export async function openNewTransaction(user: UserEvent) {
-  await user.click(screen.getByRole("button", { name: "Catat transaksi" }));
+  await user.click(screen.getByRole("link", { name: "Catat transaksi" }));
+  await screen.findByRole("dialog");
   return dialog();
 }
 

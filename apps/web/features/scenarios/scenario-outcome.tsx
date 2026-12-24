@@ -26,15 +26,15 @@ export function ScenarioOutcome({ parameters }: { parameters: ScenarioParameters
   const { data, error, isFetching, isPlaceholderData, refetch } = useScenario(parameters);
   const result = parameters === null ? undefined : data;
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 gap-8">
       {/* Always there, so a screen reader notices every new result. */}
-      <p role="status" className="m-0 max-w-[760px] text-lead leading-relaxed">{parameters === null ? "Perbaiki isian yang ditandai untuk melihat hasilnya." : result && !isPlaceholderData && summarize(result)}</p>
+      <p role="status" className="m-0 max-w-[62ch] text-lg leading-relaxed text-pretty">{parameters === null ? "Perbaiki isian yang ditandai untuk melihat hasilnya." : result && !isPlaceholderData && summarize(result)}</p>
       {parameters !== null && error && <ErrorState title="Simulasi belum dapat dihitung" description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
       {result === undefined
         ? parameters !== null && !error && <ContentSkeleton shape="overview" />
         : (
-          <div aria-busy={isPlaceholderData} className={cn("grid items-start gap-8 transition-opacity xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,.7fr)] xl:gap-6", isPlaceholderData && "opacity-60")}>
-            <div className="grid min-w-0 gap-10">
+          <div aria-busy={isPlaceholderData} className={cn("grid items-start gap-x-14 gap-y-12 transition-opacity xl:grid-cols-[minmax(0,1fr)_320px]", isPlaceholderData && "opacity-60")}>
+            <div className="grid min-w-0 gap-14">
               <ScenarioPortfolio portfolio={result.portfolio} />
               <ScenarioGoals goals={result.goals} />
               <ScenarioFinances result={result} />

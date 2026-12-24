@@ -21,7 +21,7 @@ function Marker({ state, number }: { state: StageState; number: number }) {
 /** What was really done so far. There is no percentage, because nobody knows it. */
 export function StageList({ stages }: Pick<Progress, "stages">) {
   return (
-    <ol aria-label="Tahap analisis" className="m-0 grid list-none gap-5 rounded-xl border border-border bg-panel p-5 sm:p-6">
+    <ol aria-label="Tahap analisis" className="m-0 grid list-none gap-5 rounded-xl bg-card shadow-lit p-5 sm:p-6">
       {stages.map(({ stage, state }, index) => (
         <li key={stage} aria-current={state === "running" ? "step" : undefined} className="flex items-start gap-4">
           <Marker state={state} number={index + 1} />

@@ -43,7 +43,7 @@ export function Answer({ answer, sent, isLatest, kinds, onShare, onSuggest }: An
     case "answered": {
       const { topic, summary, facts, inferences, assumptions, missing, watchFor, reviewOn, followUps, writtenBy } = answer;
       return (
-        <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 gap-8">
           <Conclusion statement={summary} sent={sent} />
           <Statements title={topic === "term" ? "Dari daftar istilah Iuno" : "Fakta dari datamu"} statements={facts} sent={sent} />
           <Statements title="Kesimpulan AI" note="Bisa keliru, walaupun faktanya benar." statements={inferences} sent={sent} />
@@ -65,7 +65,7 @@ function Gaps({ gaps, isLatest, kinds, onShare }: Pick<AnswerProps, "isLatest" |
   const id = useId();
   if (gaps.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="grid gap-3 rounded-lg border border-warning/30 bg-warning/5 p-4">
+    <section aria-labelledby={id} className="grid gap-3 rounded-lg bg-warning/10 p-4">
       <h3 id={id} className="m-0 text-base font-strong">Data yang kurang</h3>
       <ul className="m-0 grid list-none gap-3 p-0">
         {gaps.map((gap, index) => {
@@ -98,7 +98,7 @@ function FollowUps({ questions, onSuggest }: { questions: readonly string[]; onS
 }
 
 export const Suggestions = ({ questions, onSuggest }: { questions: readonly string[]; onSuggest: (question: string) => void }) => (
-  <ul className="m-0 grid list-none gap-2 p-0">
-    {questions.map((question) => <li key={question}><button type="button" className="flex min-h-touch w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-white/2 px-4 py-2.5 text-left text-sm leading-relaxed transition-colors hover:border-iuno-blue/35" onClick={() => onSuggest(question)}><span className="min-w-0 wrap-anywhere">{question}</span><Icon name="arrow" className="size-4 shrink-0 text-iuno-blue-soft" /></button></li>)}
+  <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+    {questions.map((question) => <li key={question} className="min-w-0"><button type="button" className="min-h-touch cursor-pointer rounded-xl bg-crater/60 px-4 py-2 text-left text-sm leading-snug wrap-anywhere text-moon-muted-bright shadow-lit transition-[color,background-color,scale] hover:bg-crater hover:text-foreground active:scale-98" onClick={() => onSuggest(question)}>{question}</button></li>)}
   </ul>
 );

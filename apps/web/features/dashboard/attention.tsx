@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
@@ -9,7 +8,7 @@ import { useDecisionQuality } from "@/lib/queries/reviews";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
 import { useWatchlist } from "@/lib/queries/watchlist";
 import { baselineFindings, portfolioFindings, reviewFindings, riskFindings, watchlistFindings, type Finding } from "./findings";
-import { panel, Section } from "./section";
+import { Section } from "./section";
 
 type Check = {
   name: string;
@@ -29,11 +28,11 @@ function useChecks(): Check[] {
   ];
 }
 
-const note = "m-0 text-sm leading-relaxed text-muted-foreground";
+const note = "m-0 text-sm text-muted-foreground";
 
 function Failed({ checks }: { checks: Check[] }) {
   return (
-    <div role="alert" className="grid justify-items-start gap-3 rounded-md border border-negative/30 bg-negative/5 p-4 text-sm leading-relaxed">
+    <div role="alert" className="grid justify-items-start gap-3 rounded-md bg-negative/10 p-4 text-sm">
       <p className="m-0"><strong>Belum dapat diperiksa:</strong> {checks.map(({ name }) => name).join(", ")}.</p>
       <Button variant="secondary" disabled={checks.some(({ query }) => query.isFetching)} onClick={() => checks.forEach(({ query }) => void query.refetch())}>Periksa lagi</Button>
     </div>
@@ -49,16 +48,16 @@ export function Attention() {
   const judged = checks.filter((check) => check.findings !== null);
   return (
     <Section id="dashboard-attention" title="Perlu perhatian">
-      <div className={`${panel} grid content-start gap-5`}>
+      <div className="grid content-start gap-5">
         {findings.length > 0 && (
-          <ul aria-labelledby="dashboard-attention" className="m-0 grid list-none gap-5 p-0">
+          <ul aria-labelledby="dashboard-attention" className="m-0 grid list-none p-0">
             {findings.map(({ key, icon, title, detail, href, action }) => (
-              <li key={key} className="flex items-start gap-3 border-border not-first:border-t not-first:pt-5">
-                <Icon name={icon} className="mt-1 size-4 shrink-0 text-warning" />
-                <div className="grid min-w-0 gap-1.5">
+              <li key={key} className="group relative -mx-3 flex items-start gap-3.5 rounded-lg p-3 transition-colors hover:bg-card">
+                <Icon name={icon} className="mt-0.5 size-5 shrink-0 text-warning" />
+                <div className="grid min-w-0 gap-1">
                   <h3 className="m-0 text-sm font-strong">{title}</h3>
                   <p className={note}>{detail}</p>
-                  <Link href={href} className="inline-flex min-h-touch items-center gap-1.5 justify-self-start text-sm text-iuno-blue-soft underline-offset-4 hover:underline">{action}<Icon name="arrow" className="size-3.5" /></Link>
+                  <Link href={href} className="justify-self-start text-sm font-medium text-iuno-blue-soft underline-offset-4 group-hover:underline [--touch-min:0] after:absolute after:inset-0">{action}</Link>
                 </div>
               </li>
             ))}
@@ -68,7 +67,7 @@ export function Attention() {
         {pending && <Skeleton role="status" aria-busy="true" aria-label="Memeriksa yang perlu perhatian" className="h-24 rounded-lg" />}
         {!pending && failed.length === 0 && findings.length === 0 && (judged.length === 0
           ? <p className={note}>Belum ada yang bisa diperiksa. Bagian ini mulai bekerja setelah ada transaksi, kondisi keuangan, atau profil risiko yang tercatat.</p>
-          : <div className="grid gap-3"><Badge variant="positive"><Icon name="check" />Tidak ada yang perlu perhatian</Badge><p className={note}>Sudah diperiksa: {judged.map(({ name }) => name).join(", ")}.</p></div>)}
+          : <div className="grid gap-2"><p className="m-0 flex items-center gap-2 font-strong"><Icon name="check" className="size-5 text-positive" />Tidak ada yang perlu perhatian</p><p className={note}>Sudah diperiksa: {judged.map(({ name }) => name).join(", ")}.</p></div>)}
       </div>
     </Section>
   );

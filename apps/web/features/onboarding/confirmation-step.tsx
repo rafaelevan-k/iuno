@@ -76,9 +76,9 @@ export function ConfirmationStep({ pending, error, onBack, onEdit }: Confirmatio
 function Review({ title, step, disabled, onEdit, children }: { title: string; step: OnboardingStep; disabled: boolean; onEdit: (step: OnboardingStep) => void; children: React.ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid min-w-0 gap-5 rounded-xl border border-border p-5 sm:p-6">
+    <section aria-labelledby={id} className="grid min-w-0 gap-5 rounded-xl bg-card p-5 shadow-lit sm:p-7">
       <div className="flex items-center justify-between gap-4">
-        <h2 id={id} className="m-0 font-display text-2xl font-normal tracking-title">{title}</h2>
+        <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
         <Button variant="link" className="-mr-4" disabled={disabled} aria-label={`Ubah ${title.toLowerCase()}`} onClick={() => onEdit(step)}>Ubah</Button>
       </div>
       {children}
@@ -128,7 +128,7 @@ function BaselineReview({ baseline }: { baseline: FinancialBaseline }) {
         { term: "Berlaku sejak", value: formatDate(baseline.effectiveFrom) },
       ]} />
       {baseline.warnings.map(({ code, message }) => (
-        <p key={code} className="m-0 flex items-start gap-3 rounded-md border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-relaxed"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />{message}</p>
+        <p key={code} className="m-0 flex items-start gap-3 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />{message}</p>
       ))}
     </>
   );
