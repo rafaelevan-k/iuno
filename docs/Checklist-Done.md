@@ -300,8 +300,8 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C11. Behavior dan Journal — P1
 
-- [~] Implementasikan journal CRUD dan offline draft. API sudah ada; tampilan dan draft offline belum.
-- [~] Buat field thesis, emotion, expectation, dan review date. API sudah ada; tampilannya belum.
+- [~] Implementasikan journal CRUD dan offline draft. CRUD dan draft di perangkat sudah ada; membuka halamannya tanpa koneksi belum (FE31).
+- [x] Buat field thesis, emotion, expectation, dan review date.
 - [ ] Implementasikan decision/outcome review.
 - [ ] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis.
 - [ ] Tampilkan evidence dan confidence setiap behavior signal.

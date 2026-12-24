@@ -5,9 +5,9 @@ import { loginPath } from "@/lib/auth/redirect";
 
 const MAX_RETRIES = 2;
 
-/** Only failures that can pass by themselves. A 4xx gets the same answer again. */
+/** Only failures that can pass by themselves. A 4xx gets the same answer again, and so does a missing key of the journal. */
 export function isTransient(error: unknown) {
-  return error instanceof IunoApiError && (error.code === "NETWORK" || error.code === "TIMEOUT" || error.status >= 500);
+  return error instanceof IunoApiError && error.code !== "JOURNAL_UNAVAILABLE" && (error.code === "NETWORK" || error.code === "TIMEOUT" || error.status >= 500);
 }
 
 export function createQueryClient({ retryDelay }: { retryDelay?: number } = {}) {

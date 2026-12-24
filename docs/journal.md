@@ -19,6 +19,14 @@ Jurnal di `/v1/journal` mencatat alasanmu, bukan cuma transaksinya: tesis, ekspe
 - **Jawaban untuk perubahan** hanya berisi ID dan versi. Jawaban itu disimpan 24 jam supaya permintaan bisa diulang dengan aman, jadi isinya tidak boleh ikut.
 - **Pencarian teks dan perasaan** membuka entri satu per satu di server, karena database tidak bisa membacanya. Pencarian ini makin lama kalau jurnalnya makin panjang.
 
+## Di web
+
+Halamannya ada di `/behavior`, dengan pencarian, filter perasaan dan instrumen, dan daftar entri yang tanggal tinjaunya sudah tiba. Kodenya ada di `apps/web/features/journal`.
+
+- **Draf** tersimpan di perangkat setiap kali kamu mengetik, jadi tidak hilang kalau tab tertutup atau sesi habis. Ada satu draf untuk entri baru dan satu untuk tiap entri yang sedang diubah. **Draf tidak dienkripsi.** Draf hilang saat disimpan, dibuang, atau kamu keluar dari akun.
+- **Izin AI tidak ikut pulih dari draf** entri baru. Kalau izinnya dicabut dari tempat lain selagi kamu menulis, izin itu juga tidak menyala lagi.
+- **Entri yang diubah dari tempat lain** tidak tertimpa diam-diam. Formulirnya menampilkan isi terbaru, lalu kamu memilih memakainya atau melanjutkan tulisanmu.
+
 ## Menghapus
 
 Entri yang dihapus langsung hilang dari daftar dan bisa dikembalikan lewat `POST /v1/journal/:id/restore`. Setelah masa simpan `deletedJournals` di [Pengaturan](settings.md#masa-simpan) lewat, entri itu dihapus permanen oleh job yang berjalan tiap jam.
@@ -29,7 +37,7 @@ Setiap teks dienkripsi dengan AES-256-GCM sebelum sampai ke database. Database m
 
 - **Terikat pada tempatnya:** teks yang dipindah ke entri, pengguna, atau isian lain tidak bisa dibuka, begitu juga teks yang diubah.
 - **Panjangnya disamarkan** per 32 byte, supaya panjang teks tidak membocorkan perasaan yang dipilih.
-- **Tanpa kunci, jurnal mati.** API menjawab 503 dan tidak pernah menyimpan teks yang bisa dibaca sebagai gantinya.
+- **Tanpa kunci, jurnal mati.** API menjawab 503 `JOURNAL_UNAVAILABLE` dan tidak pernah menyimpan teks yang bisa dibaca sebagai gantinya.
 
 ### Memasang kunci
 

@@ -1,2 +1,11 @@
-import { ModulePage } from "@/components/module-page/module-page";
-export default function BehaviorPage() { return <ModulePage eyebrow="Decision quality" title="Jurnal & perilaku" description="Catat tesis, emosi, keputusan, dan hasil untuk menilai kualitas proses—bukan hanya return jangka pendek." icon="journal" primaryAction="Tulis jurnal" stats={[{label:"Konsistensi rencana",value:"82%",note:"12 keputusan terakhir"},{label:"Cooling-off",value:"Aktif",note:"Untuk sinyal FOMO"},{label:"Review mendatang",value:"2",note:"Dalam 14 hari"}]} sectionTitle="Tinjauan terbaru" items={[{title:"Mengapa ingin menjual RDO?",description:"Emosi: khawatir · keputusan ditunda",meta:"Drawdown −2,8% belum membatalkan tesis",status:"Tinjau 12 Agu"},{title:"Menambah saat harga naik",description:"Sinyal urgensi tinggi · cooling-off aktif",meta:"Dikoreksi pengguna: bukan FOMO",status:"Terkoreksi"},{title:"Kontribusi Juli",description:"Mengikuti budget dan target alokasi",meta:"Proses sesuai rencana",status:"Baik"}]} asideTitle="Insight bukan diagnosis." asideCopy="Kamu dapat melihat bukti, mengoreksi, menonaktifkan, atau menghapus setiap sinyal perilaku." />; }
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/states/page-skeleton";
+import Journal from "@/features/journal/journal";
+
+export const metadata: Metadata = { title: "Jurnal" };
+
+export default function BehaviorPage() {
+  // Reading the filters from the address needs the browser; until then the page is a skeleton.
+  return <Suspense fallback={<PageSkeleton shape="rows" />}><Journal /></Suspense>;
+}

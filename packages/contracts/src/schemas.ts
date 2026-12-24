@@ -53,6 +53,7 @@ const problemCodeValues = [
   "PROFILE_INCOMPLETE",
   "JOB_CONFLICT",
   "CONFIRMATION_REQUIRED",
+  "JOURNAL_UNAVAILABLE",
   "SERVICE_UNAVAILABLE",
   "INTERNAL_SERVER_ERROR",
 ] as const;
@@ -79,6 +80,8 @@ export const PROBLEM_CODES = {
   profileIncomplete: "PROFILE_INCOMPLETE",
   jobConflict: "JOB_CONFLICT",
   confirmationRequired: "CONFIRMATION_REQUIRED",
+  /** Nobody can read or write the journal until its key is on the server. */
+  journalUnavailable: "JOURNAL_UNAVAILABLE",
   serviceUnavailable: "SERVICE_UNAVAILABLE",
   internalServerError: "INTERNAL_SERVER_ERROR",
 } as const satisfies Record<string, ProblemCode>;

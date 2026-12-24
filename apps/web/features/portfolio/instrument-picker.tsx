@@ -21,6 +21,8 @@ type InstrumentPickerProps = {
   /** These come first: what a transaction of this type is usually about. */
   usual: readonly KnownInstrument["assetClass"][];
   disabled: boolean;
+  /** Without an instrument is fine too, so the list stays away until something is typed. */
+  optional?: boolean;
   onSelect: (id: string) => void;
   /** Left out where only what is in the catalog can be chosen. */
   onNew?: (name: string) => void;
@@ -29,7 +31,7 @@ type InstrumentPickerProps = {
 };
 
 /** Searches the catalog first, so an instrument is only recorded as new when it is not there. */
-export function InstrumentPicker({ instruments, selected, usual, disabled, onSelect, onNew, control, ref }: InstrumentPickerProps) {
+export function InstrumentPicker({ instruments, selected, usual, disabled, optional = false, onSelect, onNew, control, ref }: InstrumentPickerProps) {
   const [query, setQuery] = useState("");
   const found = useMemo(() => {
     const matches = searchInstruments(query, instruments ?? []);
@@ -41,12 +43,14 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, onSel
     return (
       <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
         <span className="grid min-w-0 gap-0.5 text-sm"><strong className="font-strong wrap-anywhere">{selected.name}</strong><span className="text-xs text-muted-foreground">{describe(selected)}</span></span>
-        <Button variant="secondary" disabled={disabled} aria-label="Ganti instrumen" onClick={() => { setQuery(""); onSelect(""); }}>Ganti</Button>
+        <Button variant="secondary" disabled={disabled} aria-label={optional ? "Lepas instrumen" : "Ganti instrumen"} onClick={() => { setQuery(""); onSelect(""); }}>{optional ? "Lepas" : "Ganti"}</Button>
       </div>
     );
   }
 
   const name = query.trim();
+  const waiting = optional && name === "";
+  const shown = waiting ? [] : found.slice(0, SHOWN);
   return (
     <Command label="Instrumen" shouldFilter={false} loop className="grid gap-2">
       <Command.Input
@@ -58,8 +62,8 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, onSel
         placeholder="Cari nama atau kode"
         className={cn(fieldClassName, "h-touch")}
       />
-      <Command.List label="Instrumen yang cocok" className="max-h-56 overflow-y-auto rounded-md border border-border p-1">
-        {found.slice(0, SHOWN).map((instrument) => (
+      <Command.List label="Instrumen yang cocok" className={cn("max-h-56 overflow-y-auto rounded-md border border-border p-1", waiting && "hidden")}>
+        {shown.map((instrument) => (
           <Command.Item key={instrument.id} value={instrument.id} onSelect={() => { setQuery(""); onSelect(instrument.id); }} className={ITEM}>
             <span className="grid min-w-0 gap-0.5"><span className="wrap-anywhere">{instrument.name}</span><span className="text-xs text-muted-foreground">{describe(instrument)}</span></span>
           </Command.Item>
@@ -73,6 +77,7 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, onSel
       <p role="status" className="m-0 text-xs text-muted-foreground">
         {instruments === undefined ? `Katalog belum dapat dimuat.${onNew ? " Kamu tetap bisa mencatat instrumen baru." : ""}`
           : instruments.length === 0 ? onNew ? "Katalog masih kosong. Catat instrumen baru untuk memulai." : "Tidak ada instrumen lain di katalog."
+          : waiting ? ""
           : found.length === 0 ? "Tidak ada yang cocok di katalog."
           : found.length > SHOWN ? `Menampilkan ${SHOWN} dari ${found.length}. Ketik untuk mempersempit.` : `${found.length} instrumen cocok.`}
       </p>

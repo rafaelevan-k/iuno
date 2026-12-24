@@ -103,6 +103,11 @@ const problemDefinitions = {
     title: "Job conflict",
     defaultDetail: "The state of the job does not allow this.",
   },
+  [PROBLEM_CODES.journalUnavailable]: {
+    status: 503,
+    title: "Journal unavailable",
+    defaultDetail: "The key that the journal is encrypted with is not on this server.",
+  },
   [PROBLEM_CODES.serviceUnavailable]: {
     status: 503,
     title: "Service unavailable",

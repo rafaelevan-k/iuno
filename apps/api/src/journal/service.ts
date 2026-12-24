@@ -153,13 +153,13 @@ export class JournalService {
     try {
       return this.requireCipher().open(row);
     } catch (error) {
-      if (error instanceof MissingJournalKeyError) throw new ApiError(PROBLEM_CODES.serviceUnavailable, "Sebagian jurnal belum bisa dibuka, karena kuncinya belum dipasang di server.");
+      if (error instanceof MissingJournalKeyError) throw new ApiError(PROBLEM_CODES.journalUnavailable, "Sebagian jurnal belum bisa dibuka, karena kuncinya belum dipasang di server.");
       throw error;
     }
   }
 
   private requireCipher(): JournalCipher {
-    if (this.cipher === undefined) throw new ApiError(PROBLEM_CODES.serviceUnavailable, "Jurnal belum aktif. Isi JOURNAL_ENCRYPTION_KEYS di server dulu.");
+    if (this.cipher === undefined) throw new ApiError(PROBLEM_CODES.journalUnavailable, "Jurnal belum aktif. Isi JOURNAL_ENCRYPTION_KEYS di server dulu.");
     return this.cipher;
   }
 }

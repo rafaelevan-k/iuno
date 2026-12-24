@@ -143,7 +143,7 @@ describe("journal", () => {
   it("is off without a key instead of storing readable text", async () => {
     const without = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db) });
     for (const answer of [await browser(without).get(JOURNAL), await send("post", JOURNAL, { thesis: "Tidak disimpan" }, without)]) {
-      expect(answer).toMatchObject({ status: 503, body: { code: PROBLEM_CODES.serviceUnavailable, detail: expect.stringContaining("JOURNAL_ENCRYPTION_KEYS") } });
+      expect(answer).toMatchObject({ status: 503, body: { code: PROBLEM_CODES.journalUnavailable, detail: expect.stringContaining("JOURNAL_ENCRYPTION_KEYS") } });
     }
     expect(await database.db.select().from(journalEntries)).toEqual([]);
   });

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { removeAllDrafts } from "@/lib/journal-drafts";
 import { signOut } from "./client";
 import { describeAuthError } from "./errors";
 import { leaveFor } from "./leave";
@@ -12,6 +13,7 @@ export function useSignOut() {
     setError(null);
     try {
       await signOut();
+      removeAllDrafts();
       leaveFor("/login");
     } catch (failure) {
       setError(`Belum berhasil keluar. ${describeAuthError(failure)}`);
