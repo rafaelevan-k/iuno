@@ -19,6 +19,7 @@ import { useRecommendation } from "@/lib/queries/recommendations";
 import { ACTIONS } from "./actions";
 import { Candidates } from "./candidates";
 import { Claims } from "./claims";
+import { DecisionPanel } from "./decision-panel";
 import { Evidence, namesIn } from "./evidence";
 import { MoneyPlan } from "./money-plan";
 import { HISTORY_PAGE, requestAddress } from "./request-address";
@@ -92,6 +93,7 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
           </Section>
           <Section title="Alasan"><Claims claims={reasons} {...claims} /></Section>
           {risks.length > 0 && <Section title="Risiko"><Claims claims={risks} {...claims} /></Section>}
+          <Section title="Keputusanmu"><DecisionPanel recommendation={recommendation} stale={stale} /></Section>
           <Section title="Pilihan lain yang juga cocok">
             {alternatives.length === 0
               ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Tidak ada pilihan lain yang lolos semua batasmu.</p>

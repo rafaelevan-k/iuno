@@ -109,6 +109,8 @@ Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Setiap angka p
 - **Menautkan transaksi:** isi `recommendationId` saat mencatat transaksi. Rekomendasinya harus sudah kamu terima. Tautan itu tetap ada walaupun kamu berubah pikiran sesudahnya, karena transaksinya memang terjadi.
 - **Alasan disimpan tanpa enkripsi**, berbeda dengan [jurnal](journal.md). Keputusan tidak bisa diubah, jadi kuncinya tidak akan pernah bisa diganti. Tulis hal yang pribadi di jurnal.
 
+Di web, semua ini ada di bagian "Keputusanmu" pada halaman detail, setelah alasan dan risiko, bersama disclaimer. Tidak ada pilihan atau nominal yang sudah terisi. Sebelum menerima rekomendasi beli, kamu mencentang bahwa kamu membeli sendiri di luar Iuno. Nominal di atas usulan tetap boleh, dengan peringatan bahwa Iuno belum memeriksanya terhadap batas porsi dan kas. Setelah diterima, "Catat pembelian" membuka formulir transaksi yang sudah terisi sebagian; transaksinya baru tersimpan setelah kamu melengkapi dan menyimpannya.
+
 ## Rekonstruksi
 
 `reconstruct(db, userId, recommendationId)` menghitung ulang keputusan dari snapshot dan kebijakan yang tersimpan, lalu membandingkannya dengan yang diterbitkan. Harga, profil, atau katalog yang berubah sesudahnya tidak berpengaruh. Snapshot yang isinya tidak cocok dengan sidik jarinya ditolak.

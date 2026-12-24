@@ -1,4 +1,4 @@
-import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationJobSchema, RecommendationListItemSchema, RecommendationPageSchema, RecommendationSchema, SettingsSchema, type CreateRecommendationRequest, type Recommendation, type RecommendationJob, type RecommendationJobEvent, type RecommendationListItem, type RecommendationStage, type Settings } from "@iuno/contracts";
+import { CreateRecommendationRequestSchema, PROBLEM_CODES, RecommendationDecisionListSchema, RecommendationDecisionSchema, RecommendationJobSchema, RecommendationListItemSchema, RecommendationPageSchema, RecommendationSchema, RecordDecisionSchema, SettingsSchema, type CreateRecommendationRequest, type Recommendation, type RecommendationDecision, type RecommendationJob, type RecommendationJobEvent, type RecommendationListItem, type RecommendationStage, type Settings } from "@iuno/contracts";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { fixture } from "./fixtures";
@@ -54,10 +54,14 @@ export const makeRecommendation = (overrides: Partial<Recommendation> = {}): Rec
 export const listed = ({ id, jobId, createdAt, action, summary, confidence, request, investableCash, remainingCash }: Recommendation): RecommendationListItem =>
   fixture(RecommendationListItemSchema, { id, jobId, createdAt, action, summary, confidence: confidence.level, goal: request.goal, amount: request.amount, investableCash, remainingCash });
 
+export const makeDecision = (overrides: Partial<RecommendationDecision> = {}): RecommendationDecision =>
+  fixture(RecommendationDecisionSchema, { id: crypto.randomUUID(), decision: "accept", actualAmount: null, reason: null, emotion: null, reviewOn: null, decidedAt: "2026-12-24T04:00:00.000Z", ...overrides });
+
 /** Accepts requests as the API does: the same key is the same request. `state` shows what was accepted. */
-export function recommendationHandlers({ settings = makeSettings(), jobs = [], recommendations = [] }: { settings?: Settings; jobs?: RecommendationJob[]; recommendations?: Recommendation[] } = {}) {
-  const state = { settings, jobs: [...jobs], recommendations: [...recommendations], requests: [] as CreateRecommendationRequest[] };
+export function recommendationHandlers({ settings = makeSettings(), jobs = [], recommendations = [], decisions = [] }: { settings?: Settings; jobs?: RecommendationJob[]; recommendations?: Recommendation[]; decisions?: RecommendationDecision[] } = {}) {
+  const state = { settings, jobs: [...jobs], recommendations: [...recommendations], decisions: [...decisions], requests: [] as CreateRecommendationRequest[] };
   const keys = new Map<string, RecommendationJob>();
+  const decided = new Map<string, RecommendationDecision>();
   const handlers: HttpHandler[] = [
     http.get("*/v1/settings", () => HttpResponse.json(state.settings)),
     http.post("*/v1/recommendation-requests", async ({ request }) => {
@@ -103,6 +107,17 @@ export function recommendationHandlers({ settings = makeSettings(), jobs = [], r
     http.get("*/v1/recommendations/:id", ({ request, params }) => {
       const found = state.recommendations.find(({ id }) => id === params.id);
       return found ? HttpResponse.json(found) : problem(request, 404, PROBLEM_CODES.resourceNotFound, "Rekomendasi tidak ditemukan.");
+    }),
+    // Those of the one recommendation a test shows.
+    http.get("*/v1/recommendations/:id/decisions", () => HttpResponse.json(fixture(RecommendationDecisionListSchema, { items: state.decisions }))),
+    http.post("*/v1/recommendations/:id/decision", async ({ request }) => {
+      const input = await readMutation(request, RecordDecisionSchema);
+      if (input instanceof Response) return input;
+      const key = request.headers.get("Idempotency-Key")!;
+      const decision = decided.get(key) ?? makeDecision({ ...input, decidedAt: new Date().toISOString() });
+      if (!decided.has(key)) state.decisions.unshift(decision);
+      decided.set(key, decision);
+      return HttpResponse.json(decision, { status: 201 });
     }),
   ];
   return { state, handlers };

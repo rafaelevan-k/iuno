@@ -7,7 +7,7 @@ import { lossExampleAmount, splitLoss } from "@iuno/domain/profile";
 import { useEffect, useId, useState } from "react";
 import { Money } from "@/components/data/values";
 import { Button } from "@/components/ui/button";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { StepActions } from "@/components/ui/step-actions";
 import { DIMENSIONS } from "./dimensions";
 
@@ -129,17 +129,10 @@ function QuestionField({ question, value, onChange, optionId, monthlyBudget, err
       {error && <p id={`${id}-error`} className="m-0 text-sm text-negative">Pilih satu jawaban.</p>}
       <RadioGroup aria-labelledby={id} aria-describedby={describedBy || undefined} aria-invalid={error} required value={value} onValueChange={onChange} disabled={disabled} className="gap-2">
         {question.options.map(({ id: option, label, lossPercent }) => (
-          <label
-            key={option}
-            htmlFor={optionId(option)}
-            className="flex min-h-touch cursor-pointer items-center gap-3 rounded-md border border-border px-4 py-2.5 text-sm leading-snug transition-colors duration-(--duration-base) hover:border-iuno-blue/35 has-disabled:cursor-not-allowed has-data-[state=checked]:border-iuno-blue-soft has-data-[state=checked]:bg-iuno-blue/8"
-          >
-            <RadioGroupItem id={optionId(option)} value={option} />
-            <span className="grid gap-0.5">
-              {label}
-              {lossPercent !== null && <LossExample investedMinor={example.investedMinor} lossPercent={lossPercent} />}
-            </span>
-          </label>
+          <RadioCard key={option} id={optionId(option)} value={option}>
+            {label}
+            {lossPercent !== null && <LossExample investedMinor={example.investedMinor} lossPercent={lossPercent} />}
+          </RadioCard>
         ))}
       </RadioGroup>
     </div>

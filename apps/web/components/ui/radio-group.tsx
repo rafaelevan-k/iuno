@@ -16,4 +16,17 @@ function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof Rad
   );
 }
 
-export { RadioGroup, RadioGroupItem };
+/** An answer that can be pressed anywhere on its frame. */
+function RadioCard({ children, id, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Item> & { id: string }) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex min-h-touch cursor-pointer items-center gap-3 rounded-md border border-border px-4 py-2.5 text-sm leading-snug transition-colors duration-(--duration-base) hover:border-iuno-blue/35 has-disabled:cursor-not-allowed has-data-[state=checked]:border-iuno-blue-soft has-data-[state=checked]:bg-iuno-blue/8"
+    >
+      <RadioGroupItem id={id} {...props} />
+      <span className="grid min-w-0 gap-0.5">{children}</span>
+    </label>
+  );
+}
+
+export { RadioCard, RadioGroup, RadioGroupItem };

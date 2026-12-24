@@ -12,6 +12,8 @@ import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { calculatedFigureDigits, calculateTradeFigure, checkGrossAmount, MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS, type TradeFigures } from "@iuno/domain/portfolio";
 import { z } from "zod";
 import { formatMoney, fromJakartaInput, signOf, toJakartaInput } from "@/lib/format";
+import { isFund } from "@/lib/asset-classes";
+import type { KnownInstrument } from "@/lib/instrument-search";
 import { assetClassesOf, isFundType, type TransactionType } from "./transaction-types";
 
 /** Clocks differ a little, and the form is precise to the minute. */
@@ -88,6 +90,22 @@ export function emptyForm(type: TransactionType, goalId = ""): TransactionForm {
     quantity: "", unitPrice: "", grossAmount: "", feeAmount: "", taxAmount: "", occurredAt: toJakartaInput(new Date()), notes: "",
   };
 }
+
+/** A purchase that follows a recommendation the user accepted. */
+export type FollowedPurchase = {
+  recommendationId: string;
+  instrument: KnownInstrument;
+  /** Null when it is not known how much went to this one. */
+  amount: string | null;
+};
+
+/** Units and price stay empty: only the user's own confirmation has the real ones. */
+export const formFollowing = ({ recommendationId, instrument, amount }: FollowedPurchase, goalId: string | undefined): TransactionForm => ({
+  ...emptyForm(isFund(instrument.assetClass) ? "subscription" : "buy", goalId),
+  recommendationId,
+  instrumentId: instrument.id,
+  grossAmount: canonical(amount, MONEY_FRACTION_DIGITS),
+});
 
 export const formOf = (entry: PortfolioTransaction): TransactionForm => ({
   ...emptyForm(entry.type, entry.goalId ?? ""),

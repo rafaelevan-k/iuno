@@ -17,12 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { describeApiError, fieldErrorsOf } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatMoney, signOf } from "@/lib/format";
-import { findSimilarInstruments } from "@/lib/instrument-search";
+import { findSimilarInstruments, type KnownInstrument } from "@/lib/instrument-search";
 import { useGoals } from "@/lib/queries/goals";
 import { useSaveTransaction } from "@/lib/queries/portfolio";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { InstrumentPicker } from "./instrument-picker";
-import { calculate, emptyForm, expectedGross, formOf, toRequest, TRADE_FIELDS, TransactionFormSchema, type TradeField, type TransactionForm } from "./transaction-form";
+import { calculate, emptyForm, expectedGross, formFollowing, formOf, toRequest, TRADE_FIELDS, TransactionFormSchema, type FollowedPurchase, type TradeField, type TransactionForm } from "./transaction-form";
 import { AMOUNT_LABELS, assetClassesOf, isFundType, transactionButtonId, TYPE_GROUPS, TYPE_LABELS, type TransactionType } from "./transaction-types";
 
 /** The form fields that carry the API's names. */
@@ -37,9 +37,12 @@ type TransactionDialogProps = {
   editing: PortfolioTransaction | null;
   /** Undefined until the catalog has loaded. */
   instruments: PortfolioInstrument[] | undefined;
-  initialType: TransactionType;
+  /** What a new entry starts with. Not needed when it follows a recommendation. */
+  initialType?: TransactionType;
   /** Chosen beforehand, for example because only this goal's entries are on screen. */
   initialGoalId?: string | undefined;
+  /** Fills in what an accepted recommendation tells about the purchase. */
+  follows?: FollowedPurchase | undefined;
   onClose: () => void;
   onSaved: (message: string) => void;
 };
@@ -67,13 +70,13 @@ export function TransactionDialog({ onClose, ...form }: TransactionDialogProps) 
   );
 }
 
-function TransactionFields({ editing, instruments, initialType, initialGoalId, onSaved, onSavingChange }: Omit<TransactionDialogProps, "onClose"> & { onSavingChange: (saving: boolean) => void }) {
+function TransactionFields({ editing, instruments, initialType = "cash_deposit", initialGoalId, follows, onSaved, onSavingChange }: Omit<TransactionDialogProps, "onClose"> & { onSavingChange: (saving: boolean) => void }) {
   const save = useSaveTransaction();
   const keyFor = useIdempotencyKey();
   const goals = useGoals().data;
   const [newInstrumentKey] = useState(() => crypto.randomUUID());
   const { control, register, handleSubmit, getValues, setValue, setError, clearErrors, setFocus, formState: { errors, isSubmitted } } = useForm<TransactionForm>({
-    defaultValues: editing === null ? emptyForm(initialType, initialGoalId) : formOf(editing),
+    defaultValues: editing !== null ? formOf(editing) : follows ? formFollowing(follows, initialGoalId) : emptyForm(initialType, initialGoalId),
     resolver: validate,
     shouldFocusError: false,
   });
@@ -91,7 +94,8 @@ function TransactionFields({ editing, instruments, initialType, initialGoalId, o
   const isFund = isFundType(type);
   const usual = assetClassesOf(type);
   // The entry's own instrument is known, also while the catalog is not.
-  const catalog = useMemo(() => editing?.instrument && !instruments?.some(({ id }) => id === editing.instrument?.id) ? [editing.instrument, ...(instruments ?? [])] : instruments, [editing, instruments]);
+  const known = editing?.instrument ?? follows?.instrument;
+  const catalog = useMemo((): readonly KnownInstrument[] | undefined => known && !instruments?.some(({ id }) => id === known.id) ? [known, ...(instruments ?? [])] : instruments, [known, instruments]);
   const { same, similar } = useMemo(() => form.isNewInstrument ? findSimilarInstruments({ name: form.instrumentName, symbol: form.instrumentSymbol }, catalog ?? []) : { same: undefined, similar: [] }, [form.isNewInstrument, form.instrumentName, form.instrumentSymbol, catalog]);
   const mismatch = expectedGross(form);
 
@@ -180,7 +184,7 @@ function TransactionFields({ editing, instruments, initialType, initialGoalId, o
     })(event)}>
       <DialogHeader>
         <DialogTitle>{editing === null ? "Catat transaksi" : "Koreksi transaksi"}</DialogTitle>
-        <DialogDescription>Catat yang sudah terjadi di bank, broker, atau agen reksa danamu. Iuno tidak menjalankan transaksi.</DialogDescription>
+        <DialogDescription>Catat yang sudah terjadi di bank, broker, atau agen reksa danamu. Iuno tidak menjalankan transaksi.{follows && " Isian awalnya berasal dari rekomendasi yang kamu terima. Lengkapi unit, harga, dan biayanya sesuai bukti transaksimu."}</DialogDescription>
       </DialogHeader>
 
       <div className="grid gap-5 sm:grid-cols-2">

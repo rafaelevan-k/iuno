@@ -1,4 +1,4 @@
-import { RecommendationJobSchema, RecommendationPageSchema, RecommendationSchema, type CreateRecommendationRequest, type RecommendationQuery } from "@iuno/contracts";
+import { RecommendationDecisionListSchema, RecommendationDecisionSchema, RecommendationJobSchema, RecommendationPageSchema, RecommendationSchema, type CreateRecommendationRequest, type RecommendationQuery, type RecordDecision } from "@iuno/contracts";
 import { apiRequest, mutationHeaders } from "./client";
 
 export const requestRecommendation = (input: CreateRecommendationRequest, idempotencyKey: string) =>
@@ -19,3 +19,9 @@ export function getRecommendationPage({ action, limit, cursor }: Partial<Recomme
 }
 
 export const getRecommendation = (id: string) => apiRequest(`/v1/recommendations/${id}`, RecommendationSchema);
+
+/** Newest first. */
+export const getDecisions = async (id: string) => (await apiRequest(`/v1/recommendations/${id}/decisions`, RecommendationDecisionListSchema)).items;
+
+export const recordDecision = (id: string, input: RecordDecision, idempotencyKey: string) =>
+  apiRequest(`/v1/recommendations/${id}/decision`, RecommendationDecisionSchema, { method: "POST", headers: mutationHeaders(idempotencyKey), body: JSON.stringify(input) });

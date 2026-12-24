@@ -1,9 +1,9 @@
-import type { CreateRecommendationRequest, RecommendationAction, RecommendationJob, RecommendationJobEvent } from "@iuno/contracts";
+import type { CreateRecommendationRequest, RecommendationAction, RecommendationDecision, RecommendationJob, RecommendationJobEvent, RecordDecision } from "@iuno/contracts";
 import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { IunoApiError } from "@/lib/api/client";
 import { followJobEvents } from "@/lib/api/job-events";
-import { cancelRecommendationJob, getRecommendation, getRecommendationJob, getRecommendationPage, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
+import { cancelRecommendationJob, getDecisions, getRecommendation, getRecommendationJob, getRecommendationPage, recordDecision, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
 
@@ -14,6 +14,7 @@ const CHECK_MS = 10_000;
 export const recommendationKeys = {
   history: (action: RecommendationAction | undefined) => ["recommendations", "history", action ?? "all"] as const,
   one: (id: string) => ["recommendations", "one", id] as const,
+  decisions: (id: string) => ["recommendations", "decisions", id] as const,
   job: (id: string) => ["recommendations", "job", id] as const,
   /** The jobs that are followed from any page. */
   watched: ["recommendations", "watched"] as const,
@@ -81,6 +82,22 @@ export function useRecommendationJob(id: string) {
 
 export const useRecommendation = (id: string | null) =>
   useQuery({ queryKey: recommendationKeys.one(id ?? ""), queryFn: id === null ? skipToken : () => getRecommendation(id), staleTime: Infinity });
+
+/** What the user decided, the newest first. */
+export const useDecisions = (id: string) => useQuery({ queryKey: recommendationKeys.decisions(id), queryFn: () => getDecisions(id) });
+
+export function useRecordDecision(id: string) {
+  const queryClient = useQueryClient();
+  const queryKey = recommendationKeys.decisions(id);
+  return useMutation({
+    mutationFn: ({ input, idempotencyKey }: { input: RecordDecision; idempotencyKey: string }) => recordDecision(id, input, idempotencyKey),
+    onSuccess: (recorded) => {
+      queryClient.setQueryData<RecommendationDecision[]>(queryKey, (earlier = []) => [recorded, ...earlier.filter((decision) => decision.id !== recorded.id)]);
+      // Another device may have decided meanwhile.
+      void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
 
 const PAGE_SIZE = 20;
 

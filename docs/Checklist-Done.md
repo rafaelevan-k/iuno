@@ -282,9 +282,9 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Render sumber dan data-as-of terlengkap.
 - [x] Render component score breakdown dan raw metrics.
 - [x] Render policy/formula/prompt/model/schema versions.
-- [~] Buat decision action: accept, reject, atau defer. API sudah ada; tampilannya belum.
-- [~] Catat nominal aktual, alasan, dan optional emotion tag. API sudah ada; tampilannya belum.
-- [ ] Wajib tampilkan human confirmation dan disclaimer pada titik keputusan.
+- [x] Buat decision action: accept, reject, atau defer.
+- [x] Catat nominal aktual, alasan, dan optional emotion tag.
+- [x] Wajib tampilkan human confirmation dan disclaimer pada titik keputusan.
 
 ### C10. Assistant Production — P1
 
@@ -496,11 +496,11 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Pipeline hanya menghasilkan rekomendasi feasible atau explicit no-buy state. Aturannya di `docs/recommendations.md`.
 - [ ] Seluruh output AI schema-valid dan lulus numeric/evidence validation.
 - [x] Recommendation dapat direkonstruksi dari snapshot dan version metadata.
-- [ ] Decision accept/reject/defer tercatat dan dapat ditinjau.
+- [x] Decision accept/reject/defer tercatat dan dapat ditinjau.
 - [ ] Offline read, draft, sync, retry, dan conflict lulus pengujian.
 - [ ] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus.
 - [ ] Tidak ada auto-trading.
-- [ ] Disclaimer dan data limitation terlihat pada titik keputusan.
+- [x] Disclaimer dan data limitation terlihat pada titik keputusan.
 - [ ] Runbook provider failure, stale data, OpenAI outage, retry, dan account deletion tersedia.
 
 ---

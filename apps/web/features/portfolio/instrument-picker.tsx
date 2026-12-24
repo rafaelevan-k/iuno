@@ -1,26 +1,25 @@
 "use client";
 
-import type { PortfolioInstrument } from "@iuno/contracts";
 import { Command } from "cmdk";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { fieldClassName } from "@/components/ui/input";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
-import { searchInstruments } from "@/lib/instrument-search";
+import { searchInstruments, type KnownInstrument } from "@/lib/instrument-search";
 import { cn } from "@/lib/utils";
 
 const SHOWN = 30;
 const NEW = "new-instrument";
 
-const describe = ({ assetClass, symbol }: PortfolioInstrument) => `${ASSET_CLASS_LABELS[assetClass]}${symbol ? ` · ${symbol}` : ""}`;
+const describe = ({ assetClass, symbol }: KnownInstrument) => `${ASSET_CLASS_LABELS[assetClass]}${symbol ? ` · ${symbol}` : ""}`;
 
 type InstrumentPickerProps = {
   /** Undefined until the catalog has loaded. */
-  instruments: readonly PortfolioInstrument[] | undefined;
-  selected: PortfolioInstrument | undefined;
+  instruments: readonly KnownInstrument[] | undefined;
+  selected: KnownInstrument | undefined;
   /** These come first: what a transaction of this type is usually about. */
-  usual: readonly PortfolioInstrument["assetClass"][];
+  usual: readonly KnownInstrument["assetClass"][];
   disabled: boolean;
   onSelect: (id: string) => void;
   /** Left out where only what is in the catalog can be chosen. */
@@ -34,7 +33,7 @@ export function InstrumentPicker({ instruments, selected, usual, disabled, onSel
   const [query, setQuery] = useState("");
   const found = useMemo(() => {
     const matches = searchInstruments(query, instruments ?? []);
-    const isUsual = ({ assetClass }: PortfolioInstrument) => usual.includes(assetClass);
+    const isUsual = ({ assetClass }: KnownInstrument) => usual.includes(assetClass);
     return [...matches.filter(isUsual), ...matches.filter((item) => !isUsual(item))];
   }, [query, instruments, usual]);
 

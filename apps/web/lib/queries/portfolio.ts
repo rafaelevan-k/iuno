@@ -22,6 +22,7 @@ export const portfolioKeys = {
   recent: (limit: number) => [...portfolioKeys.all, "recent", limit] as const,
   transactions: (filters: TransactionFilters) => [...portfolioKeys.all, "transactions", filters] as const,
   transaction: (id: string) => [...portfolioKeys.all, "transaction", id] as const,
+  following: (recommendationId: string) => [...portfolioKeys.all, "following", recommendationId] as const,
 };
 
 export const usePortfolioSummary = () => useQuery({ queryKey: portfolioKeys.summary(), queryFn: () => getPortfolioSummary() });
@@ -40,6 +41,10 @@ export const useTransactionList = (filters: TransactionFilters) =>
     getNextPageParam: ({ pageInfo }) => pageInfo.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
   });
+
+/** What was recorded as following this recommendation, the newest first. */
+export const useTransactionsFollowing = (recommendationId: string) =>
+  useQuery({ queryKey: portfolioKeys.following(recommendationId), queryFn: async () => (await getPortfolioTransactions({ recommendationId, limit: 100 })).items });
 
 /** One transaction with what happened to it. */
 export const useTransaction = (id: string) => useQuery({ queryKey: portfolioKeys.transaction(id), queryFn: () => getPortfolioTransaction(id) });

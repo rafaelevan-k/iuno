@@ -1,6 +1,8 @@
 import type { PortfolioInstrument } from "@iuno/contracts";
 import { InstrumentIndex, wordsOf as words } from "@iuno/domain/portfolio";
 
+/** What is needed to recognise an instrument and to choose it. */
+export type KnownInstrument = Pick<PortfolioInstrument, "id" | "assetClass" | "symbol" | "name">;
 type Named = Pick<PortfolioInstrument, "name" | "symbol">;
 
 /** In so many names that sharing them says nothing. */

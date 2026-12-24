@@ -1,17 +1,13 @@
 import type { Recommendation, RecommendedPurchase } from "@iuno/contracts";
-import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
-import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import Link from "next/link";
 import { Figure } from "@/components/data/figure";
 import { Money, Quantity } from "@/components/data/values";
 import { describeMonths } from "@/features/explore/labels";
 import { ASSET_CLASS_LABELS, isFund } from "@/lib/asset-classes";
 import { formatNumber } from "@/lib/format";
+import { sum, toMinor } from "./purchase-amounts";
 
 const figures = "m-0 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4";
-
-const toMinor = (amount: string) => parseDecimal(amount, MONEY_FRACTION_DIGITS);
-const total = (amounts: readonly string[]) => formatDecimal(amounts.reduce((sum, amount) => sum + toMinor(amount), BigInt(0)), MONEY_FRACTION_DIGITS);
 
 /** How many whole lots, for what is not bought by amount. */
 function lotsOf({ quantity, lotSize }: RecommendedPurchase): string | null {
@@ -48,7 +44,7 @@ export function MoneyPlan({ recommendation: { request, investableCash, remaining
       <dl className={figures}>
         <Figure term="Kamu ajukan"><Money value={request.amount} /></Figure>
         <Figure term="Bisa diinvestasikan"><Money value={investableCash} /></Figure>
-        <Figure term="Dipakai membeli" {...(purchases.length > 0 ? { note: "Termasuk biaya dan cadangan harga" } : {})}><Money value={total(purchases.map((purchase) => purchase.total))} /></Figure>
+        <Figure term="Dipakai membeli" {...(purchases.length > 0 ? { note: "Termasuk biaya dan cadangan harga" } : {})}><Money value={sum(purchases.map((purchase) => purchase.total))} /></Figure>
         <Figure term="Sisa kas"><Money value={remainingCash} /></Figure>
       </dl>
       {purchases.length > 0 && <ul className="m-0 grid list-none gap-3 p-0">{purchases.map((purchase) => <Purchase key={purchase.instrument.id} purchase={purchase} />)}</ul>}
