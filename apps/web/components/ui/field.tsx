@@ -2,6 +2,8 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 type FieldProps = {
+  /** Only for a control that something else on the page moves the focus to. */
+  id?: string;
   label: string;
   /** Says so next to the label. Every other field is announced as required. */
   optional?: boolean;
@@ -14,8 +16,9 @@ type FieldProps = {
 };
 
 /** Ties a label, help, and an error to one control. */
-function Field({ label, optional = false, hint, error, className, children }: FieldProps) {
-  const id = useId();
+function Field({ id: givenId, label, optional = false, hint, error, className, children }: FieldProps) {
+  const ownId = useId();
+  const id = givenId ?? ownId;
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ");
   return (
     <div data-slot="field" className={cn("grid content-start gap-2", className)}>

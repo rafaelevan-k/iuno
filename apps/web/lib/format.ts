@@ -36,7 +36,7 @@ function formatDecimal(value: Input, options: Intl.NumberFormatOptions, signed =
 
 /** Shows sen only when there are any: "Rp 200.000", "Rp 250.000,50". */
 export function formatMoney(value: Input, { currency = "IDR", signed, fractionDigits = 2 }: MoneyOptions = {}) {
-  return formatDecimal(value, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: fractionDigits, trailingZeroDisplay: "stripIfInteger" }, signed);
+  return formatDecimal(value, { style: "currency", currency, minimumFractionDigits: Math.min(2, fractionDigits), maximumFractionDigits: fractionDigits, trailingZeroDisplay: "stripIfInteger" }, signed);
 }
 
 /** Takes percent, not a fraction: "41.46" gives "41,46%". */

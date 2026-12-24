@@ -169,6 +169,7 @@ describe("the details of a holding", () => {
       ["Dividen", /Rp\s3\.000/], ["Biaya", /Rp\s500/], ["Pajak", /Rp\s100/],
     ] as const) expect(figure(panel, term)).toHaveTextContent(text);
     expect(panel).toHaveTextContent("Harga pasar per 20 Des 2026, 10.00 WIB (3 hari yang lalu). Sumber: manual.");
+    expect(within(panel).getByRole("link", { name: "Tanya Assistant tentang instrumen ini" })).toHaveAttribute("href", `/assistant?instrument=${moneyMarketFund.id}`);
     await expectNoAxeViolations(panel);
 
     await user.keyboard("{Escape}");

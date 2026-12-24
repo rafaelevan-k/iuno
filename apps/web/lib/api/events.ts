@@ -1,25 +1,27 @@
-import { RecommendationJobEventSchema, type RecommendationJobEvent } from "@iuno/contracts";
+import type { z } from "zod";
 import { API_BASE } from "./client";
 
 /** In a row, without anything arriving in between. */
 const MAX_INTERRUPTIONS = 3;
 
+type Handlers<Event> = { onEvent: (event: Event) => void; onGiveUp: () => void };
+
 /**
- * Passes on what happens to a job, from its start until the caller stops it. The
- * browser connects again by itself and asks for what it missed. Calls `onGiveUp` once
- * when that does not work, so something else has to ask. Returns how to stop.
+ * Passes on what happens to a piece of work, from its start until the caller stops it.
+ * The browser connects again by itself and asks for what it missed. Calls `onGiveUp`
+ * once when that does not work, so something else has to ask. Returns how to stop.
  */
-export function followJobEvents(jobId: string, { onEvent, onGiveUp }: { onEvent: (event: RecommendationJobEvent) => void; onGiveUp: () => void }): () => void {
+export function followEvents<Event>(path: string, schema: z.ZodType<Event>, { onEvent, onGiveUp }: Handlers<Event>): () => void {
   if (typeof EventSource === "undefined") {
     onGiveUp();
     return () => undefined;
   }
-  const source = new EventSource(`${API_BASE}/v1/recommendation-jobs/${jobId}/events`);
+  const source = new EventSource(`${API_BASE}${path}`);
   let interruptions = 0;
   const giveUp = () => { source.close(); onGiveUp(); };
 
   source.onmessage = ({ data }: MessageEvent<string>) => {
-    const event = RecommendationJobEventSchema.safeParse(parseJson(data)).data;
+    const event = schema.safeParse(parseJson(data)).data;
     if (event === undefined) return giveUp();
     interruptions = 0;
     onEvent(event);

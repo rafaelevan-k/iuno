@@ -1,8 +1,8 @@
-import type { CreateRecommendationRequest, RecommendationAction, RecommendationDecision, RecommendationJob, RecommendationJobEvent, RecordDecision } from "@iuno/contracts";
+import { RecommendationJobEventSchema, type CreateRecommendationRequest, type RecommendationAction, type RecommendationDecision, type RecommendationJob, type RecommendationJobEvent, type RecordDecision } from "@iuno/contracts";
 import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { IunoApiError } from "@/lib/api/client";
-import { followJobEvents } from "@/lib/api/job-events";
+import { followEvents } from "@/lib/api/events";
 import { cancelRecommendationJob, getDecisions, getRecommendation, getRecommendationJob, getRecommendationPage, recordDecision, requestRecommendation, retryRecommendationJob } from "@/lib/api/recommendations";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
@@ -66,7 +66,7 @@ export function useRecommendationJob(id: string) {
   useEffect(() => {
     if (!running) return;
     const queryKey = recommendationKeys.job(id);
-    return followJobEvents(id, {
+    return followEvents(`/v1/recommendation-jobs/${id}/events`, RecommendationJobEventSchema, {
       onEvent: (event) => {
         const job = queryClient.getQueryData<RecommendationJob>(queryKey);
         // The stream starts at the first event, also when some of them are known already.

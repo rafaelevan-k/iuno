@@ -6,6 +6,7 @@ import { PriceQualityBadge } from "@/components/data/price-quality";
 import { DateTime, Money, Percent, Quantity } from "@/components/data/values";
 import { Badge } from "@/components/ui/badge";
 import { DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { askAboutPage } from "@/features/assistant/assistant-address";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatAge, formatDate } from "@/lib/format";
 
@@ -13,6 +14,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const id = useId();
   return <section aria-labelledby={id} className="grid gap-4 border-t border-border pt-5"><h3 id={id} className="m-0 text-base font-strong">{title}</h3>{children}</section>;
 }
+
+const LINK = "inline-flex min-h-touch items-center justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4";
 
 const Figures = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5">{children}</dl>;
 const Note = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-sm leading-relaxed text-muted-foreground">{children}</p>;
@@ -46,7 +49,8 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
           <DateTime value={holding.priceAsOf} />{age !== null && ` (${age})`}.
           {holding.priceSource !== null && ` Sumber: ${holding.priceSource}.`}
         </Note>
-        <Link href={`/explore/${instrument.id}`} className="inline-flex min-h-touch items-center justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4">Riwayat harga dan data instrumen</Link>
+        <Link href={`/explore/${instrument.id}`} className={LINK}>Riwayat harga dan data instrumen</Link>
+        <Link href={askAboutPage(instrument.id)} className={LINK}>Tanya Assistant tentang instrumen ini</Link>
       </Section>
       <Section title="Laba/rugi">
         <Figures>

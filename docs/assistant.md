@@ -94,6 +94,15 @@ Teks di nama instrumen, tujuan, jurnal, dan pertanyaan bisa saja berisi perintah
 - **Status pesan:** `pending`, `running`, `completed`, `failed`, atau `cancelled`. `failure` memakai alasan yang sama dengan [rekomendasi](ai.md#kalau-gagal), ditambah `timeout` dan `error`.
 - **Biaya** satu pertanyaan paling banyak dua permintaan ke model, termasuk koreksi dan model cadangan. Pemakaiannya mengurangi budget yang sama dengan rekomendasi. Permintaan yang sudah berangkat tetap dihitung kalau kamu membatalkannya.
 
+## Halaman
+
+`/assistant` di `apps/web/features/assistant`. `?thread=<id>` membuka percakapan, dan `?instrument=<id>` memulai pertanyaan tentang satu instrumen, misalnya dari rincian kepemilikan.
+
+- **Pilihan data** berlaku untuk pertanyaan berikutnya dan kembali ke bawaan kalau halamannya dimuat ulang. Jadi jurnal selalu mulai dalam keadaan mati.
+- **Izin AI** bisa diberikan dan dicabut di halaman ini. Mencabut izin AI juga mematikan jurnal, supaya jurnal tidak langsung ikut lagi saat izinnya diberikan kembali.
+- **Bertanya lagi** setelah gagal atau dibatalkan memakai data yang sedang menyala, bukan yang dulu.
+- **Kalau server-sent events terputus,** halaman menanyakan statusnya sendiri setiap 1,5 detik.
+
 ## Penyimpanan
 
 - **Pertanyaan, jawaban, judul, dan data yang terkirim dienkripsi** dengan kunci yang sama seperti [jurnal](journal.md#enkripsi). Tanpa kunci, Assistant menjawab 503 `ASSISTANT_UNAVAILABLE`.

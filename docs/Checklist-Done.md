@@ -16,7 +16,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 ## Kondisi Proyek Saat Ini
 
 - Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
-- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, dan Jurnal membaca API. Assistant, Pengaturan, dan Kesehatan sistem masih berisi contoh yang diberi label.
+- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, Assistant, dan Jurnal membaca API. Pengaturan dan Kesehatan sistem masih berisi contoh yang diberi label.
 - Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
 - Supabase MCP dan runtime Express terverifikasi ke project `your-project-ref`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
@@ -147,7 +147,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Consent checkbox memblokir kelanjutan onboarding (FE07).
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
 - [x] CSV import: preview, mapping, validation, deduplication, commit, dan rollback (BE14, BE15), beserta halamannya (FE14).
-- [~] Assistant memiliki simulasi jawaban, tetapi belum melakukan request AI.
+- [x] Assistant menjawab lewat API dengan bukti yang bisa dibuka; simulasinya sudah dihapus (BE35, FE26). Belum dicoba dengan penyedia AI sungguhan karena belum ada API key.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
 - [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
 - [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
@@ -288,15 +288,15 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C10. Assistant Production — P1
 
-- [ ] Hubungkan Assistant ke backend recommendation/analysis API.
-- [ ] Kirim hanya konteks yang dipilih/diperlukan.
-- [ ] Tampilkan progress streaming tanpa mengarang hasil sementara.
-- [ ] Pisahkan fakta, inferensi, asumsi, dan pertanyaan lanjutan.
-- [ ] Tampilkan citation/evidence references.
-- [ ] Tampilkan insufficient-data response dengan action perbaikan.
-- [ ] Tambahkan consent sebelum mengirim behavior journal ke AI.
-- [ ] Buat history analisis sesuai retention policy.
-- [ ] Buat cost estimate/usage hint dari konfigurasi, bukan hard-coded price.
+- [x] Hubungkan Assistant ke backend recommendation/analysis API.
+- [x] Kirim hanya konteks yang dipilih/diperlukan.
+- [x] Tampilkan progress streaming tanpa mengarang hasil sementara.
+- [x] Pisahkan fakta, inferensi, asumsi, dan pertanyaan lanjutan.
+- [x] Tampilkan citation/evidence references.
+- [x] Tampilkan insufficient-data response dengan action perbaikan.
+- [x] Tambahkan consent sebelum mengirim behavior journal ke AI.
+- [x] Buat history analisis sesuai retention policy.
+- [x] Buat cost estimate/usage hint dari konfigurasi, bukan hard-coded price.
 
 ### C11. Behavior dan Journal — P1
 

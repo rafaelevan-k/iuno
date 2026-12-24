@@ -21,7 +21,7 @@ describe("formatMoney", () => {
     ["0.00", "Rp 0"],
   ])("signed %s", (value, expected) => expect(plain(formatMoney(value, { signed: true }))).toBe(expected));
 
-  it.each([["1523.45670000", 8, "Rp 1.523,4567"], ["1523.33333333", 4, "Rp 1.523,3333"], ["1000.50000000", 8, "Rp 1.000,50"], ["1000", 8, "Rp 1.000"]])("%s with at most %i decimals", (value, fractionDigits, expected) => expect(plain(formatMoney(value, { fractionDigits }))).toBe(expected));
+  it.each([["1523.45670000", 8, "Rp 1.523,4567"], ["1523.33333333", 4, "Rp 1.523,3333"], ["1000.50000000", 8, "Rp 1.000,50"], ["1000", 8, "Rp 1.000"], ["1523.45", 0, "Rp 1.523"]])("%s with at most %i decimals", (value, fractionDigits, expected) => expect(plain(formatMoney(value, { fractionDigits }))).toBe(expected));
 
   it("names another currency", () => expect(plain(formatMoney("10.50", { currency: "USD" }))).toBe("US$10,50"));
 });

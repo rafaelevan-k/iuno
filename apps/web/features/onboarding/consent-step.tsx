@@ -5,6 +5,7 @@ import { ConsentFormSchema, type Consent, type ConsentForm, type ConsentList, ty
 import { useId } from "react";
 import { Controller, useForm, type Control } from "react-hook-form";
 import { Icon } from "@/components/icons";
+import { LegalText } from "@/components/legal-text";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -107,15 +108,7 @@ function DocumentCard({ title, document, consent, children }: { title: string; d
   return (
     <section aria-labelledby={id} className="grid min-w-0 gap-4 rounded-xl border border-border bg-panel p-5 sm:p-6">
       <h2 id={id} className="m-0 font-display text-2xl font-normal tracking-title">{title}</h2>
-      {/* Focusable, so it also scrolls with the keyboard. */}
-      <div
-        role="region"
-        aria-label={`Isi ${title}`}
-        tabIndex={0}
-        className="max-h-80 overflow-y-auto rounded-md border border-border bg-on-moon/60 px-4 text-sm leading-relaxed text-moon-halo [&_blockquote]:m-0 [&_blockquote]:border-l-2 [&_blockquote]:border-warning [&_blockquote]:pl-4 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-strong [&_h3]:text-foreground [&_li]:my-1.5 [&_p]:my-4 [&_p]:whitespace-pre-line [&_strong]:font-strong [&_strong]:text-foreground [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5"
-      >
-        {document.content}
-      </div>
+      <LegalText label={`Isi ${title}`}>{document.content}</LegalText>
       {isGranted(consent)
         ? <p className="m-0 flex items-center gap-2 text-sm text-positive"><Icon name="check" className="size-4 shrink-0" />Kamu sudah menyetujui versi {document.version} pada {formatDate(consent?.recordedAt)}.</p>
         : children}

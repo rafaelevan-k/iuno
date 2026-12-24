@@ -1,53 +1,171 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { AskAssistantSchema, DEFAULT_ASSISTANT_DATA, MAX_MESSAGES_PER_THREAD, PROBLEM_CODES, type AssistantDataKind, type AssistantThread } from "@iuno/contracts";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { ContentSkeleton } from "@/components/states/page-skeleton";
+import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Icon } from "@/components/icons";
-import styles from "./assistant.module.css";
+import { Button } from "@/components/ui/button";
+import { IunoApiError } from "@/lib/api/client";
+import { describeApiError } from "@/lib/api/errors";
+import { changeAddress } from "@/lib/change-address";
+import type { LegalDocument } from "@/lib/legal-documents";
+import { useAiUsage } from "@/lib/queries/ai";
+import { isAnswering, useAskAssistant, useAssistantOptions, useThread } from "@/lib/queries/assistant";
+import { useInstrument } from "@/lib/queries/instruments";
+import { useFocusAfterRender } from "@/lib/use-focus-after-render";
+import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { AiBudget } from "./ai-budget";
+import { AiObstacle } from "./ai-obstacle";
+import { Suggestions } from "./answer";
+import { readAssistantAddress, writeConversation } from "./assistant-address";
+import { Composer, QUESTION } from "./composer";
+import { ALL_KINDS } from "./data-kinds";
+import { DataScope } from "./data-scope";
+import { Message, questionId } from "./message";
+import { ThreadList } from "./thread-list";
 
-const prompts = ["Tinjau drawdown obligasi saya", "Apa yang feasible dengan Rp200 ribu?", "Uji skenario jika pendapatan turun"];
+const STARTERS = ["Apakah porsi portofolioku sesuai dengan target?", "Apakah dana daruratku sudah cukup?", "Apa dampaknya kalau pasar saham turun 30%?", "Apa itu durasi obligasi?"];
+const aboutHolding = (name: string) => [`Apakah ${name} masih cocok untuk tujuanku?`, `Bagaimana kinerja ${name} dibanding yang sejenis?`, `Apa risiko terbesar dari ${name}?`];
 
-export default function Assistant() {
-  const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  function submit(event: FormEvent) { event.preventDefault(); if (query.trim()) setSubmitted(true); }
+const isCode = (error: unknown, code: keyof typeof PROBLEM_CODES) => error instanceof IunoApiError && error.code === PROBLEM_CODES[code];
 
+export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocument }) {
+  const { threadId, instrumentId } = readAssistantAddress(useSearchParams());
+  const options = useAssistantOptions();
+  const usage = useAiUsage().data;
+  const thread = useThread(threadId);
+  const focusAfterRender = useFocusAfterRender();
+  const [chosen, setChosen] = useState<AssistantDataKind[]>([...DEFAULT_ASSISTANT_DATA]);
+  // A consent can also be withdrawn from somewhere else.
+  const kinds = chosen.filter((kind) => options.data?.dataKinds.find((option) => option.kind === kind)?.obstacle !== "no_consent");
+  const toggle = (kind: AssistantDataKind, isOn: boolean) => setChosen((now) => ALL_KINDS.filter((other) => other === kind ? isOn : now.includes(other)));
+  const show = (id: string | null) => changeAddress((url) => writeConversation(url, id));
+  /** Within one conversation: the one before stays on the page until the address has changed. */
+  const focusIn = (id: string | null, selector: string) => focusAfterRender(() => document.querySelector<HTMLElement>(`[data-conversation="${id ?? "new"}"] ${selector}`));
+  const startOver = () => { show(null); focusIn(null, "textarea"); };
+
+  if (isCode(options.error, "assistantUnavailable")) {
+    return <div className="grid gap-6"><Header /><ErrorState title="Assistant belum bisa dipakai" description={describeApiError(options.error)} retrying={options.isFetching} onRetry={() => void options.refetch()} /></div>;
+  }
+  const latest = thread.data?.messages.at(-1);
   return (
-    <div className={styles.page}>
-      <header><span><Icon name="spark" />Grounded analysis</span><h1>Iuno Assistant</h1><p>Tanyakan tentang portofolio, tujuan, risiko, atau keputusanmu. Jawaban Iuno dibatasi oleh fakta yang sudah tervalidasi.</p></header>
-      <div className={styles.layout}>
-        <section className={styles.chat}>
-          <div className={styles.context}><span><i />Konteks tersambung</span><small>Profil · Portofolio · Tujuan · Data EOD</small></div>
-          {!submitted ? (
-            <div className={styles.empty}>
-              <div className={styles.lunarSpark}><Icon name="spark" /></div>
-              <h2>Apa yang sedang kamu pertimbangkan?</h2>
-              <p>Iuno akan memisahkan fakta, inferensi, risiko, dan hal yang masih perlu dikonfirmasi.</p>
-              <div>{prompts.map((prompt) => <button type="button" key={prompt} onClick={() => setQuery(prompt)}>{prompt}<Icon name="arrow" /></button>)}</div>
-            </div>
-          ) : (
-            <div className={styles.conversation}>
-              <div className={styles.userMessage}>{query}</div>
-              <article className={styles.answer}>
-                <span><Icon name="spark" />Analisis awal</span>
-                <h2>Belum ada alasan kuat untuk bertindak tergesa-gesa.</h2>
-                <p>Drawdown obligasimu masih berada di dalam batas tesis. Sensitivitas durasi memang meningkat, tetapi kebutuhan likuiditas dan horizon saat ini masih mendukung posisi HOLD.</p>
-                <div className={styles.factGrid}><div><small>Drawdown</small><strong>−2,8%</strong></div><div><small>Batas review</small><strong>−5,0%</strong></div><div><small>Data</small><strong>EOD valid</strong></div></div>
-                <button type="button">Buka decision brief <Icon name="arrow" /></button>
-              </article>
-            </div>
-          )}
-          <form onSubmit={submit}>
-            <label htmlFor="assistant-query">Pertanyaan untuk Iuno</label>
-            <textarea id="assistant-query" value={query} onChange={(event) => { setQuery(event.target.value); setSubmitted(false); }} placeholder="Contoh: Apakah drawdown RDO saya membatalkan tesis?" rows={3} />
-            <div><span><Icon name="shield" />Tidak ada transaksi otomatis</span><button type="submit" disabled={!query.trim()}>Analisis <Icon name="arrow" /></button></div>
-          </form>
-        </section>
-        <aside>
-          <span>Analysis scope</span><h2>Konteks yang digunakan</h2>
-          {["Baseline finansial v3", "Risk profile · Moderat", "3 holdings aktif", "Goal · Jangka panjang", "Market snapshot · 03 Agu"].map((item) => <div key={item}><Icon name="check" />{item}</div>)}
-          <p>Journal perilaku tidak disertakan untuk analisis ini.</p>
+    <div className="grid gap-6">
+      <Header action={threadId !== null && <Button variant="secondary" className="md:shrink-0" onClick={startOver}><Icon name="plus" />Percakapan baru</Button>} />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.8fr)]">
+        <div className="grid min-w-0 gap-5">
+          {usage && <AiObstacle usage={usage} privacyNotice={privacyNotice} onSolved={() => focusIn(threadId, "textarea")} />}
+          {threadId !== null && thread.data === undefined
+            ? thread.error === null
+              ? <ContentSkeleton shape="rows" />
+              : isCode(thread.error, "resourceNotFound")
+                ? <EmptyState as="h2" icon="search" title="Percakapan tidak ditemukan" description="Percakapan ini mungkin sudah dihapus, atau masa simpannya sudah habis." action={<Button onClick={startOver}>Mulai percakapan baru</Button>} />
+                : <ErrorState title="Percakapan belum dapat dimuat" description={describeApiError(thread.error)} retrying={thread.isFetching} onRetry={() => void thread.refetch()} />
+            : <Conversation
+                // What was typed belongs to one conversation. A new one keeps it until it has an address.
+                key={threadId ?? `new ${instrumentId}`}
+                thread={thread.data} instrumentId={instrumentId} kinds={kinds} onShare={(kind) => toggle(kind, true)}
+                hasConnectionError={thread.error !== null} isBlocked={usage !== undefined && usage.obstacle !== null}
+                estimate={options.data?.estimate} remaining={usage?.budget.remaining}
+                onAsked={(receipt) => { show(receipt.threadId); focusAfterRender(() => document.getElementById(questionId(receipt.messageId))); }}
+              />}
+        </div>
+        <aside aria-label="Data, budget, dan riwayat" className="grid min-w-0 gap-5">
+          <DataScope
+            options={options.data} error={options.error} retrying={options.isFetching} onRetry={() => void options.refetch()}
+            kinds={kinds} onToggle={toggle} lastSent={latest?.sent ?? null}
+            onWithdrawn={() => {
+              // Allowing it again later is no reason to send the journal at once.
+              toggle("journal", false);
+              focusAfterRender(() => document.querySelector<HTMLElement>("[data-ai-obstacle]"));
+            }}
+          />
+          {usage && <AiBudget usage={usage} estimate={options.data?.estimate} />}
+          <ThreadList
+            currentId={threadId} onCurrentDeleted={() => show(null)}
+            onOpen={(id) => focusIn(id, "li:last-child h2")}
+          />
         </aside>
       </div>
+    </div>
+  );
+}
+
+const Header = ({ action }: { action?: React.ReactNode }) => (
+  <header className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
+    <div className="grid gap-3">
+      <h1 className="m-0 font-display text-[clamp(32px,4vw,48px)] leading-tight font-normal tracking-display">Iuno Assistant</h1>
+      <p className="m-0 max-w-[620px] leading-relaxed text-muted-foreground">Tanya tentang portofolio, tujuan, dan kondisi keuanganmu. Iuno yang menghitung angkanya, AI hanya menyusun jawabannya, dan tidak ada transaksi yang dilakukan dari sini.</p>
+    </div>
+    {action}
+  </header>
+);
+
+type ConversationProps = {
+  thread: AssistantThread | undefined;
+  /** From the address, for a question that starts at an instrument. */
+  instrumentId: string | null;
+  kinds: readonly AssistantDataKind[];
+  onShare: (kind: AssistantDataKind) => void;
+  hasConnectionError: boolean;
+  isBlocked: boolean;
+  onAsked: (receipt: { threadId: string; messageId: string }) => void;
+} & Pick<React.ComponentProps<typeof Composer>, "estimate" | "remaining">;
+
+function Conversation({ thread, instrumentId, kinds, onShare, hasConnectionError, isBlocked, onAsked, estimate, remaining }: ConversationProps) {
+  const [text, setText] = useState("");
+  const [isAboutForgotten, setIsAboutForgotten] = useState(false);
+  const fromAddress = useInstrument(instrumentId ?? "", { enabled: instrumentId !== null });
+  const ask = useAskAssistant();
+  const keyFor = useIdempotencyKey();
+  const messages = thread?.messages ?? [];
+  const latest = messages.at(-1);
+  // The next question is still about the same thing, unless the user says otherwise.
+  const about = isAboutForgotten ? null : latest ? latest.instrument : fromAddress.data ?? null;
+  const isOpen = latest !== undefined && isAnswering(latest);
+  const isFull = messages.length >= MAX_MESSAGES_PER_THREAD;
+
+  function send(question: string, instrument: { id: string; name: string } | null) {
+    const input = AskAssistantSchema.parse({ question, dataKinds: kinds, instrumentId: instrument?.id ?? null });
+    const threadId = thread?.id ?? null;
+    ask.mutate({ threadId, input, instrument: instrument && { id: instrument.id, name: instrument.name }, idempotencyKey: keyFor({ threadId, input, after: latest?.id ?? null }) }, {
+      onSuccess: (receipt) => { setText(""); onAsked(receipt); },
+    });
+  }
+  const suggest = (question: string) => { setText(question); document.getElementById(QUESTION)?.focus(); };
+
+  if (fromAddress.isLoading) return <ContentSkeleton shape="rows" />;
+  return (
+    <div data-conversation={thread?.id ?? "new"} className="grid min-w-0 gap-5">
+      {latest === undefined
+        ? (
+          <section aria-labelledby="assistant-start" className="grid gap-4 rounded-xl border border-border bg-panel p-4 xs:p-5 sm:p-6">
+            <h2 id="assistant-start" className="m-0 font-display text-2xl font-normal tracking-title">Mau tanya apa?</h2>
+            {fromAddress.error && <p role="alert" className="m-0 text-sm leading-relaxed text-negative">Instrumen yang ingin kamu tanyakan belum dapat dimuat, jadi sebutkan namanya di pertanyaanmu. {describeApiError(fromAddress.error)}</p>}
+            <Suggestions questions={about === null ? STARTERS : aboutHolding(about.name)} onSuggest={suggest} />
+          </section>
+        )
+        : <ol aria-label="Percakapan" className="m-0 grid list-none gap-5 p-0">
+            {messages.map((message) => (
+              <li key={message.id} className="min-w-0">
+                <Message
+                  message={message} isLatest={message === latest} kinds={kinds} againBlocked={ask.isPending || isBlocked || isFull}
+                  onAskAgain={() => send(message.question, message.instrument)}
+                  onShare={onShare} onSuggest={suggest}
+                />
+              </li>
+            ))}
+          </ol>}
+      {isOpen && hasConnectionError && <p role="alert" className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="offline" className="mt-0.5 size-4 shrink-0 text-warning" />Status terbaru belum dapat dimuat. Iuno mencoba lagi sendiri, dan jawabannya tetap disusun.</p>}
+      {isFull
+        ? <p className="m-0 rounded-xl border border-border bg-panel p-5 text-sm leading-relaxed">Percakapan ini sudah berisi {MAX_MESSAGES_PER_THREAD} pertanyaan. Mulai percakapan baru untuk bertanya lagi.</p>
+        : <Composer
+            text={text} onChange={setText} onAsk={() => send(text, about)} about={about} onForgetAbout={() => setIsAboutForgotten(true)}
+            kinds={kinds} estimate={estimate} remaining={remaining} isSending={ask.isPending}
+            blocked={isBlocked ? "AI belum bisa dipakai. Lihat keterangan di atas." : isOpen ? "Tunggu jawabannya selesai, atau batalkan dulu." : null}
+            error={ask.error && describeApiError(ask.error)}
+          />}
     </div>
   );
 }

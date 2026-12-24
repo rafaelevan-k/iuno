@@ -1,12 +1,16 @@
+import { act } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 
-/** Stands in for `next/navigation`: the address is jsdom's own, and changing it updates the page. */
+/** Stands in for `next/navigation`: the address is jsdom's own, and changing it updates the page a moment later, as Next.js does. */
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
 
 for (const method of ["pushState", "replaceState"] as const) {
   const original = window.history[method].bind(window.history);
-  window.history[method] = (...change) => { original(...change); listeners.forEach((listener) => listener()); };
+  window.history[method] = (...change) => {
+    original(...change);
+    setTimeout(() => act(() => listeners.forEach((listener) => listener())));
+  };
 }
 
 const router = {

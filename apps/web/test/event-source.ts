@@ -1,4 +1,4 @@
-import type { RecommendationJobEvent } from "@iuno/contracts";
+import type { AssistantEvent, RecommendationJobEvent } from "@iuno/contracts";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
@@ -16,7 +16,7 @@ export class FakeEventSource {
   constructor(readonly url: string) { FakeEventSource.opened.push(this); }
   close() { this.readyState = FakeEventSource.CLOSED; }
 
-  send(...events: RecommendationJobEvent[]) { for (const event of events) this.sendText(JSON.stringify(event)); }
+  send(...events: (AssistantEvent | RecommendationJobEvent)[]) { for (const event of events) this.sendText(JSON.stringify(event)); }
   sendText(data: string) { act(() => { if (this.readyState !== FakeEventSource.CLOSED) this.onmessage?.({ data }); }); }
   /** The connection dropped; the browser connects again by itself. */
   interrupt() { act(() => { this.readyState = FakeEventSource.CONNECTING; this.onerror?.(); }); }

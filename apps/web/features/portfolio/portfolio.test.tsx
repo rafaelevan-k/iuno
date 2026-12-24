@@ -69,6 +69,7 @@ describe("links from other pages", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     act(() => window.history.pushState(null, "", "/portfolio?tab=transactions&add=transaction"));
+    await screen.findByRole("dialog");
     await user.type(dialog().getByLabelText("Nominal setoran"), "1000");
     await user.click(dialog().getByRole("button", { name: "Simpan transaksi" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
