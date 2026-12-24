@@ -1,8 +1,6 @@
-import { setTimeout as sleep } from "node:timers/promises";
-
 import {
-  AiContextError, buildExplanationContext, correctionOf, correctionOfShape, EXPLANATION_TASK, prepareTask, validateExplanation,
-  type AiCorrection, type AiErrorCode, type ExplanationInput, type ExplanationOutput, type ExplanationRefs, type InstrumentRole,
+  AiContextError, buildExplanationContext, EXPLANATION_TASK, validateExplanation,
+  type ExplanationInput, type ExplanationOutput, type ExplanationRefs, type InstrumentRole,
 } from "@iuno/ai";
 import { RecommendationFactTypeSchema, type ExplanationFallback } from "@iuno/contracts";
 import type { RecommendationRepository } from "@iuno/db";
@@ -10,18 +8,11 @@ import { isWithinReach, PRICE_BUFFER_PERCENT } from "@iuno/domain/allocation";
 import { candidateKindOf } from "@iuno/domain/eligibility";
 import type { Decision, DecisionSnapshot } from "@iuno/domain/recommendation";
 
-import { MAX_REQUESTS_PER_RECOMMENDATION } from "../ai/budget.js";
+import { askUntilRight } from "../ai/ask-until-right.js";
 import type { AiGateway } from "../ai/gateway.js";
 import { canonicalFact, moneyFromMinor } from "../portfolio/amounts.js";
 import { explain, strongestComponents, type Claim, type Explanation } from "./explanation.js";
 import { RequestOver } from "./request-over.js";
-
-/** Both requests and the wait between them. Shorter than the stage, so there is time left to fall back. */
-export const AI_LIMIT_MS = 75_000;
-/** With less than this left, a second request would only cost money. */
-const SHORTEST_REQUEST_MS = 15_000;
-const LONGEST_WAIT_MS = 10_000;
-const USUAL_WAIT_MS = 2_000;
 
 /** Who put a decision into words. */
 export type Author =
@@ -37,22 +28,6 @@ export type Written = Readonly<{ explanation: Explanation; author: Author }>;
 const UNSENT: ReadonlySet<string> = new Set(["needed_by", "unjudged"]);
 /** Sent without the name of the holding, so only Iuno can say which one it is. */
 const ANONYMOUS: ReadonlySet<string> = new Set(["risk_above_limit", "repaid"]);
-
-const FALLBACK_AFTER: Readonly<Record<AiErrorCode, ExplanationFallback>> = {
-  cancelled: "provider_failed",
-  timeout: "provider_failed",
-  rate_limited: "provider_failed",
-  unavailable: "provider_failed",
-  invalid_request: "provider_failed",
-  quota_exhausted: "account_problem",
-  not_authorized: "account_problem",
-  refused: "answer_rejected",
-  truncated: "answer_rejected",
-  invalid_output: "answer_rejected",
-};
-
-/** The provider is out of order, not the answer, so somebody else may do better. */
-const isOutOfOrder = (reason: ExplanationFallback) => reason === "provider_failed" || reason === "account_problem";
 
 type InputFacts = ExplanationInput["facts"];
 
@@ -173,66 +148,22 @@ export async function writeExplanation(snapshot: DecisionSnapshot, decision: Dec
   }
 
   async function askForSentences(ai: AiGateway): Promise<Written> {
-    const { main, backup } = await ai.chooseModels();
-    let model = main;
-    const deadline = Date.now() + AI_LIMIT_MS;
     const known = new Set(own.facts.map(({ key }) => key));
     const cited = [...own.reasons, ...own.risks, ...own.assumptions, ...own.invalidationTriggers, ...own.confidence].flatMap(({ facts }) => facts);
     const instrumentFacts = await recommendations.findInstrumentFacts([...new Set(cited.filter((id) => !known.has(id)))]);
     const { context, refs } = buildExplanationContext(toExplanationInput(snapshot, decision, own, instrumentFacts.flatMap(({ factType, numericValue, unit, asOf, ...fact }) =>
       numericValue === null ? [] : [{ ...fact, type: RecommendationFactTypeSchema.parse(factType), value: canonicalFact(numericValue), unit: unit as InputFacts[number]["unit"], asOf: asOf.toISOString() }])));
 
-    let correction: AiCorrection | undefined;
-    let reason: ExplanationFallback = "provider_failed";
-    for (let attempt = 1; attempt <= MAX_REQUESTS_PER_RECOMMENDATION; attempt += 1) {
-      const limitMs = deadline - Date.now();
-      if (attempt > 1) {
-        if (limitMs < SHORTEST_REQUEST_MS) break;
-        // Somebody who gave up does not want to pay for a second answer.
-        if ((await recommendations.findRequest(requestId))?.status === "cancelled") throw new RequestOver();
-      }
-      const answer = await ai.ask({
-        prepared: prepareTask(EXPLANATION_TASK, { model, context, correction }),
-        promptVersion: EXPLANATION_TASK.promptVersion,
-        recommendationRequestId: requestId,
-        judge: (output) => validateExplanation({ context, refs }, output),
-        signal,
-        limitMs,
-      });
-      signal?.throwIfAborted();
-      if (answer.status === "not_asked") {
-        // After a first answer, that one says more about what went wrong.
-        if (attempt === 1 && answer.obstacle !== "too_many_requests") reason = answer.obstacle;
-        break;
-      }
-      if (answer.status === "answered") {
-        const { output, violations, version } = answer.verdict;
-        if (output !== null) {
-          return {
-            explanation: merge(own, output, refs),
-            author: { writtenBy: "ai", provider: model.provider, model: answer.model, promptVersion: EXPLANATION_TASK.promptVersion, outputVersion: EXPLANATION_TASK.schemaVersion, validatorVersion: version },
-          };
-        }
-        correction = correctionOf(answer.output, violations);
-        reason = "answer_rejected";
-        continue;
-      }
-      const { code, detail, retryAfterMs } = answer.error;
-      reason = FALLBACK_AFTER[code];
-      if (backup !== null && model !== backup && isOutOfOrder(reason)) {
-        // The user chose this one for such a moment. `ask` still looks at its consent, its evaluation, and the budget.
-        model = backup;
-        continue;
-      }
-      if (code === "invalid_output") {
-        correction = correctionOfShape(detail);
-        continue;
-      }
-      if (code !== "rate_limited" && code !== "unavailable") break;
-      const waitMs = retryAfterMs ?? USUAL_WAIT_MS;
-      if (waitMs > LONGEST_WAIT_MS || attempt === MAX_REQUESTS_PER_RECOMMENDATION) break;
-      await sleep(waitMs, undefined, { signal });
-    }
-    return byIuno(reason);
+    const answer = await askUntilRight(ai, {
+      task: EXPLANATION_TASK, context, signal,
+      subject: { purpose: "recommendation", id: requestId },
+      judge: (output) => validateExplanation({ context, refs }, output),
+      assertWanted: async () => { if ((await recommendations.findRequest(requestId))?.status === "cancelled") throw new RequestOver(); },
+    });
+    if (answer.status === "failed") return byIuno(answer.reason);
+    return {
+      explanation: merge(own, answer.output, refs),
+      author: { writtenBy: "ai", provider: answer.provider, model: answer.model, promptVersion: EXPLANATION_TASK.promptVersion, outputVersion: EXPLANATION_TASK.schemaVersion, validatorVersion: answer.validatorVersion },
+    };
   }
 }

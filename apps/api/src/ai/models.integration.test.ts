@@ -7,6 +7,7 @@ import { AiModelListSchema, AiUsageSchema, ConsentListSchema, RecommendationJobS
 import { JobRepository } from "@iuno/db";
 import { aiUsageEvents } from "@iuno/db/schema";
 import { createTestDatabase, seedUser, type TestDatabase } from "@iuno/db/testing";
+import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { asc, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,7 +57,7 @@ describe("the choice of a model", () => {
     jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db, { jobs, ai }) });
   }
-  const agree = (provider: string, granted = true) => post(app, "/v1/consents", { type: "ai_processing", provider, granted, ...(granted && { documentVersion: "1" }) }).expect(200);
+  const agree = (provider: string, granted = true) => post(app, "/v1/consents", { type: "ai_processing", provider, granted, ...(granted && { documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }) }).expect(200);
   const readSettings = async () => SettingsSchema.parse((await browser(app).get("/v1/settings").expect(200)).body);
   async function change(changes: Partial<Settings>) {
     const settings = await readSettings();

@@ -5,7 +5,7 @@ import type { ConsentList, FinancialBaseline, RiskQuestionnaire } from "@iuno/co
 import { createDatabaseClient, type DatabaseClient } from "@iuno/db";
 import { seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
-import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
+import { CONSENT_DOCUMENT_VERSIONS, DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../app.js";
@@ -90,10 +90,10 @@ describe("profile versions under concurrent writes", () => {
     const send = (app: (typeof apps)[number], body: object) =>
       browser(app).post("/v1/consents").set("Idempotency-Key", randomUUID()).send(body);
     for (let round = 0; round < ROUNDS; round += 1) {
-      const privacy = { type: "privacy_notice", granted: true, documentVersion: "1" };
+      const privacy = { type: "privacy_notice", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.privacy_notice };
       expect(statuses(await Promise.all(apps.map((app) => send(app, privacy))))).toEqual([200, 200]);
       const [grant, withdrawal] = await Promise.all([
-        send(apps[0]!, { type: "ai_processing", provider: "alpha", granted: true, documentVersion: "1" }),
+        send(apps[0]!, { type: "ai_processing", provider: "alpha", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }),
         send(apps[1]!, { type: "privacy_notice", granted: false }),
       ]);
       // Either it was granted first and then ended, or it came too late.

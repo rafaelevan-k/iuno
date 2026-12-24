@@ -9,6 +9,7 @@ import { JobRepository, RecommendationRepository } from "@iuno/db";
 import { auditEvents, recommendationJobEvents, recommendationRequests, recommendations } from "@iuno/db/schema";
 import { createTestDatabase, seedInstrument, seedMarketSnapshot, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { addMonths } from "@iuno/domain/goals";
+import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -63,7 +64,7 @@ describe("following a recommendation", () => {
 
   const post = (path: string, body: object = {}, from = app) => browser(from).post(path).set("Idempotency-Key", randomUUID()).send(body);
   async function completeProfile() {
-    for (const type of ["privacy_notice", "disclaimer"]) await post("/v1/consents", { type, granted: true, documentVersion: "1" }).expect(200);
+    for (const type of ["privacy_notice", "disclaimer"] as const) await post("/v1/consents", { type, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS[type] }).expect(200);
     await post("/v1/profile/financial-baselines", { monthlyIncome: "10000000", monthlyExpenses: "5000000", totalDebt: "0", emergencyFundCurrent: "15000000", investableBudget: "200000" }).expect(201);
     const { version, questions } = (await browser(app).get("/v1/risk-assessments/questionnaire")).body as RiskQuestionnaire;
     await post("/v1/risk-assessments", { questionnaireVersion: version, answers: Object.fromEntries(questions.map(({ id, options }) => [id, options[0]!.id])) }).expect(201);

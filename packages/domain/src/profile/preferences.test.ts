@@ -36,6 +36,7 @@ describe("legal documents", () => {
   // next version, raise LEGAL_DOCUMENT_VERSIONS, and add its hash here.
   it.each([
     ["privacy_notice", "1", "privacy-notice-v1.md", "b5c50008618b33544665274ba9a0946eb1d27a6bf8d17c20f116d974d1d69422"],
+    ["privacy_notice", "2", "privacy-notice-v2.md", "d331380593b438aab569232e72a9e540e8fcba94099db33daa957ce65936961c"],
     ["disclaimer", "1", "disclaimer-v1.md", "88d74301590ed899a9802b1667e9f380be11835059f722345f2bfafd6ce7e6e6"],
   ])("keeps the text of %s version %s", (_type, version, file, hash) => {
     const text = readDocument(`legal/${file}`);

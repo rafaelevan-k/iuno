@@ -87,8 +87,8 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
       <section aria-labelledby="ai-consent" className="grid gap-4 rounded-xl border border-border p-5 sm:p-6">
         <div className="grid gap-2">
           <h2 id="ai-consent" className="m-0 font-display text-2xl font-normal tracking-title">Penjelasan dari AI <span className="font-sans text-sm tracking-normal text-muted-foreground">(opsional)</span></h2>
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim fakta yang diperlukan untuk menjelaskan rekomendasi ke {aiProvider.name}, tanpa nama, email, atau seluruh riwayat transaksimu. Tanpa izin ini, semua perhitungan tetap berjalan.</p>
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Fakta itu berisi nominal seperti kas bebas dan dana daruratmu. Nama tujuan dan isi jurnalmu tidak ikut. Izin ini bisa kamu cabut kapan saja, dan setelah itu tidak ada lagi yang dikirim.</p>
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim data yang diperlukan ke {aiProvider.name} untuk menjelaskan rekomendasi dan menjawab pertanyaanmu di Assistant. Nama akun, email, dan transaksi satu per satu tidak ikut. Tanpa izin ini, semua perhitungan tetap berjalan, tetapi Assistant tidak bisa menjawab.</p>
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Data itu berisi nominal seperti kas bebas dan dana daruratmu. Pertanyaan di Assistant juga membawa nama tujuanmu, kecuali kamu mematikannya. Jurnal butuh izin tersendiri. Izin ini bisa kamu cabut kapan saja, dan setelah itu tidak ada lagi yang dikirim.</p>
         </div>
         {aiProvider.notice !== null && <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" /><span>{aiProvider.notice}</span></p>}
         <ConsentCheckbox control={control} name="ai_processing" label={`Saya mengizinkan pemrosesan oleh ${aiProvider.name}.`} disabled={save.isPending} />

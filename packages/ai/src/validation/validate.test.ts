@@ -4,7 +4,8 @@ import { buildExplanationContext, type ExplanationInput } from "../explanation/c
 import type { ExplanationOutput } from "../explanation/output.js";
 import { EXAMPLE_INPUT, EXAMPLE_OUTPUT, exampleId } from "../testing/example.js";
 import { answerTruthfully } from "../testing/truthful-answer.js";
-import { validateExplanation, VALIDATOR_VERSION, type ViolationCode } from "./validate.js";
+import { validateExplanation, VALIDATOR_VERSION } from "./validate.js";
+import type { ViolationCode } from "./violations.js";
 
 const DATA = buildExplanationContext(EXAMPLE_INPUT);
 type Draft = { -readonly [Key in keyof ExplanationOutput]: ExplanationOutput[Key] };

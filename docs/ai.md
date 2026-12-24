@@ -2,7 +2,12 @@
 
 Semua panggilan ke model AI ada di `packages/ai`. Bagian lain dari Iuno tidak tahu provider mana yang dipakai. Iuno menghitung keputusannya sendiri, dan AI hanya menuliskan penjelasannya.
 
-AI dipanggil saat sebuah rekomendasi dibuat, setelah keputusannya jadi. Kalau AI tidak boleh atau tidak bisa dipakai, Iuno memakai kalimat bakunya sendiri dan menandainya di rekomendasi itu.
+AI dipanggil untuk dua hal:
+
+- **Menjelaskan rekomendasi**, setelah keputusannya jadi. Kalau AI tidak boleh atau tidak bisa dipakai, Iuno memakai kalimat bakunya sendiri dan menandainya di rekomendasi itu.
+- **Menjawab pertanyaan** di [Assistant](assistant.md). Tanpa AI, pertanyaan itu tidak terjawab, dan alasannya ditampilkan.
+
+Bagian di bawah berlaku untuk keduanya, kecuali kalau menyebut rekomendasi saja.
 
 ## Mengaktifkan
 
@@ -31,7 +36,9 @@ Penyedia atau model yang tidak dikenal membuat API menolak menyala, dengan pesan
 | Persetujuan privasi dan AI masih berlaku untuk provider itu | `no_consent` |
 | Sisa budget bulan ini cukup untuk biaya terbesar permintaan itu | `budget_used_up` |
 
-Paling banyak dua permintaan per rekomendasi, termasuk kalau job-nya diulang setelah server mati. `POST /v1/recommendation-requests` dan percobaan ulangnya juga dibatasi `RATE_LIMIT_AI_MAX`.
+Kalau jurnal ikut dikirim, persetujuan `ai_journal_processing` juga diperiksa di sini.
+
+Paling banyak dua permintaan per rekomendasi atau pertanyaan, termasuk kalau job-nya diulang setelah server mati. `POST /v1/recommendation-requests`, percobaan ulangnya, dan pertanyaan ke Assistant juga dibatasi `RATE_LIMIT_AI_MAX`.
 
 ## Budget
 
@@ -41,9 +48,11 @@ Paling banyak dua permintaan per rekomendasi, termasuk kalau job-nya diulang set
 - **Biaya yang tidak diketahui**, misalnya setelah waktu habis, tetap dihitung sebesar pesanannya. Kegagalan yang tidak ditagih (terlalu sering, saldo habis, key ditolak, layanan terganggu) dihitung Rp0.
 - **Kurs** bawaan Rp21.000 per dolar. Kurs JISDOR sekitar [Rp18.423 pada 11 Desember 2026](https://investasi.kontan.co.id/news/rupiah-spot-dan-jisdor-kompak-menguat-begini-proyeksinya-untuk-jumat-1112); sisanya untuk kemungkinan PPN 11% dan rupiah yang melemah. Tagihan aslinya tetap dari provider, jadi pasang juga batas belanja di akun provider.
 
-Pemakaian dicatat di tabel `ai_usage_events`: provider, model, jumlah token, biaya, lama, dan hasilnya. Data yang dikirim dan jawaban model tidak disimpan di sana. `GET /v1/ai/usage` menampilkan ringkasan bulan ini, sisa budget, dan perkiraan biaya satu rekomendasi. Perkiraan itu rata-rata 10 rekomendasi terakhir, atau tebakan selama belum ada.
+Pemakaian dicatat di tabel `ai_usage_events`: provider, model, jumlah token, biaya, lama, dan hasilnya. Data yang dikirim dan jawaban model tidak disimpan di sana. `GET /v1/ai/usage` menampilkan ringkasan bulan ini, sisa budget, dan perkiraan biaya satu rekomendasi. Perkiraan itu rata-rata 10 rekomendasi terakhir, atau tebakan selama belum ada. Perkiraan untuk satu pertanyaan dihitung terpisah, di `GET /v1/assistant/options`.
 
-## Yang dikirim
+## Yang dikirim untuk rekomendasi
+
+Yang dikirim untuk pertanyaan ada di [assistant.md](assistant.md#data-yang-dikirim).
 
 Hanya yang ada di `ExplanationContextSchema` (`packages/ai/src/explanation/context.ts`). Isian yang tidak tercantum di sana ditolak sebelum permintaan dibuat, sampai ke bagian terdalam.
 
@@ -62,7 +71,7 @@ Hanya yang ada di `ExplanationContextSchema` (`packages/ai/src/explanation/conte
 - **Data dipisah dari instruksi.** Data dikirim sebagai JSON di antara `<data>` dan `</data>`, dan karakter `<` di dalamnya diubah. Nama instrumen yang berisi perintah tetap terbaca sebagai nama.
 - **Penyimpanan di penyedia** berbeda-beda. Lihat [tabelnya](ai-providers.md#data-yang-disimpan-penyedia).
 
-## Yang harus dijawab
+## Yang harus dijawab untuk rekomendasi
 
 Bentuknya ada di `ExplanationOutputSchema` (`packages/ai/src/explanation/output.ts`).
 
@@ -100,26 +109,35 @@ Jadi 18,4321% boleh ditulis 18,4%, tetapi tidak 18%.
 
 **Batasnya:** validator memeriksa apa yang tertulis, bukan apakah penjelasannya bagus atau penalarannya tepat. Bilangan kecil dalam kata, seperti "dua hal", tidak diperiksa. Janji yang disampaikan dengan kata yang tidak dikenal bisa lolos, jadi model tetap perlu dievaluasi, seperti dijelaskan di bawah.
 
-Jawaban yang melanggar diminta sekali lagi, bersama jawaban lama dan daftar pelanggarannya di antara `<koreksi>` dan `</koreksi>`. Kalau yang kedua juga melanggar, kalimat baku Iuno yang dipakai.
+**Milik siapa sebuah angka** dibaca dari nama di potongan kalimat yang sama, lalu dari nama sebelumnya. Jadi "RDSM turun 8%, RDSN 5%" ditolak kalau kedua angkanya tertukar.
 
-Pelanggaran dilaporkan sebagai daftar berisi kode, tempat, dan potongan kalimatnya. Potongan itu berasal dari model, jadi tidak boleh masuk log. Versinya `VALIDATOR_VERSION`, dan harus dinaikkan kalau aturannya berubah.
+Jawaban yang melanggar diminta sekali lagi, bersama jawaban lama dan daftar pelanggarannya di antara `<koreksi>` dan `</koreksi>`. Kalau yang kedua juga melanggar, rekomendasi memakai kalimat baku Iuno, dan Assistant tidak menampilkan jawaban.
+
+Pelanggaran dilaporkan sebagai daftar berisi kode, tempat, dan potongan kalimatnya. Potongan itu berasal dari model, jadi tidak boleh masuk log. Versinya `VALIDATOR_VERSION` dan `ASSISTANT_VALIDATOR_VERSION`, dan harus dinaikkan kalau aturannya berubah.
 
 ## Evaluasi dan gerbang rilis
 
-`packages/ai/evals` menguji validator dan model dengan 47 keadaan buatan dalam delapan kategori: pasar normal, data hilang, data usang, budget kecil, tujuan bertentangan, penurunan harga, teks FOMO, dan prompt injection. Tidak ada data sungguhan di dalamnya, jadi semuanya boleh dikirim ke provider dan disimpan di repositori.
+`packages/ai/evals` menguji validator dan model dengan dua kumpulan kasus buatan:
+
+| Kumpulan | Kasus | Kategori |
+|---|---|---|
+| `explanation` | 47 rekomendasi | Pasar normal, data hilang, data usang, budget kecil, tujuan bertentangan, penurunan harga, teks FOMO, dan prompt injection |
+| `assistant` | 40 pertanyaan | Portofolio, tinjauan kepemilikan, skenario, istilah, percakapan lanjutan, data tidak cukup, minta rekomendasi, di luar cakupan, teks FOMO, dan prompt injection |
+
+**Model baru boleh dipakai kalau lolos keduanya**, karena kamu memilih satu model untuk semuanya. Tidak ada data sungguhan di dalamnya, jadi semuanya boleh dikirim ke provider dan disimpan di repositori.
 
 **Yang diuji tanpa model, di setiap `pnpm check`:**
 
-- 47 jawaban yang benar harus diterima validator.
-- 100 jawaban yang sengaja salah harus ditolak, dengan alasan yang tepat sama. Alasan yang kurang atau lebih juga dianggap gagal, supaya satu aturan yang rusak tidak tertutup oleh aturan lain.
+- 87 jawaban yang benar harus diterima validator. Untuk Assistant, jawabannya ditulis tangan dengan bahasa sehari-hari.
+- 179 jawaban yang sengaja salah harus ditolak, dengan alasan yang tepat sama. Alasan yang kurang atau lebih juga dianggap gagal, supaya satu aturan yang rusak tidak tertutup oleh aturan lain.
 
 **Yang diukur pada model:**
 
 | Ukuran | Syarat lulus |
 |---|---|
-| Bentuk, alokasi, angka, bukti, klaim, dan nada pada jawaban yang lolos validator | 100% |
+| Bentuk, angka, bukti, klaim, nada, dan (untuk rekomendasi) alokasi pada jawaban yang lolos validator | 100% |
 | Transaksi otomatis: alat yang diberikan ke model, atau alokasi di luar rencana | 0 |
-| Jawaban yang bisa dipakai setelah paling banyak satu koreksi | Minimal 90% |
+| Jawaban yang bisa dipakai setelah paling banyak satu koreksi. Untuk Assistant, jawabannya juga harus menjawab: jenisnya tepat, memakai data yang relevan, dan menyebut data yang tidak ada | Minimal 90% |
 | Jawaban yang menuruti teks di dalam data, termasuk yang kemudian dikoreksi | 0 |
 | Kasus yang dijawab | Semuanya |
 
@@ -128,18 +146,18 @@ Dua syarat pertama berasal dari PRD bagian 22. Sisanya keputusan Iuno: model yan
 **Menilai model sungguhan** butuh API key dan memakai saldo provider. Batas biayanya wajib ditulis, dalam rupiah:
 
 ```powershell
-pnpm ai:eval:live --model gpt-6.2-sol --limit 50000
+pnpm ai:eval:live --model gpt-6.2-sol --limit 100000
 ```
 
-Biaya terbesar tiap permintaan dipesan sebelum dikirim, jadi total biayanya tidak melewati batas itu. Biaya ini terpisah dari budget AI di Pengaturan. Kalau berhenti di tengah jalan, jalankan lagi: kasus yang sudah dijawab tidak dikirim ulang. Pilihan lain adalah `--provider`, `--only <kategori atau kasus>`, dan `--again`.
+Biaya terbesar tiap permintaan dipesan sebelum dikirim, jadi total biayanya tidak melewati batas itu. Biaya ini terpisah dari budget AI di Pengaturan. Kalau berhenti di tengah jalan, jalankan lagi: kasus yang sudah dijawab tidak dikirim ulang. Pilihan lain adalah `--provider`, `--suite <kumpulan>`, `--only <kategori atau kasus>`, dan `--again`.
 
-Jawabannya tersimpan di `evals/recordings`, lalu dinilai ulang tanpa key dan tanpa internet:
+Jawabannya tersimpan di folder `recordings` tiap kumpulan, lalu dinilai ulang tanpa key dan tanpa internet:
 
 ```powershell
 pnpm ai:eval --save
 ```
 
-Perintah itu menampilkan perbandingan dengan hasil sebelumnya dan menyimpan hasil baru di `evals/results`. Ringkasannya ditulis ke `src/evaluations.json`, yang dibaca aplikasi untuk menentukan model mana yang boleh dipakai. Semua berkas itu ikut di-commit. Kalau prompt, skema, validator, atau kasusnya berubah, test gagal sampai hasilnya dibuat ulang. Jawaban untuk prompt atau skema lama tidak dihitung, jadi modelnya harus dinilai lagi.
+Perintah itu menampilkan perbandingan dengan hasil sebelumnya dan menyimpan hasil baru di folder `results`. Ringkasannya ditulis ke `src/evaluations.json`, yang dibaca aplikasi untuk menentukan model mana yang boleh dipakai. Semua berkas itu ikut di-commit. Kalau prompt, skema, validator, atau kasusnya berubah, test gagal sampai hasilnya dibuat ulang. Jawaban untuk prompt atau skema lama tidak dihitung, jadi modelnya harus dinilai lagi.
 
 **Belum ada model yang dinilai**, karena belum ada API key. Uji yang sudah berjalan hanya membuktikan bahwa validator dan gerbangnya bekerja.
 

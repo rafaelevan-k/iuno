@@ -13,7 +13,7 @@ import {
   type Settings,
 } from "@iuno/contracts";
 import { createTestDatabase, seedInstrument, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
-import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
+import { CONSENT_DOCUMENT_VERSIONS, DEFAULT_SETTINGS, type ConsentType } from "@iuno/domain/profile";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -55,8 +55,8 @@ describe("consents, settings, and onboarding API", () => {
 
   const readConsents = async (): Promise<ConsentList> =>
     ConsentListSchema.parse((await browser(app).get("/v1/consents").expect(200)).body);
-  const grant = (type: string, change: object = {}) =>
-    send("post", "/v1/consents", { type, granted: true, documentVersion: "1", ...(type.startsWith("ai_") ? { provider: "alpha" } : {}), ...change });
+  const grant = (type: ConsentType, change: object = {}) =>
+    send("post", "/v1/consents", { type, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS[type], ...(type.startsWith("ai_") ? { provider: "alpha" } : {}), ...change });
   const withdraw = (type: string, change: object = {}) =>
     send("post", "/v1/consents", { type, granted: false, ...(type.startsWith("ai_") ? { provider: "alpha" } : {}), ...change });
   const statuses = ({ items }: ConsentList) =>
@@ -97,7 +97,7 @@ describe("consents, settings, and onboarding API", () => {
   describe("consents", () => {
     it("starts with nothing agreed to and AI turned off", async () => {
       expect(await readConsents()).toEqual({
-        documentVersions: { privacy_notice: "1", disclaimer: "1", ai_processing: "1", ai_journal_processing: "1" },
+        documentVersions: { privacy_notice: "2", disclaimer: "1", ai_processing: "2", ai_journal_processing: "2" },
         // Whoever the server is set up to use.
         aiProvider: { id: "openai", name: "OpenAI", notice: null },
         items: ["privacy_notice", "disclaimer"].map((type) => ({ type, provider: null, status: "not_given", documentVersion: null, recordedAt: null })),
@@ -145,7 +145,7 @@ describe("consents, settings, and onboarding API", () => {
     it("stops counting a consent when the text changes", async () => {
       await database.db.execute(sql`
         insert into consents (user_id, version, type, provider, granted, document_version) values
-        (${userId}, 1, 'privacy_notice', null, true, '1'), (${userId}, 2, 'ai_processing', 'alpha', true, '0')`);
+        (${userId}, 1, 'privacy_notice', null, true, ${CONSENT_DOCUMENT_VERSIONS.privacy_notice}), (${userId}, 2, 'ai_processing', 'alpha', true, '0')`);
       expect(statuses(await readConsents())["ai_processing:alpha"]).toBe("outdated");
       expect(await mayUseAi()).toBe(false);
       await withdraw("ai_processing").expect(200);
@@ -155,10 +155,10 @@ describe("consents, settings, and onboarding API", () => {
     it.each([
       ["documentVersion", { type: "disclaimer", granted: true, documentVersion: "0" }],
       ["documentVersion", { type: "disclaimer", granted: true }],
-      ["provider", { type: "ai_processing", granted: true, documentVersion: "1" }],
+      ["provider", { type: "ai_processing", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }],
       ["provider", { type: "disclaimer", granted: true, documentVersion: "1", provider: "alpha" }],
-      ["provider", { type: "ai_processing", granted: true, documentVersion: "1", provider: "https://alpha.example" }],
-      ["type", { type: "ai_processing", granted: true, documentVersion: "1", provider: "alpha" }],
+      ["provider", { type: "ai_processing", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing, provider: "https://alpha.example" }],
+      ["type", { type: "ai_processing", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing, provider: "alpha" }],
       ["type", { type: "marketing", granted: false }],
       ["granted", { type: "disclaimer", granted: "yes", documentVersion: "1" }],
     ])("points at %s when the consent is invalid: %o", async (field, body) => {

@@ -88,18 +88,19 @@ sebelum `pnpm dev` atau `pnpm build`.
 Halaman produk baru harus ditambahkan ke `matcher` di `apps/web/proxy.ts`; test
 akan gagal bila terlewat.
 
-## Kunci jurnal
+## Kunci jurnal dan percakapan
 
-Isi jurnal dienkripsi dengan `JOURNAL_ENCRYPTION_KEYS` di `.env`; tanpa itu jurnal
-tidak aktif. Cara membuat, menyimpan, dan mengganti kuncinya ada di
-[docs/journal.md](docs/journal.md).
+Isi jurnal dan percakapan dengan Assistant dienkripsi dengan
+`JOURNAL_ENCRYPTION_KEYS` di `.env`; tanpa itu keduanya tidak aktif. Cara membuat,
+menyimpan, dan mengganti kuncinya ada di [docs/journal.md](docs/journal.md).
 
 ## AI
 
-AI hanya menuliskan penjelasan. AI mati sampai key salah satu penyedia (OpenAI,
-Anthropic, Google Gemini, atau server yang kompatibel dengan OpenAI) diisi di
-`.env`, modelnya lolos evaluasi, dan kamu menyetujuinya. Cara mengaktifkan, model,
-dan harganya ada di [docs/ai-providers.md](docs/ai-providers.md); data yang dikirim
+AI menuliskan penjelasan rekomendasi dan menjawab pertanyaan di
+[Assistant](docs/assistant.md); angkanya selalu dihitung Iuno. AI mati sampai key
+salah satu penyedia (OpenAI, Anthropic, Google Gemini, atau server yang kompatibel
+dengan OpenAI) diisi di `.env`, modelnya lolos evaluasi, dan kamu menyetujuinya.
+Cara mengaktifkan, model, dan harganya ada di [docs/ai-providers.md](docs/ai-providers.md); data yang dikirim
 dan cara memeriksa jawabannya ada di [docs/ai.md](docs/ai.md).
 
 ## Menyiapkan database Supabase

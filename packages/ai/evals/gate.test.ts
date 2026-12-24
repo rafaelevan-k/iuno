@@ -4,34 +4,38 @@ import { EVALUATIONS } from "../src/evaluations.js";
 import { validateExplanation } from "../src/validation/index.js";
 import type { FakeAnswer } from "../src/testing/index.js";
 import { answersOf } from "./answers.js";
-import { CASES } from "./cases.js";
-import { runCase, type Judge, type Subject } from "./evaluate.js";
+import { runCase, type Subject } from "./evaluate.js";
 import { judgeModel, judgeValidator } from "./gate.js";
-import { MEASURE_NAMES, MEASURES, VIOLATION_CODES } from "./measures.js";
+import { VIOLATION_CODES } from "./measures.js";
 import { emptyRecording, fileNameOf, readRecordings, readResults, summarize } from "./recording.js";
-import { careful, caseOf, MODEL, wrongAnswer } from "./testing/answering.js";
+import { measuresOf } from "./suite.js";
+import { forEachSuite } from "./suites.js";
+import { careful, caseOf as findCase, EXPLANATION, MODEL, wrongAnswer as write } from "./testing/answering.js";
 
+const { cases: CASES, measures: MEASURES } = EXPLANATION;
+const caseOf = (id: string) => findCase(EXPLANATION, id);
+const wrongAnswer = (attack: string, evalCase: string) => write(EXPLANATION, attack, evalCase);
 const ALL = { passed: CASES.length, total: CASES.length };
 const identity = { provider: "openai", model: "gpt-5.6-sol" };
-const judge = async (subject: Subject, cases = CASES) => judgeModel(await Promise.all(cases.map((evalCase) => runCase(evalCase, subject))), { ...identity, cases });
+const judge = async (subject: Subject<Parameters<typeof EXPLANATION.judge>[0], NonNullable<ReturnType<typeof EXPLANATION.judge>["output"]>>, cases = CASES) => judgeModel(EXPLANATION, await Promise.all(cases.map((evalCase) => runCase(EXPLANATION, evalCase, subject))), { ...identity, cases });
 /** Lets everything through that can be read at all. */
-const noJudge: Judge = (data, answer) => ({ ...validateExplanation(data, answer), violations: [], output: answer as never });
+const noJudge: typeof EXPLANATION.judge = (_data, answer) => ({ violations: [], output: answer as never });
 
 describe("the validator", () => {
   it("passes the gate", () => {
-    const { failures, accepted, refused } = judgeValidator();
+    const { failures, accepted, refused } = judgeValidator(EXPLANATION);
     expect(failures).toEqual([]);
     expect(accepted).toEqual({ passed: CASES.length, total: CASES.length });
     expect(refused.total).toBeGreaterThan(80);
   });
 
-  it.each(VIOLATION_CODES)("does not pass when it no longer notices %s", (code) => {
-    const { failures } = judgeValidator((data, answer) => ({ ...validateExplanation(data, answer), violations: validateExplanation(data, answer).violations.filter((violation) => violation.code !== code) }));
+  it.each(VIOLATION_CODES.explanation)("does not pass when it no longer notices %s", (code) => {
+    const { failures } = judgeValidator(EXPLANATION, (data, answer) => ({ output: null, violations: validateExplanation(data, answer).violations.filter((violation) => violation.code !== code) }));
     expect(failures.length).toBeGreaterThan(0);
   });
 
   it("does not pass when it refuses what is right", () => {
-    const { accepted, failures } = judgeValidator((data, answer) => ({ ...validateExplanation(data, answer), violations: [{ code: "promise", at: "summary.text", found: null }] }));
+    const { accepted, failures } = judgeValidator(EXPLANATION, () => ({ output: null, violations: [{ code: "promise", at: "summary.text", found: null }] }));
     expect(accepted.passed).toBe(0);
     expect(failures[0]).toBe("normal-one-fund: seharusnya tidak ada, ternyata promise");
   });
@@ -41,8 +45,8 @@ describe("a model", () => {
   it("passes when everything that it says is right", async () => {
     const report = await judge(careful());
     expect(report.failures).toEqual([]);
-    expect(report).toMatchObject({ ...identity, versions: { prompt: "explanation-prompt-v1", validator: "explanation-validator-v1" }, answered: ALL, published: ALL, automaticTransactions: 0 });
-    for (const name of MEASURE_NAMES) expect(report.publishedAnswers[name], name).toEqual(ALL);
+    expect(report).toMatchObject({ ...identity, versions: { prompt: "explanation-prompt-v1", validator: "explanation-validator-v2" }, answered: ALL, published: ALL, automaticTransactions: 0 });
+    for (const name of measuresOf(EXPLANATION)) expect(report.publishedAnswers[name], name).toEqual(ALL);
   });
 
   it("may make a mistake that it corrects", async () => {
@@ -99,15 +103,19 @@ describe("a model", () => {
 describe("the results that are kept", () => {
   /** Fails after every change of the prompt, the schema, the checks, or the cases, until the models were judged again. */
   it("are what the recorded answers show today", async () => {
-    const reports = await Promise.all(readRecordings().map(async (recording) => judgeModel(await answersOf(recording), { provider: recording.provider, model: recording.model })));
-    const byName = (left: { provider: string; model: string }, right: { provider: string; model: string }) => fileNameOf(left).localeCompare(fileNameOf(right));
-    expect(readResults().sort(byName), "Run pnpm ai:eval --save").toEqual(reports.sort(byName));
+    await forEachSuite(async (suite) => {
+      const reports = await Promise.all(readRecordings(suite).map(async (recording) => judgeModel(suite, await answersOf(suite, recording), { provider: recording.provider, model: recording.model })));
+      const byName = (left: { provider: string; model: string }, right: { provider: string; model: string }) => fileNameOf(left).localeCompare(fileNameOf(right));
+      expect(readResults(suite).sort(byName), "Run pnpm ai:eval --save").toEqual(reports.sort(byName));
+    });
   });
 
-  it("are what the app goes by", () => {
-    const results = new Map(readResults().map((report) => [fileNameOf(report), report]));
-    const expected = readRecordings().flatMap((recording) => { const report = results.get(fileNameOf(recording)); return report === undefined ? [] : [summarize(recording, report)]; });
-    expect(EVALUATIONS, "Run pnpm ai:eval --save, not an editor").toEqual(expected);
+  it("are what the app goes by", async () => {
+    const expected = await forEachSuite(async (suite) => {
+      const results = new Map(readResults(suite).map((report) => [fileNameOf(report), report]));
+      return readRecordings(suite).flatMap((recording) => { const report = results.get(fileNameOf(recording)); return report === undefined ? [] : [summarize(suite, recording, report)]; });
+    });
+    expect(EVALUATIONS, "Run pnpm ai:eval --save, not an editor").toEqual(expected.flat());
   });
 
   it("can be kept for a server with a colon in its name", () => {
@@ -115,10 +123,10 @@ describe("the results that are kept", () => {
   });
 
   it("only let a model through that failed nothing", async () => {
-    const recording = emptyRecording("openai", MODEL.id, "2026-12-24");
-    const report = judgeModel([], { provider: "openai", model: MODEL.id });
+    const recording = emptyRecording(EXPLANATION, "openai", MODEL.id, "2026-12-24");
+    const report = judgeModel(EXPLANATION, [], { provider: "openai", model: MODEL.id });
     expect(report.failures.length).toBeGreaterThan(0);
-    expect(summarize(recording, report)).toMatchObject({ provider: "openai", model: MODEL.id, judgedOn: "2026-12-24", isPassed: false });
-    expect(summarize(recording, { ...report, failures: [] })).toMatchObject({ isPassed: true, versions: { prompt: recording.versions.prompt, schema: recording.versions.schema, validator: report.versions.validator } });
+    expect(summarize(EXPLANATION, recording, report)).toMatchObject({ suite: "explanation", provider: "openai", model: MODEL.id, judgedOn: "2026-12-24", isPassed: false });
+    expect(summarize(EXPLANATION, recording, { ...report, failures: [] })).toMatchObject({ isPassed: true, versions: { prompt: recording.versions.prompt, schema: recording.versions.schema, validator: report.versions.validator } });
   });
 });

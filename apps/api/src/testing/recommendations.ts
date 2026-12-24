@@ -5,6 +5,7 @@ import type { IunoDatabase } from "@iuno/db";
 import { marketSnapshots, type instruments } from "@iuno/db/schema";
 import { seedInstrument } from "@iuno/db/testing";
 import { addMonths } from "@iuno/domain/goals";
+import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import type { Express } from "express";
 
 import { jakartaDateOf } from "../jakarta-time.js";
@@ -25,7 +26,7 @@ export const post = (app: Express, path: string, body: object = {}) => browser(a
 
 /** Makes a user who may invest in anything, with a full emergency fund. Gives the ID of the goal. */
 export async function completeProfile(app: Express, { baseline = {}, goal = {} }: { baseline?: object; goal?: object } = {}): Promise<string> {
-  for (const type of ["privacy_notice", "disclaimer"]) await post(app, "/v1/consents", { type, granted: true, documentVersion: "1" }).expect(200);
+  for (const type of ["privacy_notice", "disclaimer"] as const) await post(app, "/v1/consents", { type, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS[type] }).expect(200);
   await post(app, "/v1/profile/financial-baselines", { monthlyIncome: "10000000", monthlyExpenses: "5000000", totalDebt: "0", emergencyFundCurrent: "15000000", investableBudget: "200000", ...baseline }).expect(201);
   const { version, questions } = (await browser(app).get("/v1/risk-assessments/questionnaire")).body as RiskQuestionnaire;
   await post(app, "/v1/risk-assessments", {

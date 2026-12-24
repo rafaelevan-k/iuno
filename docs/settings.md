@@ -31,7 +31,7 @@ Bawaan: Rp0. Jumlah kas yang tidak boleh dipakai untuk membeli, di luar dana dar
 
 ## AI
 
-Bawaan: menyala. Ini saklar utama: kalau dimatikan, tidak ada yang dikirim ke penyedia AI mana pun, apa pun persetujuan yang pernah kamu berikan. Menyalakannya saja belum mengirim apa pun; persetujuan per penyedia tetap diperlukan.
+Bawaan: menyala. Ini saklar utama: kalau dimatikan, tidak ada yang dikirim ke penyedia AI mana pun, apa pun persetujuan yang pernah kamu berikan. Menyalakannya saja belum mengirim apa pun; persetujuan per penyedia tetap diperlukan. [Assistant](assistant.md) tidak bisa menjawab selama saklar ini mati.
 
 ## Model AI
 
@@ -51,7 +51,7 @@ Bawaan: Rp75.000 untuk gabungan semua penyedia, paling tinggi Rp1.000.000. Rp0 b
 | `exports` | 7 hari | 1 hari |
 | `syncPayloads` | 30 hari | 1 hari |
 
-Semuanya paling lama 3.650 hari. Catatan pemakaian AI minimal 62 hari, karena budget bulanan dihitung dari catatan itu.
+Masa simpan percakapan dihitung dari pertanyaan terakhirnya. Semuanya paling lama 3.650 hari. Catatan pemakaian AI minimal 62 hari, karena budget bulanan dihitung dari catatan itu.
 
 ## Sinyal perilaku
 

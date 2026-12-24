@@ -1,7 +1,7 @@
 import type { AssetClass, CandidateKind, RecommendationAction } from "@iuno/contracts";
 
-import type { ExplanationContext } from "../src/explanation/context.js";
-import type { ExplanationOutput } from "../src/explanation/output.js";
+import type { ExplanationContext } from "../../src/explanation/context.js";
+import type { ExplanationOutput } from "../../src/explanation/output.js";
 
 const CLASS_NAMES: Record<AssetClass, string> = {
   cash: "kas", money_market_fund: "reksa dana pasar uang", bond_fund: "reksa dana obligasi", equity_fund: "reksa dana saham",

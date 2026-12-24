@@ -455,16 +455,17 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tolak allocation yang tidak feasible. Alokasinya harus sama persis dengan hitungan Iuno.
 - [x] Simpan model, prompt, policy, formula, schema, dan snapshot versions. Model dan prompt kosong kalau Iuno menulis sendiri.
 - [x] Buat insufficient-data fallback.
-- [~] Buat AI evaluation dataset dan release gates. Dataset, gerbang, dan mode langsung selesai; belum ada model yang dinilai karena belum ada API key.
+- [x] Buat API Assistant: pertanyaan, progres, riwayat, dan hapus, dengan jawaban yang diperiksa (`docs/assistant.md`).
+- [~] Buat AI evaluation dataset dan release gates. Dataset, gerbang, dan mode langsung selesai untuk rekomendasi dan Assistant; belum ada model yang dinilai karena belum ada API key.
 
 ### D6. Security, Privacy, dan Compliance
 
 - [ ] Buat threat model, termasuk prompt injection dari sumber eksternal.
 - [ ] Terapkan encryption in transit dan at rest.
-- [x] Terapkan field-level encryption untuk catatan sangat sensitif. Jurnal (`docs/journal.md`).
+- [x] Terapkan field-level encryption untuk catatan sangat sensitif. Jurnal (`docs/journal.md`) dan percakapan Assistant (`docs/assistant.md`).
 - [ ] Terapkan least-privilege DB roles.
 - [~] Review RLS sebagai defense-in-depth. Seluruh tabel sudah RLS-enabled dan akses `anon`/`authenticated` dicabut; ownership policy menunggu keputusan auth provider.
-- [ ] Terapkan redaction sebelum data dikirim ke AI.
+- [~] Terapkan redaction sebelum data dikirim ke AI. Data dari Iuno hanya berisi isian yang terdaftar, tanpa ID, email, dan catatan transaksi; teks yang kamu ketik sendiri di pertanyaan dikirim apa adanya.
 - [ ] Tetapkan retention schedule.
 - [ ] Buat export/delete workflows.
 - [x] Pastikan logs tidak merekam raw financial profile.

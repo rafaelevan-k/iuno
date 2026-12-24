@@ -6,7 +6,7 @@ import { UserSettingsRepository } from "../repositories/settings.js";
 import { aiUsageEvents } from "../schema/core.js";
 import { createTestDatabase, seedUser, type TestDatabase } from "./index.js";
 
-const RESERVATION: AiReservation = { purpose: "recommendation", recommendationRequestId: null, provider: "openai", model: "m", promptVersion: "p1", reservedCost: "500", idrPerUsd: "20000" };
+const RESERVATION: AiReservation = { subject: { purpose: "recommendation", id: null }, provider: "openai", model: "m", promptVersion: "p1", reservedCost: "500", idrPerUsd: "20000" };
 const USAGE = { inputTokens: 10, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 5, reasoningTokens: 0 };
 
 describe("AiUsageRepository", () => {

@@ -6,7 +6,7 @@ import { createDatabaseClient, UserSettingsRepository, type DatabaseClient } fro
 import { aiUsageEvents, consents } from "@iuno/db/schema";
 import { seedRecommendation, seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
-import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
+import { CONSENT_DOCUMENT_VERSIONS, DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -50,8 +50,8 @@ describe("two requests for the last of a budget", () => {
     for (let round = 0; round < ROUNDS; round += 1) {
       const { id: userId } = await seedUser(db);
       await db.insert(consents).values([
-        { userId, type: "privacy_notice", provider: null, granted: true, documentVersion: "1", version: 1 },
-        { userId, type: "ai_processing", provider: "openai", granted: true, documentVersion: "1", version: 2 },
+        { userId, type: "privacy_notice", provider: null, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.privacy_notice, version: 1 },
+        { userId, type: "ai_processing", provider: "openai", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing, version: 2 },
       ]);
       // Enough for the most that one request can cost, but not for two.
       await new UserSettingsRepository(db, userId).save({ ...DEFAULT_SETTINGS, monthlyAiBudget: "10000" });
@@ -60,7 +60,7 @@ describe("two requests for the last of a budget", () => {
       const answers = await Promise.all(clients.map(async (client, index) => {
         await wait(index === 0 ? round % 3 : 0);
         const answer = await new AiGateway(client.db, runtime, { userId, traceId: "test" }).ask({
-          prepared, promptVersion: "p1", recommendationRequestId: requests[index]!.recommendationRequestId, limitMs: 5_000, judge: () => ({ violations: [] }),
+          prepared, promptVersion: "p1", subject: { purpose: "recommendation", id: requests[index]!.recommendationRequestId }, limitMs: 5_000, judge: () => ({ violations: [] }),
         });
         if (answer.status === "not_asked") gate.arrive();
         return answer;

@@ -3,8 +3,8 @@ import type { PricedModel } from "../src/models.js";
 import type { AiProvider } from "../src/provider.js";
 import { parseDecimal } from "@iuno/domain/decimal";
 
-import { runCase, wasAnswered, type Transcript } from "./evaluate.js";
-import type { EvalCase } from "./scenario.js";
+import { runCase, wasAnswered } from "./evaluate.js";
+import type { BaseCase, BaseData, Suite, Transcript } from "./suite.js";
 
 /** The next request could cost more than what is left. */
 export class LimitReached extends Error {}
@@ -17,17 +17,17 @@ const AT_ONCE = 3;
  * The most that a request can cost is set aside before it leaves, so several at
  * once cannot spend the same money. Returns whatever was answered until then.
  */
-export async function askAll(cases: readonly EvalCase[], { provider, model, idrPerUsd, limit, onAnswer }: Readonly<{
+export async function askAll<Case extends BaseCase, Data extends BaseData, Output>(suite: Suite<Case, Data, Output>, cases: readonly Case[], { provider, model, idrPerUsd, limit, onAnswer }: Readonly<{
   provider: AiProvider;
   model: PricedModel;
   idrPerUsd: string;
   /** In rupiah, for everything together. */
   limit: string;
-  onAnswer?: (transcript: Transcript, spent: bigint) => void;
-}>): Promise<Readonly<{ transcripts: readonly Transcript[]; spentMinor: bigint; stoppedBy: "limit" | "provider" | null }>> {
+  onAnswer?: (transcript: Transcript<Case, Data["context"], Output>, spent: bigint) => void;
+}>): Promise<Readonly<{ transcripts: readonly Transcript<Case, Data["context"], Output>[]; spentMinor: bigint; stoppedBy: "limit" | "provider" | null }>> {
   const limitMinor = parseDecimal(limit, 2);
   const minorOf = ({ idr }: Readonly<{ idr: string }>) => parseDecimal(idr, 2);
-  const transcripts: Transcript[] = [];
+  const transcripts: Transcript<Case, Data["context"], Output>[] = [];
   const waiting = [...cases];
   let [spentMinor, reservedMinor] = [0n, 0n];
   let stoppedBy: "limit" | "provider" | null = null;
@@ -38,7 +38,7 @@ export async function askAll(cases: readonly EvalCase[], { provider, model, idrP
     for (let next = waiting.shift(); next !== undefined && stoppedBy === null; next = waiting.shift()) {
       let reserve = 0n;
       try {
-        const transcript = await runCase(next, {
+        const transcript = await runCase(suite, next, {
           provider, model,
           async beforeRequest(inputTokens) {
             const largest = minorOf(largestCostOf(model, inputTokens, idrPerUsd));

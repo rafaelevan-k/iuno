@@ -1,3 +1,4 @@
+export * from "./assistant/index.js";
 export { AiConfigSchema, type AiConfig, type CompatibleServer } from "./config.js";
 export { costOf, largestCostOf, type AiCost } from "./cost.js";
 export { evaluationOf, type AiEvaluation, type AiEvaluationStatus } from "./evaluations.js";

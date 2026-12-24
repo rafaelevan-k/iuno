@@ -151,4 +151,20 @@ export {
   type JournalPosition,
   type JournalTexts,
 } from "./journal.js";
-export { AiUsageRepository, deleteOldAiUsage, type AiModelUsage, type AiMonth, type AiOutcome, type AiReservation } from "./ai-usage.js";
+export { AiUsageRepository, deleteOldAiUsage, type AiModelUsage, type AiMonth, type AiOutcome, type AiReservation, type AiSubject } from "./ai-usage.js";
+export {
+  AssistantRepository,
+  countAssistantKeys,
+  deleteOldConversations,
+  encryptAssistantAgain,
+  type AssistantEventRow,
+  type AssistantMessageDetail,
+  type AssistantMessageRow,
+  type AssistantMessageStatus,
+  type AssistantProgress,
+  type AssistantQuestionRecord,
+  type AssistantTexts,
+  type AssistantThreadListRow,
+  type AssistantThreadPosition,
+  type AssistantThreadRow,
+} from "./assistant.js";

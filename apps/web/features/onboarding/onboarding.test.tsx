@@ -1,3 +1,4 @@
+import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -68,7 +69,7 @@ describe("the consent step", () => {
     await user.click(save());
 
     await isOnStep(2);
-    expect(state.recorded).toEqual(AGREED.map((type) => ({ type, granted: true, documentVersion: "1" })));
+    expect(state.recorded).toEqual(AGREED.map((type) => ({ type, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS[type] })));
     expect(state.step).toBe("baseline");
   });
 
@@ -77,13 +78,13 @@ describe("the consent step", () => {
     for (const box of [privacy, disclaimer, ai]) await user.click(await box());
     await user.click(save());
     await isOnStep(2);
-    expect(state.recorded.at(-1)).toEqual({ type: "ai_processing", provider: "contoh-ai", granted: true, documentVersion: "1" });
+    expect(state.recorded.at(-1)).toEqual({ type: "ai_processing", provider: "contoh-ai", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing });
   });
 
   it("shows what was agreed to, and withdraws AI when its box is cleared", async () => {
     const { user, state } = open({ consents: [...AGREED, "ai_processing"], step: "consent" });
     // 20:00 UTC on the 21st is already the 22nd in Jakarta.
-    expect(await screen.findAllByText(/^Kamu sudah menyetujui versi 1 pada 22 Des(ember)? 2026\.$/)).toHaveLength(2);
+    for (const type of AGREED) expect(await screen.findByText(new RegExp(`^Kamu sudah menyetujui versi ${CONSENT_DOCUMENT_VERSIONS[type]} pada 22 Des(ember)? 2026\\.$`))).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     expect(await ai()).toBeChecked();
 
@@ -105,7 +106,7 @@ describe("the consent step", () => {
     await user.click(await ai());
     await user.click(save());
     await isOnStep(2);
-    expect(state.recorded).toEqual([{ type: "ai_processing", provider: "contoh-ai", granted: true, documentVersion: "1" }]);
+    expect(state.recorded).toEqual([{ type: "ai_processing", provider: "contoh-ai", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }]);
   });
 
   it("continues where it stopped when one of the texts could not be saved", async () => {
@@ -122,7 +123,7 @@ describe("the consent step", () => {
     await user.click(save());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
-    expect(await screen.findByText(/^Kamu sudah menyetujui versi 1/)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`^Kamu sudah menyetujui versi ${CONSENT_DOCUMENT_VERSIONS.privacy_notice}`))).toBeInTheDocument();
     expect(await disclaimer()).toBeChecked();
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 

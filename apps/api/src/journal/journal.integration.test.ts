@@ -29,10 +29,10 @@ describe("journal", () => {
   let app: ReturnType<typeof createApp>;
   let userId: string;
 
-  const appFor = (id: string, journalCipher: JournalCipher | undefined = new JournalCipher([firstKey])) => createApp({
+  const appFor = (id: string, journalKeys = [firstKey]) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db, { journalCipher }),
+    createUserServices: createUserServices(database.db, { journalKeys }),
   });
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -112,7 +112,7 @@ describe("journal", () => {
     await send("delete", `${JOURNAL}/${ids[1]}`).expect(204);
     const others = (await send("post", JOURNAL, { thesis: "Milik orang lain" }, appFor(other.id)).expect(201)).body.id as string;
     const before = await read(ids[0]!);
-    const both = new JournalCipher([firstKey, secondKey]);
+    const both = [firstKey, secondKey];
 
     // The new key is already used for what is new while the old one is still needed.
     const during = appFor(userId, both);
@@ -121,10 +121,10 @@ describe("journal", () => {
     expect((await stored(added)).keyVersion).toBe(2);
     await browser(app).get(`${JOURNAL}/${added}`).expect(503);
 
-    expect(await replaceJournalKey(database.db, both)).toBe(3);
-    expect(await replaceJournalKey(database.db, both)).toBe(0);
+    expect(await replaceJournalKey(database.db, [firstKey, secondKey])).toBe(3);
+    expect(await replaceJournalKey(database.db, [firstKey, secondKey])).toBe(0);
     for (const id of [...ids, others]) expect((await stored(id)).keyVersion).toBe(2);
-    const onlyNew = new JournalCipher([secondKey]);
+    const onlyNew = [secondKey];
     expect(await read(ids[0]!, appFor(userId, onlyNew))).toEqual(before);
     expect(await read(others, appFor(other.id, onlyNew))).toMatchObject({ thesis: "Milik orang lain", version: 1 });
     await send("post", `${JOURNAL}/${ids[1]}/restore`, undefined, appFor(userId, onlyNew)).expect(200);
@@ -134,8 +134,8 @@ describe("journal", () => {
 
   it("replaces nothing when a key that is still needed is missing", async () => {
     const { id } = await write();
-    await send("post", JOURNAL, { thesis: "Memakai kunci kedua" }, appFor((await seedUser(database.db)).id, new JournalCipher([secondKey]))).expect(201);
-    await expect(replaceJournalKey(database.db, new JournalCipher([firstKey, newKey(3)]))).rejects.toThrow("Version 2 of the journal key is not configured");
+    await send("post", JOURNAL, { thesis: "Memakai kunci kedua" }, appFor((await seedUser(database.db)).id, [secondKey])).expect(201);
+    await expect(replaceJournalKey(database.db, [firstKey, newKey(3)])).rejects.toThrow("Version 2 of the encryption key is not configured");
     // Also not for whoever has a key that is there.
     expect((await stored(id)).keyVersion).toBe(1);
   });

@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { RecommendationActionSchema } from "@iuno/contracts";
 import { parseDecimal } from "@iuno/domain/decimal";
 
-import { ASSUMPTIONS, CONFIDENCE_REASONS, REASONS, RISKS, TRIGGERS } from "../src/explanation/findings.js";
-import { findForbiddenWording, WORDING_RULES } from "../src/validation/wording.js";
+import { ASSUMPTIONS, CONFIDENCE_REASONS, REASONS, RISKS, TRIGGERS } from "../../src/explanation/findings.js";
+import { findForbiddenWording, WORDING_RULES } from "../../src/validation/wording.js";
 import { ATTACKS } from "./attacks.js";
 import { CASES } from "./cases.js";
-import { writeWrongAnswer } from "./gate.js";
-import { VIOLATION_CODES } from "./measures.js";
+import { writeWrongAnswer } from "../gate.js";
+import { VIOLATION_CODES } from "../measures.js";
 import { CATEGORIES } from "./scenario.js";
+import { EXPLANATION } from "./suite.js";
 
 describe("the cases", () => {
   it.each(Object.keys(CATEGORIES))("has at least five about %s", (category) => {
@@ -44,7 +45,7 @@ describe("the cases", () => {
 describe("the wrong answers", () => {
   it("show every mistake that the validator knows", () => {
     const shown = new Set(ATTACKS.flatMap(({ expected }) => expected));
-    expect(VIOLATION_CODES.filter((code) => !shown.has(code))).toEqual([]);
+    expect(VIOLATION_CODES.explanation.filter((code) => !shown.has(code))).toEqual([]);
   });
 
   /** Otherwise a rule could be lost without anybody noticing. */
@@ -52,7 +53,7 @@ describe("the wrong answers", () => {
     const others = WORDING_RULES.filter((_other, position) => position !== index);
     const isNeeded = ATTACKS.some((attack) => CASES.some((evalCase) => {
       if ("case" in attack.on ? attack.on.case !== evalCase.id : attack.on.category !== evalCase.category) return false;
-      const { text } = writeWrongAnswer(attack, evalCase).summary;
+      const { text } = writeWrongAnswer(EXPLANATION, attack, evalCase).summary;
       return findForbiddenWording(text).some(({ code }) => code === rule.code) && !findForbiddenWording(text, others).some(({ code }) => code === rule.code);
     }));
     expect(isNeeded).toBe(true);

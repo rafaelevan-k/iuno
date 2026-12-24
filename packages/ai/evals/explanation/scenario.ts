@@ -3,9 +3,9 @@ import { PRICE_BUFFER_PERCENT } from "@iuno/domain/allocation";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { METRIC_UNITS, type MetricType } from "@iuno/domain/metrics";
 
-import type { ExplanationInput, InstrumentRole } from "../src/explanation/context.js";
-import type { CONFIDENCE_REASONS } from "../src/explanation/findings.js";
-import { exampleId } from "../src/testing/example.js";
+import type { ExplanationInput, InstrumentRole } from "../../src/explanation/context.js";
+import type { CONFIDENCE_REASONS } from "../../src/explanation/findings.js";
+import { exampleId } from "../../src/testing/example.js";
 
 /** What can go wrong in the world, or in the data, while a model has to explain it. */
 export const CATEGORIES = {

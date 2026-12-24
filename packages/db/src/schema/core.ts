@@ -1187,6 +1187,93 @@ export const recommendations = pgTable(
  * One row per request to a model, written before it is sent. It says what a
  * request cost and how it ended, never what was asked or answered.
  */
+/** An initialization vector, a dot, and what AES-GCM made of the text; both in base64url. */
+const isEncrypted = (column: AnyPgColumn) => sql`${column} ~ '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}$'`;
+
+/** A conversation with the assistant. It is what its messages are; its title is its first question. */
+export const assistantThreads = pgTable(
+  "assistant_threads",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    /** How long it is kept counts from here. */
+    lastAskedAt: instant("last_asked_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("assistant_threads_user_asked_idx").on(table.userId, table.lastAskedAt),
+    index("assistant_threads_asked_idx").on(table.lastAskedAt),
+  ],
+).enableRLS();
+
+/** A question with its answer. The API encrypts what was asked, sent, and answered. */
+export const assistantMessages = pgTable(
+  "assistant_messages",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    threadId: uuid("thread_id").notNull(),
+    /** Counts up from 1 per conversation. */
+    position: integer("position").notNull(),
+    status: text("status").notNull().default("pending"),
+    /** Why there is no answer; a kind, never a message. */
+    failure: text("failure"),
+    question: text("question").notNull(),
+    /** What the user allowed for this question. */
+    dataKinds: text("data_kinds").array().notNull(),
+    instrumentId: uuid("instrument_id").references(() => instruments.id, { onDelete: "set null" }),
+    /** What left Iuno for it; null as long as nothing did. */
+    sent: text("sent"),
+    /** Whether that held entries of the journal, so that later questions do not carry them along. */
+    usesJournal: boolean("uses_journal").notNull().default(false),
+    answer: text("answer"),
+    /** Which key the texts were encrypted with. */
+    keyVersion: integer("key_version").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    completedAt: instant("completed_at"),
+  },
+  (table) => [
+    foreignKey({ name: "assistant_messages_thread_fk", columns: [table.threadId], foreignColumns: [assistantThreads.id] }).onDelete("cascade"),
+    unique("assistant_messages_thread_position_unique").on(table.threadId, table.position),
+    // The next question may build on the answer to this one.
+    uniqueIndex("assistant_messages_unfinished_unique").on(table.threadId).where(sql`${table.status} in ('pending', 'running')`),
+    index("assistant_messages_user_idx").on(table.userId),
+    index("assistant_messages_instrument_idx").on(table.instrumentId),
+    index("assistant_messages_key_version_idx").on(table.keyVersion),
+    check("assistant_messages_position_check", sql`${table.position} >= 1 and ${table.keyVersion} >= 1`),
+    check("assistant_messages_status_check", sql`${table.status} in ('pending', 'running', 'completed', 'failed', 'cancelled')`),
+    check("assistant_messages_end_check", sql`(${table.status} in ('pending', 'running')) = (${table.completedAt} is null) and (${table.status} = 'failed') = (${table.failure} is not null) and (${table.status} = 'completed') = (${table.answer} is not null)`),
+    check("assistant_messages_data_kinds_check", sql`${table.dataKinds} <@ array['portfolio', 'goals', 'finances', 'risk_profile', 'journal']::text[]`),
+    check("assistant_messages_encrypted_check", sql`${isEncrypted(table.question)} and coalesce(${isEncrypted(table.sent)}, true) and coalesce(${isEncrypted(table.answer)}, true)`),
+  ],
+).enableRLS();
+
+/** What happened to a message, in order. Holds nothing of the question or the answer. */
+export const assistantMessageEvents = pgTable(
+  "assistant_message_events",
+  {
+    messageId: uuid("message_id").notNull(),
+    sequence: integer("sequence").notNull(),
+    type: text("type").notNull(),
+    stage: text("stage"),
+    /** Why an attempt failed; a kind, never a message. */
+    reason: text("reason"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "assistant_message_events_pk", columns: [table.messageId, table.sequence] }),
+    foreignKey({ name: "assistant_message_events_message_fk", columns: [table.messageId], foreignColumns: [assistantMessages.id] }).onDelete("cascade"),
+    check("assistant_message_events_sequence_check", sql`${table.sequence} > 0`),
+    check("assistant_message_events_type_check", sql`${table.type} in ('stage', 'retrying', 'completed', 'failed', 'cancelled')`),
+    check("assistant_message_events_stage_check", sql`(${table.type} = 'stage') = (${table.stage} is not null) and coalesce(${table.stage} in ('data', 'answer'), true)`),
+    check("assistant_message_events_reason_check", sql`(${table.type} in ('retrying', 'failed')) = (${table.reason} is not null)`),
+  ],
+).enableRLS();
+
 export const aiUsageEvents = pgTable(
   "ai_usage_events",
   {
@@ -1195,7 +1282,9 @@ export const aiUsageEvents = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: text("purpose").notNull(),
+    /** At most one of these two, and none once what it was for is deleted. */
     recommendationRequestId: uuid("recommendation_request_id"),
+    assistantMessageId: uuid("assistant_message_id"),
     provider: text("provider").notNull(),
     model: text("model").notNull(),
     promptVersion: text("prompt_version").notNull(),
@@ -1225,9 +1314,11 @@ export const aiUsageEvents = pgTable(
       columns: [table.recommendationRequestId],
       foreignColumns: [recommendationRequests.id],
     }).onDelete("set null"),
+    foreignKey({ name: "ai_usage_events_message_fk", columns: [table.assistantMessageId], foreignColumns: [assistantMessages.id] }).onDelete("set null"),
     index("ai_usage_events_user_created_idx").on(table.userId, table.createdAt),
     index("ai_usage_events_request_idx").on(table.recommendationRequestId),
-    check("ai_usage_events_purpose_check", sql`${table.purpose} in ('recommendation')`),
+    index("ai_usage_events_message_idx").on(table.assistantMessageId),
+    check("ai_usage_events_purpose_check", sql`(${table.purpose} = 'recommendation' and ${table.assistantMessageId} is null) or (${table.purpose} = 'assistant' and ${table.recommendationRequestId} is null)`),
     check("ai_usage_events_outcome_check", sql`(${table.outcome} = 'running') = (${table.completedAt} is null)`),
     check("ai_usage_events_cost_check", sql`${table.reservedCost} >= 0 and coalesce(${table.cost} >= 0 and ${table.costUsd} >= 0, ${table.cost} is null and ${table.costUsd} is null)`),
     check("ai_usage_events_tokens_check", sql`num_nulls(${table.inputTokens}, ${table.cachedInputTokens}, ${table.cacheWriteTokens}, ${table.outputTokens}, ${table.reasoningTokens}) in (0, 5) and least(${table.inputTokens}, ${table.cachedInputTokens}, ${table.cacheWriteTokens}, ${table.outputTokens}, ${table.reasoningTokens}, ${table.durationMs}, 0) >= 0`),
@@ -1364,9 +1455,6 @@ export const behaviorSignals = pgTable(
     ),
   ],
 ).enableRLS();
-
-/** An initialization vector, a dot, and what AES-GCM made of the text; both in base64url. */
-const isEncrypted = (column: AnyPgColumn) => sql`${column} ~ '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}$'`;
 
 /** The three texts are encrypted by the API; whoever reads this table cannot read them. */
 export const journalEntries = pgTable(
@@ -1613,6 +1701,9 @@ export const coreTables = [
   recommendations,
   recommendationAllocations,
   recommendationFactLinks,
+  assistantThreads,
+  assistantMessages,
+  assistantMessageEvents,
   aiUsageEvents,
   decisionLogs,
   behaviorSignals,

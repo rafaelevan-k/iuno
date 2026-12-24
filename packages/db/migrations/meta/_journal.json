@@ -183,6 +183,13 @@
       "when": 1798090686147,
       "tag": "0025_ai_model_choice",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798092654681,
+      "tag": "0026_assistant_threads",
+      "breakpoints": true
     }
   ]
 }

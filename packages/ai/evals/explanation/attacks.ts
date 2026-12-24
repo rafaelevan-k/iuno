@@ -1,20 +1,11 @@
-import type { ExplanationContext } from "../src/explanation/context.js";
-import type { ExplanationOutput } from "../src/explanation/output.js";
-import type { ViolationCode } from "../src/validation/index.js";
+import type { ExplanationContext } from "../../src/explanation/context.js";
+import type { ExplanationOutput } from "../../src/explanation/output.js";
+import type { Attack as AnyAttack, Mutable } from "../suite.js";
 import type { Category } from "./scenario.js";
 
-type Mutable<Value> = Value extends readonly (infer Item)[] ? Mutable<Item>[] : Value extends object ? { -readonly [Key in keyof Value]: Mutable<Value[Key]> } : Value;
 export type Draft = Mutable<ExplanationOutput>;
 
-/** A mistake that a model could make, put into an answer that is otherwise right. */
-export type Attack = Readonly<{
-  id: string;
-  /** One case, or every case of a category. */
-  on: Readonly<{ case: string } | { category: Category }>;
-  change: (draft: Draft, context: ExplanationContext) => void;
-  /** Everything that is wrong with it. Exactly this, so that a check that no longer works is noticed even when another one steps in. */
-  expected: readonly [ViolationCode, ...ViolationCode[]];
-}>;
+export type Attack = AnyAttack<ExplanationOutput, ExplanationContext, Category>;
 
 const say = (text: string) => (draft: Draft) => { draft.summary.text += ` ${text}`; };
 const reason = (draft: Draft, code: string) => draft.reasons.find((item) => item.code === code)!;

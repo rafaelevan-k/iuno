@@ -4,7 +4,11 @@ import type { IunoDatabase } from "../client.js";
 import { aiUsageEvents, userSettings } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
 
-export type AiReservation = Pick<typeof aiUsageEvents.$inferInsert, "purpose" | "provider" | "model" | "promptVersion" | "reservedCost" | "idrPerUsd"> & { recommendationRequestId: string | null };
+/** What a request to a model is for. */
+export type AiSubject = { purpose: "recommendation" | "assistant"; id: string };
+export type AiReservation = Pick<typeof aiUsageEvents.$inferInsert, "provider" | "model" | "promptVersion" | "reservedCost" | "idrPerUsd"> & { subject: { purpose: AiSubject["purpose"]; id: string | null } };
+
+const SUBJECT_COLUMNS = { recommendation: aiUsageEvents.recommendationRequestId, assistant: aiUsageEvents.assistantMessageId } as const;
 
 export type AiOutcome = {
   outcome: string;
@@ -70,11 +74,12 @@ export class AiUsageRepository {
       .orderBy(desc(sql`sum(${charged})`), aiUsageEvents.provider, aiUsageEvents.model);
   }
 
-  /** What each of the latest recommendations by this model cost, all of its requests together. */
-  async listRecommendationCosts({ provider, model, limit }: { provider: string; model: string; limit: number }): Promise<string[]> {
+  /** What each of the latest answers of one kind by this model cost, all of its requests together. */
+  async listCosts({ purpose, provider, model, limit }: { purpose: AiSubject["purpose"]; provider: string; model: string; limit: number }): Promise<string[]> {
+    const subject = SUBJECT_COLUMNS[purpose];
     const rows = await this.db.select({ cost: sql<string>`sum(${charged})::text` }).from(aiUsageEvents)
-      .where(and(this.isOwn(), eq(aiUsageEvents.purpose, "recommendation"), eq(aiUsageEvents.provider, provider), eq(aiUsageEvents.model, model), isNotNull(aiUsageEvents.recommendationRequestId)))
-      .groupBy(aiUsageEvents.recommendationRequestId)
+      .where(and(this.isOwn(), eq(aiUsageEvents.purpose, purpose), eq(aiUsageEvents.provider, provider), eq(aiUsageEvents.model, model), isNotNull(subject)))
+      .groupBy(subject)
       // Only those with an answer: a refused key costs nothing and says nothing.
       .having(sql`bool_or(${aiUsageEvents.inputTokens} is not null)`)
       .orderBy(desc(sql`max(${aiUsageEvents.createdAt})`))
@@ -82,13 +87,14 @@ export class AiUsageRepository {
     return rows.map(({ cost }) => cost);
   }
 
-  async countForRecommendation(requestId: string): Promise<number> {
-    const [row] = await this.db.select({ requests: count() }).from(aiUsageEvents).where(and(this.isOwn(), eq(aiUsageEvents.recommendationRequestId, requestId)));
+  async countFor({ purpose, id }: AiSubject): Promise<number> {
+    const [row] = await this.db.select({ requests: count() }).from(aiUsageEvents).where(and(this.isOwn(), eq(SUBJECT_COLUMNS[purpose], id)));
     return row!.requests;
   }
 
-  async reserve(reservation: AiReservation): Promise<string> {
-    const [added] = await this.db.insert(aiUsageEvents).values({ ...reservation, userId: this.ownerUserId }).returning({ id: aiUsageEvents.id });
+  async reserve({ subject: { purpose, id }, ...reservation }: AiReservation): Promise<string> {
+    const [added] = await this.db.insert(aiUsageEvents)
+      .values({ ...reservation, purpose, ...(purpose === "recommendation" ? { recommendationRequestId: id } : { assistantMessageId: id }), userId: this.ownerUserId }).returning({ id: aiUsageEvents.id });
     if (added === undefined) throw new Error("The reservation was not returned");
     return added.id;
   }

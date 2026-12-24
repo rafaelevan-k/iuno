@@ -3,7 +3,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { EmotionSchema } from "@iuno/contracts";
 import { describe, expect, it } from "vitest";
 
-import { JournalCipher, MissingJournalKeyError } from "./cipher.js";
+import { MissingKeyError } from "../text-cipher.js";
+import { JournalCipher } from "./cipher.js";
 
 const newKey = (version: number) => ({ version, key: randomBytes(32).toString("base64url") });
 const entry = { id: randomUUID(), userId: randomUUID() };
@@ -51,6 +52,6 @@ describe("journal cipher", () => {
     const renewed = both.seal(entry, texts);
     expect(renewed.keyVersion).toBe(10);
     expect(new JournalCipher([tenth]).open({ ...entry, ...renewed })).toEqual(texts);
-    expect(() => new JournalCipher([tenth]).open({ ...entry, ...old })).toThrow(MissingJournalKeyError);
+    expect(() => new JournalCipher([tenth]).open({ ...entry, ...old })).toThrow(MissingKeyError);
   });
 });

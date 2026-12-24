@@ -24,11 +24,14 @@ import {
   type IunoDatabase,
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
+import type { JournalKey } from "@iuno/config";
 import type { RequestHandler, Response } from "express";
 
 import { AiModelService, type AiModelOperations } from "../ai/models.js";
 import { chooseModels, createAiRuntime, type AiRuntime } from "../ai/runtime.js";
 import { AiUsageService, type AiUsageOperations } from "../ai/usage.js";
+import { AssistantCipher } from "../assistant/cipher.js";
+import { AssistantService, type AssistantOperations } from "../assistant/service.js";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
@@ -48,7 +51,7 @@ import { OnboardingService, type OnboardingOperations } from "../profile/onboard
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
-import type { JournalCipher } from "../journal/cipher.js";
+import { JournalCipher } from "../journal/cipher.js";
 import { JournalService, type JournalOperations } from "../journal/service.js";
 import { DecisionService, type DecisionOperations } from "../recommendations/decisions.js";
 import { RecommendationService, type RecommendationOperations } from "../recommendations/service.js";
@@ -89,6 +92,7 @@ export type UserServices = {
   decisions: DecisionOperations;
   journal: JournalOperations;
   consents: ConsentOperations;
+  assistant: AssistantOperations;
   aiModels: AiModelOperations;
   aiUsage: AiUsageOperations;
   settings: SettingsOperations;
@@ -105,14 +109,15 @@ export type UserServiceOptions = {
   priceProviders?: readonly string[] | undefined;
   /** Does the work that nobody has to wait for. */
   jobs?: JobQueue | undefined;
-  /** The journal is not available without it. */
-  journalCipher?: JournalCipher | undefined;
+  /** The journal and the assistant are not available without them. */
+  journalKeys?: readonly JournalKey[] | undefined;
   /** The default model without it, which nobody can ask anything. */
   ai?: AiRuntime | undefined;
 };
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalCipher, ai = createAiRuntime() }: UserServiceOptions = {}): CreateUserServices {
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime() }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
+  const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys) };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
       await checkEveryAlert(db, { traceId, maxAge });
@@ -165,6 +170,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         priceMaxAge: maxAge,
       }),
       consents: new ConsentService(new ConsentRepository(db, userId), async () => describeAiProvider(chooseModels(ai, await settings.get()).main.provider)),
+      assistant: new AssistantService(db, userId, { ai, priceMaxAge: maxAge, ciphers, jobs }),
       aiModels: new AiModelService(db, userId, ai),
       aiUsage: new AiUsageService(db, userId, ai),
       settings,
@@ -181,7 +187,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         jobs,
       }),
       decisions: new DecisionService(new DecisionRepository(db, userId)),
-      journal: new JournalService(new JournalRepository(db, userId), journalCipher),
+      journal: new JournalService(new JournalRepository(db, userId), ciphers?.journal),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };
   };

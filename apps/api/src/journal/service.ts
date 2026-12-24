@@ -19,7 +19,8 @@ import { assertIfMatch } from "../http/etag.js";
 import type { MutationContext } from "../http/idempotency.js";
 import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import { moneyFromMinor, moneyToMinor } from "../portfolio/amounts.js";
-import { MissingJournalKeyError, type JournalCipher, type OpenTexts } from "./cipher.js";
+import { MissingKeyError } from "../text-cipher.js";
+import type { JournalCipher, OpenTexts } from "./cipher.js";
 
 /** How many entries are read at a time while looking for a text that the database cannot search. */
 const SEARCH_STEP = 500;
@@ -153,7 +154,7 @@ export class JournalService {
     try {
       return this.requireCipher().open(row);
     } catch (error) {
-      if (error instanceof MissingJournalKeyError) throw new ApiError(PROBLEM_CODES.journalUnavailable, "Sebagian jurnal belum bisa dibuka, karena kuncinya belum dipasang di server.");
+      if (error instanceof MissingKeyError) throw new ApiError(PROBLEM_CODES.journalUnavailable, "Sebagian jurnal belum bisa dibuka, karena kuncinya belum dipasang di server.");
       throw error;
     }
   }

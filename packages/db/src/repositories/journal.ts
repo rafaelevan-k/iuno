@@ -22,6 +22,8 @@ export type JournalListOptions = {
   recommendationId?: string | undefined;
   /** Only what is to be reviewed at this moment or before. */
   reviewBy?: Date | undefined;
+  /** Only entries that their owner lets AI read. */
+  aiAllowed?: true | undefined;
   after?: JournalPosition | undefined;
   limit: number;
 };
@@ -89,7 +91,7 @@ export class JournalRepository {
   }
 
   /** The newest first, without the deleted ones. */
-  async list({ instrumentId, transactionId, recommendationId, reviewBy, after, limit }: JournalListOptions): Promise<JournalEntryDetailRow[]> {
+  async list({ instrumentId, transactionId, recommendationId, reviewBy, aiAllowed, after, limit }: JournalListOptions): Promise<JournalEntryDetailRow[]> {
     const rows = await this.select()
       .where(and(
         eq(journalEntries.userId, this.ownerUserId),
@@ -98,6 +100,7 @@ export class JournalRepository {
         transactionId === undefined ? undefined : eq(journalEntries.transactionId, transactionId),
         recommendationId === undefined ? undefined : eq(journalEntries.recommendationId, recommendationId),
         reviewBy && lte(journalEntries.reviewAt, reviewBy),
+        aiAllowed && eq(journalEntries.aiProcessingConsent, true),
         after && sql`(${journalEntries.createdAt}, ${journalEntries.id}) < (${after.createdAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
       ))
       .orderBy(desc(journalEntries.createdAt), desc(journalEntries.id))

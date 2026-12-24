@@ -1,13 +1,18 @@
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
+import type { JournalKey } from "@iuno/config";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
 
-import type { AiRuntime } from "../ai/runtime.js";
+import { createAiRuntime, type AiRuntime } from "../ai/runtime.js";
+import { answerQuestion, reportFailedAnswer } from "../assistant/answer.js";
+import { AssistantCipher } from "../assistant/cipher.js";
+import { ANSWER_QUESTION } from "../assistant/service.js";
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
 import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
+import { JournalCipher } from "../journal/cipher.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
 import { createRecommendation, reportFailedAttempt } from "../recommendations/create.js";
 import { CREATE_RECOMMENDATION } from "../recommendations/service.js";
@@ -27,6 +32,7 @@ export const CALCULATE_METRICS = "calculate_metrics";
 const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).optional() });
 
 const RecommendationPayloadSchema = z.strictObject({ requestId: z.uuid() });
+const QuestionPayloadSchema = z.strictObject({ messageId: z.uuid() });
 
 function ownerOf(userId: string | null): string {
   if (userId === null) throw new JobError("NO_OWNER", { retry: false });
@@ -36,7 +42,7 @@ function ownerOf(userId: string | null): string {
 /** Every kind of job this API knows. */
 export const createJobDefinitions = (
   db: IunoDatabase,
-  { priceSources = [], priceMaxAge, ai }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined; ai?: AiRuntime | undefined } = {},
+  { priceSources = [], priceMaxAge, ai, journalKeys }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined; ai?: AiRuntime | undefined; journalKeys?: readonly JournalKey[] | undefined } = {},
 ): JobDefinition[] => [
   defineJob({
     type: DELETE_EXPIRED_RECORDS,
@@ -49,6 +55,7 @@ export const createJobDefinitions = (
       await deleteOldJobs(db);
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
       await deleteOldAiUsage(db, DEFAULT_SETTINGS.retentionDays.aiUsageLogs);
+      await deleteOldConversations(db, DEFAULT_SETTINGS.retentionDays.assistantConversations);
     },
   }),
   defineJob({
@@ -82,6 +89,19 @@ export const createJobDefinitions = (
     timeoutMs: 3 * 60_000,
     run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, ai, signal }),
     onFailure: async ({ requestId }, { jobId, userId, ...failure }) => reportFailedAttempt(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
+  }),
+  defineJob({
+    type: ANSWER_QUESTION,
+    payload: QuestionPayloadSchema,
+    maxAttempts: 2,
+    timeoutMs: 3 * 60_000,
+    run: async ({ messageId }, { jobId, userId, signal }) => {
+      if (journalKeys === undefined) throw new JobError("NO_ENCRYPTION_KEY", { retry: false });
+      await answerQuestion(db, { messageId, userId: ownerOf(userId), traceId: `job:${jobId}` }, {
+        ai: ai ?? createAiRuntime(), cipher: new AssistantCipher(journalKeys), journalCipher: new JournalCipher(journalKeys), priceMaxAge, signal,
+      });
+    },
+    onFailure: async ({ messageId }, { jobId, userId, ...failure }) => reportFailedAnswer(db, { messageId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,

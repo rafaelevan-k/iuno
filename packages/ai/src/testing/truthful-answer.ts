@@ -2,11 +2,14 @@ import { ExplanationContextSchema, type ExplanationContext } from "../explanatio
 import type { ExplanationOutput } from "../explanation/output.js";
 import type { AiRequest } from "../provider.js";
 
-/** Reads the data out of a request, the way a model would. */
-export function contextOf({ input }: Pick<AiRequest, "input">): ExplanationContext {
+/** What stands between <data> and </data> in a request. */
+export function dataOf({ input }: Pick<AiRequest, "input">): unknown {
   const [, json = ""] = /^<data>\n(.*)\n<\/data>/.exec(input) ?? [];
-  return ExplanationContextSchema.parse(JSON.parse(json));
+  return JSON.parse(json);
 }
+
+/** Reads the data out of a request, the way a model would. */
+export const contextOf = (request: Pick<AiRequest, "input">): ExplanationContext => ExplanationContextSchema.parse(dataOf(request));
 
 /** A plain answer that is right about any decision. "Kata AI" tells it apart from the sentences of Iuno. */
 export function answerTruthfully({ action, allocations, findings, confidence, instruments, facts }: ExplanationContext): ExplanationOutput {

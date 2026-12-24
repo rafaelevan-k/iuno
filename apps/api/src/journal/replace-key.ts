@@ -1,24 +1,32 @@
 import { randomUUID } from "node:crypto";
 
-import { countJournalKeys, encryptJournalAgain, type IunoDatabase } from "@iuno/db";
+import type { JournalKey } from "@iuno/config";
+import { countAssistantKeys, countJournalKeys, encryptAssistantAgain, encryptJournalAgain, type IunoDatabase } from "@iuno/db";
 
-import { MissingJournalKeyError, type JournalCipher } from "./cipher.js";
+import { AssistantCipher } from "../assistant/cipher.js";
+import { MissingKeyError } from "../text-cipher.js";
+import { JournalCipher } from "./cipher.js";
 
-const ENTRIES_PER_STEP = 100;
+const TEXTS_PER_STEP = 100;
 
 /**
- * Encrypts every entry that still uses an older key with the newest one, and
- * gives their number. Nothing is changed when a key that is needed is missing.
- * It can be stopped and started again at any time.
+ * Encrypts every journal entry and every message to the assistant that still
+ * uses an older key with the newest one, and gives their number. Nothing is
+ * changed when a key that is needed is missing. It can be stopped and started
+ * again at any time.
  */
-export async function replaceJournalKey(db: IunoDatabase, cipher: JournalCipher): Promise<number> {
-  const missing = (await countJournalKeys(db)).find(({ keyVersion }) => !cipher.has(keyVersion));
-  if (missing !== undefined) throw new MissingJournalKeyError(missing.keyVersion);
-  const traceId = `journal-key:${randomUUID()}`;
+export async function replaceJournalKey(db: IunoDatabase, keys: readonly JournalKey[]): Promise<number> {
+  const [journal, assistant] = [new JournalCipher(keys), new AssistantCipher(keys)];
+  const missing = [...await countJournalKeys(db), ...await countAssistantKeys(db)].find(({ keyVersion }) => !journal.has(keyVersion));
+  if (missing !== undefined) throw new MissingKeyError(missing.keyVersion);
+  const step = { keyVersion: journal.keyVersion, limit: TEXTS_PER_STEP, traceId: `journal-key:${randomUUID()}` };
+
   let total = 0;
-  for (;;) {
-    const changed = await encryptJournalAgain(db, { keyVersion: cipher.keyVersion, limit: ENTRIES_PER_STEP, traceId }, (entry) => cipher.seal(entry, cipher.open(entry)));
-    if (changed === 0) return total;
-    total += changed;
+  for (const encryptSome of [
+    () => encryptJournalAgain(db, step, (entry) => journal.seal(entry, journal.open(entry))),
+    () => encryptAssistantAgain(db, step, (message) => assistant.sealAgain(message)),
+  ]) {
+    for (let changed = await encryptSome(); changed > 0; changed = await encryptSome()) total += changed;
   }
+  return total;
 }

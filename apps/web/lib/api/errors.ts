@@ -26,6 +26,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   IDEMPOTENCY_IN_PROGRESS: "Permintaan yang sama masih diproses. Coba lagi sebentar.",
   IDEMPOTENCY_CONFLICT: "Perubahan ini sudah pernah dikirim dengan isi berbeda. Tutup form lalu buka lagi.",
   JOURNAL_UNAVAILABLE: "Jurnal belum bisa dibuka di server ini.",
+  ASSISTANT_UNAVAILABLE: "Assistant belum bisa dipakai di server ini.",
   SERVICE_UNAVAILABLE: SERVER_DOWN,
   INTERNAL_SERVER_ERROR: SERVER_DOWN,
   UNKNOWN: UNEXPECTED,
@@ -53,6 +54,6 @@ export function describeApiError(error: unknown): string {
   if (!(error instanceof IunoApiError)) return UNEXPECTED;
   if (error.code === "RATE_LIMIT_EXCEEDED") return `${MESSAGES[error.code]} Coba lagi ${error.retryAfter === undefined ? "beberapa saat lagi" : `dalam ${waitTime(error.retryAfter)}`}.`;
   // The API writes these for the user, and only it knows which rule was broken or what is missing.
-  if (error.code === "PORTFOLIO_CONFLICT" || error.code === "JOURNAL_UNAVAILABLE") return error.problem?.detail ?? MESSAGES[error.code];
+  if (error.code === "PORTFOLIO_CONFLICT" || error.code === "JOURNAL_UNAVAILABLE" || error.code === "ASSISTANT_UNAVAILABLE") return error.problem?.detail ?? MESSAGES[error.code];
   return MESSAGES[error.code];
 }

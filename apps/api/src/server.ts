@@ -19,7 +19,6 @@ import { createPriceSources } from "./data-sources/providers.js";
 import { createUserServices } from "./http/user-services.js";
 import { createJobDefinitions, recurringJobs } from "./jobs/definitions.js";
 import { Jobs } from "./jobs/jobs.js";
-import { JournalCipher } from "./journal/cipher.js";
 import { createLocalDispatcher } from "./jobs/local-dispatcher.js";
 import { createJobWorkerRouter, createQStashDispatcher } from "./jobs/qstash.js";
 
@@ -31,7 +30,7 @@ const authConfig = config.auth;
 if (authConfig === undefined) {
   console.warn("Sign-in is disabled, so no data can be opened: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
 }
-if (config.journalKeys === undefined) console.warn("The journal is off: set JOURNAL_ENCRYPTION_KEYS in .env");
+if (config.journalKeys === undefined) console.warn("The journal and the assistant are off: set JOURNAL_ENCRYPTION_KEYS in .env");
 const auth =
   authConfig && createAuth({ config: { ...config, auth: authConfig }, db: database.db });
 const rateLimitStore =
@@ -46,11 +45,11 @@ if (aiObstacle !== null) {
     no_price: "set the prices of the model in .env",
     not_evaluated: "evaluate it with pnpm ai:eval:live and pnpm ai:eval --save, and start again",
   };
-  console.warn(`The default AI model is off, so without another choice recommendations use fixed sentences: ${steps[aiObstacle]}`);
+  console.warn(`The default AI model is off, so without another choice recommendations use fixed sentences and the assistant cannot answer: ${steps[aiObstacle]}`);
 }
 const jobs = new Jobs({
   repository: new JobRepository(database.db),
-  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai }),
+  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai, journalKeys: config.journalKeys }),
   recurring: recurringJobs,
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
@@ -63,7 +62,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalCipher: config.journalKeys && new JournalCipher(config.journalKeys), ai }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalKeys: config.journalKeys, ai }),
   checkReadiness: () => pingDatabase(database.db),
   eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),

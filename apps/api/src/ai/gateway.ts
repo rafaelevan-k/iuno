@@ -1,9 +1,9 @@
 import { AiError, costOf, hasPrices, largestCostOf, type AiErrorCode, type PreparedTask } from "@iuno/ai";
 import type { AiObstacle } from "@iuno/contracts";
-import { AiUsageRepository, UserSettingsRepository, type IunoDatabase } from "@iuno/db";
+import { AiUsageRepository, UserSettingsRepository, type AiSubject, type IunoDatabase } from "@iuno/db";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 
-import { findObstacle, MAX_REQUESTS_PER_RECOMMENDATION, readPermissions } from "./budget.js";
+import { findObstacle, MAX_REQUESTS_PER_ANSWER, readPermissions } from "./budget.js";
 import { chooseModels, type AiRuntime, type ChosenModels } from "./runtime.js";
 
 /** Nothing was worked out, so nothing has to be paid. After anything else the cost is what the provider says, or unknown. */
@@ -12,7 +12,12 @@ const FREE_FAILURES: ReadonlySet<AiErrorCode> = new Set(["rate_limited", "quota_
 type Question<Output, Verdict> = Readonly<{
   prepared: PreparedTask<Output>;
   promptVersion: string;
-  recommendationRequestId: string;
+  /** What it is for. Each has its own small number of requests. */
+  subject: AiSubject;
+  /** It holds entries of the journal, which need a consent of their own. */
+  includesJournal?: boolean | undefined;
+  /** Runs when nothing is in the way any more, right before the request leaves. Throwing keeps it here. */
+  beforeSending?: (() => Promise<void>) | undefined;
   /** What is wrong with an answer. Runs before the request is written off as a success. */
   judge: (output: Output) => Verdict;
   signal?: AbortSignal | undefined;
@@ -44,7 +49,7 @@ export class AiGateway {
   }
 
   async ask<Output, Verdict extends Readonly<{ violations: readonly Readonly<{ code: string }>[] }>>(
-    { prepared, promptVersion, recommendationRequestId, judge, signal, limitMs }: Question<Output, Verdict>,
+    { prepared, promptVersion, subject, includesJournal, beforeSending, judge, signal, limitMs }: Question<Output, Verdict>,
   ): Promise<Answer<Output, Verdict>> {
     const { providers, idrPerUsd } = this.runtime;
     const { userId, traceId } = this.owner;
@@ -56,14 +61,20 @@ export class AiGateway {
     const reservedCost = largestCostOf(model, prepared.inputTokens, idrPerUsd).idr;
     const usage = new AiUsageRepository(this.db, userId);
     const reservation = await usage.withBudgetTransaction({ traceId }, async (own, transaction) => {
-      const obstacle = findObstacle(this.runtime, await readPermissions(transaction, userId), model, () => reservedCost);
+      const obstacle = findObstacle(this.runtime, await readPermissions(transaction, userId), model, () => reservedCost, { includesJournal: includesJournal ?? false });
       if (obstacle !== null) return { obstacle };
       // Counts what an earlier attempt of the same job sent, so a crash that repeats itself does not keep spending.
-      if (await own.countForRecommendation(recommendationRequestId) >= MAX_REQUESTS_PER_RECOMMENDATION) return { obstacle: "too_many_requests" as const };
-      return { id: await own.reserve({ purpose: "recommendation", recommendationRequestId, provider: provider.id, model: model.id, promptVersion, reservedCost, idrPerUsd }) };
+      if (await own.countFor(subject) >= MAX_REQUESTS_PER_ANSWER) return { obstacle: "too_many_requests" as const };
+      return { id: await own.reserve({ subject, provider: provider.id, model: model.id, promptVersion, reservedCost, idrPerUsd }) };
     });
     if (reservation.id === undefined) return { status: "not_asked", obstacle: reservation.obstacle };
 
+    try {
+      await beforeSending?.();
+    } catch (error) {
+      await usage.settle(reservation.id, { outcome: "cancelled", durationMs: 0, usage: null, cost: { idr: "0", usd: "0" } });
+      throw error;
+    }
     const startedAt = performance.now();
     const durationSoFar = () => Math.round(performance.now() - startedAt);
     const deadline = AbortSignal.timeout(limitMs);

@@ -108,6 +108,11 @@ const problemDefinitions = {
     title: "Journal unavailable",
     defaultDetail: "The key that the journal is encrypted with is not on this server.",
   },
+  [PROBLEM_CODES.assistantUnavailable]: {
+    status: 503,
+    title: "Assistant unavailable",
+    defaultDetail: "Conversations cannot be stored or answered on this server.",
+  },
   [PROBLEM_CODES.serviceUnavailable]: {
     status: 503,
     title: "Service unavailable",

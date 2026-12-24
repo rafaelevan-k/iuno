@@ -7,6 +7,7 @@ import { AiUsageSchema, RecommendationJobSchema, RecommendationSchema, type Reco
 import { AiUsageRepository, JobRepository } from "@iuno/db";
 import { aiUsageEvents, recommendationRequests } from "@iuno/db/schema";
 import { createTestDatabase, seedInstrument, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
+import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { asc, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
@@ -59,7 +60,7 @@ describe("an explanation by AI", () => {
     app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db, { jobs, ai }) });
     return ai;
   }
-  const agree = (id = "openai") => post(app, "/v1/consents", { type: "ai_processing", provider: id, granted: true, documentVersion: "1" }).expect(200);
+  const agree = (id = "openai") => post(app, "/v1/consents", { type: "ai_processing", provider: id, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }).expect(200);
   async function changeSettings(changes: object) {
     const { body } = await browser(app).get("/v1/settings").expect(200);
     const settings = { ...body as object, ...changes, version: undefined, updatedAt: undefined };
@@ -94,7 +95,7 @@ describe("an explanation by AI", () => {
 
     expect(own.explanation).toEqual({ writtenBy: "iuno", reason: "turned_off" });
     expect(recommendation.explanation).toEqual({ writtenBy: "ai", provider: { id: "openai", name: "OpenAI" } });
-    expect(recommendation.versions).toMatchObject({ model: "gpt-5.6-sol", prompt: "explanation-prompt-v1", answer: EXPLANATION_TASK.schemaVersion, validator: "explanation-validator-v1" });
+    expect(recommendation.versions).toMatchObject({ model: "gpt-5.6-sol", prompt: "explanation-prompt-v1", answer: EXPLANATION_TASK.schemaVersion, validator: "explanation-validator-v2" });
     expect(own.versions).toMatchObject({ model: null, prompt: null, answer: null, validator: null });
     for (const part of ["action", "purchases", "investableCash", "remainingCash", "reviewOn"] as const) expect(recommendation[part]).toEqual(own[part]);
     expect(recommendation.action).toBe("CONSIDER_BUY");
@@ -309,7 +310,7 @@ describe("an explanation by AI", () => {
     it("stops asking after two requests, also when the process keeps dying", async () => {
       const ai = use("silence");
       const { id: requestId } = await ask();
-      const dead = { recommendationRequestId: requestId, purpose: "recommendation", provider: "openai", model: ai.defaultModel.id, promptVersion: "explanation-prompt-v1", reservedCost: "100", idrPerUsd: "21000" };
+      const dead = { subject: { purpose: "recommendation", id: requestId } as const, provider: "openai", model: ai.defaultModel.id, promptVersion: "explanation-prompt-v1", reservedCost: "100", idrPerUsd: "21000" };
       for (let count = 0; count < 2; count += 1) await new AiUsageRepository(database.db, userId).reserve(dead);
       await work();
       const { recommendationId } = await readJob(requestId);

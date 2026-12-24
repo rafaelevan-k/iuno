@@ -1,5 +1,5 @@
 import type { AiCorrection } from "../task.js";
-import { VIOLATION_MEANINGS, type Violation } from "./validate.js";
+import { VIOLATION_MEANINGS, type Violation } from "./violations.js";
 
 /** Tells a model what was wrong with its answer. */
 export const correctionOf = (answer: unknown, violations: readonly Violation[]): AiCorrection =>

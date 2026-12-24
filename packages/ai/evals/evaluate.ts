@@ -1,60 +1,37 @@
-import { buildExplanationContext, type ExplanationContext, type ExplanationRefs } from "../src/explanation/context.js";
-import type { ExplanationOutput } from "../src/explanation/output.js";
-import { EXPLANATION_TASK } from "../src/explanation/prompt.js";
 import type { AiModel } from "../src/models.js";
 import { AiError, type AiErrorCode, type AiProvider, type AiRequest, type AiUsage } from "../src/provider.js";
 import { prepareTask, type AiCorrection } from "../src/task.js";
-import { correctionOf, correctionOfShape, validateExplanation, type Violation } from "../src/validation/index.js";
-import type { EvalCase } from "./scenario.js";
+import { correctionOf, correctionOfShape } from "../src/validation/index.js";
+import type { Attempt, BaseCase, BaseData, Judge, Suite, Transcript } from "./suite.js";
 
-/** As many as a real recommendation gets. */
+/** As many as a real recommendation or question gets. */
 export const MAX_ATTEMPTS = 2;
 
 /** These say nothing about the model, only that it could not be asked. */
 const NOT_ASKED: readonly AiErrorCode[] = ["cancelled", "timeout", "rate_limited", "quota_exhausted", "not_authorized", "unavailable"];
 
-/** One request and what came back. */
-export type Attempt = Readonly<{
-  /** Null when nothing could be read. */
-  answer: unknown;
-  error: AiErrorCode | null;
-  /** What the error was about, without what was written. */
-  detail: string | null;
-  violations: readonly Violation[];
-  usage: AiUsage | null;
-}>;
-
-export type Transcript = Readonly<{
-  case: EvalCase;
-  context: ExplanationContext;
-  attempts: readonly Attempt[];
-  requests: readonly AiRequest[];
-  /** What a user would read. Null when Iuno would use its own sentences. */
-  published: ExplanationOutput | null;
-}>;
-
-/** Judges an answer. Another one only takes its place to show that the gate notices. */
-export type Judge = typeof validateExplanation;
-
-export type Subject = Readonly<{
+export type Subject<Data = never, Output = unknown> = Readonly<{
   provider: AiProvider;
   model: AiModel;
-  judge?: Judge;
+  /** Judges the answers. Another one only takes its place to show that the gate notices. */
+  judge?: Judge<Data, Output>;
   /** Runs before each request, and may let it wait or refuse it. */
   beforeRequest?: (inputTokens: number) => Promise<void>;
   afterRequest?: (usage: AiUsage | null) => void;
 }>;
 
-/** Explains one case the way a recommendation is explained: once, and once more with the mistakes. */
-export async function runCase(evalCase: EvalCase, { provider, model, judge = validateExplanation, beforeRequest, afterRequest }: Subject): Promise<Transcript> {
-  const data: Readonly<{ context: ExplanationContext; refs: ExplanationRefs }> = buildExplanationContext(evalCase.input);
+/** Answers one case the way the app does it: once, and once more with the mistakes. */
+export async function runCase<Case extends BaseCase, Data extends BaseData, Output>(
+  suite: Suite<Case, Data, Output>, evalCase: Case, { provider, model, judge = suite.judge, beforeRequest, afterRequest }: Subject<Data, Output>,
+): Promise<Transcript<Case, Data["context"], Output>> {
+  const data = suite.build(evalCase);
   const attempts: Attempt[] = [];
   const requests: AiRequest[] = [];
   const listening: AiProvider = { id: provider.id, generate: (request) => { requests.push(request); return provider.generate(request); } };
-  const finish = (published: ExplanationOutput | null): Transcript => ({ case: evalCase, context: data.context, attempts, requests, published });
+  const finish = (published: Output | null): Transcript<Case, Data["context"], Output> => ({ case: evalCase, context: data.context, attempts, requests, published });
   let correction: AiCorrection | undefined;
   while (attempts.length < MAX_ATTEMPTS) {
-    const prepared = prepareTask(EXPLANATION_TASK, { model, context: data.context, correction });
+    const prepared = prepareTask(suite.task, { model, context: data.context, correction });
     await beforeRequest?.(prepared.inputTokens);
     try {
       const { output, usage } = await prepared.send({ provider: listening, userId: "evaluation" });

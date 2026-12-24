@@ -38,7 +38,9 @@ export function findUnknownNames(rest: string): string[] {
   const found = [...rest.matchAll(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}&]*(?:[ -]\p{Lu}[\p{L}\p{N}&]*)*/gu)].flatMap(({ 0: phrase, index }) => {
     const isAtStart = /(?:^|[.!?:;\n]["“(]?)\s*["“(]?$/.test(rest.slice(0, index));
     const words = phrase.split(/[ -]/).filter((word, position) => !COMMON.has(word.toLowerCase()) && (!isAtStart || position > 0 || /^[\p{Lu}\p{N}]{3,}$/u.test(word)));
-    return words.length === 0 ? [] : [phrase];
+    // "Bagian ROE" is only about "ROE", but "Bank Lain" could be a name as a whole.
+    const isOnlyCodes = isAtStart && words.length > 0 && !words.includes(phrase.split(/[ -]/)[0]!) && words.every((word) => /^[\p{Lu}\p{N}]{2,}$/u.test(word));
+    return words.length === 0 ? [] : [isOnlyCodes ? words.join(" ") : phrase];
   });
   return [...found, ...[...rest.matchAll(OTHER_ASSETS)].map(([asset]) => asset)];
 }
