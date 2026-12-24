@@ -843,6 +843,8 @@ export const ReplaceSettingsSchema = z.strictObject({
   excludedInstrumentIds: z.array(z.uuid()).max(200),
   excludedIssuers: z.array(z.string().trim().min(1).max(120)).max(200),
   cashBuffer: MoneyAmountSchema,
+  /** Off means that no model is asked anything, whatever the consents say. */
+  aiEnabled: z.boolean(),
   monthlyAiBudget: MoneyAmountSchema
     .refine((amount) => Number(amount) <= 1_000_000, "Budget AI paling tinggi Rp1.000.000 per bulan."),
   retentionDays: z.strictObject({

@@ -151,3 +151,4 @@ export {
   type JournalPosition,
   type JournalTexts,
 } from "./journal.js";
+export { AiUsageRepository, deleteOldAiUsage, type AiModelUsage, type AiMonth, type AiOutcome, type AiReservation } from "./ai-usage.js";

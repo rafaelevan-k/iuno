@@ -1,8 +1,9 @@
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedJournalEntries, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
 
+import type { AiRuntime } from "../ai/runtime.js";
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
 import { calculateEveryMetric } from "../instruments/metrics.js";
@@ -35,7 +36,7 @@ function ownerOf(userId: string | null): string {
 /** Every kind of job this API knows. */
 export const createJobDefinitions = (
   db: IunoDatabase,
-  { priceSources = [], priceMaxAge }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined } = {},
+  { priceSources = [], priceMaxAge, ai }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined; ai?: AiRuntime | undefined } = {},
 ): JobDefinition[] => [
   defineJob({
     type: DELETE_EXPIRED_RECORDS,
@@ -47,6 +48,7 @@ export const createJobDefinitions = (
       await deleteOldDataFetches(db);
       await deleteOldJobs(db);
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
+      await deleteOldAiUsage(db, DEFAULT_SETTINGS.retentionDays.aiUsageLogs);
     },
   }),
   defineJob({
@@ -77,8 +79,8 @@ export const createJobDefinitions = (
     type: CREATE_RECOMMENDATION,
     payload: RecommendationPayloadSchema,
     maxAttempts: 3,
-    timeoutMs: 2 * 60_000,
-    run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, signal }),
+    timeoutMs: 3 * 60_000,
+    run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, ai, signal }),
     onFailure: async ({ requestId }, { jobId, userId, ...failure }) => reportFailedAttempt(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
   }),
   defineJob({

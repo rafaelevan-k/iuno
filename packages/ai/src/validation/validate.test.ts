@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildExplanationContext, type ExplanationInput } from "../explanation/context.js";
 import type { ExplanationOutput } from "../explanation/output.js";
 import { EXAMPLE_INPUT, EXAMPLE_OUTPUT, exampleId } from "../testing/example.js";
+import { answerTruthfully } from "../testing/truthful-answer.js";
 import { validateExplanation, VALIDATOR_VERSION, type ViolationCode } from "./validate.js";
 
 const DATA = buildExplanationContext(EXAMPLE_INPUT);
@@ -20,6 +21,10 @@ const purchase = (text: string, facts?: string[]) => changed((draft) => { draft.
 const drawdown = (text: string, facts?: string[]) => changed((draft) => { draft.risks[1] = { ...draft.risks[1]!, text, ...(facts && { facts }) }; });
 
 describe("validateExplanation", () => {
+  it("accepts the plain answer that stands in for a model in tests", () => {
+    expect(check(answerTruthfully(DATA.context)).violations).toEqual([]);
+  });
+
   it("accepts an answer that matches its data", () => {
     expect(check(EXAMPLE_OUTPUT)).toEqual({ version: VALIDATOR_VERSION, violations: [], output: EXAMPLE_OUTPUT });
   });

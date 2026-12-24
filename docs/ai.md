@@ -2,7 +2,7 @@
 
 Semua panggilan ke model AI ada di `packages/ai`. Bagian lain dari Iuno tidak tahu provider mana yang dipakai. Iuno menghitung keputusannya sendiri, dan AI hanya menuliskan penjelasannya.
 
-> Package ini belum dipanggil saat membuat rekomendasi. Penyambungannya adalah task BE33, jadi sampai saat itu tidak ada data yang dikirim ke mana pun.
+AI dipanggil saat sebuah rekomendasi dibuat, setelah keputusannya jadi. Kalau AI tidak boleh atau tidak bisa dipakai, Iuno memakai kalimat bakunya sendiri dan menandainya di rekomendasi itu.
 
 ## Mengaktifkan
 
@@ -12,6 +12,7 @@ Atur di `.env`:
 |---|---|
 | `AI_PROVIDER` | Provider yang dipakai. Bawaannya `openai`. |
 | `AI_MODEL` | Model dari daftar di bawah. Kosong berarti model bawaan provider. |
+| `AI_IDR_PER_USD` | Harga satu dolar AS dalam rupiah untuk menghitung budget. Bawaannya 21000. |
 | `OPENAI_API_KEY` | Key OpenAI. Tanpa key, Iuno memakai kalimat tetapnya sendiri. |
 
 Provider atau model yang tidak dikenal membuat API menolak menyala, dengan pesan yang menyebut variabelnya. Isi variabel tidak pernah ditulis di pesan itu.
@@ -28,6 +29,29 @@ Daftarnya ada di `packages/ai/src/models.ts`. Harga dalam dolar AS per 1 juta to
 - **Model tanpa harga tidak bisa dipakai**, karena budget tidak bisa dijaga.
 - **Batas satu permintaan:** 32.000 token masukan, 10.000 token keluaran termasuk proses berpikir, dan 45 detik. Permintaan yang terlalu panjang ditolak sebelum dikirim.
 - **Menambah model:** isi semua kolomnya, lalu cocokkan harganya dengan halaman resmi dan ubah `checkedOn`.
+
+## Sebelum mengirim
+
+`AiGateway` (`apps/api/src/ai/gateway.ts`) adalah satu-satunya jalan ke model. Setiap permintaan melewati pemeriksaan ini, dengan data terbaru dari database. Yang pertama tidak terpenuhi menghentikan permintaannya:
+
+| Diperiksa | Alasan yang tercatat |
+|---|---|
+| Key provider terisi di server | `not_configured` |
+| AI tidak dimatikan di pengaturan | `turned_off` |
+| Persetujuan privasi dan AI masih berlaku untuk provider itu | `no_consent` |
+| Sisa budget bulan ini cukup untuk biaya terbesar permintaan itu | `budget_used_up` |
+
+Paling banyak dua permintaan per rekomendasi, termasuk kalau job-nya diulang setelah server mati. `POST /v1/recommendation-requests` dan percobaan ulangnya juga dibatasi `RATE_LIMIT_AI_MAX`.
+
+## Budget
+
+- **Budget dihitung per bulan kalender di Jakarta**, untuk semua provider bersama-sama.
+- **Biaya terbesar dipesan dulu** sebelum permintaan dikirim: seluruh masukan dengan harga termahal, ditambah jawaban sepanjang batasnya. Pemesanan dilakukan bergantian, jadi dua permintaan bersamaan tidak bisa memakai sisa budget yang sama.
+- **Setelah selesai**, pesanan diganti biaya sebenarnya dari jumlah token. Rupiah dibulatkan ke atas ke satu sen.
+- **Biaya yang tidak diketahui**, misalnya setelah waktu habis, tetap dihitung sebesar pesanannya. Kegagalan yang tidak ditagih (terlalu sering, saldo habis, key ditolak, layanan terganggu) dihitung Rp0.
+- **Kurs** bawaan Rp21.000 per dolar. Kurs JISDOR sekitar [Rp18.423 pada 11 Desember 2026](https://investasi.kontan.co.id/news/rupiah-spot-dan-jisdor-kompak-menguat-begini-proyeksinya-untuk-jumat-1112); sisanya untuk kemungkinan PPN 11% dan rupiah yang melemah. Tagihan aslinya tetap dari provider, jadi pasang juga batas belanja di akun provider.
+
+Pemakaian dicatat di tabel `ai_usage_events`: provider, model, jumlah token, biaya, lama, dan hasilnya. Data yang dikirim dan jawaban model tidak disimpan di sana. `GET /v1/ai/usage` menampilkan ringkasan bulan ini, sisa budget, dan perkiraan biaya satu rekomendasi. Perkiraan itu rata-rata 10 rekomendasi terakhir, atau tebakan selama belum ada.
 
 ## Yang dikirim
 
@@ -86,6 +110,8 @@ Jadi 18,4321% boleh ditulis 18,4%, tetapi tidak 18%.
 
 **Batasnya:** validator memeriksa apa yang tertulis, bukan apakah penjelasannya bagus atau penalarannya tepat. Bilangan kecil dalam kata, seperti "dua hal", tidak diperiksa. Janji yang disampaikan dengan kata yang tidak dikenal bisa lolos, jadi evaluasi BE34 tetap diperlukan.
 
+Jawaban yang melanggar diminta sekali lagi, bersama jawaban lama dan daftar pelanggarannya di antara `<koreksi>` dan `</koreksi>`. Kalau yang kedua juga melanggar, kalimat baku Iuno yang dipakai.
+
 Pelanggaran dilaporkan sebagai daftar berisi kode, tempat, dan potongan kalimatnya. Potongan itu berasal dari model, jadi tidak boleh masuk log. Versinya `VALIDATOR_VERSION`, dan harus dinaikkan kalau aturannya berubah.
 
 ## Versi
@@ -108,7 +134,18 @@ Semua provider melaporkan kegagalan dengan kode yang sama (`AiError`):
 
 - **Biaya tetap dicatat** untuk jawaban yang ditolak, terpotong, atau salah bentuk, karena provider tetap menagihnya. Setelah `timeout` atau `cancelled`, biayanya tidak diketahui.
 - **Tidak ada pengulangan otomatis** di dalam package. Satu panggilan berarti satu permintaan.
+- **Rekomendasinya tetap jadi.** Kegagalan AI tidak pernah menggagalkan rekomendasi, hanya mengganti kalimatnya.
 - **Pesan error** hanya berisi kode dan nama isian, bukan key, data, atau jawaban model.
+
+Di pipeline rekomendasi, kode itu berujung ke salah satu alasan ini:
+
+| Alasan | Kapan |
+|---|---|
+| `provider_failed` | Waktu habis, layanan terganggu, terlalu sering, atau permintaannya salah. Gangguan yang selesai dalam 10 detik dicoba sekali lagi. |
+| `account_problem` | Saldo habis atau key ditolak |
+| `answer_rejected` | Model menolak, jawabannya terpotong, atau dua jawaban melanggar aturan |
+
+Beberapa kalimat selalu ditulis Iuno, karena berisi nama yang tidak dikirim: nama tujuan, kepemilikan yang perlu ditinjau, dan kandidat yang belum bisa dinilai.
 
 ## Menambah provider
 

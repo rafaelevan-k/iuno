@@ -21,6 +21,7 @@ import { Candidates } from "./candidates";
 import { Claims } from "./claims";
 import { DecisionPanel } from "./decision-panel";
 import { Evidence, namesIn } from "./evidence";
+import { ExplanationNote } from "./explanation-note";
 import { MoneyPlan } from "./money-plan";
 import { HISTORY_PAGE, requestAddress } from "./request-address";
 
@@ -76,6 +77,7 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
         <h1 className="m-0 max-w-[900px] font-display text-[clamp(26px,3.2vw,40px)] leading-tight font-normal tracking-display wrap-anywhere">{summary}</h1>
         <p className="m-0 max-w-[720px] leading-relaxed text-muted-foreground">{meaning}</p>
         <p className="m-0 text-sm text-muted-foreground wrap-anywhere">Dibuat <DateTime value={createdAt} /> untuk {request.goal === null ? "semua tujuan aktifmu" : `tujuan ${request.goal.name}`}.</p>
+        <ExplanationNote explanation={recommendation.explanation} />
       </header>
 
       {stale !== null && (
@@ -123,6 +125,7 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
             <dl className="m-0">
               <Row term="Model AI">{versions.model ?? "Tidak dipakai"}</Row>
               {versions.prompt !== null && <Row term="Prompt">{versions.prompt}</Row>}
+              {versions.answer !== null && <Row term="Bentuk jawaban AI">{versions.answer}</Row>}
               {versions.validator !== null && <Row term="Pemeriksa jawaban AI">{versions.validator}</Row>}
               <Row term="Kebijakan">{versions.policy}</Row>
               <Row term="Rumus">{versions.formula.split("+").join(", ")}</Row>

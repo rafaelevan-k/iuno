@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -187,6 +187,14 @@ export class RecommendationRepository {
     const stored = await this.findSnapshot(requestId);
     if (stored === undefined) throw new Error("The snapshot was neither added nor found");
     return stored;
+  }
+
+  /** Facts about instruments, which are the same for everybody. */
+  async findInstrumentFacts(ids: readonly string[]): Promise<Pick<typeof calculatedFacts.$inferSelect, "id" | "factType" | "numericValue" | "unit" | "instrumentId" | "subject" | "asOf">[]> {
+    if (ids.length === 0) return [];
+    return this.db.select({ id: calculatedFacts.id, factType: calculatedFacts.factType, numericValue: calculatedFacts.numericValue, unit: calculatedFacts.unit, instrumentId: calculatedFacts.instrumentId, subject: calculatedFacts.subject, asOf: calculatedFacts.asOf })
+      .from(calculatedFacts)
+      .where(and(inArray(calculatedFacts.id, [...ids]), isNull(calculatedFacts.userId)));
   }
 
   /** Call inside `withRequestTransaction`, after the request was reported as completed. */

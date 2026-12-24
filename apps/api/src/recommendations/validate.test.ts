@@ -14,7 +14,7 @@ function outcomeOf({ recommendation, ...changes }: Partial<Omit<Outcome, "recomm
   return {
     recommendation: {
       action: "CONSIDER_BUY",
-      explanation: { reasons: claims, risks: claims, confidence: claims, saving: null, reviewOn: "2027-03-24", freshUntil: null, disclaimer: { version: "1", text: "Bukan nasihat." } },
+      explanation: { reasons: claims, risks: claims, confidence: claims, saving: null, reviewOn: "2027-03-24", freshUntil: null, fallback: "not_configured", disclaimer: { version: "1", text: "Bukan nasihat." } },
       assumptions: claims, invalidationTriggers: claims, alternatives: [{ instrumentId: spare, text: "Juga cocok.", factIds: [] }],
       investableCash: "200000", unallocatedCash: "48500.5", ...recommendation,
     } as unknown as RecommendationRecord["recommendation"],

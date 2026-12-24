@@ -7,6 +7,7 @@ import { PerformancePeriodSchema, PortfolioPerformanceSchema } from "./performan
 import { dataSourcePaths, dataSourceSchemas } from "./openapi-data-sources.js";
 import { corporateActionPaths, corporateActionSchemas } from "./openapi-corporate-actions.js";
 import { pricePaths, priceSchemas } from "./openapi-prices.js";
+import { aiPaths, aiSchemas } from "./openapi-ai.js";
 import { decisionPaths, decisionSchemas } from "./openapi-decisions.js";
 import { recommendationPaths, recommendationSchemas } from "./openapi-recommendations.js";
 import { scenarioPaths, scenarioSchemas } from "./openapi-scenarios.js";
@@ -452,6 +453,7 @@ export function createOpenApiDocument() {
       ...watchlistPaths,
       ...scenarioPaths,
       ...recommendationPaths,
+      ...aiPaths,
       "/v1/portfolio/summary": {
         get: {
           operationId: "getPortfolioSummary",
@@ -710,7 +712,7 @@ export function createOpenApiDocument() {
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
         PortfolioContributions: toOpenApiSchema(PortfolioContributionsSchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas, ...aiSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

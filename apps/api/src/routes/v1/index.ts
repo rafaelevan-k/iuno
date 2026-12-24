@@ -18,6 +18,7 @@ import {
   type Authenticate,
 } from "../../http/session.js";
 import { provideUserServices, type CreateUserServices } from "../../http/user-services.js";
+import { createAiRouter } from "./ai.js";
 import { createCorporateActionRouter } from "./corporate-actions.js";
 import { createDataSourceRouter } from "./data-sources.js";
 import { createGoalRouter } from "./goals.js";
@@ -148,7 +149,8 @@ export function createV1Router({
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
   v1Router.use(createScenarioRouter());
-  v1Router.use(createRecommendationRouter(eventStream));
+  v1Router.use(createRecommendationRouter({ limitAi: limits.ai, eventStream }));
+  v1Router.use(createAiRouter());
   v1Router.use(createJournalRouter());
   v1Router.use(createPreferencesRouter());
 

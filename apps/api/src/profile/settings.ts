@@ -35,6 +35,7 @@ function toSettings(row: UserSettingsRow | undefined): Settings {
     excludedInstrumentIds: row.excludedInstrumentIds,
     excludedIssuers: row.excludedIssuers,
     cashBuffer: normalize(row.cashBuffer),
+    aiEnabled: row.aiEnabled,
     monthlyAiBudget: normalize(row.monthlyAiBudget),
     retentionDays: row.retentionDays as Settings["retentionDays"],
     behaviorSignals: row.behaviorSignals as Settings["behaviorSignals"],

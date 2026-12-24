@@ -265,7 +265,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tampilkan eligibility gate progress (FE21).
 - [x] Tampilkan quantitative scoring progress (FE21).
 - [x] Tampilkan nominal optimizer progress (FE21).
-- [x] Tampilkan AI synthesis dan validator progress (FE21; penjelasannya masih dari templat sampai BE33).
+- [x] Tampilkan AI synthesis dan validator progress (FE21).
 - [x] Implementasikan SSE client dengan polling fallback (FE21).
 - [ ] Buat retry, timeout, cancel, failed-job, dan degraded-mode UI.
 - [ ] Pastikan no-buy state terlihat sebagai hasil valid, bukan error.
@@ -442,17 +442,17 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### D5. AI Orchestrator
 
-- [!] Putuskan monthly OpenAI budget dan per-request token ceiling.
+- [x] Putuskan monthly OpenAI budget dan per-request token ceiling. Rp75.000 per bulan, 32.000 token masukan, dan 10.000 token keluaran.
 - [x] Putuskan apakah behavior journal opt-in per analisis atau default dengan consent. Opt-in per entri dan per analisis, di atas persetujuan terpisah.
-- [ ] Integrasikan OpenAI Responses API hanya dari backend.
+- [x] Integrasikan OpenAI Responses API hanya dari backend (belum dicoba dengan API key sungguhan).
 - [x] Gunakan model/configuration dari environment, bukan browser.
 - [x] Buat strict JSON Schema untuk recommendation output.
-- [ ] Kirim candidate IDs dan fact IDs, bukan universe instrumen terbuka.
-- [x] Implementasikan grounded numeric validator (dipakai saat membuat rekomendasi mulai BE33).
-- [ ] Tolak instrument ID yang tidak dikenal.
-- [ ] Tolak angka tanpa fact reference.
-- [ ] Tolak allocation yang tidak feasible.
-- [x] Simpan model, prompt, policy, formula, schema, dan snapshot versions. Model dan prompt kosong selama AI belum dipakai.
+- [x] Kirim candidate IDs dan fact IDs, bukan universe instrumen terbuka.
+- [x] Implementasikan grounded numeric validator.
+- [x] Tolak instrument ID yang tidak dikenal.
+- [x] Tolak angka tanpa fact reference.
+- [x] Tolak allocation yang tidak feasible. Alokasinya harus sama persis dengan hitungan Iuno.
+- [x] Simpan model, prompt, policy, formula, schema, dan snapshot versions. Model dan prompt kosong kalau Iuno menulis sendiri.
 - [x] Buat insufficient-data fallback.
 - [ ] Buat AI evaluation dataset dan release gates.
 

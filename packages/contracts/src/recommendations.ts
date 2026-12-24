@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AiProviderReferenceSchema, ExplanationFallbackSchema } from "./ai.js";
 import { MetricUnitSchema } from "./metrics.js";
 import { CandidateKindSchema, PurchaseLimitSchema, RecommendationFactTypeSchema, ScoreComponentSchema, ScoreGapSchema, ScoreMeasureSchema } from "./recommendation-terms.js";
 import { AssetClassSchema, createCursorPageSchema, CursorPaginationQuerySchema, MoneyAmountSchema, QuantityAmountSchema, UnitPriceSchema } from "./schemas.js";
@@ -221,10 +222,17 @@ export const RecommendationSchema = z.strictObject({
   pricesFrom: z.strictObject({ oldest: z.iso.datetime(), newest: z.iso.datetime() }).nullable(),
   candidates: z.array(RecommendationCandidateSchema),
   facts: z.array(RecommendationFactSchema),
+  /** Who put the decision into words. The decision itself is always made by Iuno. */
+  explanation: z.discriminatedUnion("writtenBy", [
+    z.strictObject({ writtenBy: z.literal("ai"), provider: AiProviderReferenceSchema }),
+    z.strictObject({ writtenBy: z.literal("iuno"), reason: ExplanationFallbackSchema }),
+  ]),
   versions: z.strictObject({
-    /** Null while no AI took part. */
+    /** This one and the next three are null when no AI took part. */
     model: z.string().nullable(),
     prompt: z.string().nullable(),
+    /** The shape that the model had to answer in. */
+    answer: z.string().nullable(),
     validator: z.string().nullable(),
     policy: z.string(),
     formula: z.string(),

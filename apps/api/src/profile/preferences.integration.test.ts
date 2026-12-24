@@ -184,6 +184,7 @@ describe("consents, settings, and onboarding API", () => {
         excludedInstrumentIds: [id, id.toUpperCase()],
         excludedIssuers: [" PT Contoh ", "pt contoh", "PT Lain"],
         cashBuffer: "150000.00",
+        aiEnabled: false,
         monthlyAiBudget: "0",
         behaviorSignals: { ...DEFAULT_SETTINGS.behaviorSignals, fomo: false },
       }), { "If-Match": '"0"' }).expect(200);
@@ -195,6 +196,7 @@ describe("consents, settings, and onboarding API", () => {
         excludedInstrumentIds: [id],
         excludedIssuers: ["PT Contoh", "PT Lain"],
         cashBuffer: "150000",
+        aiEnabled: false,
         monthlyAiBudget: "0",
         behaviorSignals: { fomo: false, risk_drift: true },
       });

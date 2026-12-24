@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CandidateScoreSchema, RecommendationStatementSchema, type CandidateScore, type RecommendationCandidate, type RecommendationStatement } from "@iuno/contracts";
+import { CandidateScoreSchema, ExplanationFallbackSchema, RecommendationStatementSchema, type CandidateScore, type RecommendationCandidate, type RecommendationStatement } from "@iuno/contracts";
 import type { RecommendationFactLink, RecommendationRecord, RecommendationSnapshotRow } from "@iuno/db";
 import { ALLOCATION_FORMULA_VERSION } from "@iuno/domain/allocation";
 import { LEGAL_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
@@ -12,6 +12,7 @@ import { canonicalJson } from "../canonical-json.js";
 import { moneyFromMinor } from "../portfolio/amounts.js";
 import type { Claim, Explanation } from "./explanation.js";
 import { describeRejection } from "./labels.js";
+import type { Author } from "./synthesis.js";
 
 /** Names the shape of what is stored below. */
 export const RECOMMENDATION_SCHEMA_VERSION = "recommendation-v1";
@@ -35,6 +36,8 @@ export const StoredExplanationSchema = z.strictObject({
   saving: z.strictObject({ purpose: z.enum(["emergency_fund", "purchase"]), instrumentId: z.uuid().nullable(), requiredAmount: z.string(), missingAmount: z.string(), months: z.number().nullable() }).nullable(),
   reviewOn: z.iso.date(),
   freshUntil: z.iso.datetime().nullable(),
+  /** Why no model wrote it; null when one did. */
+  fallback: ExplanationFallbackSchema.nullable(),
   disclaimer: z.strictObject({ version: z.string(), text: z.string() }),
 });
 export const StoredStatementsSchema = StatementsSchema;
@@ -59,7 +62,7 @@ const toScore = ({ total, kind, rank, completeness, confidence, components }: Sc
 });
 
 /** Everything that is stored of one decision. `resolve` turns the key of a claim into the ID of its fact. */
-export function toRecord(snapshot: DecisionSnapshot, decision: Decision, explanation: Explanation, now: Date): RecommendationRecord {
+export function toRecord(snapshot: DecisionSnapshot, decision: Decision, explanation: Explanation, author: Author, now: Date): RecommendationRecord {
   const { plan, action, screening } = decision;
   const ids = new Map(explanation.facts.map(({ key }) => [key, randomUUID() as string]));
   const resolve = (keys: readonly string[]) => keys.map((key) => ids.get(key) ?? key);
@@ -99,6 +102,7 @@ export function toRecord(snapshot: DecisionSnapshot, decision: Decision, explana
         saving: saving && { purpose: saving.purpose, instrumentId: saving.candidateId, requiredAmount: moneyFromMinor(saving.minimumMinor), missingAmount: moneyFromMinor(saving.gapMinor), months: saving.months },
         reviewOn: decision.reviewOn,
         freshUntil: decision.freshUntil?.toISOString() ?? null,
+        fallback: author.writtenBy === "ai" ? null : author.reason,
         disclaimer: DISCLAIMER,
       } satisfies z.infer<typeof StoredExplanationSchema>,
       confidence: decision.confidence.level,
@@ -111,9 +115,9 @@ export function toRecord(snapshot: DecisionSnapshot, decision: Decision, explana
       feasibilityGap: moneyFromMinor(saving?.gapMinor ?? 0n),
       dataAsOfOldest: decision.pricesFrom?.oldest ?? null,
       dataAsOfNewest: decision.pricesFrom?.newest ?? null,
-      modelVersion: NOT_USED,
-      promptVersion: NOT_USED,
-      validatorVersion: NOT_USED,
+      ...(author.writtenBy === "ai"
+        ? { aiProvider: author.provider, modelVersion: author.model, promptVersion: author.promptVersion, aiOutputVersion: author.outputVersion, validatorVersion: author.validatorVersion }
+        : { aiProvider: NOT_USED, modelVersion: NOT_USED, promptVersion: NOT_USED, aiOutputVersion: NOT_USED, validatorVersion: NOT_USED }),
       policyVersion: snapshot.policyVersion,
       formulaVersion: FORMULA_VERSIONS,
       schemaVersion: RECOMMENDATION_SCHEMA_VERSION,

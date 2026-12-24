@@ -134,5 +134,6 @@ export * from "./contributions.js";
 export * from "./watchlist.js";
 export * from "./scenarios.js";
 export * from "./recommendation-terms.js";
+export * from "./ai.js";
 export * from "./recommendations.js";
 export * from "./decisions.js";

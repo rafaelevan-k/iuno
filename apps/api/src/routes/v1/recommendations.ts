@@ -10,7 +10,7 @@ import {
   type RecommendationQuery,
   type RecordDecision,
 } from "@iuno/contracts";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { EVENT_STREAM_DEFAULTS, readLastEventId, streamEvents, type EventStreamOptions } from "../../http/event-stream.js";
 import { idempotentMutation } from "../../http/idempotency.js";
@@ -21,10 +21,10 @@ const accepted = (job: RecommendationJob) => ({ status: 202, headers: { Location
 const isLast = ({ type }: RecommendationJobEvent) => type === "completed" || type === "failed" || type === "cancelled";
 
 /** Mount behind `requireSession` and `provideUserServices`. */
-export function createRecommendationRouter(eventStream: Partial<EventStreamOptions> = {}) {
+export function createRecommendationRouter({ limitAi, eventStream = {} }: { limitAi: RequestHandler; eventStream?: Partial<EventStreamOptions> | undefined }) {
   const router = Router();
 
-  router.post("/recommendation-requests", validateRequest({ body: CreateRecommendationRequestSchema }), idempotentMutation(async (_request, response, context) => {
+  router.post("/recommendation-requests", limitAi, validateRequest({ body: CreateRecommendationRequestSchema }), idempotentMutation(async (_request, response, context) => {
     const { body } = getValidatedRequest<{ body: CreateRecommendationRequest }>(response);
     return accepted(await getUserServices(response).recommendations.request(body, context));
   }));
@@ -52,7 +52,7 @@ export function createRecommendationRouter(eventStream: Partial<EventStreamOptio
     return { status: 200, body: await getUserServices(response).recommendations.cancel(params.jobId, context) };
   }));
 
-  router.post("/recommendation-jobs/:jobId/retry", validateRequest({ params: RecommendationJobParamsSchema }), idempotentMutation(async (_request, response, context) => {
+  router.post("/recommendation-jobs/:jobId/retry", limitAi, validateRequest({ params: RecommendationJobParamsSchema }), idempotentMutation(async (_request, response, context) => {
     const { params } = getValidatedRequest<{ params: { jobId: string } }>(response);
     return accepted(await getUserServices(response).recommendations.retry(params.jobId, context));
   }));

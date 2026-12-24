@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS = {
   excludedInstrumentIds: [] as string[],
   excludedIssuers: [] as string[],
   cashBuffer: "0",
+  /** Does nothing without a consent and a key. */
+  aiEnabled: true,
   monthlyAiBudget: "75000",
   retentionDays: {
     assistantConversations: 90,

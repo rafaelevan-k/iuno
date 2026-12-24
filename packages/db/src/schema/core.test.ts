@@ -45,6 +45,7 @@ describe("core database schema", () => {
       "recommendations",
       "recommendation_allocations",
       "recommendation_fact_links",
+      "ai_usage_events",
       "decision_logs",
       "behavior_signals",
       "journal_entries",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AiContextError, runTask } from "../task.js";
+import { AiContextError, prepareTask } from "../task.js";
 import { AI_MODELS } from "../models.js";
 import { createFakeProvider, EXAMPLE_INPUT, EXAMPLE_OUTPUT, exampleId } from "../testing/index.js";
 import { buildExplanationContext, EXPLANATION_TASK, ExplanationContextSchema, type ExplanationInput } from "./index.js";
@@ -33,7 +33,8 @@ describe("what may be sent for an explanation", () => {
     const target = path.reduce<Record<string, unknown>>((node, part) => node[part] as Record<string, unknown>, changed);
     target["email"] = "seseorang@example.com";
 
-    const failure = await runTask(EXPLANATION_TASK, { provider, model, context: changed, userId: "u" }).catch((error: unknown) => error);
+    const send = async () => prepareTask(EXPLANATION_TASK, { model, context: changed }).send({ provider, userId: "u" });
+    const failure = await send().catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(AiContextError);
     expect((failure as AiContextError).fields).toEqual([[...path, "email"].join(".")]);
     expect((failure as AiContextError).message).not.toContain("seseorang");

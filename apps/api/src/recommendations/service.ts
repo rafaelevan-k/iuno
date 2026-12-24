@@ -30,16 +30,16 @@ import type {
   RiskAssessmentRepository,
   UserSettingsRepository,
 } from "@iuno/db";
-import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { wholeMonthsUntil } from "@iuno/domain/goals";
 import { z } from "zod";
 
+import { describeProvider } from "../ai/runtime.js";
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { ApiError } from "../http/errors.js";
 import type { MutationContext } from "../http/idempotency.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import type { JobQueue } from "../jobs/jobs.js";
-import { formatUnitPrice, moneyFromMinor, moneyToMinor, parseUnitPrice, quantityFromMicros, quantityToMicros } from "../portfolio/amounts.js";
+import { canonicalFact, formatUnitPrice, moneyFromMinor, moneyToMinor, parseUnitPrice, quantityFromMicros, quantityToMicros } from "../portfolio/amounts.js";
 import { MISSING_MESSAGES, type OnboardingOperations } from "../profile/onboarding.js";
 import type { RiskAssessmentOperations } from "../profile/risk-assessments.js";
 import { NOT_USED, StoredAlternativesSchema, StoredExplanationSchema, StoredReasonsSchema, StoredStatementsSchema } from "./record.js";
@@ -47,16 +47,12 @@ import { findNeededBy, type StoredConstraints } from "./snapshot.js";
 
 export const CREATE_RECOMMENDATION = "create_recommendation";
 
-/** Facts and scores are stored with more decimals than they have. */
-const FACT_FRACTION_DIGITS = 12;
-
 const REASSESSMENT_MESSAGES: Record<RiskAssessment["reassessmentReasons"][number], string> = {
   OLDER_THAN_12_MONTHS: "Profil risiko sudah berusia lebih dari 12 bulan. Nilai ulang dulu.",
   BASELINE_CHANGED: "Kondisi keuanganmu berubah besar sejak profil risiko dinilai. Nilai ulang dulu.",
 };
 
 const canonicalMoney = (amount: string) => moneyFromMinor(moneyToMinor(amount));
-const canonicalFact = (value: string) => formatDecimal(parseDecimal(value, FACT_FRACTION_DIGITS), FACT_FRACTION_DIGITS);
 const usedVersion = (version: string) => version === NOT_USED ? null : version;
 const invalid = (path: string[], message: string) => new ApiError(PROBLEM_CODES.validationError, message, [{ path: ["body", ...path], code: "custom", message }]);
 const notFound = (message: string) => new ApiError(PROBLEM_CODES.resourceNotFound, message);
@@ -155,9 +151,11 @@ function toRecommendation({ recommendation: row, request, goalName, candidates, 
       formulaVersion,
       source,
     })),
+    explanation: explanation.fallback === null ? { writtenBy: "ai", provider: describeProvider(row.aiProvider) } : { writtenBy: "iuno", reason: explanation.fallback },
     versions: {
       model: usedVersion(row.modelVersion),
       prompt: usedVersion(row.promptVersion),
+      answer: usedVersion(row.aiOutputVersion),
       validator: usedVersion(row.validatorVersion),
       policy: row.policyVersion,
       formula: row.formulaVersion,

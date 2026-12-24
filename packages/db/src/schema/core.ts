@@ -223,6 +223,7 @@ export const userSettings = pgTable(
     excludedInstrumentIds: jsonb("excluded_instrument_ids").$type<string[]>().notNull(),
     excludedIssuers: jsonb("excluded_issuers").$type<string[]>().notNull(),
     cashBuffer: money("cash_buffer").notNull(),
+    aiEnabled: boolean("ai_enabled").notNull().default(true),
     monthlyAiBudget: money("monthly_ai_budget").notNull(),
     retentionDays: jsonb("retention_days").$type<Record<string, number>>().notNull(),
     behaviorSignals: jsonb("behavior_signals").$type<Record<string, boolean>>().notNull(),
@@ -1135,6 +1136,9 @@ export const recommendations = pgTable(
     schemaVersion: text("schema_version").notNull(),
     snapshotVersion: text("snapshot_version").notNull(),
     validatorVersion: text("validator_version").notNull(),
+    /** Who ran the model, and the shape it had to answer in; "none" when no AI took part. */
+    aiProvider: text("ai_provider").notNull().default("none"),
+    aiOutputVersion: text("ai_output_version").notNull().default("none"),
     createdAt: instant("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -1167,6 +1171,57 @@ export const recommendations = pgTable(
       "recommendations_alternatives_check",
       sql`jsonb_typeof(${table.alternatives}) = 'array' and jsonb_array_length(${table.alternatives}) <= 3`,
     ),
+  ],
+).enableRLS();
+
+/**
+ * One row per request to a model, written before it is sent. It says what a
+ * request cost and how it ended, never what was asked or answered.
+ */
+export const aiUsageEvents = pgTable(
+  "ai_usage_events",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose").notNull(),
+    recommendationRequestId: uuid("recommendation_request_id"),
+    provider: text("provider").notNull(),
+    model: text("model").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    /** "running" until it is over, and for good when the process died in between. */
+    outcome: text("outcome").notNull().default("running"),
+    /** Codes of what was wrong with an answer. Never its words. */
+    problems: text("problems").array().notNull().default(sql`'{}'::text[]`),
+    /** The most that it could cost, in rupiah. Counts until the real cost is known. */
+    reservedCost: money("reserved_cost").notNull(),
+    /** In rupiah; null while it is unknown, and when the provider never told. */
+    cost: money("cost"),
+    costUsd: numeric("cost_usd", { precision: 20, scale: 12 }),
+    idrPerUsd: money("idr_per_usd").notNull(),
+    inputTokens: integer("input_tokens"),
+    cachedInputTokens: integer("cached_input_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
+    /** Holds the reasoning tokens as well. */
+    outputTokens: integer("output_tokens"),
+    reasoningTokens: integer("reasoning_tokens"),
+    durationMs: integer("duration_ms"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    completedAt: instant("completed_at"),
+  },
+  (table) => [
+    foreignKey({
+      name: "ai_usage_events_request_fk",
+      columns: [table.recommendationRequestId],
+      foreignColumns: [recommendationRequests.id],
+    }).onDelete("set null"),
+    index("ai_usage_events_user_created_idx").on(table.userId, table.createdAt),
+    index("ai_usage_events_request_idx").on(table.recommendationRequestId),
+    check("ai_usage_events_purpose_check", sql`${table.purpose} in ('recommendation')`),
+    check("ai_usage_events_outcome_check", sql`(${table.outcome} = 'running') = (${table.completedAt} is null)`),
+    check("ai_usage_events_cost_check", sql`${table.reservedCost} >= 0 and coalesce(${table.cost} >= 0 and ${table.costUsd} >= 0, ${table.cost} is null and ${table.costUsd} is null)`),
+    check("ai_usage_events_tokens_check", sql`num_nulls(${table.inputTokens}, ${table.cachedInputTokens}, ${table.cacheWriteTokens}, ${table.outputTokens}, ${table.reasoningTokens}) in (0, 5) and least(${table.inputTokens}, ${table.cachedInputTokens}, ${table.cacheWriteTokens}, ${table.outputTokens}, ${table.reasoningTokens}, ${table.durationMs}, 0) >= 0`),
   ],
 ).enableRLS();
 
@@ -1549,6 +1604,7 @@ export const coreTables = [
   recommendations,
   recommendationAllocations,
   recommendationFactLinks,
+  aiUsageEvents,
   decisionLogs,
   behaviorSignals,
   journalEntries,

@@ -45,7 +45,8 @@ export const makeRecommendation = (overrides: Partial<Recommendation> = {}): Rec
   confidence: { level: "high", reasons: [claim("complete", "Tidak ada data yang kurang.")] },
   reviewOn: "2027-03-24", freshUntil: null, pricesFrom: null, candidates: [],
   facts: [{ id: factId, type: "available_cash", value: "200000", unit: "idr", instrumentId: null, subject: null, asOf: requestedAt, receivedAt: requestedAt, formulaVersion: "1", source: null }],
-  versions: { model: null, prompt: null, validator: null, policy: "1", formula: "1", schema: "1", snapshot: "1" },
+  explanation: { writtenBy: "iuno", reason: "no_consent" },
+  versions: { model: null, prompt: null, answer: null, validator: null, policy: "1", formula: "1", schema: "1", snapshot: "1" },
   disclaimer: { version: "1", text: "Bukan nasihat keuangan." },
   ...overrides,
 });

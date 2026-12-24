@@ -1,4 +1,3 @@
-import { AI_PROVIDERS, AiConfigSchema, type AiConfig } from "@iuno/ai";
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
   ConsentRepository,
@@ -26,6 +25,8 @@ import {
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
 import type { RequestHandler, Response } from "express";
 
+import { createAiRuntime, describeProvider, type AiRuntime } from "../ai/runtime.js";
+import { AiUsageService, type AiUsageOperations } from "../ai/usage.js";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
@@ -86,6 +87,7 @@ export type UserServices = {
   decisions: DecisionOperations;
   journal: JournalOperations;
   consents: ConsentOperations;
+  aiUsage: AiUsageOperations;
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
   idempotencyStore: IdempotencyStore;
@@ -102,12 +104,11 @@ export type UserServiceOptions = {
   jobs?: JobQueue | undefined;
   /** The journal is not available without it. */
   journalCipher?: JournalCipher | undefined;
-  /** The default model without it. */
-  ai?: AiConfig | undefined;
+  /** The default model without it, which nobody can ask anything. */
+  ai?: AiRuntime | undefined;
 };
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalCipher, ai = AiConfigSchema.parse({}) }: UserServiceOptions = {}): CreateUserServices {
-  const aiProvider = { id: ai.model.provider, name: AI_PROVIDERS[ai.model.provider].name };
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalCipher, ai = createAiRuntime() }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
@@ -159,7 +160,8 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
         settings: new SettingsService(new UserSettingsRepository(db, userId)),
         priceMaxAge: maxAge,
       }),
-      consents: new ConsentService(new ConsentRepository(db, userId), aiProvider),
+      consents: new ConsentService(new ConsentRepository(db, userId), describeProvider(ai.model.provider)),
+      aiUsage: new AiUsageService(db, userId, ai),
       settings: new SettingsService(new UserSettingsRepository(db, userId)),
       onboarding,
       recommendations: new RecommendationService({

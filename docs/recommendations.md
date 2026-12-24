@@ -40,8 +40,8 @@ Setiap tahap yang dimulai disimpan sebagai event bernomor urut di `recommendatio
 |---|---|
 | `data` | 30 detik |
 | `eligibility`, `scoring`, `allocation`, `validation` | 15 detik per tahap |
-| `explanation` | 60 detik |
-| Satu percobaan | 2 menit |
+| `explanation` | 90 detik |
+| Satu percobaan | 3 menit |
 | Semua percobaan sejak diminta | 10 menit |
 
 ## Yang harus lengkap dulu
@@ -84,7 +84,9 @@ Kepercayaan menunjukkan kelengkapan data, bukan peluang untung. Nilai awalnya `h
 
 ## Penjelasan
 
-Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber harganya. Di kalimat, skor dibulatkan ke 1 desimal dan penurunan harga ke 2 desimal.
+Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Kalau kamu mengizinkan AI, kalimat itu ditulis ulang oleh model setelah keputusannya jadi. Model tidak bisa mengubah aksi, nominal, unit, atau keyakinan: jawaban yang tidak cocok dengan datanya dibuang, dan templatnya yang dipakai. Halaman detail menyebut siapa yang menulisnya dan, kalau bukan AI, kenapa. Aturannya ada di [ai.md](ai.md).
+
+Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber harganya. Di kalimat, skor dibulatkan ke 1 desimal dan penurunan harga ke 2 desimal.
 
 - **Istilah:** nama fakta, komponen skor, ukuran, dan batas ada di `packages/contracts/src/recommendation-terms.ts`. Rekomendasi disimpan selamanya, jadi istilah boleh ditambah tetapi tidak boleh dihapus.
 - **Tentang apa:** fakta menyebut instrumennya (`instrumentId`), atau kelas aset dan penerbitnya (`subject`). Keduanya kosong untuk angka tentang kamu.
@@ -92,7 +94,7 @@ Kalimatnya berasal dari templat dan tidak menambah angka sendiri. Setiap angka p
 - **Alternatif:** paling banyak 3, dan semuanya lolos kelayakan.
 - **Kandidat yang ditolak** disimpan dengan semua alasannya, nilai yang ditemukan, dan batasnya.
 - **`freshUntil`:** setelah waktu ini, harga yang dipakai dianggap terlalu lama.
-- **Versi:** kebijakan, rumus, skema, dan snapshot tercatat. Model, prompt, dan validator kosong selama AI tidak dipakai.
+- **Versi:** kebijakan, rumus, skema, dan snapshot tercatat. Kalau AI yang menulis, provider, model, prompt, bentuk jawaban, dan validatornya juga tercatat.
 
 ## Keputusanmu
 

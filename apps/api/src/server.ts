@@ -9,6 +9,7 @@ import {
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS } from "@iuno/domain/prices";
 
+import { createAiRuntime } from "./ai/runtime.js";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth/auth.js";
 import { createAuthenticator } from "./auth/authenticate.js";
@@ -37,9 +38,11 @@ const rateLimitStore =
   config.redisUrl !== undefined ? await createRedisRateLimitStore(config.redisUrl)
   : config.upstashRedis && createUpstashRateLimitStore(config.upstashRedis);
 const priceSources = createPriceSources(config);
+const ai = createAiRuntime(config.ai);
+if (ai.provider === null) console.warn("AI is off, so recommendations use fixed sentences: set the API key of the provider in .env");
 const jobs = new Jobs({
   repository: new JobRepository(database.db),
-  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays } }),
+  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai }),
   recurring: recurringJobs,
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
@@ -52,7 +55,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalCipher: config.journalKeys && new JournalCipher(config.journalKeys), ai: config.ai }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalCipher: config.journalKeys && new JournalCipher(config.journalKeys), ai }),
   checkReadiness: () => pingDatabase(database.db),
   eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),

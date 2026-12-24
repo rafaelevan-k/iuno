@@ -15,3 +15,7 @@ export function formatShare(part: bigint, whole: bigint, fractionDigits: number)
   const rounded = scaled / whole + ((scaled % whole) * 2n >= whole ? 1n : 0n);
   return formatDecimal(part < 0n ? -rounded : rounded, fractionDigits);
 }
+
+/** Facts and scores are stored with more decimals than they have. */
+const FACT_FRACTION_DIGITS = 12;
+export const canonicalFact = (value: string) => formatDecimal(parseDecimal(value, FACT_FRACTION_DIGITS), FACT_FRACTION_DIGITS);

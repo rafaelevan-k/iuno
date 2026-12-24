@@ -74,12 +74,15 @@ export class AiError extends Error {
   /** What it cost all the same. Null when the provider did not say, which is not the same as nothing. */
   readonly usage: AiUsage | null;
   readonly retryAfterMs: number | null;
+  /** See `AiErrorDetails`. */
+  readonly detail: string | null;
 
   constructor(readonly code: AiErrorCode, { usage, retryAfterMs, detail }: AiErrorDetails = {}) {
     super(`The AI request failed: ${code}${detail === undefined ? "" : ` (${detail})`}`);
     this.name = "AiError";
     this.usage = usage ?? null;
     this.retryAfterMs = retryAfterMs ?? null;
+    this.detail = detail ?? null;
   }
 }
 

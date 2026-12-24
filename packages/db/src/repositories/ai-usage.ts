@@ -1,0 +1,106 @@
+import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+
+import type { IunoDatabase } from "../client.js";
+import { aiUsageEvents, userSettings } from "../schema/core.js";
+import { withLockedUserTransaction } from "../transaction.js";
+
+export type AiReservation = Pick<typeof aiUsageEvents.$inferInsert, "purpose" | "provider" | "model" | "promptVersion" | "reservedCost" | "idrPerUsd"> & { recommendationRequestId: string | null };
+
+export type AiOutcome = {
+  outcome: string;
+  problems?: readonly string[];
+  durationMs: number;
+  /** Null when the provider did not tell; then what was reserved stays the cost. */
+  cost: { idr: string; usd: string } | null;
+  usage: { inputTokens: number; cachedInputTokens: number; cacheWriteTokens: number; outputTokens: number; reasoningTokens: number } | null;
+};
+
+export type AiMonth = { month: string; used: string; uncertain: string };
+export type AiModelUsage = { provider: string; model: string; requests: number; failed: number; inputTokens: number; outputTokens: number; cost: string };
+
+const charged = sql`coalesce(${aiUsageEvents.cost}, ${aiUsageEvents.reservedCost})`;
+/** Months begin at midnight in Jakarta, whatever the time zone of the database is. */
+const isThisMonth = sql`${aiUsageEvents.createdAt} >= date_trunc('month', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta'`;
+
+/** Removes what is older than each user wants to keep. */
+export async function deleteOldAiUsage(db: IunoDatabase, defaultDays: number): Promise<number> {
+  const kept = sql`coalesce((select (${userSettings.retentionDays} ->> 'aiUsageLogs')::integer from ${userSettings} where ${userSettings.userId} = ${aiUsageEvents.userId}), ${defaultDays}::integer)`;
+  const deleted = await db.delete(aiUsageEvents).where(sql`${aiUsageEvents.createdAt} < now() - make_interval(days => ${kept})`).returning({ id: aiUsageEvents.id });
+  return deleted.length;
+}
+
+/** What requests to models cost one user, and how they ended. */
+export class AiUsageRepository {
+  constructor(
+    private readonly db: IunoDatabase,
+    readonly ownerUserId: string,
+  ) {}
+
+  /**
+   * Runs a check-then-reserve while no other request can reserve, so two at the
+   * same time cannot both get the last of a budget. `work` also gets the
+   * transaction, for whatever else has to be true at that moment.
+   */
+  withBudgetTransaction<Result>(context: { traceId: string }, work: (usage: AiUsageRepository, transaction: IunoDatabase) => Promise<Result>): Promise<Result> {
+    return withLockedUserTransaction(this.db, { userId: this.ownerUserId, actorType: "worker", traceId: context.traceId }, "ai-usage", (transaction) =>
+      work(new AiUsageRepository(transaction, this.ownerUserId), transaction));
+  }
+
+  async sumThisMonth(): Promise<AiMonth> {
+    const [row] = await this.db.select({
+      month: sql<string>`to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM')`,
+      used: sql<string>`coalesce(sum(${charged}), 0)::text`,
+      uncertain: sql<string>`coalesce(sum(${aiUsageEvents.reservedCost}) filter (where ${aiUsageEvents.cost} is null), 0)::text`,
+    }).from(aiUsageEvents).where(and(this.isOwn(), isThisMonth));
+    return row!;
+  }
+
+  /** The most expensive first. */
+  async listModelsThisMonth(): Promise<AiModelUsage[]> {
+    return this.db.select({
+      provider: aiUsageEvents.provider,
+      model: aiUsageEvents.model,
+      requests: count(),
+      failed: sql<number>`count(*) filter (where ${aiUsageEvents.outcome} not in ('succeeded', 'running'))`.mapWith(Number),
+      inputTokens: sql<number>`coalesce(sum(${aiUsageEvents.inputTokens}), 0)`.mapWith(Number),
+      outputTokens: sql<number>`coalesce(sum(${aiUsageEvents.outputTokens}), 0)`.mapWith(Number),
+      cost: sql<string>`sum(${charged})::text`,
+    }).from(aiUsageEvents).where(and(this.isOwn(), isThisMonth))
+      .groupBy(aiUsageEvents.provider, aiUsageEvents.model)
+      .orderBy(desc(sql`sum(${charged})`), aiUsageEvents.provider, aiUsageEvents.model);
+  }
+
+  /** What each of the latest recommendations by this model cost, all of its requests together. */
+  async listRecommendationCosts({ provider, model, limit }: { provider: string; model: string; limit: number }): Promise<string[]> {
+    const rows = await this.db.select({ cost: sql<string>`sum(${charged})::text` }).from(aiUsageEvents)
+      .where(and(this.isOwn(), eq(aiUsageEvents.purpose, "recommendation"), eq(aiUsageEvents.provider, provider), eq(aiUsageEvents.model, model), isNotNull(aiUsageEvents.recommendationRequestId)))
+      .groupBy(aiUsageEvents.recommendationRequestId)
+      // Only those with an answer: a refused key costs nothing and says nothing.
+      .having(sql`bool_or(${aiUsageEvents.inputTokens} is not null)`)
+      .orderBy(desc(sql`max(${aiUsageEvents.createdAt})`))
+      .limit(limit);
+    return rows.map(({ cost }) => cost);
+  }
+
+  async countForRecommendation(requestId: string): Promise<number> {
+    const [row] = await this.db.select({ requests: count() }).from(aiUsageEvents).where(and(this.isOwn(), eq(aiUsageEvents.recommendationRequestId, requestId)));
+    return row!.requests;
+  }
+
+  async reserve(reservation: AiReservation): Promise<string> {
+    const [added] = await this.db.insert(aiUsageEvents).values({ ...reservation, userId: this.ownerUserId }).returning({ id: aiUsageEvents.id });
+    if (added === undefined) throw new Error("The reservation was not returned");
+    return added.id;
+  }
+
+  /** Replaces what was reserved by what it really cost. Only the first outcome counts. */
+  async settle(id: string, { outcome, problems = [], durationMs, cost, usage }: AiOutcome): Promise<void> {
+    await this.db.update(aiUsageEvents)
+      .set({ outcome, problems: [...problems], durationMs, cost: cost?.idr ?? null, costUsd: cost?.usd ?? null, ...usage, completedAt: sql`clock_timestamp()` })
+      .where(and(eq(aiUsageEvents.id, id), this.isOwn(), eq(aiUsageEvents.outcome, "running")));
+  }
+
+  private isOwn() {
+    return eq(aiUsageEvents.userId, this.ownerUserId);
+  }
+}

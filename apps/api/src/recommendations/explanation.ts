@@ -25,7 +25,13 @@ export type ExplainedFact = Readonly<{
 }>;
 
 /** `facts` holds keys of `ExplainedFact`s and IDs of facts about instruments, which exist already. */
-export type Claim = Readonly<{ code: string; text: string; facts: readonly string[] }>;
+export type Claim = Readonly<{
+  code: string;
+  text: string;
+  /** The candidate or the holding that it is about. */
+  instrumentId: string | null;
+  facts: readonly string[];
+}>;
 
 export type Explanation = Readonly<{
   summary: string;
@@ -49,6 +55,13 @@ const nameOf = ({ name, symbol }: Pick<SnapshotCandidate, "name" | "symbol">) =>
 const describeRounded = (value: string, digits: number) => describeNumber(Number(value).toFixed(digits));
 const describeMonths = (months: number) => months > 0 && months % 12 === 0 ? `${months / 12} tahun` : `${months} bulan`;
 const listNames = (names: readonly string[]) => names.length <= MAX_NAMES ? listInWords(names) : listInWords([...names.slice(0, MAX_NAMES), `${names.length - MAX_NAMES} lainnya`]);
+
+/** What speaks for a candidate most. */
+export const strongestComponents = ({ components }: CandidateScore) =>
+  SCORE_COMPONENTS.map((component) => ({ component, points: Number(components[component].score ?? 0) * components[component].weight }))
+    .filter(({ points }) => points > 0)
+    .sort((left, right) => right.points - left.points)
+    .slice(0, 2).map(({ component }) => component);
 
 /**
  * Puts a decision into words with fixed sentences. It adds nothing of its own:
@@ -79,7 +92,8 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
     const { price } = find(id);
     return price === null ? [] : [fact("unit_price", price.unitPrice, "idr", SNAPSHOT_VERSION, { key: `unit_price:${id}`, instrumentId: id, marketSnapshotId: price.marketSnapshotId, asOf: price.asOf, receivedAt: price.receivedAt })];
   }
-  const claim = (code: string, text: string, ...keys: readonly string[]): Claim => ({ code, text, facts: [...new Set(keys)] });
+  const claimAbout = (instrumentId: string | null, code: string, text: string, ...keys: readonly string[]): Claim => ({ code, text, instrumentId, facts: [...new Set(keys)] });
+  const claim = (code: string, text: string, ...keys: readonly string[]) => claimAbout(null, code, text, ...keys);
 
   function explainCash(): Claim {
     const setApart = ([
@@ -128,12 +142,9 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
   }
   function explainScore(id: string): Claim {
     const score = scoreOf.get(id)!;
-    const strongest = SCORE_COMPONENTS.map((component) => ({ component, points: Number(score.components[component].score ?? 0) * score.components[component].weight }))
-      .filter(({ points }) => points > 0)
-      .sort((left, right) => right.points - left.points)
-      .slice(0, 2).map(({ component }) => component);
+    const strongest = strongestComponents(score);
     const measured = strongest.flatMap((component) => score.components[component].measures.flatMap(({ factId }) => factId === null ? [] : [factId]));
-    return claim("score", `${nameOf(find(id))} ${describeScore(score)}.${strongest.length === 0 ? "" : ` Yang paling mendukung: ${listInWords(strongest.map((component) => COMPONENT_NAMES[component]))}.`}`, scoreFact(score), ...measured);
+    return claimAbout(id, "score", `${nameOf(find(id))} ${describeScore(score)}.${strongest.length === 0 ? "" : ` Yang paling mendukung: ${listInWords(strongest.map((component) => COMPONENT_NAMES[component]))}.`}`, scoreFact(score), ...measured);
   }
 
   function explainPurchase({ candidateId, quantity, grossMinor, limitedBy }: (typeof plan.purchases)[number]): Claim[] {
@@ -142,7 +153,7 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
     const target = classTarget(candidate.assetClass);
     const units = `${candidate.assetClass.endsWith("_fund") ? "perkiraan " : ""}${describeNumber(quantity)} unit`;
     return [
-      claim("purchase", `${nameOf(candidate)}: ${units} senilai ${describePrice(moneyFromMinor(grossMinor))}. ${ASSET_CLASS_NAMES[candidate.assetClass]} sekarang ${describePercent(share.share)} dari portofoliomu, sedangkan targetnya ${describePercent(target.target)}. Nominalnya tidak lebih besar karena ${CONSTRAINT_REASONS[limitedBy]}.`,
+      claimAbout(candidateId, "purchase", `${nameOf(candidate)}: ${units} senilai ${describePrice(moneyFromMinor(grossMinor))}. ${ASSET_CLASS_NAMES[candidate.assetClass]} sekarang ${describePercent(share.share)} dari portofoliomu, sedangkan targetnya ${describePercent(target.target)}. Nominalnya tidak lebih besar karena ${CONSTRAINT_REASONS[limitedBy]}.`,
         planned("purchase_amount", grossMinor, candidateId), ...priceFact(candidateId), share.key, target.key),
       explainScore(candidateId),
     ];
@@ -158,7 +169,7 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
     const needed = `${describePrice(moneyFromMinor(minimumMinor))}, dan masih kurang ${describePrice(moneyFromMinor(gapMinor))}.${pace}`;
     return candidateId === null
       ? [claim("saving", `Dana darurat yang harus ada dulu ${needed}`, ...keys)]
-      : [claim("saving", `Pembelian terdekat yang sesuai targetmu adalah ${nameOf(find(candidateId))}. Uang yang harus tersedia ${needed}`, ...keys, ...priceFact(candidateId))];
+      : [claimAbout(candidateId, "saving", `Pembelian terdekat yang sesuai targetmu adalah ${nameOf(find(candidateId))}. Uang yang harus tersedia ${needed}`, ...keys, ...priceFact(candidateId))];
   }
 
   function explainReview(review: HoldingReview): Claim {
@@ -168,8 +179,8 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
     switch (review.code) {
       case "asset_class_over_limit": return claim(review.code, `${ASSET_CLASS_NAMES[review.assetClass]} sekarang ${describePercent(review.actual)} dari portofoliomu, di atas batasmu ${describePercent(review.limit)}.`, ...measured("held_class_share", review.assetClass, "percent", { subject: review.assetClass }));
       case "issuer_over_limit": return claim(review.code, `Kepemilikan dari ${review.issuer} sekarang ${describePercent(review.actual)} dari portofoliomu, di atas batasmu ${describePercent(review.limit)}.`, ...measured("held_issuer_share", review.issuer, "percent", { subject: review.issuer }));
-      case "risk_above_limit": return claim(review.code, `Tingkat risiko ${holdingName} adalah ${review.actual}, di atas batasmu ${review.limit}.`, ...measured("held_risk_level", review.instrumentId, "level", { instrumentId: review.instrumentId }));
-      case "repaid": return claim(review.code, `Pokok ${holdingName} sudah dibayar kembali. Catat pencairannya supaya uangnya terhitung sebagai kas.`);
+      case "risk_above_limit": return claimAbout(review.instrumentId, review.code, `Tingkat risiko ${holdingName} adalah ${review.actual}, di atas batasmu ${review.limit}.`, ...measured("held_risk_level", review.instrumentId, "level", { instrumentId: review.instrumentId }));
+      case "repaid": return claimAbout(review.instrumentId, review.code, `Pokok ${holdingName} sudah dibayar kembali. Catat pencairannya supaya uangnya terhitung sebagai kas.`);
     }
   }
 
@@ -186,8 +197,8 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
       case null: break;
     }
     return decision.watched.map(({ candidateId, reason }) => reason === "score_incomplete"
-      ? claim("watch_unknown", `${nameOf(find(candidateId))} cocok dengan targetmu, tetapi datanya terlalu sedikit untuk membeli sekarang.`, scoreFact(scoreOf.get(candidateId)!))
-      : claim("watch_expensive", `${nameOf(find(candidateId))} cocok dengan targetmu, tetapi menabungnya butuh terlalu lama.`));
+      ? claimAbout(candidateId, "watch_unknown", `${nameOf(find(candidateId))} cocok dengan targetmu, tetapi datanya terlalu sedikit untuk membeli sekarang.`, scoreFact(scoreOf.get(candidateId)!))
+      : claimAbout(candidateId, "watch_expensive", `${nameOf(find(candidateId))} cocok dengan targetmu, tetapi menabungnya butuh terlalu lama.`));
   }
 
   function explainUnjudged(): Claim[] {
@@ -216,13 +227,13 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
         if (type !== undefined && drawdown !== undefined && "value" in drawdown && drawdown.value.startsWith("-")) {
           const fall = drawdown.value.slice(1);
           const isTooDeep = risk.largestLossPercent !== null && Number(fall) > risk.largestLossPercent;
-          claims.push(claim("drawdown", `Dalam ${type === "max_drawdown_3y" ? "3 tahun" : "setahun"} terakhir, ${nameOf(candidate)} pernah turun ${describeRounded(fall, 2)}% dari puncaknya.${isTooDeep ? ` Itu lebih dalam dari penurunan ${risk.largestLossPercent}% setahun yang menurut kuesionermu masih bisa kamu terima.` : ""}`,
+          claims.push(claimAbout(id, "drawdown", `Dalam ${type === "max_drawdown_3y" ? "3 tahun" : "setahun"} terakhir, ${nameOf(candidate)} pernah turun ${describeRounded(fall, 2)}% dari puncaknya.${isTooDeep ? ` Itu lebih dalam dari penurunan ${risk.largestLossPercent}% setahun yang menurut kuesionermu masih bisa kamu terima.` : ""}`,
             drawdown.factId, ...(isTooDeep ? [fact("largest_accepted_loss", String(risk.largestLossPercent), "percent", SNAPSHOT_VERSION)] : [])));
         }
-        if (liquidity?.access === "at_maturity" && maturityDate !== null) claims.push(claim("illiquid", `Uang di ${nameOf(candidate)} baru kembali saat jatuh tempo, ${describeDay(maturityDate)}.`));
-        else if (liquidity !== null && liquidity.lockUpMonths > 0) claims.push(claim("illiquid", `Uang di ${nameOf(candidate)} terkunci selama ${describeMonths(liquidity.lockUpMonths)}.`));
-        else if (liquidity?.access === "periodic") claims.push(claim("illiquid", `${nameOf(candidate)} hanya bisa dicairkan pada periode tertentu.`));
-        if (kindOf(id) === "retail_government_bond") claims.push(claim("offering_window", `Iuno tidak tahu apakah ${nameOf(candidate)} sedang ditawarkan. Periksa dulu masa penawarannya di mitra distribusi.`));
+        if (liquidity?.access === "at_maturity" && maturityDate !== null) claims.push(claimAbout(id, "illiquid", `Uang di ${nameOf(candidate)} baru kembali saat jatuh tempo, ${describeDay(maturityDate)}.`));
+        else if (liquidity !== null && liquidity.lockUpMonths > 0) claims.push(claimAbout(id, "illiquid", `Uang di ${nameOf(candidate)} terkunci selama ${describeMonths(liquidity.lockUpMonths)}.`));
+        else if (liquidity?.access === "periodic") claims.push(claimAbout(id, "illiquid", `${nameOf(candidate)} hanya bisa dicairkan pada periode tertentu.`));
+        if (kindOf(id) === "retail_government_bond") claims.push(claimAbout(id, "offering_window", `Iuno tidak tahu apakah ${nameOf(candidate)} sedang ditawarkan. Periksa dulu masa penawarannya di mitra distribusi.`));
         return claims;
       }),
     ];
@@ -249,9 +260,9 @@ export function explain(snapshot: DecisionSnapshot, decision: Decision): Explana
       ...plan.purchases.flatMap(({ candidateId }): Claim[] => {
         const percent = PRICE_BUFFER_PERCENT[kindOf(candidateId)];
         const { price } = find(candidateId);
-        return percent === 0 || price === null ? [] : [claim("price_above_buffer", `Harga ${nameOf(find(candidateId))} naik lebih dari ${percent}% dari ${describePrice(price.unitPrice)}.`, ...priceFact(candidateId))];
+        return percent === 0 || price === null ? [] : [claimAbout(candidateId, "price_above_buffer", `Harga ${nameOf(find(candidateId))} naik lebih dari ${percent}% dari ${describePrice(price.unitPrice)}.`, ...priceFact(candidateId))];
       }),
-      ...(action === "ACCUMULATE_CASH" && plan.saving?.candidateId != null ? [claim("price_or_minimum_changed", `Harga atau minimum pembelian ${nameOf(find(plan.saving.candidateId))} berubah.`, ...priceFact(plan.saving.candidateId))] : []),
+      ...(action === "ACCUMULATE_CASH" && plan.saving?.candidateId != null ? [claimAbout(plan.saving.candidateId, "price_or_minimum_changed", `Harga atau minimum pembelian ${nameOf(find(plan.saving.candidateId))} berubah.`, ...priceFact(plan.saving.candidateId))] : []),
       ...(decision.unjudged.length > 0 || action === "INSUFFICIENT_DATA" ? [claim("data_completed", "Data atau harga yang sekarang kurang sudah dilengkapi.")] : []),
       ...(decision.freshUntil === null ? [] : [claim("prices_outdated", `Harga yang dipakai dianggap terlalu lama setelah ${describeDay(jakartaDateOf(decision.freshUntil))}.`)]),
       claim("profile_changed", "Kondisi keuangan, tujuan, profil risiko, batas, atau portofoliomu berubah."),

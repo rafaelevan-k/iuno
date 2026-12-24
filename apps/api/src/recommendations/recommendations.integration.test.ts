@@ -7,35 +7,25 @@ import {
   RecommendationSchema,
   type Recommendation,
   type RecommendationJob,
-  type RiskQuestionnaire,
 } from "@iuno/contracts";
 import { JobRepository, RecommendationRepository } from "@iuno/db";
 import { goals, instruments, marketSnapshots, recommendationRequests, recommendations, recommendationSnapshots } from "@iuno/db/schema";
 import { createTestDatabase, seedInstrument, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { RECOMMENDATION_ACTIONS } from "@iuno/domain/recommendation";
-import { addMonths } from "@iuno/domain/goals";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
 import { createUserServices } from "../http/user-services.js";
-import { jakartaDateOf } from "../jakarta-time.js";
 import { createJobDefinitions } from "../jobs/definitions.js";
 import { Jobs } from "../jobs/jobs.js";
 import { browser, signedInAs } from "../testing/browser.js";
+import { completeProfile as completeProfileOf, FREE, inMonths, post as send, seedFund as seedFundIn } from "../testing/recommendations.js";
 import { createRecommendation, reportFailedAttempt } from "./create.js";
 import { reconstruct } from "./reconstruct.js";
 import { CREATE_RECOMMENDATION } from "./service.js";
 
 const DAY_MS = 86_400_000;
-const FREE = { percent: "0", fixed: "0", minimum: "0" };
-const KNOWN = { metadataStatus: "complete", metadataSource: "Prospektus", metadataVerifiedOn: "2026-01-01" } as const;
-const FUND = {
-  ...KNOWN, symbol: null, minimumOrder: "10000", lotSize: "0.0001", feeSchedule: { buy: FREE, sell: FREE, annualPercent: "1" }, riskLevel: 2, horizonMonthsMinimum: 0,
-  liquidityTerms: { access: "daily", settlementDays: 2, lockUpMonths: 0, notes: null }, category: "Umum", benchmark: "Indeks obligasi",
-};
-const today = () => jakartaDateOf(new Date());
-const inMonths = (months: number) => addMonths(today(), months);
 
 describe("recommendations", () => {
   let database: TestDatabase;
@@ -64,31 +54,9 @@ describe("recommendations", () => {
   afterEach(() => vi.restoreAllMocks());
   afterAll(() => database?.close());
 
-  const post = (path: string, body: object, from = app) => browser(from).post(path).set("Idempotency-Key", randomUUID()).send(body);
-
-  /** A user who may invest in anything, with a full emergency fund. */
-  async function completeProfile({ baseline = {}, goal = {}, from = app }: { baseline?: object; goal?: object; from?: typeof app } = {}): Promise<string> {
-    for (const type of ["privacy_notice", "disclaimer"]) await post("/v1/consents", { type, granted: true, documentVersion: "1" }, from).expect(200);
-    await post("/v1/profile/financial-baselines", { monthlyIncome: "10000000", monthlyExpenses: "5000000", totalDebt: "0", emergencyFundCurrent: "15000000", investableBudget: "200000", ...baseline }, from).expect(201);
-    const { version, questions } = (await browser(from).get("/v1/risk-assessments/questionnaire")).body as RiskQuestionnaire;
-    await post("/v1/risk-assessments", {
-      questionnaireVersion: version,
-      answers: { ...Object.fromEntries(questions.map(({ id, options }) => [id, options.at(-1)!.id])), bond_prices: "fall", diversification: "equity_fund" },
-    }, from).expect(201);
-    return (await post("/v1/goals", { name: "Rumah", targetAmount: "500000000", targetDate: inMonths(120), priority: 1, targetAllocation: { bond_fund: "100" }, ...goal }, from).expect(201)).body.id as string;
-  }
-
-  /** A fund with prices of more than three years, so everything about it is known. */
-  async function seedFund(name: string, changes: Partial<typeof instruments.$inferInsert> = {}, { weeks = 170, lastPrice = 1_500 } = {}) {
-    const fund = await seedInstrument(database.db, { ...FUND, assetClass: "bond_fund", name, issuerOrManager: `Manajer ${name}`, ...changes });
-    if (weeks > 0) {
-      await database.db.insert(marketSnapshots).values(Array.from({ length: weeks }, (_, week) => {
-        const asOf = new Date(Date.now() - week * 7 * DAY_MS - 60_000);
-        return { instrumentId: fund.id, source: "test", asOf, receivedAt: asOf, qualityStatus: "valid" as const, qualityIssues: [], rawPayload: {}, unitPrice: String(lastPrice - week - (week % 5) * 4), normalizedValues: {}, normalizationVersion: "test-v1" };
-      }));
-    }
-    return fund;
-  }
+  const post = (path: string, body: object, from = app) => send(from, path, body);
+  const completeProfile = ({ from = app, ...changes }: { baseline?: object; goal?: object; from?: typeof app } = {}) => completeProfileOf(from, changes);
+  const seedFund = (...fund: Parameters<typeof seedFundIn> extends [unknown, ...infer Rest] ? Rest : never) => seedFundIn(database.db, ...fund);
 
   const ask = async (body: object = {}, from = app): Promise<RecommendationJob> => {
     const response = await post("/v1/recommendation-requests", { amount: "200000", confirmedFreeCash: "200000", ...body }, from).expect(202);
@@ -122,7 +90,8 @@ describe("recommendations", () => {
     for (const { type, instrumentId } of recommendation.facts) if (/^held_risk|^unit_price|^score|^purchase/.test(type)) expect(instrumentId, type).not.toBeNull();
     const eligible = new Set(recommendation.candidates.filter((candidate) => candidate.eligible).map(({ instrument }) => instrument.id));
     for (const { instrument } of [...recommendation.purchases, ...recommendation.alternatives]) expect(eligible).toContain(instrument.id);
-    expect(recommendation.versions).toEqual({ model: null, prompt: null, validator: null, policy: "policy-v1", formula: "decision-v1+score-v1+allocation-v1", schema: "recommendation-v1", snapshot: "snapshot-v1" });
+    expect(recommendation.versions).toEqual({ model: null, prompt: null, answer: null, validator: null, policy: "policy-v1", formula: "decision-v1+score-v1+allocation-v1", schema: "recommendation-v1", snapshot: "snapshot-v1" });
+    expect(recommendation.explanation).toEqual({ writtenBy: "iuno", reason: "not_configured" });
     expect(recommendation.disclaimer).toMatchObject({ version: "1", text: expect.stringContaining("bukan penasihat investasi") });
     expect(await reconstruct(database.db, userId, recommendation.id)).toEqual({ matches: true, differences: [] });
     return recommendation;

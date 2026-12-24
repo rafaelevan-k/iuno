@@ -1,4 +1,4 @@
-import { RecommendationActionSchema, RecommendationFactTypeSchema, ScoreGapSchema, ScoreMeasureSchema, type CandidateScore, type Recommendation, type RecommendationAction, type RecommendationFact } from "@iuno/contracts";
+import { RecommendationActionSchema, RecommendationFactTypeSchema, ScoreGapSchema, ScoreMeasureSchema, type CandidateScore, type ExplanationFallback, type Recommendation, type RecommendationAction, type RecommendationFact } from "@iuno/contracts";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -65,7 +65,7 @@ const purchase: Partial<Recommendation> = {
     { instrument: FUND, eligible: true, reasons: [], score: score(1, "72.5432") },
   ],
   facts,
-  versions: { model: null, prompt: null, validator: null, policy: "policy-v1", formula: "decision-v1+score-v1", schema: "recommendation-v1", snapshot: "snapshot-v1" },
+  versions: { model: null, prompt: null, answer: null, validator: null, policy: "policy-v1", formula: "decision-v1+score-v1", schema: "recommendation-v1", snapshot: "snapshot-v1" },
   disclaimer: { version: "1", text: "Iuno bukan penasihat investasi." },
 };
 
@@ -193,9 +193,24 @@ describe("a recommendation", () => {
   });
 
   it("names the AI that took part", async () => {
-    await open({ versions: { ...makeRecommendation().versions, model: "gpt-contoh", prompt: "prompt-v1", validator: "validator-v1" } });
+    await open({ explanation: { writtenBy: "ai", provider: { id: "contoh-ai", name: "Contoh AI" } }, versions: { ...makeRecommendation().versions, model: "gpt-contoh", prompt: "prompt-v1", answer: "output-v1", validator: "validator-v1" } });
+    expect(screen.getByText("Kalimatnya ditulis AI dari Contoh AI dan sudah dicocokkan dengan datamu. Hasil, nominal, dan jumlah unitnya dihitung Iuno.")).toBeVisible();
     const audit = section("Jejak audit");
-    expect([valueOf(audit, "Model AI"), valueOf(audit, "Prompt"), valueOf(audit, "Pemeriksa jawaban AI")]).toEqual(["gpt-contoh", "prompt-v1", "validator-v1"]);
+    expect([valueOf(audit, "Model AI"), valueOf(audit, "Prompt"), valueOf(audit, "Bentuk jawaban AI"), valueOf(audit, "Pemeriksa jawaban AI")]).toEqual(["gpt-contoh", "prompt-v1", "output-v1", "validator-v1"]);
+  });
+
+  it.each<[ExplanationFallback, string]>([
+    ["not_configured", "AI belum diatur di server Iuno"],
+    ["turned_off", "AI sedang kamu matikan di pengaturan"],
+    ["no_consent", "kamu belum mengizinkan pemrosesan oleh AI"],
+    ["budget_used_up", "sisa budget AI bulan ini tidak cukup"],
+    ["provider_failed", "layanan AI sedang terganggu"],
+    ["account_problem", "akun layanan AI di server perlu diperiksa"],
+    ["answer_rejected", "jawaban AI tidak lolos pemeriksaan Iuno"],
+  ])("says that the words are its own because of %s", async (reason, text) => {
+    await open({ explanation: { writtenBy: "iuno", reason } });
+    expect(screen.getByText(`Penjelasannya memakai kalimat baku Iuno, karena ${text}. Hasil hitungannya tetap sama.`)).toBeVisible();
+    expect(screen.queryByText(/ditulis AI/)).toBeNull();
   });
 });
 

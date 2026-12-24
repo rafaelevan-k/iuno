@@ -68,6 +68,8 @@ const FULL_POINTS = 100n * 10n ** BigInt(POINTS_FRACTION_DIGITS);
 const FIRST_STEPS = 50n;
 /** Reasons that more money can take away. */
 const CURED_BY_MONEY: ReadonlySet<EligibilityCode> = new Set<EligibilityCode>(["no_investable_cash", "below_minimum_purchase", "asset_class_exposure", "issuer_exposure"]);
+/** Whether somebody with enough money could buy it. Holds as well for one that was not ruled out. */
+export const isWithinReach = (reasons: readonly Readonly<{ code: EligibilityCode }>[]) => reasons.every(({ code }) => CURED_BY_MONEY.has(code));
 const LARGEST_SAVING_MINOR = 10n ** 18n;
 
 const compareText = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
@@ -208,7 +210,7 @@ const monthsToSave = (gapMinor: bigint, monthlyMinor: bigint) => monthlyMinor ==
 /** The least money with which the smallest purchase of one candidate makes sense. */
 function findSaving(input: AllocationInput): SavingGoal | null {
   const { screening: { cash, candidates: assessments }, monthlyContributionMinor } = input;
-  const curable = new Set(assessments.filter(({ reasons }) => reasons.every(({ code }) => CURED_BY_MONEY.has(code))).map(({ id }) => id));
+  const curable = new Set(assessments.filter(({ reasons }) => isWithinReach(reasons)).map(({ id }) => id));
   let best: { candidateId: string; extraMinor: bigint; constraint: PlanConstraint } | null = null;
 
   for (const candidate of [...input.candidates].sort((left, right) => compareText(left.id, right.id))) {

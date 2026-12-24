@@ -169,6 +169,13 @@
       "when": 1798060659366,
       "tag": "0023_decisions_and_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798077573563,
+      "tag": "0024_ai_usage",
+      "breakpoints": true
     }
   ]
 }

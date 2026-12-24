@@ -96,6 +96,7 @@ export type ExplanationInput = Readonly<{
     assetClass: AssetClass;
     kind: CandidateKind;
     role: InstrumentRole;
+    /** False when it was ruled out. One that only takes more money than there is was not. */
     eligible: boolean;
     strengths: readonly ScoreComponent[];
     maturesOn: string | null;

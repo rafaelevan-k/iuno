@@ -18,6 +18,9 @@ type Comparable = Pick<RecommendationRecord, "allocations" | "candidates"> & { r
 const compareText = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
 const byInstrument = <Item extends { instrumentId: string }>(items: readonly Item[]) => [...items].sort((left, right) => compareText(left.instrumentId, right.instrumentId));
 
+/** Words are not compared, so it does not matter who wrote them. */
+const BY_IUNO = { writtenBy: "iuno", reason: "not_configured" } as const;
+
 /** The parts that follow from the calculation, written the same way whether or not they went through the database. */
 const partsOf = ({ recommendation, candidates, allocations }: Comparable) => ({
   action: recommendation.action,
@@ -46,7 +49,7 @@ export async function reconstruct(db: IunoDatabase, userId: string, recommendati
 
   const snapshot = readSnapshot(frozen);
   const decision = decide(toDecisionInput(snapshot), await loadPolicy(db, stored.recommendation.policyVersion));
-  const [before, now] = [partsOf(stored), partsOf(toRecord(snapshot, decision, explain(snapshot, decision), stored.recommendation.createdAt))];
+  const [before, now] = [partsOf(stored), partsOf(toRecord(snapshot, decision, explain(snapshot, decision), BY_IUNO, stored.recommendation.createdAt))];
   const differences: Reconstruction["differences"] = [
     ...(stored.recommendation.formulaVersion === FORMULA_VERSIONS ? [] : ["formula" as const]),
     ...(Object.keys(before) as (keyof typeof before)[]).filter((part) => canonicalJson(before[part]) !== canonicalJson(now[part])),

@@ -29,9 +29,13 @@ Instrumen dan penerbit yang tidak boleh direkomendasikan. Bawaannya kosong. Nama
 
 Bawaan: Rp0. Jumlah kas yang tidak boleh dipakai untuk membeli, di luar dana darurat. Dana darurat sudah punya pengamannya sendiri, jadi Iuno tidak mengarang cadangan tambahan.
 
+## AI
+
+Bawaan: menyala. Ini saklar utama: kalau dimatikan, tidak ada yang dikirim ke penyedia AI mana pun, apa pun persetujuan yang pernah kamu berikan. Menyalakannya saja belum mengirim apa pun; persetujuan per penyedia tetap diperlukan.
+
 ## Budget AI per bulan
 
-Bawaan: Rp75.000 untuk gabungan semua penyedia, paling tinggi Rp1.000.000. Rp0 berarti AI tidak dipakai.
+Bawaan: Rp75.000 untuk gabungan semua penyedia, paling tinggi Rp1.000.000. Rp0 berarti AI tidak dipakai. Biaya terbesar satu permintaan dipesan dulu, jadi AI bisa berhenti sedikit sebelum budget habis. Cara menghitungnya ada di [ai.md](ai.md#budget).
 
 ## Masa simpan
 

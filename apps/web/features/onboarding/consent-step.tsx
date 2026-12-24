@@ -88,7 +88,7 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
         <div className="grid gap-2">
           <h2 id="ai-consent" className="m-0 font-display text-2xl font-normal tracking-title">Penjelasan dari AI <span className="font-sans text-sm tracking-normal text-muted-foreground">(opsional)</span></h2>
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">Dengan izin ini, Iuno boleh mengirim fakta yang diperlukan untuk menjelaskan rekomendasi ke {aiProvider.name}, tanpa nama, email, atau seluruh riwayat transaksimu. Tanpa izin ini, semua perhitungan tetap berjalan.</p>
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Fitur AI belum tersedia, jadi saat ini tidak ada data yang dikirim.</p>
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Fakta itu berisi nominal seperti kas bebas dan dana daruratmu. Nama tujuan dan isi jurnalmu tidak ikut. Izin ini bisa kamu cabut kapan saja, dan setelah itu tidak ada lagi yang dikirim.</p>
         </div>
         <ConsentCheckbox control={control} name="ai_processing" label={`Saya mengizinkan pemrosesan oleh ${aiProvider.name}.`} disabled={save.isPending} />
       </section>

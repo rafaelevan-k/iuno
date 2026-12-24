@@ -2,11 +2,14 @@ import { RecommendationRepository, type IunoDatabase, type RecommendationStage }
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { decideInStages, toDecisionInput } from "@iuno/domain/recommendation";
 
+import { AiGateway } from "../ai/gateway.js";
+import type { AiRuntime } from "../ai/runtime.js";
 import { JobError, withinTime, type JobFailure } from "../jobs/job.js";
-import { explain } from "./explanation.js";
 import { loadActivePolicy, loadPolicy } from "./policy.js";
 import { readSnapshot, toRecord, toSnapshotRow } from "./record.js";
+import { RequestOver } from "./request-over.js";
 import { takeSnapshot } from "./snapshot.js";
+import { writeExplanation } from "./synthesis.js";
 import { assertPublishable } from "./validate.js";
 
 export type RecommendationWork = { requestId: string; userId: string; traceId: string };
@@ -17,7 +20,7 @@ export const STAGE_LIMITS_MS: Readonly<Record<RecommendationStage, number>> = {
   eligibility: 15_000,
   scoring: 15_000,
   allocation: 15_000,
-  explanation: 60_000,
+  explanation: 90_000,
   validation: 15_000,
 };
 /** From the request until the answer, all attempts and the time between them included. */
@@ -25,13 +28,12 @@ export const TOTAL_LIMIT_MS = 10 * 60_000;
 
 type Options = {
   priceMaxAge?: PriceMaxAge | undefined;
+  /** Iuno uses its own fixed sentences without it. */
+  ai?: AiRuntime | undefined;
   /** Aborted when the job is over its time. */
   signal?: AbortSignal;
   stageLimitsMs?: Partial<Record<RecommendationStage, number>>;
 };
-
-/** The request was cancelled, or somebody else finished it. */
-class RequestOver extends Error {}
 
 /**
  * Works a request out. Everything is decided on the stored snapshot, so doing
@@ -46,7 +48,7 @@ export async function createRecommendation(db: IunoDatabase, work: Recommendatio
   }
 }
 
-async function workOut(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { priceMaxAge, signal, stageLimitsMs }: Options) {
+async function workOut(db: IunoDatabase, { requestId, userId, traceId }: RecommendationWork, { priceMaxAge, ai, signal, stageLimitsMs }: Options) {
   const recommendations = new RecommendationRepository(db, userId);
   const context = { traceId, actorType: "worker" } as const;
   const request = await recommendations.findRequest(requestId);
@@ -71,9 +73,10 @@ async function workOut(db: IunoDatabase, { requestId, userId, traceId }: Recomme
   let step = stages.next();
   while (!step.done) step = await inStage(step.value, () => stages.next());
   const decision = step.value;
-  const explanation = await inStage("explanation", () => explain(snapshot, decision));
+  const gateway = ai && new AiGateway(db, ai, { userId, traceId });
+  const { explanation, author } = await inStage("explanation", () => writeExplanation(snapshot, decision, { requestId, gateway, recommendations, signal }));
   const record = await inStage("validation", () => {
-    const outcome = toRecord(snapshot, decision, explanation, new Date());
+    const outcome = toRecord(snapshot, decision, explanation, author, new Date());
     assertPublishable(outcome);
     return outcome;
   });
