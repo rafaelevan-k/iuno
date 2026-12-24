@@ -80,7 +80,7 @@ describe("the versions of the explanation", () => {
    * and in prompt.ts; never change the fingerprint of a version that was used.
    */
   it("change together with what they stand for", () => {
-    expect({ [EXPLANATION_TASK.promptVersion]: fingerprint(EXPLANATION_TASK.instructions) }).toEqual({ "explanation-prompt-v1": "2915520ae5d7d2a5" });
+    expect({ [EXPLANATION_TASK.promptVersion]: fingerprint(EXPLANATION_TASK.instructions) }).toEqual({ "explanation-prompt-v1": "02796802b3d850a1" });
     expect({ [EXPLANATION_TASK.schemaVersion]: fingerprint(toJsonSchema(EXPLANATION_TASK.output)) }).toEqual({ "explanation-output-v1": "11ca7d24bb58ba32" });
   });
 });

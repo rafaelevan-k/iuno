@@ -24,7 +24,7 @@ export const EXAMPLE_INPUT: ExplanationInput = {
     { id: FUND, name: "Reksa Dana Saham Contoh", symbol: "RDSC", assetClass: "equity_fund", kind: "equity_fund", role: "purchase", eligible: true, strengths: ["goalFit", "costEfficiency"], maturesOn: null, lockUpMonths: 0 },
     { id: BOND_FUND, name: "Reksa Dana Obligasi Contoh", symbol: null, assetClass: "bond_fund", kind: "bond_fund", role: "alternative", eligible: true, strengths: [], maturesOn: null, lockUpMonths: 0 },
   ],
-  allocations: [{ instrumentId: FUND, amount: "199999.93", quantity: "131.2804", priceBufferPercent: 2, limitedBy: "cash", factIds: [factId(4), factId(5)] }],
+  allocations: [{ instrumentId: FUND, amount: "199999.93", quantity: "131.2804", lotSize: "0.0001", priceBufferPercent: 2, limitedBy: "cash", factIds: [factId(4), factId(5)] }],
   findings: {
     reasons: [
       { code: "purchase", instrumentId: FUND, factIds: [factId(4), factId(5), factId(6), factId(7)] },

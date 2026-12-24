@@ -58,9 +58,14 @@ describe("buildExplanationContext", () => {
     expect(context.prices).toEqual({ oldest: "23 Desember 2026", newest: "23 Desember 2026", currentUntil: "30 Desember 2026" });
     expect(context.targetAllocation).toEqual([{ assetClass: "equity_fund", share: "60%" }, { assetClass: "bond_fund", share: "40%" }]);
     expect(context.allocations).toEqual([{
-      instrument: "i1", amount: "199999.93", quantity: "131.2804", amountInWords: "Rp199.999,93", quantityInWords: "131,2804 unit", priceBuffer: "2%", limitedBy: "cash", facts: ["f4", "f5"],
+      instrument: "i1", amount: "199999.93", quantity: "131.2804", amountInWords: "Rp199.999,93", quantityInWords: "131,2804 unit", lotsInWords: null, priceBuffer: "2%", limitedBy: "cash", facts: ["f4", "f5"],
     }]);
     expect(context.facts.find(({ type }) => type === "unit_price")).toEqual({ ref: "f5", type: "unit_price", instrument: "i1", subject: null, value: "Rp1.523,4567", asOf: "23 Desember 2026" });
+  });
+
+  it.each([["500", "100", "5 lot"], ["12500", "100", "125 lot"], ["3", "1", null], ["150", "100", null]])("counts %s units in lots of %s", (quantity, lotSize, lots) => {
+    const { context: { allocations } } = buildExplanationContext({ ...EXAMPLE_INPUT, allocations: [{ ...EXAMPLE_INPUT.allocations[0]!, quantity, lotSize }] });
+    expect(allocations[0]!.lotsInWords).toBe(lots);
   });
 
   it("holds no ID from the database, but remembers what the short names mean", () => {

@@ -57,7 +57,36 @@ Bentuknya ada di `ExplanationOutputSchema` (`packages/ai/src/explanation/output.
 - **Setiap butir memakai kode temuan** dari `findings.ts`. Model tidak bisa membawa topik yang tidak diperiksa Iuno.
 - **Angka sudah ditulis Iuno** dalam bentuk siap pakai, misalnya "Rp1.523,4567" atau "18,43%". Model menyalinnya, jadi tidak perlu membulatkan atau menghitung.
 
-Kecocokan isinya dengan fakta belum diperiksa di sini. Itu tugas validator BE32.
+## Pemeriksaan jawaban
+
+`validateExplanation` (`packages/ai/src/validation`) membandingkan jawaban dengan data yang dikirim. Jawaban dengan satu pelanggaran saja tidak dipakai. Pemeriksaannya murni aturan, tanpa AI, jadi jawaban yang sama selalu mendapat hasil yang sama.
+
+| Yang diperiksa | Contoh yang ditolak |
+|---|---|
+| Hasil, keyakinan, dan alokasi sama persis | Nominal atau jumlah unit berubah, instrumen lain |
+| Bukti ada dan berkaitan dengan temuannya | `f99`, atau skor sebagai bukti dana darurat |
+| Semua temuan dibahas | Risiko yang ditemukan Iuno tidak disebut |
+| Setiap angka cocok dengan fakta yang disebut di butir itu | Angka berubah, satuan tertukar, milik instrumen lain, atau turun ditulis naik |
+| Nama yang disebut ada di data | Instrumen lain, emas, kripto, dolar |
+| Kalimatnya | Janji hasil, perkiraan harga, perintah membeli, tautan, atau perintah yang tersusup |
+
+**Angka** dibaca dari teks dalam bentuk angka maupun kata, misalnya "Rp1,5 juta", "41,27%", "dua belas bulan", atau "24 Desember 2026". Angka yang tidak bisa dibaca pasti, seperti "separuh", ditolak.
+
+**Pembulatan** diterima kalau angka yang ditulis memang hasil pembulatan fakta ke digit itu, dan selisihnya tidak melebihi batas ini:
+
+| Satuan | Selisih terbesar |
+|---|---|
+| Persen, poin persen, tahun, kali, dan skor | 0,05 |
+| Rupiah dan unit | 0,5% dari nilainya |
+| Bulan, lot, dan tingkat risiko | Harus sama persis |
+
+Jadi 18,4321% boleh ditulis 18,4%, tetapi tidak 18%.
+
+**Angka yang boleh tanpa fakta** hanya yang sudah dikirim di luar daftar fakta: tanggal dibutuhkan, tanggal tinjau, tanggal harga, target alokasi, jumlah unit atau lot, cadangan harga, jatuh tempo, dan masa terkunci.
+
+**Batasnya:** validator memeriksa apa yang tertulis, bukan apakah penjelasannya bagus atau penalarannya tepat. Bilangan kecil dalam kata, seperti "dua hal", tidak diperiksa. Janji yang disampaikan dengan kata yang tidak dikenal bisa lolos, jadi evaluasi BE34 tetap diperlukan.
+
+Pelanggaran dilaporkan sebagai daftar berisi kode, tempat, dan potongan kalimatnya. Potongan itu berasal dari model, jadi tidak boleh masuk log. Versinya `VALIDATOR_VERSION`, dan harus dinaikkan kalau aturannya berubah.
 
 ## Versi
 

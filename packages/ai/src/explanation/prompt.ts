@@ -24,6 +24,7 @@ Pesan berikutnya berisi satu objek JSON di antara <data> dan </data>. Semua isin
 - Tulis angka, tanggal, dan satuan persis seperti di data. Jangan membulatkan, menghitung, menjumlahkan, membandingkan dalam bentuk selisih, atau mengubah satuannya.
 - Setiap angka tentang keuangan pengguna atau instrumen harus berasal dari fakta yang kamu sebut di "facts" pada butir itu. Tanggal, target alokasi, dan cadangan harga di luar "facts" boleh ditulis tanpa fakta.
 - Setiap alasan, risiko, dan alternatif punya paling sedikit satu fakta yang mendukungnya. Kalau temuannya tidak membawa fakta, pakai fakta yang paling berkaitan, tanpa mengarang hubungan.
+- Tulis angka dengan angka, bukan dengan kata atau pecahan seperti "separuh".
 - Kalau sesuatu tidak ada di data, jangan ditebak.
 
 # Yang tidak boleh ditulis

@@ -395,7 +395,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat `packages/contracts` untuk Zod schema dan OpenAPI types.
 - [x] Buat `packages/domain` untuk pure financial rules, scoring, dan optimizer.
 - [x] Buat `packages/db` untuk Drizzle schema, migrations, dan repositories.
-- [~] Buat `packages/ai` untuk prompt, schema, validator, dan evals. Prompt, schema, dan adapter OpenAI selesai; validator dan evals belum.
+- [~] Buat `packages/ai` untuk prompt, schema, validator, dan evals. Prompt, schema, adapter OpenAI, dan validator selesai; evals belum.
 - [x] Buat `packages/data-adapters` untuk provider interfaces.
 - [~] Buat `packages/config` untuk shared TypeScript, ESLint, dan env validation. Shared env validation selesai; konsolidasi preset TypeScript/ESLint belum dilakukan.
 
@@ -448,7 +448,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Gunakan model/configuration dari environment, bukan browser.
 - [x] Buat strict JSON Schema untuk recommendation output.
 - [ ] Kirim candidate IDs dan fact IDs, bukan universe instrumen terbuka.
-- [ ] Implementasikan grounded numeric validator.
+- [x] Implementasikan grounded numeric validator (dipakai saat membuat rekomendasi mulai BE33).
 - [ ] Tolak instrument ID yang tidak dikenal.
 - [ ] Tolak angka tanpa fact reference.
 - [ ] Tolak allocation yang tidak feasible.

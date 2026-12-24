@@ -1,8 +1,8 @@
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import type { RecommendationFact } from "@iuno/contracts";
 
-/** The units of stored facts, and two for what is known without being stored as one. */
-export type DescribedUnit = RecommendationFact["unit"] | "date" | "units";
+/** The units of stored facts, and three for what is known without being stored as one. */
+export type DescribedUnit = RecommendationFact["unit"] | "date" | "units" | "lots";
 
 /** As many as any value has: prices have 8, metrics 4. */
 const FRACTION_DIGITS = 8;
@@ -34,6 +34,7 @@ export function describeValue(value: string, unit: DescribedUnit): string {
     case "times": return `${describeNumber(value, 2)} kali`;
     case "months": return Number(value) > 0 && Number(value) % 12 === 0 ? `${Number(value) / 12} tahun` : `${describeNumber(value)} bulan`;
     case "units": return `${describeNumber(value)} unit`;
+    case "lots": return `${describeNumber(value)} lot`;
     case "date": return dayFormat.format(new Date(`${value}T00:00:00Z`));
     case "level": return `tingkat ${value} dari 7`;
     case null: return `${describeNumber(value, 1)} dari 100`;

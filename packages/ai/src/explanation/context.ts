@@ -2,6 +2,7 @@ import {
   AssetClassSchema, CandidateKindSchema, ConfidenceLevelSchema, PurchaseLimitSchema, RecommendationActionSchema, RecommendationFactTypeSchema, ScoreComponentSchema,
   type AssetClass, type CandidateKind, type ConfidenceLevel, type PurchaseLimit, type RecommendationAction, type RecommendationFact, type ScoreComponent,
 } from "@iuno/contracts";
+import { parseDecimal } from "@iuno/domain/decimal";
 import { z } from "zod";
 
 import { describeValue } from "../describe.js";
@@ -50,6 +51,8 @@ export const ExplanationContextSchema = z.strictObject({
     quantity: z.string(),
     amountInWords: words,
     quantityInWords: words,
+    /** Shares are ordered in lots; null for what is not. */
+    lotsInWords: words.nullable(),
     /** How much the price may rise before the plan no longer fits. */
     priceBuffer: words.nullable(),
     limitedBy: PurchaseLimitSchema,
@@ -98,7 +101,7 @@ export type ExplanationInput = Readonly<{
     maturesOn: string | null;
     lockUpMonths: number;
   }>[];
-  allocations: readonly Readonly<{ instrumentId: string; amount: string; quantity: string; priceBufferPercent: number; limitedBy: PurchaseLimit; factIds: readonly string[] }>[];
+  allocations: readonly Readonly<{ instrumentId: string; amount: string; quantity: string; lotSize: string; priceBufferPercent: number; limitedBy: PurchaseLimit; factIds: readonly string[] }>[];
   findings: Readonly<{
     reasons: readonly FindingInput<keyof typeof REASONS>[];
     risks: readonly FindingInput<keyof typeof RISKS>[];
@@ -116,10 +119,17 @@ export type ExplanationRefs = Readonly<{
   instruments: ReadonlyMap<string, string>;
 }>;
 
+const QUANTITY_FRACTION_DIGITS = 6;
 const dayInJakarta = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" });
 const describeMoment = (moment: Date) => describeValue(dayInJakarta.format(moment), "date");
 /** One line, and not longer than the list allows: names come from outside. */
 const tidy = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, 200);
+
+function countLots(quantity: string, lotSize: string): string | null {
+  const [units, lot] = [parseDecimal(quantity, QUANTITY_FRACTION_DIGITS), parseDecimal(lotSize, QUANTITY_FRACTION_DIGITS)];
+  // A "lot" of one unit or less is only how finely something can be bought.
+  return lot <= 10n ** BigInt(QUANTITY_FRACTION_DIGITS) || units % lot !== 0n ? null : describeValue(String(units / lot), "lots");
+}
 
 /**
  * Picks what may be sent out of a decision, and gives everything in it a short
@@ -163,10 +173,11 @@ export function buildExplanationContext(input: ExplanationInput): Readonly<{ con
       maturesOn: maturesOn === null ? null : describeValue(maturesOn, "date"),
       lockedFor: lockUpMonths === 0 ? null : describeValue(String(lockUpMonths), "months"),
     })),
-    allocations: input.allocations.map(({ instrumentId, amount, quantity, priceBufferPercent, limitedBy, factIds }) => ({
+    allocations: input.allocations.map(({ instrumentId, amount, quantity, lotSize, priceBufferPercent, limitedBy, factIds }) => ({
       instrument: refOf(instrumentRefs, instrumentId), amount, quantity,
       amountInWords: describeValue(amount, "idr"),
       quantityInWords: describeValue(quantity, "units"),
+      lotsInWords: countLots(quantity, lotSize),
       priceBuffer: priceBufferPercent === 0 ? null : describeValue(String(priceBufferPercent), "percent"),
       limitedBy, facts: refsOf(factIds),
     })),
