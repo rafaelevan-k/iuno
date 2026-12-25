@@ -133,10 +133,11 @@ it("asks again every few seconds until there is an answer, and not more often", 
   goOffline();
   // Not `setImmediate`: the storage runs on it, and what it was doing would never end once the real timers are back.
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
-  renderPage(<Page />);
-  await waitFor(() => expect(note()).toHaveTextContent("Iuno belum bisa dihubungi."));
-  // What the page itself asks for has to be over first.
-  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  const { queryClient } = renderPage(<Page />);
+  // What the page itself asks for has to be over first, and each failure asks once whether Iuno is there.
+  await screen.findByText("Gagal");
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(note()).toHaveTextContent("Iuno belum bisa dihubungi.");
   requests.loaded.length = 0;
   await act(() => vi.advanceTimersByTimeAsync(10_000));
   expect(requests.loaded.filter((path) => path.endsWith("/v1/ready"))).toHaveLength(2);
