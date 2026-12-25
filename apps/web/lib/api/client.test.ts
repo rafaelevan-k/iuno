@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { isConnected, reportAnswer, reportNoAnswer } from "@/lib/offline/connection";
 import { createQueryClient } from "@/lib/queries/client";
+import { KEPT_AT } from "@/service-worker/shared";
 import { summary } from "@/test/fixtures";
 import { scenarios } from "@/test/handlers";
 import { server } from "@/test/server";
@@ -24,6 +26,29 @@ describe("apiRequest", () => {
   it("reads how long to wait", async () => {
     server.use(...scenarios.rateLimited());
     expect(await failure(getPortfolioSummary())).toMatchObject({ code: "RATE_LIMIT_EXCEEDED", retryAfter: 60 });
+  });
+});
+
+describe("whether Iuno can be reached", () => {
+  afterEach(reportAnswer);
+
+  it.each([
+    ["an answer", () => HttpResponse.json(summary), true],
+    ["an answer that says no", () => HttpResponse.json({}, { status: 404 }), true],
+    ["an answer that the service worker kept", () => HttpResponse.json(summary, { headers: { [KEPT_AT]: "1" } }), false],
+    ["no answer", () => HttpResponse.error(), false],
+    ["a proxy without Iuno behind it", () => new HttpResponse("Bad gateway", { status: 502 }), false],
+  ])("follows from %s", async (_name, respond, expected) => {
+    reportNoAnswer();
+    server.use(http.get("*/v1/portfolio/summary", respond));
+    await getPortfolioSummary().catch(() => undefined);
+    expect(isConnected()).toBe(expected);
+  });
+
+  it("is not doubted because of one request", async () => {
+    server.use(http.get("*/v1/portfolio/summary", () => HttpResponse.error()));
+    await failure(getPortfolioSummary());
+    expect(isConnected()).toBe(true);
   });
 });
 

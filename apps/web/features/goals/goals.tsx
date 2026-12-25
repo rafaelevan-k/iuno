@@ -10,6 +10,7 @@ import { Figure } from "@/components/data/figure";
 import { HeroAmount } from "@/components/data/hero-amount";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
@@ -183,7 +184,7 @@ function ArchiveConfirmation({ goal, onDone }: { goal: Goal; onDone: () => void 
       </DialogHeader>
       <DialogFooter>
         <DialogClose asChild><Button variant="ghost">Batal</Button></DialogClose>
-        <Button
+        <OnlineButton
           variant="destructive"
           disabled={archive.isPending}
           onClick={() => archive.mutate({ goal, idempotencyKey: keyFor([goal.id, goal.version]) }, {
@@ -192,7 +193,7 @@ function ArchiveConfirmation({ goal, onDone }: { goal: Goal; onDone: () => void 
             // After a failure too: the list behind the dialog has the latest data by now.
             onSettled: onDone,
           })}
-        >{archive.isPending ? "Mengarsipkan…" : "Arsipkan"}</Button>
+        >{archive.isPending ? "Mengarsipkan…" : "Arsipkan"}</OnlineButton>
       </DialogFooter>
     </>
   );
@@ -215,7 +216,7 @@ function Archive({ onRestore }: { onRestore: (goal: Goal, onRestored: () => void
             : <ul className="m-0 grid w-full list-none gap-3 p-0">{data.map((goal) => (
               <li key={goal.id} className="flex items-center justify-between gap-4 rounded-xl bg-card shadow-lit p-4 sm:p-5">
                 <div className="grid min-w-0 gap-1"><strong className="font-strong wrap-anywhere">{goal.name}</strong><span className="text-sm text-muted-foreground"><Money value={goal.targetAmount} />, diarsipkan {formatDate(goal.archivedAt)}</span></div>
-                <Button variant="secondary" aria-label={`Pulihkan ${goal.name}`} onClick={() => onRestore(goal, () => toggle.current?.focus())}>Pulihkan</Button>
+                <OnlineButton variant="secondary" aria-label={`Pulihkan ${goal.name}`} onClick={() => onRestore(goal, () => toggle.current?.focus())}>Pulihkan</OnlineButton>
               </li>
             ))}</ul>)}
     </section>

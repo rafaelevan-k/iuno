@@ -1,10 +1,11 @@
 import type { PortfolioInstrument, PortfolioTransaction } from "@iuno/contracts";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { InstrumentMark } from "@/components/data/instrument-mark";
 import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
 import { DateTime, Money, Quantity } from "@/components/data/values";
-import { InstrumentMark } from "@/components/data/instrument-mark";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +56,7 @@ function VoidConfirmation({ target, onClose }: { target: PortfolioTransaction; o
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
-          <Button variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</Button>
+          <OnlineButton variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</OnlineButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -144,7 +145,7 @@ export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTa
           </div>
         )}
       {isFetchNextPageError && <ErrorState as="h3" title="Transaksi berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
-      {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <Button variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</Button>}
+      {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <OnlineButton variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</OnlineButton>}
       <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
         {shown && (
           <DrawerContent

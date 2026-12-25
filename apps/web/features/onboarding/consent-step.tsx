@@ -6,8 +6,8 @@ import { useId } from "react";
 import { Controller, useForm, type Control } from "react-hook-form";
 import { Icon } from "@/components/icons";
 import { LegalText } from "@/components/legal-text";
+import { OnlineButton } from "@/components/online-button";
 import { ErrorState } from "@/components/states/page-states";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
@@ -96,7 +96,7 @@ function ConsentFields({ documents, consents, onSaved }: ConsentStepProps & { co
       </section>
 
       <StepActions pending={save.isPending} error={save.error === null ? null : describeApiError(save.error)}>
-        <Button type="submit" size="lg" disabled={save.isPending}>{save.isPending ? "Menyimpan…" : "Simpan dan lanjutkan"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={save.isPending}>{save.isPending ? "Menyimpan…" : "Simpan dan lanjutkan"}</OnlineButton>
       </StepActions>
     </form>
   );

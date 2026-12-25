@@ -6,6 +6,7 @@ import { QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "@iuno/doma
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -318,7 +319,7 @@ function TransactionFields({ editing, instruments, initialType = "cash_deposit",
       <div ref={outcome}>
         <StepActions pending={busy} error={generalFailure}>
           <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-          <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : editing === null ? "Simpan transaksi" : "Simpan koreksi"}</Button>
+          <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : editing === null ? "Simpan transaksi" : "Simpan koreksi"}</OnlineButton>
         </StepActions>
       </div>
     </form>

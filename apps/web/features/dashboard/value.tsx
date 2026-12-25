@@ -13,7 +13,7 @@ import { PerformanceChart, PeriodChoice, PERIODS } from "@/features/portfolio/pe
 import { describeApiError } from "@/lib/api/errors";
 import { signOf } from "@/lib/format";
 import { hideAmounts, useAmountsHidden } from "@/lib/hidden-amounts";
-import { usePortfolioPerformance, usePortfolioSummary } from "@/lib/queries/portfolio";
+import { FIRST_PERIOD, usePortfolioPerformance, usePortfolioSummary } from "@/lib/queries/portfolio";
 import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
 import styles from "./scene.module.css";
@@ -73,7 +73,7 @@ function Now({ summary, hidden }: { summary: PortfolioSummary; hidden: boolean }
 }
 
 export function PortfolioValue() {
-  const [period, setPeriod] = useState<PerformancePeriod>("3m");
+  const [period, setPeriod] = useState(FIRST_PERIOD);
   const hidden = useAmountsHidden();
   const { data: summary, error, isFetching, refetch } = usePortfolioSummary();
   const isEmpty = summary?.transactionCount === 0;

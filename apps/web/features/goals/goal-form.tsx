@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Controller, useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { Figure } from "@/components/data/figure";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -19,10 +20,10 @@ import { StepActions } from "@/components/ui/step-actions";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatDate, formatMoney, formatPercent, todayInJakarta } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { useSaveGoal } from "@/lib/queries/goals";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { cn } from "@/lib/utils";
 import { PRIORITIES, STATUS_LABELS } from "./labels";
 
 type FormOutput = ReturnType<typeof GoalFormSchema.parse>;
@@ -316,7 +317,7 @@ export function GoalForm({ goal, draft, defaultPriority, pending = false, error 
 
         <StepActions pending={busy} error={failure ? describeSaveError(failure, basis) : error} onBack={onBack}>
           {secondaryAction}
-          <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan tujuan"}</Button>
+          <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan tujuan"}</OnlineButton>
         </StepActions>
       </div>
     </form>

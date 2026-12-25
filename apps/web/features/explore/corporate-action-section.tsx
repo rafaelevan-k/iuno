@@ -1,6 +1,7 @@
 "use client";
 
 import type { CorporateAction, Instrument } from "@iuno/contracts";
+import { OnlineButton } from "@/components/online-button";
 import { ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,7 @@ export function CancelCorporateAction({ action, onDone }: { action: CorporateAct
       {error && <p role="alert" className="m-0 rounded-md bg-negative/10 px-4 py-3 text-sm leading-relaxed">{describeApiError(error)}</p>}
       <DialogFooter>
         <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
-        <Button variant="destructive" disabled={isPending} onClick={() => mutate({ instrumentId, actionId: id, idempotencyKey: keyFor(id) }, { onSuccess: onDone })}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</Button>
+        <OnlineButton variant="destructive" disabled={isPending} onClick={() => mutate({ instrumentId, actionId: id, idempotencyKey: keyFor(id) }, { onSuccess: onDone })}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</OnlineButton>
       </DialogFooter>
     </>
   );

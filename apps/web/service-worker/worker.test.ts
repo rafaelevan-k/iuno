@@ -64,6 +64,22 @@ describe("the app itself", () => {
     expect(await worker.ask("/explore/1", { navigates: true })).toBe(`${HTML} offline`);
   });
 
+  it("opens any recommendation with the page that stands in for all of them", async () => {
+    const one = "/recommendations/00000000-0000-4000-8000-000000000801";
+    const standIn = "/recommendations/offline";
+    const other = "/recommendations/history/older";
+    answers[other] = "another page";
+    answers[standIn] = `${HTML} stand-in`;
+    answers[one] = "from the server";
+    const worker = startWorker({ ...build, pages: [...build.pages, standIn] }, caches);
+    await worker.install();
+    await worker.activate();
+    expect(await worker.ask(one, { navigates: true })).toBe("from the server");
+    cutConnection();
+    expect(await worker.ask(one, { navigates: true })).toBe(`${HTML} stand-in`);
+    expect(await worker.ask(other, { navigates: true })).toBe(`${HTML} offline`);
+  });
+
   it("does not take the sign-in page for the page that was asked for", async () => {
     answers["/dashboard"] = signInPage();
     const worker = await installed();

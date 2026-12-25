@@ -6,6 +6,7 @@ import { factApplies } from "@iuno/domain/instruments";
 import { QUANTITY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { useId } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -159,7 +160,7 @@ export function InstrumentForm({ instrument, onSaved }: { instrument: Instrument
 
       <StepActions pending={busy} error={save.error ? describeApiError(save.error) : null}>
         <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan instrumen"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan instrumen"}</OnlineButton>
       </StepActions>
     </form>
   );

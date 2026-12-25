@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { FinancialBaseline, Goal, Instrument, InvestableAssetClass, RecommendationJob, RiskAssessment } from "@iuno/contracts";
 import { useId, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch, type Resolver } from "react-hook-form";
-import { Button } from "@/components/ui/button";
+import { OnlineButton } from "@/components/online-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -200,7 +200,7 @@ export function RequestForm({ start, goals: allGoals, baseline, assessment, inst
         </fieldset>
         {missing.length > 0 && <MissingProfile parts={missing} back={address} />}
         <StepActions pending={busy} error={request.error && fieldErrorsOf(request.error, API_FIELDS).length === 0 ? describeApiError(request.error) : null}>
-          <Button type="submit" size="lg" disabled={busy || missing.length > 0}>{busy ? "Mengirim…" : "Minta rekomendasi"}</Button>
+          <OnlineButton type="submit" size="lg" disabled={busy || missing.length > 0}>{busy ? "Mengirim…" : "Minta rekomendasi"}</OnlineButton>
         </StepActions>
         <p className="m-0 text-xs leading-relaxed text-muted-foreground">Hasilnya bisa berupa saran untuk tidak membeli. Iuno tidak pernah bertransaksi untukmu, dan keputusannya tetap milikmu.</p>
       </div>

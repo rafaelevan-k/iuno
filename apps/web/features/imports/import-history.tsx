@@ -1,6 +1,7 @@
 import type { ImportBatch } from "@iuno/contracts";
 import { useState } from "react";
 import { DateTime } from "@/components/data/values";
+import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
@@ -77,7 +78,7 @@ function RollbackConfirmation({ batch, onClose }: { batch: ImportBatch; onClose:
         )}
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
-          <Button variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : error ? "Coba batalkan lagi" : "Ya, batalkan impor"}</Button>
+          <OnlineButton variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : error ? "Coba batalkan lagi" : "Ya, batalkan impor"}</OnlineButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

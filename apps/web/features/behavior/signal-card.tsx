@@ -2,6 +2,7 @@ import type { BehaviorSignal, BehaviorSignalStatus } from "@iuno/contracts";
 import { useId, useState } from "react";
 import { Confidence } from "@/components/data/status";
 import { DateTime } from "@/components/data/values";
+import { OnlineButton } from "@/components/online-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EvidenceLine } from "./evidence-line";
@@ -60,9 +61,9 @@ export function SignalCard({ signal, isOn, actions }: { signal: BehaviorSignal; 
         <div role="group" aria-label={`Tanggapanmu: ${name}`} className="grid gap-3 border-t border-border pt-5">
           {isInForce && <p className="m-0 text-sm text-muted-foreground">Apakah ini menggambarkan keputusanmu?</p>}
           <div className="flex flex-wrap gap-2">
-            {isInForce && status !== "confirmed" && <Button variant="secondary" disabled={busy} onClick={actions.onConfirm}>Benar</Button>}
-            {isInForce && <Button variant="secondary" disabled={busy} onClick={actions.onDismiss}>Salah</Button>}
-            {status === "dismissed" && <Button variant="secondary" disabled={busy} onClick={actions.onRestore}>Kembalikan</Button>}
+            {isInForce && status !== "confirmed" && <OnlineButton variant="secondary" disabled={busy} onClick={actions.onConfirm}>Benar</OnlineButton>}
+            {isInForce && <OnlineButton variant="secondary" disabled={busy} onClick={actions.onDismiss}>Salah</OnlineButton>}
+            {status === "dismissed" && <OnlineButton variant="secondary" disabled={busy} onClick={actions.onRestore}>Kembalikan</OnlineButton>}
             {status !== "dismissed" && <Button variant="secondary" disabled={busy} onClick={actions.onCorrect}>Ubah bukti</Button>}
             <Button variant="ghost" disabled={busy} onClick={actions.onRemove}>Hapus</Button>
             {isInForce && <Button variant="ghost" disabled={busy} onClick={actions.onSwitchOff}>Matikan pola ini</Button>}

@@ -1,5 +1,5 @@
 import { RecommendationJobEventSchema, type CreateRecommendationRequest, type RecommendationAction, type RecommendationDecision, type RecommendationJob, type RecommendationJobEvent, type RecordDecision } from "@iuno/contracts";
-import { keepPreviousData, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions, skipToken, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { IunoApiError } from "@/lib/api/client";
 import { followEvents } from "@/lib/api/events";
@@ -15,8 +15,10 @@ const CHECK_MS = 10_000;
 export const recommendationKeys = {
   history: (action: RecommendationAction | undefined) => ["recommendations", "history", action ?? "all"] as const,
   latest: ["recommendations", "latest"] as const,
-  one: (id: string) => ["recommendations", "one", id] as const,
-  decisions: (id: string) => ["recommendations", "decisions", id] as const,
+  ones: ["recommendations", "one"] as const,
+  one: (id: string) => [...recommendationKeys.ones, id] as const,
+  decisionsOfAll: ["recommendations", "decisions"] as const,
+  decisions: (id: string) => [...recommendationKeys.decisionsOfAll, id] as const,
   job: (id: string) => ["recommendations", "job", id] as const,
   /** The jobs that are followed from any page. */
   watched: ["recommendations", "watched"] as const,
@@ -82,11 +84,12 @@ export function useRecommendationJob(id: string) {
   return query;
 }
 
-export const useRecommendation = (id: string | null) =>
-  useQuery({ queryKey: recommendationKeys.one(id ?? ""), queryFn: id === null ? skipToken : () => getRecommendation(id), staleTime: Infinity });
+export const recommendationQuery = (id: string) => queryOptions({ queryKey: recommendationKeys.one(id), queryFn: () => getRecommendation(id), staleTime: Infinity });
+export const useRecommendation = (id: string | null) => useQuery({ ...recommendationQuery(id ?? ""), enabled: id !== null });
 
 /** What the user decided, the newest first. */
-export const useDecisions = (id: string) => useQuery({ queryKey: recommendationKeys.decisions(id), queryFn: () => getDecisions(id) });
+export const decisionsQuery = (id: string) => queryOptions({ queryKey: recommendationKeys.decisions(id), queryFn: () => getDecisions(id) });
+export const useDecisions = (id: string) => useQuery(decisionsQuery(id));
 
 export function useRecordDecision(id: string) {
   const queryClient = useQueryClient();
@@ -106,19 +109,20 @@ export function useRecordDecision(id: string) {
 const PAGE_SIZE = 20;
 
 /** Newest first. A finished request adds one, so it is looked up again on every visit. */
-export const useRecommendationHistory = (action: RecommendationAction | undefined) =>
-  useInfiniteQuery({
+export const recommendationHistoryQuery = (action?: RecommendationAction) =>
+  infiniteQueryOptions({
     queryKey: recommendationKeys.history(action),
     queryFn: ({ pageParam }) => getRecommendationPage({ action, limit: PAGE_SIZE, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: ({ pageInfo }) => pageInfo.nextCursor ?? undefined,
-    placeholderData: keepPreviousData,
     staleTime: 0,
   });
+export const useRecommendationHistory = (action: RecommendationAction | undefined) => useInfiniteQuery({ ...recommendationHistoryQuery(action), placeholderData: keepPreviousData });
 
 /** Null before the first one. Looked up again on every visit, like the history. */
-export const useLatestRecommendation = () =>
-  useQuery({ queryKey: recommendationKeys.latest, queryFn: async () => (await getRecommendationPage({ limit: 1 })).items[0] ?? null, staleTime: 0 });
+export const latestRecommendationQuery =
+  queryOptions({ queryKey: recommendationKeys.latest, queryFn: async () => (await getRecommendationPage({ limit: 1 })).items[0] ?? null, staleTime: 0 });
+export const useLatestRecommendation = () => useQuery(latestRecommendationQuery);
 
 /** The first thing to do is to complete the profile, so the message comes together with what is missing. */
 function refreshProfile(queryClient: QueryClient, error: unknown) {

@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { reportAnswer } from "@/lib/offline/connection";
 import { handlers } from "./handlers";
 import { server } from "./server";
 
@@ -43,6 +44,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
   server.resetHandlers(...handlers());
+  reportAnswer();
 });
 afterEach(cleanup);
 afterAll(() => server.close());

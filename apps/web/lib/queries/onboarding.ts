@@ -1,5 +1,5 @@
 import type { Onboarding, RecordConsent } from "@iuno/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConsents, getOnboarding, recordConsent, updateOnboarding, type OnboardingStep } from "@/lib/api/onboarding";
 
 export const onboardingKeys = {
@@ -7,7 +7,8 @@ export const onboardingKeys = {
   consents: ["onboarding", "consents"] as const,
 };
 
-export const useOnboarding = () => useQuery({ queryKey: onboardingKeys.progress, queryFn: getOnboarding });
+export const onboardingQuery = queryOptions({ queryKey: onboardingKeys.progress, queryFn: getOnboarding });
+export const useOnboarding = () => useQuery(onboardingQuery);
 export const useConsents = () => useQuery({ queryKey: onboardingKeys.consents, queryFn: getConsents });
 
 /** Never started. Someone who did start may leave and continue later. */

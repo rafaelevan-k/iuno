@@ -1,7 +1,7 @@
 import type { ImportBatch, ImportField, ImportFormat } from "@iuno/contracts";
 import { IMPORT_FIELD_LABELS, IMPORT_FIELDS, readImportFile, suggestColumns, type ImportIssue } from "@iuno/domain/imports";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { OnlineButton } from "@/components/online-button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -116,7 +116,7 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
               </Select>
             )}
           </Field>
-          {chosen && <Button variant="ghost" disabled={deleteMapping.isPending} onClick={() => deleteMapping.mutate({ id: chosen.id, idempotencyKey: crypto.randomUUID() }, { onSuccess: () => { setMappingId(NONE); toast.success("Format dihapus", `Format ${chosen.source} tidak lagi tersimpan.`); }, onError: (error) => toast.error("Format belum terhapus", describeApiError(error)) })}>Hapus format ini</Button>}
+          {chosen && <OnlineButton variant="ghost" disabled={deleteMapping.isPending} onClick={() => deleteMapping.mutate({ id: chosen.id, idempotencyKey: crypto.randomUUID() }, { onSuccess: () => { setMappingId(NONE); toast.success("Format dihapus", `Format ${chosen.source} tidak lagi tersimpan.`); }, onError: (error) => toast.error("Format belum terhapus", describeApiError(error)) })}>Hapus format ini</OnlineButton>}
         </div>
       )}
       <FormatFields
@@ -136,7 +136,7 @@ export function MappingStep({ file, initial, onBack, onChecked }: MappingStepPro
         {(control) => <Input {...control} maxLength={80} autoComplete="off" value={source} onChange={(event) => setSource(event.target.value)} />}
       </Field>
       <StepActions pending={preview.isPending} onBack={onBack} error={wholeFile ?? (preview.isError && problemsOf(preview.error).length === 0 ? describeApiError(preview.error) : null)}>
-        <Button type="submit" size="lg" disabled={preview.isPending}>{preview.isPending ? "Memeriksa…" : "Periksa file"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={preview.isPending}>{preview.isPending ? "Memeriksa…" : "Periksa file"}</OnlineButton>
       </StepActions>
     </form>
   );

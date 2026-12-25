@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { OnlineButton } from "@/components/online-button";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -92,7 +93,7 @@ function FormatStep({ file, instrumentId, initial, onBack, onChecked }: FormatSt
         }}
       />
       <StepActions pending={preview.isPending} onBack={onBack} error={problems.file ?? (preview.isError && Object.keys(problemsOf(preview.error)).length === 0 ? describeApiError(preview.error) : null)}>
-        <Button type="submit" size="lg" disabled={preview.isPending}>{preview.isPending ? "Memeriksa…" : "Periksa file"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={preview.isPending}>{preview.isPending ? "Memeriksa…" : "Periksa file"}</OnlineButton>
       </StepActions>
     </form>
   );

@@ -2,6 +2,7 @@ import type { AssistantDataKind, AssistantOptions, AssistantSent, ConsentList } 
 import Link from "next/link";
 import { useId } from "react";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -105,10 +106,10 @@ function JournalConsent({ consents: { aiProvider: { id, name }, documentVersions
   return (
     <div className="grid justify-items-start gap-2 pt-1 text-xs leading-relaxed text-muted-foreground">
       <span>Butuh izin tersendiri. Setelah itu, jurnal tetap baru ikut kalau kamu menyalakannya di sini.</span>
-      <Button
+      <OnlineButton
         variant="secondary" disabled={record.isPending}
         onClick={() => void record.mutateAsync({ type: "ai_journal_processing", provider: id, granted: true, documentVersion: documentVersions.ai_journal_processing }).then(onAllowed, showsItself)}
-      >{record.isPending ? "Menyimpan…" : `Izinkan ${name} membaca`}</Button>
+      >{record.isPending ? "Menyimpan…" : `Izinkan ${name} membaca`}</OnlineButton>
       {record.error && <span role="alert" className="text-negative">{describeApiError(record.error)}</span>}
     </div>
   );

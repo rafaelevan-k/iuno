@@ -1,5 +1,5 @@
 import type { CreateRiskAssessment } from "@iuno/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRiskAssessment, getRiskAssessment, getRiskQuestionnaire } from "@/lib/api/risk-profile";
 import { onboardingKeys } from "./onboarding";
 
@@ -9,7 +9,8 @@ export const riskProfileKeys = {
 };
 
 export const useRiskQuestionnaire = () => useQuery({ queryKey: riskProfileKeys.questionnaire, queryFn: getRiskQuestionnaire });
-export const useRiskAssessment = () => useQuery({ queryKey: riskProfileKeys.current, queryFn: getRiskAssessment });
+export const riskAssessmentQuery = queryOptions({ queryKey: riskProfileKeys.current, queryFn: getRiskAssessment });
+export const useRiskAssessment = () => useQuery(riskAssessmentQuery);
 
 export function useSaveRiskAssessment() {
   const queryClient = useQueryClient();

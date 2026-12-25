@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
@@ -71,13 +72,13 @@ function Status({ job, connectionError }: { job: RecommendationJob; connectionEr
       <div className="flex flex-wrap items-center gap-3">
         {!isOver && <>
           <Button asChild><Link href={HOME}>Lanjutkan di latar belakang</Link></Button>
-          <Button variant="secondary" disabled={cancel.isPending} onClick={() => cancel.mutate({ id, idempotencyKey: keyFor({ cancel: id }) })}>{cancel.isPending ? "Membatalkan…" : "Batalkan"}</Button>
+          <OnlineButton variant="secondary" disabled={cancel.isPending} onClick={() => cancel.mutate({ id, idempotencyKey: keyFor({ cancel: id }) })}>{cancel.isPending ? "Membatalkan…" : "Batalkan"}</OnlineButton>
         </>}
         {(status === "failed" || status === "cancelled") && (
-          <Button
+          <OnlineButton
             disabled={retry.isPending || retry.isSuccess}
             onClick={() => retry.mutate({ id, idempotencyKey: keyFor({ retry: id }) }, { onSuccess: (next) => router.replace(requestStatusPage(next.id)) })}
-          >{retry.isPending || retry.isSuccess ? "Mengirim ulang…" : "Coba lagi"}</Button>
+          >{retry.isPending || retry.isSuccess ? "Mengirim ulang…" : "Coba lagi"}</OnlineButton>
         )}
         {recommendation.error !== null && <Button variant="secondary" disabled={recommendation.isFetching} onClick={() => void recommendation.refetch()}>{recommendation.isFetching ? "Memuat…" : "Muat hasilnya lagi"}</Button>}
         {recommendationId !== null && <Button asChild><Link href={recommendationPage(recommendationId)}>Lihat penjelasan lengkap</Link></Button>}

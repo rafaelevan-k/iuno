@@ -1,12 +1,13 @@
 import type { CreateFinancialBaseline } from "@iuno/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFinancialBaseline, getFinancialBaseline } from "@/lib/api/financial-baseline";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
 
 const currentBaselineKey = ["financial-baseline", "current"] as const;
 
-export const useFinancialBaseline = () => useQuery({ queryKey: currentBaselineKey, queryFn: getFinancialBaseline });
+export const baselineQuery = queryOptions({ queryKey: currentBaselineKey, queryFn: getFinancialBaseline });
+export const useFinancialBaseline = () => useQuery(baselineQuery);
 
 export function useSaveFinancialBaseline() {
   const queryClient = useQueryClient();

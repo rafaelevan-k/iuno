@@ -10,8 +10,8 @@ import { Controller, useForm, useWatch, type Control, type Resolver } from "reac
 import { Figure } from "@/components/data/figure";
 import { Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { ErrorState } from "@/components/states/page-states";
-import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -180,7 +180,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secon
       <Summary control={control} />
       <StepActions pending={busy} error={save.error ? describeSaveError(save.error) : error} onBack={onBack}>
         {secondaryAction}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan dan lanjutkan"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan dan lanjutkan"}</OnlineButton>
       </StepActions>
     </form>
   );

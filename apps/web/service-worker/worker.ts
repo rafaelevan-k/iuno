@@ -1,4 +1,4 @@
-import { OFFLINE_PAGE, type PageMessage, type WorkerMessage } from "./shared";
+import { KEPT_AT, OFFLINE_PAGE, STAND_INS, type PageMessage, type WorkerMessage } from "./shared";
 
 /**
  * What Iuno keeps on the device to open quickly, and without a connection.
@@ -30,7 +30,6 @@ const MOST_CATALOG_ENTRIES = 60;
 const FRESH_MS = 30_000;
 /** After a change, a page has to see the result, not what was here before. */
 const SETTLING_MS = 30_000;
-const KEPT_AT = "x-iuno-kept-at";
 
 /** Next.js answers an address with HTML or with data for a page that is open, and says so in `Vary`. Only the HTML is stored. */
 const WHOEVER_ASKS = { ignoreVary: true } as const;
@@ -82,7 +81,8 @@ export function setUp(worker: ServiceWorkerGlobalScope, { version, assets, pages
     try {
       return await worker.fetch(request);
     } catch (error) {
-      const offline = await findPage(OFFLINE_PAGE);
+      const standIn = STAND_INS.find((candidate) => candidate.path.test(path));
+      const offline = (standIn && await findPage(standIn.page)) ?? await findPage(OFFLINE_PAGE);
       if (offline) return offline;
       throw error;
     }

@@ -1,4 +1,5 @@
 import type { Instrument, WatchlistItem } from "@iuno/contracts";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { describeApiError } from "@/lib/api/errors";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
@@ -30,7 +31,7 @@ export function WatchPanel({ instrument, onEdit }: { instrument: Instrument; onE
       <div className="flex flex-wrap gap-2">
         {/* The same button before and after, so the focus stays on it. */}
         <Button id={EDIT_BUTTON} variant="secondary" onClick={() => onEdit(item)}>{item === null ? "Pantau" : "Ubah pantauan"}</Button>
-        {item !== null && <Button variant="ghost" disabled={pending} onClick={() => stop(item, () => document.getElementById(EDIT_BUTTON)?.focus())}>Hapus dari watchlist</Button>}
+        {item !== null && <OnlineButton variant="ghost" disabled={pending} onClick={() => stop(item, () => document.getElementById(EDIT_BUTTON)?.focus())}>Hapus dari watchlist</OnlineButton>}
       </div>
     </>
   );

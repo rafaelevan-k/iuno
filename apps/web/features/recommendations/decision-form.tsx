@@ -5,6 +5,7 @@ import { useId } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmotionSelect } from "@/components/ui/emotion-select";
@@ -165,7 +166,7 @@ export function DecisionForm({ recommendation: { id, action, purchases, investab
       <p className="m-0 text-xs leading-relaxed text-muted-foreground">{disclaimer.text}</p>
       <StepActions pending={busy} error={save.error !== null && fieldErrorsOf(save.error, API_FIELDS).length === 0 ? describeApiError(save.error) : null}>
         {onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>Batal</Button>}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan keputusan"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan keputusan"}</OnlineButton>
       </StepActions>
     </form>
   );

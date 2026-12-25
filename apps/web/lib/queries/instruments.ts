@@ -1,5 +1,5 @@
 import type { CreateInstrument, Instrument, UpdateInstrument } from "@iuno/contracts";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toQuery, type CatalogFilters } from "@/features/explore/catalog-filters";
 import { compareInstruments, createInstrument, getInstrument, getInstrumentPage, getInstruments, updateInstrument } from "@/lib/api/instruments";
 import { portfolioKeys } from "./portfolio";
@@ -14,7 +14,8 @@ export const instrumentKeys = {
 };
 
 /** Every active instrument, for pickers. */
-export const useInstruments = () => useQuery({ queryKey: instrumentKeys.active(), queryFn: getInstruments });
+export const instrumentsQuery = queryOptions({ queryKey: instrumentKeys.active(), queryFn: getInstruments });
+export const useInstruments = () => useQuery(instrumentsQuery);
 
 export const useInstrument = (id: string, { enabled = true } = {}) => useQuery({ queryKey: instrumentKeys.detail(id), queryFn: () => getInstrument(id), enabled });
 

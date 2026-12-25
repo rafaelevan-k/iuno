@@ -3,6 +3,7 @@ import { ThesisStatusSchema, type CompleteOutcomeReview, type OutcomeReview } fr
 import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -99,7 +100,7 @@ export function ReviewForm({ review, onSaved, onCancel }: ReviewFormProps) {
       )}
       <StepActions pending={busy} error={save.error !== null && fieldErrorsOf(save.error, API_FIELDS).length === 0 ? describeFailure(save.error) : null}>
         {onCancel && <Button variant="ghost" disabled={busy} onClick={onCancel}>Batal</Button>}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan tinjauan"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan tinjauan"}</OnlineButton>
       </StepActions>
     </form>
   );

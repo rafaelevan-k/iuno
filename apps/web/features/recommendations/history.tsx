@@ -8,6 +8,7 @@ import { IconDisc } from "@/components/data/icon-disc";
 import { CONFIDENCE_LABELS } from "@/components/data/status";
 import { DateTime, Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { PageHeader } from "@/components/page-header";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
@@ -91,7 +92,7 @@ export default function RecommendationHistory() {
           : <EmptyState as="h2" icon="search" title={`Belum ada hasil "${ACTIONS[action].label}"`} description="Pilih hasil lain untuk melihat rekomendasimu yang sebelumnya." action={<Button variant="secondary" onClick={() => { show(undefined); heading.current?.focus(); }}>Tampilkan semua</Button>} />
         : <ul aria-label="Riwayat rekomendasi" aria-busy={isPlaceholderData} className={cn("m-0 grid list-none gap-3 p-0 transition-opacity", isPlaceholderData && "opacity-60")}>{items.map((item) => <Item key={item.id} item={item} />)}</ul>}
       {isFetchNextPageError && <ErrorState title="Rekomendasi berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
-      {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <Button variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</Button>}
+      {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <OnlineButton variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</OnlineButton>}
     </div>
   );
 }

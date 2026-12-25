@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -98,7 +99,7 @@ export function PriceImportReview({ file, preview, onBack, onImported }: ReviewP
       {rows.length > shown && <Button variant="secondary" className="justify-self-center" onClick={() => setShown(shown + ROWS_PER_PAGE)}>Tampilkan baris berikutnya</Button>}
       <StepActions pending={commit.isPending} onBack={onBack} error={commit.isError ? describeApiError(commit.error) : null}>
         <p role="status" className="m-0 self-center text-sm text-muted-foreground">{selected === 0 ? "Belum ada baris yang dipilih" : `${selected} harga dipilih`}</p>
-        <Button size="lg" disabled={commit.isPending || selected === 0} onClick={save}>{commit.isPending ? "Menyimpan…" : "Simpan harga"}</Button>
+        <OnlineButton size="lg" disabled={commit.isPending || selected === 0} onClick={save}>{commit.isPending ? "Menyimpan…" : "Simpan harga"}</OnlineButton>
       </StepActions>
     </div>
   );

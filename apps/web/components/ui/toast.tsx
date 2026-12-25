@@ -13,7 +13,7 @@ function Toaster() {
       offset={{ bottom: "var(--above-navigation)" }}
       mobileOffset={{ bottom: "var(--above-navigation)" }}
       containerAriaLabel="Notifikasi"
-      icons={{ success: <Icon name="check" className="size-4 text-positive" />, error: <Icon name="activity" className="size-4 text-negative" />, info: <Icon name="moon" className="size-4 text-moonlight" />, close: <Icon name="close" className="size-4" /> }}
+      icons={{ success: <Icon name="check" className="size-4 text-positive" />, error: <Icon name="activity" className="size-4 text-negative" />, info: <Icon name="info" className="size-4 text-iuno-blue-soft" />, close: <Icon name="close" className="size-4" /> }}
       toastOptions={{
         unstyled: true,
         closeButton: true,
@@ -42,8 +42,10 @@ type Action = { label: string; onClick: (event: React.MouseEvent<HTMLButtonEleme
 const toast = {
   success: (title: string, description?: string, action?: Action) => sonner.success(title, { description, duration: action ? 15_000 : 5000, action }),
   error: (title: string, description?: string, action?: Action) => sonner.error(title, { description, duration: Infinity, action }),
+  /** Why nothing happened. Pressing again does not add another one. */
+  info: (title: string, description: string) => sonner.info(title, { id: "info", description, duration: 6000 }),
   /** For something that can wait. There is only one at a time, and it stays until dismissed. */
-  notice: (title: string, description: string, action: Action) => sonner.info(title, { id: "notice", description, duration: Infinity, action }),
+  notice: (title: string, description: string, action: Action) => sonner.info(title, { id: "notice", icon: <Icon name="moon" className="size-4 text-moonlight" />, description, duration: Infinity, action }),
   dismiss: sonner.dismiss,
 };
 

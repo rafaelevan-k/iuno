@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { removeAllDrafts } from "@/lib/journal-drafts";
+import { forgetEverything } from "@/lib/offline/store";
 import { clearCaches } from "@/lib/service-worker";
 import { signOut } from "./client";
 import { describeAuthError } from "./errors";
@@ -14,9 +14,8 @@ export function useSignOut() {
     setError(null);
     try {
       await signOut();
-      removeAllDrafts();
       // The user is signed out by now, whatever the browser does with its storage.
-      await clearCaches().catch(() => undefined);
+      await Promise.all([forgetEverything(), clearCaches().catch(() => undefined)]);
       leaveFor("/login");
     } catch (failure) {
       setError(`Belum berhasil keluar. ${describeAuthError(failure)}`);

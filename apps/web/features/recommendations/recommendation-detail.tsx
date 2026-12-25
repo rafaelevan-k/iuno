@@ -33,9 +33,13 @@ export default function RecommendationPage({ id }: { id: string }) {
   if (data !== undefined) return <Detail recommendation={data} />;
   if (error === null) return <PageSkeleton shape="detail" />;
   if (error instanceof IunoApiError && error.code === "RESOURCE_NOT_FOUND") {
-    return <EmptyState as="h1" icon="search" title="Rekomendasi tidak ditemukan" description="Alamatnya mungkin keliru." action={<Button asChild variant="secondary"><Link href={HISTORY_PAGE}>Lihat riwayat rekomendasi</Link></Button>} />;
+    return <RecommendationMissing />;
   }
   return <ErrorState as="h1" title="Rekomendasi belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />;
+}
+
+export function RecommendationMissing() {
+  return <EmptyState as="h1" icon="search" title="Rekomendasi tidak ditemukan" description="Alamatnya mungkin keliru." action={<Button asChild variant="secondary"><Link href={HISTORY_PAGE}>Lihat riwayat rekomendasi</Link></Button>} />;
 }
 
 /** `raised` for the parts to act on. The others explain them. */

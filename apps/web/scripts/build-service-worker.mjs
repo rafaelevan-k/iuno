@@ -21,7 +21,7 @@ const pages = Object.keys(routes)
   .sort();
 
 // If Next.js ever arranges its files in another way, the build has to fail, not the app without a connection.
-for (const page of ["/offline", "/dashboard", "/portfolio"]) if (!pages.includes(page)) throw new Error(`${page} is not among the prerendered pages.`);
+for (const page of ["/offline", "/recommendations/offline", "/dashboard", "/portfolio"]) if (!pages.includes(page)) throw new Error(`${page} is not among the prerendered pages.`);
 for (const type of [".js", ".css", ".woff2"]) if (!assets.some((path) => path.endsWith(type))) throw new Error(`No ${type} file in .next/static.`);
 
 await build({

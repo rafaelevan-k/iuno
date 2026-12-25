@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { LegalText } from "@/components/legal-text";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { describeApiError } from "@/lib/api/errors";
 import type { LegalDocument } from "@/lib/legal-documents";
@@ -64,7 +65,7 @@ function MissingConsent({ privacyNotice, onSolved }: ObstacleProps) {
           <LegalText label="Isi pemberitahuan privasi">{privacyNotice.content}</LegalText>
         </details>
         <Failure error={record.error} />
-        <Button disabled={record.isPending} onClick={() => void record.mutateAsync({ type: "ai_processing", provider: id, granted: true, documentVersion: documentVersions.ai_processing }).then(onSolved, showsItself)}>{record.isPending ? "Menyimpan…" : `Izinkan pemrosesan oleh ${name}`}</Button>
+        <OnlineButton disabled={record.isPending} onClick={() => void record.mutateAsync({ type: "ai_processing", provider: id, granted: true, documentVersion: documentVersions.ai_processing }).then(onSolved, showsItself)}>{record.isPending ? "Menyimpan…" : `Izinkan pemrosesan oleh ${name}`}</OnlineButton>
       </> : <>
         <p className="m-0">Pemberitahuan privasinya sudah diperbarui. Muat ulang halaman ini untuk membaca versi yang berlaku.</p>
         <Button variant="secondary" onClick={() => window.location.reload()}>Muat ulang</Button>
@@ -83,7 +84,7 @@ function TurnedOff({ onSolved }: Pick<ObstacleProps, "onSolved">) {
       <Failure error={turnOn.error ?? (settings === undefined ? error : null)} />
       {settings === undefined && error !== null
         ? <Button variant="secondary" disabled={isFetching} onClick={() => void refetch()}>Coba lagi</Button>
-        : <Button disabled={settings === undefined || turnOn.isPending} onClick={() => { if (settings) void turnOn.mutateAsync({ settings, idempotencyKey: keyFor({ turnOn: settings.version }) }).then(onSolved, showsItself); }}>{turnOn.isPending ? "Menyalakan…" : "Nyalakan AI"}</Button>}
+        : <OnlineButton disabled={settings === undefined || turnOn.isPending} onClick={() => { if (settings) void turnOn.mutateAsync({ settings, idempotencyKey: keyFor({ turnOn: settings.version }) }).then(onSolved, showsItself); }}>{turnOn.isPending ? "Menyalakan…" : "Nyalakan AI"}</OnlineButton>}
     </Notice>
   );
 }

@@ -5,6 +5,7 @@ import type { Instrument, PriceSnapshot } from "@iuno/contracts";
 import { UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -72,7 +73,7 @@ export function PriceForm({ instrument, onSaved }: { instrument: Instrument; onS
       )}
       <StepActions pending={busy} error={record.error && warningsOf(record.error) === null ? describeApiError(record.error) : null}>
         <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : warnings ? "Harga sudah benar, simpan" : "Simpan harga"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : warnings ? "Harga sudah benar, simpan" : "Simpan harga"}</OnlineButton>
       </StepActions>
     </form>
   );

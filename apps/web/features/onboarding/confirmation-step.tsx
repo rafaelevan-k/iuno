@@ -5,14 +5,15 @@ import { useId } from "react";
 import { Figure } from "@/components/data/figure";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StepActions } from "@/components/ui/step-actions";
 import { GoalCard } from "@/features/goals/goal-card";
 import { DIMENSIONS } from "@/features/risk-profile/dimensions";
-import type { OnboardingStep } from "@/lib/api/onboarding";
 import { describeApiError } from "@/lib/api/errors";
+import type { OnboardingStep } from "@/lib/api/onboarding";
 import { formatDate } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useGoals } from "@/lib/queries/goals";
@@ -67,7 +68,7 @@ export function ConfirmationStep({ pending, error, onBack, onEdit }: Confirmatio
           : <PortfolioFigures summary={portfolio.data} />}
       </Review>
       <StepActions pending={busy} error={complete.error ? describeApiError(complete.error) : error} onBack={onBack}>
-        <Button size="lg" disabled={busy} onClick={() => complete.mutate()}>{busy ? "Menyimpan…" : "Selesai dan buka Dashboard"}</Button>
+        <OnlineButton size="lg" disabled={busy} onClick={() => complete.mutate()}>{busy ? "Menyimpan…" : "Selesai dan buka Dashboard"}</OnlineButton>
       </StepActions>
     </div>
   );

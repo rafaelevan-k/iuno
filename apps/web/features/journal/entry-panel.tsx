@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useId } from "react";
 import { DateTime } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -52,7 +53,7 @@ export function EntryPanel({ entry, removing, onEdit, onRemove }: EntryPanelProp
       )}
       <Section title="Izin AI"><p className={text}>{aiAllowed ? "AI boleh membaca entri ini saat kamu meminta analisis yang memakai jurnal." : "AI tidak boleh membaca entri ini."}</p></Section>
       <DrawerFooter className="mt-auto border-t border-border pt-5">
-        <Button variant="destructive" disabled={removing} onClick={onRemove}>{removing ? "Menghapus…" : "Hapus"}</Button>
+        <OnlineButton variant="destructive" disabled={removing} onClick={onRemove}>{removing ? "Menghapus…" : "Hapus"}</OnlineButton>
         <Button variant="secondary" disabled={removing} onClick={onEdit}>Ubah</Button>
       </DrawerFooter>
     </>

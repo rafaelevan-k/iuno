@@ -1,9 +1,9 @@
 import type { AssistantMessage } from "@iuno/contracts";
 import { useEffect, useRef } from "react";
-import { DateTime } from "@/components/data/values";
 import { WaitingMoon } from "@/components/data/moon";
+import { DateTime } from "@/components/data/values";
 import { Icon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { OnlineButton } from "@/components/online-button";
 import { describeApiError } from "@/lib/api/errors";
 import { isAnswering, useCancelQuestion } from "@/lib/queries/assistant";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -49,7 +49,7 @@ export function Message({ message, isLatest, againBlocked, onAskAgain, ...action
 
       {isOpen && (
         <div className="grid justify-items-start gap-2">
-          <Button variant="secondary" disabled={cancel.isPending || cancel.isSuccess} onClick={() => cancel.mutate({ messageId: id, idempotencyKey: keyFor({ cancel: id }) })}>{cancel.isPending || cancel.isSuccess ? "Membatalkan…" : "Batalkan"}</Button>
+          <OnlineButton variant="secondary" disabled={cancel.isPending || cancel.isSuccess} onClick={() => cancel.mutate({ messageId: id, idempotencyKey: keyFor({ cancel: id }) })}>{cancel.isPending || cancel.isSuccess ? "Membatalkan…" : "Batalkan"}</OnlineButton>
           <p className="m-0 text-xs leading-relaxed text-muted-foreground">Kamu boleh membuka halaman lain; jawabannya tersimpan di sini.</p>
           {cancel.error && <p role="alert" className="m-0 text-sm text-negative">Belum dibatalkan. {describeApiError(cancel.error)}</p>}
         </div>
@@ -57,7 +57,7 @@ export function Message({ message, isLatest, againBlocked, onAskAgain, ...action
       {failure !== null && <p className="m-0 flex items-start gap-3 text-sm leading-relaxed"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" />{describeFailure(failure)}</p>}
       {status === "cancelled" && <p className="m-0 text-sm leading-relaxed text-muted-foreground">{sent === null ? "Belum ada yang dikirim ke AI." : "Permintaan yang sudah terkirim ke AI tetap mengurangi budgetmu."}</p>}
       {answer !== null && <Answer answer={answer} sent={sent} isLatest={isLatest} {...actions} />}
-      {canAskAgain && <Button variant="secondary" className="justify-self-start" disabled={againBlocked} onClick={onAskAgain}>Tanyakan lagi</Button>}
+      {canAskAgain && <OnlineButton variant="secondary" className="justify-self-start" disabled={againBlocked} onClick={onAskAgain}>Tanyakan lagi</OnlineButton>}
       {!isOpen && sent !== null && <SentData sent={sent} />}
     </article>
   );

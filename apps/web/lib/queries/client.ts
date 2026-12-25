@@ -1,7 +1,10 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
-import { IunoApiError } from "@/lib/api/client";
+import { hashKey, MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { IunoApiError, isUnreachable } from "@/lib/api/client";
 import { leaveFor } from "@/lib/auth/leave";
 import { loginPath } from "@/lib/auth/redirect";
+import { showAge, withSnapshot } from "@/lib/offline/snapshots";
+import { forgetSnapshots } from "@/lib/offline/store";
+import { checkService, SERVICE_STATUS } from "./service";
 
 const MAX_RETRIES = 2;
 
@@ -16,17 +19,32 @@ export function createQueryClient({ retryDelay }: { retryDelay?: number } = {}) 
   const onError = (error: unknown) => {
     if (leaving || !(error instanceof IunoApiError) || error.code !== "AUTHENTICATION_REQUIRED") return;
     leaving = true;
-    leaveFor(loginPath(window.location.pathname + window.location.search, { expired: true }));
+    const next = loginPath(window.location.pathname + window.location.search, { expired: true });
+    // Another device can have ended this session, for example because this one is lost.
+    void forgetSnapshots().then(() => leaveFor(next));
   };
 
-  return new QueryClient({
-    queryCache: new QueryCache({ onError }),
-    mutationCache: new MutationCache({ onError }),
+  const client = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        // The check itself is asked again after a while. Doing that here would never end.
+        if (isUnreachable(error) && query.queryHash !== hashKey(SERVICE_STATUS)) checkService(client);
+        onError(error);
+      },
+      onSuccess: (_data, query) => showAge(query),
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        if (isUnreachable(error)) checkService(client);
+        onError(error);
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 60_000,
         // Try even when the browser reports no connection: a paused query would look like endless loading.
         networkMode: "always",
+        persister: withSnapshot,
         retry: (failures, error) => failures < MAX_RETRIES && isTransient(error),
         ...(retryDelay === undefined ? {} : { retryDelay }),
       },
@@ -34,4 +52,5 @@ export function createQueryClient({ retryDelay }: { retryDelay?: number } = {}) 
       mutations: { networkMode: "always", retry: false },
     },
   });
+  return client;
 }

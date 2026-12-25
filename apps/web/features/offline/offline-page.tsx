@@ -20,7 +20,7 @@ export function OfflinePage() {
         as="h1"
         icon="offline"
         title="Halaman ini butuh koneksi"
-        description="Halaman utama seperti Ringkasan dan Portofolio tetap bisa dibuka. Begitu tersambung lagi, halaman ini dimuat sendiri."
+        description="Ringkasan, Portofolio, Tujuan, dan rekomendasi terakhirmu tetap bisa dibaca. Begitu tersambung lagi, halaman ini dimuat sendiri."
         action={<div className="flex flex-wrap justify-center gap-3"><Button onClick={reloadPage}>Coba lagi</Button><Button asChild variant="outline"><Link href={HOME}>Buka Ringkasan</Link></Button></div>}
       />
     </NightPage>

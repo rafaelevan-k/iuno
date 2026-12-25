@@ -6,6 +6,7 @@ import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -125,7 +126,7 @@ export function WatchForm({ instrument, item, onSaved }: { instrument: Instrumen
 
       <StepActions pending={busy} error={save.error ? describeApiError(save.error) : null}>
         <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : item === null ? "Mulai pantau" : "Simpan perubahan"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : item === null ? "Mulai pantau" : "Simpan perubahan"}</OnlineButton>
       </StepActions>
     </form>
   );

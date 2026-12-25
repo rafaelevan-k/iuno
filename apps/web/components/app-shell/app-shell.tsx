@@ -12,6 +12,7 @@ import "@/lib/install";
 import { bottomNavigation, primaryNavigation, type NavigationItem } from "@/lib/navigation";
 import { AddTransaction } from "./add-transaction";
 import { CommandPalette } from "./command-palette";
+import { ConnectionNote } from "./connection-note";
 import { Notifications } from "./notifications";
 import { ProfileMenu } from "./profile-menu";
 import { ServiceStatus } from "./service-status";
@@ -63,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className={styles.main}>
         {/* The same sky as over the Dashboard, only fainter. */}
         <div aria-hidden="true" className={styles.sky}><Stars className="opacity-40!" /></div>
+        <ConnectionNote className={styles.connection} />
         {children}
       </main>
 

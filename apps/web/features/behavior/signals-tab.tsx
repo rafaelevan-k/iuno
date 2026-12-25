@@ -1,5 +1,6 @@
 import type { BehaviorSignal, BehaviorSignalType } from "@iuno/contracts";
 import { useState } from "react";
+import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
@@ -136,7 +137,7 @@ function RemoveConfirmation({ signal, onClose }: { signal: BehaviorSignal; onClo
         {error && <p role="alert" className="m-0 rounded-md bg-negative/10 p-4 text-sm leading-relaxed">{describeApiError(error)}</p>}
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
-          <Button variant="destructive" disabled={isPending} onClick={remove}>{isPending ? "Menghapus…" : "Ya, hapus"}</Button>
+          <OnlineButton variant="destructive" disabled={isPending} onClick={remove}>{isPending ? "Menghapus…" : "Ya, hapus"}</OnlineButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Controller, useForm } from "react-hook-form";
 import { DateTime } from "@/components/data/values";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { StepActions } from "@/components/ui/step-actions";
 import { Textarea } from "@/components/ui/textarea";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
-import { readDraft, removeDraft, writeDraft, type JournalValues } from "@/lib/journal-drafts";
+import { removeDraft, writeDraft, type DraftPlace, type JournalDraft, type JournalValues } from "@/lib/journal-drafts";
 import { useLatestEntry, useSaveEntry } from "@/lib/queries/journal";
 import { useConsents } from "@/lib/queries/onboarding";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -33,9 +34,9 @@ function describeSaveError(error: unknown) {
 }
 
 /** False when this device does not keep it. */
-function keepDraft(place: Parameters<typeof writeDraft>[0], basis: JournalEntry | null, values: JournalValues) {
+async function keepDraft(place: DraftPlace, basis: JournalEntry | null, values: JournalValues) {
   if (!isSame(values, basis === null ? EMPTY : valuesOf(basis))) return writeDraft(place, { version: basis?.version ?? null, values });
-  removeDraft(place);
+  await removeDraft(place);
   return true;
 }
 
@@ -43,11 +44,13 @@ type EntryFormProps = {
   accountId: string;
   /** The entry to change, or `null` for a new one. */
   entry: JournalEntry | null;
+  /** What was written before and not saved. */
+  draft: JournalDraft | null;
   onSaved: () => void;
 };
 
 /** Writes an entry, and keeps a draft of it on this device until it is saved. Belongs in a dialog. */
-export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
+export function EntryForm({ accountId, entry, draft: restored, onSaved }: EntryFormProps) {
   const save = useSaveEntry();
   const latestEntry = useLatestEntry();
   const keyFor = useIdempotencyKey();
@@ -55,7 +58,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
   const [basis, setBasis] = useState(entry);
   const [newer, setNewer] = useState<JournalEntry | null>(null);
   const place = { accountId, entryId: entry?.id ?? null };
-  const [draft, setDraft] = useState(() => readDraft(place));
+  const [draft, setDraft] = useState(restored);
   const [keepsDraft, setKeepsDraft] = useState(true);
   const original = basis === null ? EMPTY : valuesOf(basis);
   const { control, register, handleSubmit, getValues, setValue, setError, setFocus, reset, subscribe, formState: { errors } } = useForm<JournalValues>({
@@ -66,7 +69,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
   // On every change, and only then: a draft that is only looked at keeps its time and version.
   useEffect(() => subscribe({
     formState: { values: true },
-    callback: ({ values }) => setKeepsDraft(keepDraft({ accountId, entryId: entry?.id ?? null }, basis, values)),
+    callback: ({ values }) => void keepDraft({ accountId, entryId: entry?.id ?? null }, basis, values).then(setKeepsDraft),
   }), [subscribe, accountId, entry, basis]);
 
   const busy = save.isPending;
@@ -77,7 +80,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
   }, [failure, newer]);
 
   function submit(form: JournalValues) {
-    const done = () => { removeDraft(place); onSaved(); };
+    const done = () => { void removeDraft(place); onSaved(); };
     if (basis !== null && isSame(form, original)) return done();
     const input = toRequest(form);
     save.mutate({ entry: basis, input, idempotencyKey: keyFor([basis?.id, basis?.version, input]) }, {
@@ -103,7 +106,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
       setNewer(null);
       save.reset();
     });
-    removeDraft(place);
+    void removeDraft(place);
     setFocus("thesis");
   }
 
@@ -115,7 +118,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
       setNewer(null);
       save.reset();
     });
-    keepDraft(place, latest, kept);
+    void keepDraft(place, latest, kept).then(setKeepsDraft);
     setFocus("thesis");
   }
 
@@ -123,7 +126,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
     <form noValidate className="grid gap-6" onSubmit={(event) => void handleSubmit(submit)(event)}>
       <DialogHeader>
         <DialogTitle>{entry === null ? "Tulis jurnal" : "Ubah jurnal"}</DialogTitle>
-        <DialogDescription>Tulis alasannya sekarang, selagi hasilnya belum terlihat. {keepsDraft ? "Draf tersimpan di perangkat ini, tanpa enkripsi, sampai kamu menyimpan, membuang, atau keluar dari akun." : "Perangkat ini tidak bisa menyimpan draf, jadi tulisanmu hilang kalau ditutup sebelum disimpan."}</DialogDescription>
+        <DialogDescription>Tulis alasannya sekarang, selagi hasilnya belum terlihat. {keepsDraft ? "Draf tersimpan terenkripsi di perangkat ini sampai kamu menyimpan, membuang, atau keluar dari akun." : "Perangkat ini tidak bisa menyimpan draf, jadi tulisanmu hilang kalau ditutup sebelum disimpan."}</DialogDescription>
       </DialogHeader>
       {draft !== null && <RestoredDraft savedAt={draft.savedAt} outdated={entry !== null && draft.version !== entry.version} onDiscard={() => startFrom(basis)} disabled={busy} />}
 
@@ -155,7 +158,7 @@ export function EntryForm({ accountId, entry, onSaved }: EntryFormProps) {
         )}
         <StepActions pending={busy} error={failure !== null && newer === null && fieldErrorsOf(failure, API_FIELDS).length === 0 ? describeSaveError(failure) : null}>
           <DialogClose asChild><Button variant="ghost" disabled={busy}>Tutup</Button></DialogClose>
-          <Button type="submit" size="lg" disabled={busy || newer !== null}>{busy ? "Menyimpan…" : entry === null ? "Simpan ke jurnal" : "Simpan perubahan"}</Button>
+          <OnlineButton type="submit" size="lg" disabled={busy || newer !== null}>{busy ? "Menyimpan…" : entry === null ? "Simpan ke jurnal" : "Simpan perubahan"}</OnlineButton>
         </StepActions>
       </div>
     </form>

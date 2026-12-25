@@ -5,6 +5,8 @@ import {
   type ProblemCode,
   type ProblemDetails,
 } from "@iuno/contracts";
+import { reportAnswer } from "@/lib/offline/connection";
+import { KEPT_AT } from "@/service-worker/shared";
 
 /** Our own address: `next.config.ts` passes it on, so the session cookie stays first-party. */
 export const API_BASE = "/api";
@@ -12,6 +14,9 @@ const TIMEOUT_MS = 15_000;
 
 /** The API's own codes, plus what only the browser can notice. */
 export type ApiErrorCode = ProblemCode | "NETWORK" | "TIMEOUT" | "INVALID_RESPONSE" | "UNKNOWN";
+
+/** Nobody answered, or only something in between. It says nothing about the request itself. */
+export const isUnreachable = (error: unknown) => error instanceof IunoApiError && (error.code === "NETWORK" || error.code === "TIMEOUT" || error.code === "SERVICE_UNAVAILABLE");
 
 /** `describeApiError` turns this into text for the page. */
 export class IunoApiError extends Error {
@@ -56,6 +61,8 @@ export async function apiRequest<Output>(path: string, schema: ResponseSchema<Ou
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) throw await readProblem(response);
+    // The service worker also answers without a connection.
+    if (!response.headers.has(KEPT_AT)) reportAnswer();
     if (schema === null) return undefined as Output;
 
     const body = schema.safeParse(await response.json().catch((error: unknown) => {
@@ -65,8 +72,9 @@ export async function apiRequest<Output>(path: string, schema: ResponseSchema<Ou
     if (!body.success) throw new IunoApiError("INVALID_RESPONSE", response.status);
     return body.data;
   } catch (error) {
-    if (error instanceof IunoApiError) throw error;
-    throw new IunoApiError((error as Error | null)?.name === "TimeoutError" ? "TIMEOUT" : "NETWORK", 0);
+    const failure = error instanceof IunoApiError ? error : new IunoApiError((error as Error | null)?.name === "TimeoutError" ? "TIMEOUT" : "NETWORK", 0);
+    if (!isUnreachable(failure)) reportAnswer();
+    throw failure;
   }
 }
 

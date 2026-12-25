@@ -6,6 +6,7 @@ import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { lossExampleAmount, splitLoss } from "@iuno/domain/profile";
 import { useEffect, useId, useState } from "react";
 import { Money } from "@/components/data/values";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { StepActions } from "@/components/ui/step-actions";
@@ -95,7 +96,9 @@ export function RiskQuestionnaireForm({ questionnaire, answers: given, onChange,
       </section>
       <StepActions pending={pending} error={error} onBack={index === 0 ? onBack : () => open(index - 1)}>
         {secondaryAction}
-        <Button size="lg" disabled={pending} onClick={next}>{pending ? "Menyimpan…" : isLast ? "Lihat hasil" : "Berikutnya"}</Button>
+        {isLast
+          ? <OnlineButton size="lg" disabled={pending} onClick={next}>{pending ? "Menyimpan…" : "Lihat hasil"}</OnlineButton>
+          : <Button size="lg" onClick={next}>Berikutnya</Button>}
       </StepActions>
     </div>
   );

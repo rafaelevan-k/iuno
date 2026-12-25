@@ -1,5 +1,5 @@
 import type { CreateWatchlistItem, ReadNotifications, WatchlistItem } from "@iuno/contracts";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { nextCursor } from "@/lib/api/client";
 import { createWatchlistItem, getNotifications, getWatchlist, readNotifications, removeWatchlistItem, replaceWatchlistItem } from "@/lib/api/watchlist";
 
@@ -12,7 +12,8 @@ export function refreshAlerts(queryClient: QueryClient) {
   for (const queryKey of [WATCHLIST, NOTIFICATIONS]) void queryClient.invalidateQueries({ queryKey });
 }
 
-export const useWatchlist = () => useQuery({ queryKey: WATCHLIST, queryFn: getWatchlist });
+export const watchlistQuery = queryOptions({ queryKey: WATCHLIST, queryFn: getWatchlist });
+export const useWatchlist = () => useQuery(watchlistQuery);
 
 /** One key per intended change: keep it when sending the same change again. */
 type Keyed<Input> = Input & { idempotencyKey: string };

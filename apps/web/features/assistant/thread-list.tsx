@@ -1,6 +1,7 @@
 import type { AssistantThreadItem } from "@iuno/contracts";
 import Link from "next/link";
 import { useState } from "react";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
@@ -64,7 +65,7 @@ function DeleteConfirmation({ thread, onClose, onDeleted }: { thread: AssistantT
         {error && <p role="alert" className="m-0 text-sm leading-relaxed text-negative">{describeApiError(error)}</p>}
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
-          <Button variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Menghapus…" : error ? "Coba hapus lagi" : "Ya, hapus"}</Button>
+          <OnlineButton variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Menghapus…" : error ? "Coba hapus lagi" : "Ya, hapus"}</OnlineButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

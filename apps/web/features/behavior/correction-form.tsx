@@ -1,6 +1,7 @@
 import type { BehaviorSignal } from "@iuno/contracts";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -61,7 +62,7 @@ export function CorrectionForm({ signal, onSaved }: CorrectionFormProps) {
       </Field>
       <StepActions pending={busy} error={save.error === null ? null : isOutdated(save.error) ? "Pola ini baru saja berubah. Periksa lagi buktinya, lalu simpan." : describeApiError(save.error)}>
         <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-        <Button type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan koreksi"}</Button>
+        <OnlineButton type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan koreksi"}</OnlineButton>
       </StepActions>
     </form>
   );

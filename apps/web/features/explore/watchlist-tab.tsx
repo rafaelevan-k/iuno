@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useRef } from "react";
 import { InstrumentMark } from "@/components/data/instrument-mark";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +41,7 @@ function WatchCard({ item, baseline, onEdit, onRemove, removing }: { item: Watch
         </div>
         <div className="flex shrink-0 gap-1">
           <Button id={watchButtonId(id)} variant="secondary" aria-label={`Ubah pantauan ${name}`} onClick={onEdit}>Ubah</Button>
-          <Button variant="ghost" disabled={removing} aria-label={`Hapus ${name} dari watchlist`} onClick={onRemove}>Hapus</Button>
+          <OnlineButton variant="ghost" disabled={removing} aria-label={`Hapus ${name} dari watchlist`} onClick={onRemove}>Hapus</OnlineButton>
         </div>
       </div>
       <WatchAlerts alerts={alerts} />

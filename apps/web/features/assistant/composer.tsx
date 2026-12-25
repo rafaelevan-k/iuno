@@ -2,7 +2,7 @@ import { AskAssistantSchema, MAX_QUESTION_LENGTH, type AssistantDataKind, type A
 import { useState } from "react";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { OnlineButton } from "@/components/online-button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { ALL_KINDS, DATA_KINDS } from "./data-kinds";
@@ -73,7 +73,7 @@ export function Composer({ text, onChange, onAsk, about, onForgetAbout, kinds, e
             {remaining !== undefined && <> Sisa budget <Money value={remaining} fractionDigits={0} />.</>}
           </>}
         </p>
-        <Button type="submit" aria-describedby="assistant-cost" disabled={isSending || blocked !== null}>{isSending ? "Mengirim…" : "Tanyakan"}</Button>
+        <OnlineButton type="submit" aria-describedby="assistant-cost" disabled={isSending || blocked !== null}>{isSending ? "Mengirim…" : "Tanyakan"}</OnlineButton>
       </div>
     </form>
   );

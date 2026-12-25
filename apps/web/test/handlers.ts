@@ -158,6 +158,8 @@ export const scenarios = {
   outdated: () => mutations((request) => problem(request, 412, PROBLEM_CODES.preconditionFailed, "The resource changed since the version in If-Match.")),
   rateLimited: () => every((request) => problem(request, 429, PROBLEM_CODES.rateLimitExceeded, "Too many requests were sent in the current time window.", { retryAfter: 60 })),
   unavailable: () => every((request) => problem(request, 503, PROBLEM_CODES.serviceUnavailable, "The portfolio service is not configured for this process.")),
+  /** The server answers, but something in it went wrong. */
+  broken: () => every((request) => problem(request, 500, PROBLEM_CODES.internalServerError, "An unexpected error occurred.")),
   offline: () => every(() => HttpResponse.error()),
   rejected: (errors: ValidationIssue[]) => mutations((request) => invalid(request, errors)),
 };

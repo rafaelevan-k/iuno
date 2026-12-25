@@ -1,5 +1,6 @@
 import type { OutcomeReview } from "@iuno/contracts";
 import { useState } from "react";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -43,7 +44,7 @@ export function PostponeForm({ review, onSaved }: { review: OutcomeReview; onSav
       </Field>
       <StepActions pending={busy} error={save.error === null || rejected !== undefined ? null : isOutdated(save.error) ? "Tinjauan ini baru saja diubah dari tempat lain. Simpan lagi untuk tetap menundanya." : describeApiError(save.error)}>
         <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-        <Button type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Tunda"}</Button>
+        <OnlineButton type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Tunda"}</OnlineButton>
       </StepActions>
     </form>
   );

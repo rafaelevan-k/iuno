@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/components/data/stacked-table";
 import { DateTime, Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
@@ -111,7 +112,7 @@ export function ReviewStep({ file, batch, onBack, onChecked, onImported }: Revie
           <Button key={label} variant={filter === status ? "secondary" : "outline"} aria-pressed={filter === status} disabled={count === 0 && filter !== status} onClick={() => setFilter(status)} className={cn(filter === status && "border-iuno-blue/45")}>{label} ({count})</Button>
         ))}
       </div>
-      {counts.error > 0 && <Button variant="outline" className="justify-self-start" disabled={collecting} onClick={() => void downloadProblems()}>{collecting ? "Menyiapkan…" : "Unduh baris bermasalah"}</Button>}
+      {counts.error > 0 && <OnlineButton variant="outline" className="justify-self-start" disabled={collecting} onClick={() => void downloadProblems()}>{collecting ? "Menyiapkan…" : "Unduh baris bermasalah"}</OnlineButton>}
       {rows.isError && !isExpired(rows.error) && <ErrorState as="h3" title="Baris belum dapat dimuat" description={describeApiError(rows.error)} retrying={rows.isFetching} onRetry={() => void (rows.isFetchNextPageError ? rows.fetchNextPage() : rows.refetch())} />}
       {items === undefined ? !rows.isError && <ContentSkeleton shape="rows" /> : (
         <div aria-busy={rows.isPlaceholderData} className={cn("transition-opacity", rows.isPlaceholderData && "opacity-60")}>
@@ -125,12 +126,12 @@ export function ReviewStep({ file, batch, onBack, onChecked, onImported }: Revie
         <section role="alert" className="grid justify-items-start gap-3 rounded-xl bg-negative/10 p-4 text-sm leading-relaxed">
           <p className="m-0">{refused.length > 0 ? describeApiError(commit.error) : "Hasil pemeriksaan ini sudah lewat 24 jam. Belum ada yang disimpan."}</p>
           {refused.length > 0 && <ul className="m-0 grid list-disc gap-1 pl-5">{refused.slice(0, SHOWN_REASONS).map(({ rowNumber, message }) => <li key={rowNumber}>Baris {rowNumber}: {message}</li>)}{refused.length > SHOWN_REASONS && <li>dan {refused.length - SHOWN_REASONS} baris lain</li>}</ul>}
-          <Button variant="secondary" disabled={busy} onClick={checkAgain}>{recheck.isPending ? "Memeriksa…" : "Periksa ulang file"}</Button>
+          <OnlineButton variant="secondary" disabled={busy} onClick={checkAgain}>{recheck.isPending ? "Memeriksa…" : "Periksa ulang file"}</OnlineButton>
         </section>
       )}
       <StepActions pending={busy} onBack={onBack} error={commit.isError && !outdated ? describeApiError(commit.error) : null}>
         <p role="status" className="m-0 self-center text-sm text-muted-foreground">{selected === 0 ? "Belum ada baris yang dipilih" : `${selected} transaksi dipilih`}</p>
-        <Button size="lg" disabled={busy || selected === 0} onClick={save}>{commit.isPending ? "Menyimpan…" : "Simpan ke ledger"}</Button>
+        <OnlineButton size="lg" disabled={busy || selected === 0} onClick={save}>{commit.isPending ? "Menyimpan…" : "Simpan ke ledger"}</OnlineButton>
       </StepActions>
     </div>
   );

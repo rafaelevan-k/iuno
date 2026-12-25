@@ -300,7 +300,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C11. Behavior dan Journal — P1
 
-- [~] Implementasikan journal CRUD dan offline draft. CRUD dan draft di perangkat sudah ada; membuka halamannya tanpa koneksi belum (FE31).
+- [x] Implementasikan journal CRUD dan offline draft. Drafnya terenkripsi di perangkat; menyimpan entri tanpa koneksi menyusul di FE32.
 - [x] Buat field thesis, emotion, expectation, dan review date.
 - [x] Implementasikan decision/outcome review. API, jadwal, dan notifikasinya selesai (BE37, `docs/reviews.md`).
 - [x] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis. Deteksi dan pengaruhnya selesai (`docs/behavior.md`).
@@ -339,16 +339,16 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tambahkan service worker. Ditulis sendiri, alasannya di `docs/offline.md`.
 - [x] Precache app shell.
 - [x] Terapkan stale-while-revalidate untuk katalog non-sensitif.
-- [~] Terapkan network-first untuk portfolio dan recommendation. Selalu dari jaringan dan tidak disimpan di Cache Storage; salinan offline menunggu FE31.
-- [ ] Tambahkan IndexedDB/Dexie.
-- [ ] Simpan snapshot minimum untuk offline read.
-- [ ] Simpan transaction/journal draft offline.
+- [x] Terapkan network-first untuk portfolio dan recommendation. Salinannya hanya dipakai saat server tidak bisa dihubungi, dan disimpan terenkripsi di IndexedDB, bukan Cache Storage.
+- [x] Tambahkan IndexedDB/Dexie.
+- [x] Simpan snapshot minimum untuk offline read.
+- [~] Simpan transaction/journal draft offline. Draf jurnal selesai; transaksi menyusul di FE32.
 - [~] Buat idempotent sync queue. Sisi server selesai (BE38, `docs/sync.md`); antrean di perangkat menunggu FE32.
 - [ ] Buat retry with backoff.
 - [ ] Buat pending-sync indicators.
 - [ ] Buat conflict resolution UI.
 - [x] Buat service-worker update prompt.
-- [ ] Buat IndexedDB schema migration strategy dan tests.
+- [x] Buat IndexedDB schema migration strategy dan tests.
 - [x] Buat iOS Add to Home Screen guidance.
 - [ ] Pastikan push notification tidak menampilkan data finansial sensitif.
 

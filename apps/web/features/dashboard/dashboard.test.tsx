@@ -167,9 +167,19 @@ describe("the dashboard", () => {
     expect(container).not.toHaveTextContent(/Tidak ada yang perlu perhatian|Belum ada/);
   });
 
-  it("keeps the last known figures when an update fails, and says so", async () => {
+  it("keeps the last known figures without a connection, with the age that they have", async () => {
     const { queryClient } = await open();
+    const { dataUpdatedAt } = queryClient.getQueryState(portfolioKeys.summary())!;
     server.use(...scenarios.offline());
+    await act(() => queryClient.invalidateQueries({ queryKey: portfolioKeys.summary() }));
+    expect(queryClient.getQueryState(portfolioKeys.summary())).toMatchObject({ dataUpdatedAt, error: null });
+    expect(await section("Nilai portofolio")).toHaveTextContent(/Rp\s512\.500/);
+    expect(screen.queryByText(/belum dapat diperbarui|Belum dapat diperiksa/)).toBeNull();
+  });
+
+  it("keeps the last known figures when an update goes wrong, and says so", async () => {
+    const { queryClient } = await open();
+    server.use(...scenarios.broken());
     void queryClient.invalidateQueries({ queryKey: portfolioKeys.summary() });
     expect(await screen.findByRole("heading", { name: "Nilai portofolio belum dapat diperbarui" })).toBeInTheDocument();
     expect(await section("Nilai portofolio")).toHaveTextContent(/Rp\s512\.500/);

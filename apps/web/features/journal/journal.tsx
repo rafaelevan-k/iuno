@@ -21,7 +21,7 @@ import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
 import { EMOTION_LABELS } from "@/lib/emotions";
-import { readDraft, useHasNewDraft } from "@/lib/journal-drafts";
+import { readDraft, useHasNewDraft, type JournalDraft } from "@/lib/journal-drafts";
 import { useInstruments } from "@/lib/queries/instruments";
 import { useJournal, useJournalEntry } from "@/lib/queries/journal";
 import { useDecisionQuality } from "@/lib/queries/reviews";
@@ -48,7 +48,7 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
   // This part starts late, when the account may already be there. The server never has it.
   const isHydrated = useHydrated();
   /** Null while it is closed; the entry is null for a new one. */
-  const [writing, setWriting] = useState<{ entry: JournalEntry | null } | null>(null);
+  const [writing, setWriting] = useState<{ entry: JournalEntry | null; draft: JournalDraft | null } | null>(null);
   const [shown, setShown] = useState<JournalEntry | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   // Other pages link to one entry, which may be too old to be in the list.
@@ -84,23 +84,30 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
     changeAddress((url) => url.searchParams.delete("entry"));
   }
 
-  function edit(entry: JournalEntry) {
-    handingOver.current = true;
-    flushSync(closePanel);
-    setWriting({ entry });
+  async function write(entry: JournalEntry | null) {
+    if (accountId === undefined) return;
+    const draft = await readDraft({ accountId, entryId: entry?.id ?? null });
+    if (entry !== null) {
+      handingOver.current = true;
+      flushSync(closePanel);
+    }
+    setWriting({ entry, draft });
   }
 
   function closeForm() {
     if (saving || writing === null) return;
-    if (accountId !== undefined && readDraft({ accountId, entryId: writing.entry?.id ?? null }) !== null) toast.success("Draf tersimpan di perangkat ini", writing.entry === null ? "Lanjutkan kapan saja dari halaman ini." : "Buka entri ini lalu pilih Ubah untuk melanjutkan.");
+    const { entry } = writing;
     setWriting(null);
+    if (accountId !== undefined) void readDraft({ accountId, entryId: entry?.id ?? null }).then((draft) => {
+      if (draft !== null) toast.success("Draf tersimpan di perangkat ini", entry === null ? "Lanjutkan kapan saja dari halaman ini." : "Buka entri ini lalu pilih Ubah untuk melanjutkan.");
+    });
   }
 
   return (
     <div className="grid gap-8">
       <div className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-center">
         <p className="m-0 max-w-[620px] text-sm leading-relaxed text-muted-foreground">Tulisanmu dienkripsi di server, dan AI hanya bisa membaca entri yang kamu izinkan.</p>
-        <Button id={WRITE} className="md:shrink-0" disabled={!isHydrated || accountId === undefined} onClick={() => setWriting({ entry: null })}><Icon name="plus" />{hasDraft ? "Lanjutkan draf" : "Tulis jurnal"}</Button>
+        <Button id={WRITE} className="md:shrink-0" disabled={!isHydrated || accountId === undefined} onClick={() => void write(null)}><Icon name="plus" />{hasDraft ? "Lanjutkan draf" : "Tulis jurnal"}</Button>
       </div>
 
       {linked.data === undefined && linked.error && (
@@ -134,7 +141,7 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
               if (!handingOver.current) (document.getElementById(entryButtonId(current.id)) ?? document.getElementById(LIST))?.focus();
             }}
           >
-            <EntryPanel entry={current} removing={removing} onEdit={() => edit(current)} onRemove={() => remove(current, closePanel)} />
+            <EntryPanel entry={current} removing={removing} onEdit={() => void write(current)} onRemove={() => remove(current, closePanel)} />
           </DrawerContent>
         )}
       </Drawer>
@@ -147,7 +154,7 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
               (writing.entry && document.getElementById(entryButtonId(writing.entry.id)) || document.getElementById(WRITE))?.focus();
             }}
           >
-            <EntryForm accountId={accountId} entry={writing.entry} onSaved={() => { setWriting(null); toast.success(writing.entry === null ? "Tersimpan di jurnal" : "Perubahan tersimpan"); }} />
+            <EntryForm accountId={accountId} entry={writing.entry} draft={writing.draft} onSaved={() => { setWriting(null); toast.success(writing.entry === null ? "Tersimpan di jurnal" : "Perubahan tersimpan"); }} />
           </DialogContent>
         )}
       </Dialog>

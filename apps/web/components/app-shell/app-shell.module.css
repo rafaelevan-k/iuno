@@ -168,6 +168,12 @@
 }
 .main > * { width: min(var(--page-width), 100% - 2 * var(--gutter)); margin-inline: auto; }
 .main > .sky { position: absolute; z-index: -1; inset: 0 0 auto; width: auto; height: 420px; overflow: hidden; background: linear-gradient(180deg, --alpha(var(--horizon) / 42%), --alpha(var(--sky) / 45%) 38%, transparent); }
+/* The Dashboard brings its own, which starts lower when there is a message above it. */
+.main:has([data-sky]) > .sky { display: none; }
+
+/* Over the page, where it stays in sight. Without a message it takes no room. */
+.connection { position: sticky; z-index: 30; top: calc(--spacing(4) + env(safe-area-inset-top)); }
+.connection:not(:empty) { margin-bottom: --spacing(6); }
 
 .bottom { display: none; }
 
@@ -193,6 +199,8 @@
   }
   .bar .find { width: var(--spacing-touch); justify-content: center; padding: 0; background: transparent; }
   .find > span { display: none; }
+
+  .connection { top: calc(--spacing(16) + env(safe-area-inset-top)); }
 
   .main { --gutter: max(20px, var(--notch)); --page-top: --spacing(4); --under-status-bar: 0px; margin-left: 0; padding-block-end: calc(--spacing(30) + env(safe-area-inset-bottom)); }
 

@@ -6,6 +6,7 @@ import { UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { Figure } from "@/components/data/figure";
 import { Money, Quantity } from "@/components/data/values";
+import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -141,7 +142,7 @@ export function CorporateActionForm({ instrument, onSaved }: { instrument: Instr
       {complete.success && <Effect instrumentId={instrument.id} action={toRecordedAction(complete.data)} />}
       <StepActions pending={busy} error={record.error ? describeApiError(record.error) : null}>
         <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</Button>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</OnlineButton>
       </StepActions>
     </form>
   );
