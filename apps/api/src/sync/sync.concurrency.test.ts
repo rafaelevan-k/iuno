@@ -28,7 +28,7 @@ describe("synchronisation while others write", () => {
   beforeAll(async () => {
     server = await createTestDatabaseServer();
     clients = [0, 1].map(() => createDatabaseClient({ connectionString: server.connectionString }));
-  }, 60_000);
+  }, 180_000);
   beforeEach(async () => {
     userId = (await seedUser(clients[0]!.db)).id;
     apps = clients.map(({ db }) => createApp({

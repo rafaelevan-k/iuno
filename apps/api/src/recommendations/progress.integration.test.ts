@@ -96,7 +96,9 @@ describe("following a recommendation", () => {
     const server = from.listen(0, "127.0.0.1");
     servers.push(server);
     await new Promise((resolve) => server.once("listening", resolve));
-    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { port } = server.address() as AddressInfo;
+    // `fetch` refuses the ports of some old protocols. The highest is 10080, and Windows can hand out any of them.
+    return port > 10_080 ? `http://127.0.0.1:${port}` : listen(from);
   }
   /** Reads a stream the way an EventSource does. */
   async function follow(url: string, id: string, { after, until = () => false }: { after?: number; until?: (event: RecommendationJobEvent) => boolean } = {}) {

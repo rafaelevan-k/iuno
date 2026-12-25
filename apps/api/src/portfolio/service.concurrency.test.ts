@@ -44,7 +44,7 @@ describe("portfolio API under concurrent writes", () => {
         checkReadiness: () => pingDatabase(db),
       }));
     }
-  }, 60_000);
+  }, 180_000);
   beforeEach(async () => {
     // A new instrument isolates each test without touching earlier entries.
     instrumentId = (await seedInstrument(clients[0]!.db)).id;

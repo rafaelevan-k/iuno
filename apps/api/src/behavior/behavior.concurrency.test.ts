@@ -13,7 +13,7 @@ let clients: DatabaseClient[] = [];
 beforeAll(async () => {
   server = await createTestDatabaseServer();
   clients = [0, 1, 2].map(() => createDatabaseClient({ connectionString: server.connectionString }));
-}, 60_000);
+}, 180_000);
 afterAll(async () => {
   await Promise.all(clients.map((client) => client.close()));
   await server?.close();

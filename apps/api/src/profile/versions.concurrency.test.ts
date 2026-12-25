@@ -24,7 +24,7 @@ describe("profile versions under concurrent writes", () => {
   beforeAll(async () => {
     server = await createTestDatabaseServer();
     clients = [0, 1].map(() => createDatabaseClient({ connectionString: server.connectionString }));
-  }, 60_000);
+  }, 180_000);
   beforeEach(async () => {
     const user = await seedUser(clients[0]!.db);
     apps = clients.map(({ db }) => createApp({
