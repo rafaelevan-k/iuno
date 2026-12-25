@@ -6,6 +6,7 @@ import { StackedCell, StackedRow, StackedRowHeader, StackedTable } from "@/compo
 import { DateTime, Money, Quantity } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { OnlineButton } from "@/components/online-button";
+import { announce, describeSaved } from "@/components/saved-outcome";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
@@ -13,10 +14,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
+import { PendingList } from "@/features/sync/pending-item";
+import { PendingBadge } from "@/features/sync/pending-notice";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
-import { useTransactionList, useVoidTransaction } from "@/lib/queries/portfolio";
+import { usePending, type PendingTransaction } from "@/lib/offline/pending";
+import { useSaveChange } from "@/lib/queries/changes";
+import { useTransactionList } from "@/lib/queries/portfolio";
 import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { cn } from "@/lib/utils";
 import { TransactionDetails } from "./transaction-drawer";
@@ -27,18 +32,18 @@ import { useScrollToHash } from "./use-scroll-to-hash";
 
 const COLUMNS = ["Transaksi", "Waktu", "Unit", "Nominal", "Pengaruh ke kas"];
 
-function VoidConfirmation({ target, onClose }: { target: PortfolioTransaction; onClose: () => void }) {
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const { mutate, isPending } = useVoidTransaction();
-  const confirm = () => mutate({ entry: target, idempotencyKey }, {
-    onSuccess: () => {
+function VoidConfirmation({ target, pending, onClose }: { target: PortfolioTransaction; pending: PendingTransaction | undefined; onClose: () => void }) {
+  const { mutate, isPending } = useSaveChange();
+  const [earlier] = useState(pending);
+  const confirm = () => mutate({ entity: "transaction", entityId: target.id, seen: target, after: earlier && { id: earlier.id, data: earlier.data }, data: null }, {
+    onSuccess: (saved) => {
       onClose();
-      toast.success("Transaksi dibatalkan", "Tidak lagi dihitung, dan riwayatnya tetap disimpan.");
+      announce(describeSaved(saved, { title: "Transaksi dibatalkan", description: "Tidak lagi dihitung, dan riwayatnya tetap disimpan." }));
     },
     onError: (error) => {
       toast.error("Pembatalan gagal", describeApiError(error));
-      // This version is gone, so confirming again cannot work.
-      if (error instanceof IunoApiError && (error.status === 412 || error.status === 404)) onClose();
+      // It is not there any more, so confirming again cannot work.
+      if (error instanceof IunoApiError && error.status === 404) onClose();
     },
   });
   return (
@@ -56,7 +61,7 @@ function VoidConfirmation({ target, onClose }: { target: PortfolioTransaction; o
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild><Button variant="ghost" disabled={isPending}>Kembali</Button></DialogClose>
-          <OnlineButton variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</OnlineButton>
+          <Button variant="destructive" disabled={isPending} onClick={confirm}>{isPending ? "Membatalkan…" : "Ya, batalkan"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -65,7 +70,7 @@ function VoidConfirmation({ target, onClose }: { target: PortfolioTransaction; o
 
 const HEADING = "transactions-heading";
 
-function TransactionRow({ transaction, onOpen }: { transaction: PortfolioTransaction; onOpen: () => void }) {
+function TransactionRow({ transaction, pending, onOpen }: { transaction: PortfolioTransaction; pending: PendingTransaction | undefined; onOpen: () => void }) {
   const { type, instrument, notes, voidedAt } = transaction;
   const label = TYPE_LABELS[type];
   return (
@@ -77,10 +82,11 @@ function TransactionRow({ transaction, onOpen }: { transaction: PortfolioTransac
           <span className="min-w-0 flex-1 text-base font-strong wrap-anywhere xl:text-sm"><span className="sr-only">Rincian</span> {instrument?.name ?? label}</span>
           <Icon name="chevron" className="size-4 shrink-0 text-muted-foreground xl:hidden" />
         </button>
-        {(instrument || notes || voidedAt !== null) && <div className="grid justify-items-start gap-1 pl-14 text-xs text-muted-foreground">
+        {(instrument || notes || voidedAt !== null || pending) && <div className="grid justify-items-start gap-1 pl-14 text-xs text-muted-foreground">
           {instrument && <span>{label}</span>}
           {notes && <span className="line-clamp-2 wrap-anywhere">{notes}</span>}
           {voidedAt !== null && <Badge variant="negative">Dibatalkan</Badge>}
+          {pending && <PendingBadge item={pending} />}
         </div>}
       </StackedRowHeader>
       <StackedCell label="Waktu" className="col-span-2"><DateTime value={transaction.occurredAt} /></StackedCell>
@@ -94,7 +100,7 @@ function TransactionRow({ transaction, onOpen }: { transaction: PortfolioTransac
 type TransactionsTabProps = {
   filters: TransactionFilters;
   instruments: readonly PortfolioInstrument[] | undefined;
-  onEdit: (transaction: PortfolioTransaction) => void;
+  onEdit: (transaction: PortfolioTransaction | null, pending: PendingTransaction | undefined) => void;
 };
 
 export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTabProps) {
@@ -106,6 +112,10 @@ export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTa
   const handingOver = useRef(false);
   const items = data?.pages.flatMap((page) => page.items);
   const filtered = countFilters(filters) > 0;
+  const waiting = usePending().filter((item) => item.entity === "transaction");
+  const pendingOf = (id: string) => waiting.find(({ entityId }) => entityId === id);
+  // The list may have a newer version by now.
+  const current = shown && (items?.find(({ id }) => id === shown.id) ?? shown);
   useScrollToHash(data !== undefined);
 
   const change = useCallback((changes: Partial<TransactionFilters>) => changeAddress((url) => {
@@ -132,6 +142,7 @@ export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTa
   return (
     <section id="transactions" aria-labelledby={HEADING} className="grid gap-5">
       <h2 id={HEADING} tabIndex={-1} className="sr-only">Riwayat transaksi</h2>
+      <PendingList title="Belum terkirim" items={waiting} onEdit={(item) => { if (item.entity === "transaction") onEdit(item.seen, item); }} />
       <TransactionFilterBar filters={filters} instruments={instruments} onChange={change} />
       <p role="status" className="m-0 text-sm text-muted-foreground">{items && !isPlaceholderData ? hasNextPage ? `${items.length} transaksi terbaru dimuat` : `${items.length} transaksi${filtered ? " cocok" : ""}` : "Memuat transaksi…"}</p>
       {error && !isFetchNextPageError && <ErrorState title={items ? "Transaksi terbaru belum dapat dimuat" : "Transaksi belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
@@ -140,27 +151,26 @@ export function TransactionsTab({ filters, instruments, onEdit }: TransactionsTa
         : (
           <div aria-busy={isPlaceholderData} className={cn("transition-opacity", isPlaceholderData && "opacity-60")}>
             <StackedTable label="Riwayat transaksi" columns={COLUMNS}>
-              {items.map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} onOpen={() => { setShown(transaction); setDrawerOpen(true); }} />)}
+              {items.map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} pending={pendingOf(transaction.id)} onOpen={() => { setShown(transaction); setDrawerOpen(true); }} />)}
             </StackedTable>
           </div>
         )}
       {isFetchNextPageError && <ErrorState as="h3" title="Transaksi berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
       {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <OnlineButton variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</OnlineButton>}
       <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
-        {shown && (
+        {current && (
           <DrawerContent
             onOpenAutoFocus={() => { handingOver.current = false; }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              if (!handingOver.current) document.getElementById(transactionButtonId(shown.id))?.focus();
+              if (!handingOver.current) document.getElementById(transactionButtonId(current.id))?.focus();
             }}
           >
-            {/* The list may have a newer version by now. */}
-            <TransactionDetails transaction={items?.find(({ id }) => id === shown.id) ?? shown} onEdit={() => handOver(() => onEdit(items?.find(({ id }) => id === shown.id) ?? shown))} onVoid={() => handOver(() => setVoidTarget(items?.find(({ id }) => id === shown.id) ?? shown))} />
+            <TransactionDetails transaction={current} pending={pendingOf(current.id)} onEdit={() => handOver(() => onEdit(current, pendingOf(current.id)))} onVoid={() => handOver(() => setVoidTarget(current))} />
           </DrawerContent>
         )}
       </Drawer>
-      {voidTarget && <VoidConfirmation target={voidTarget} onClose={() => setVoidTarget(null)} />}
+      {voidTarget && <VoidConfirmation target={voidTarget} pending={pendingOf(voidTarget.id)} onClose={() => setVoidTarget(null)} />}
     </section>
   );
 }

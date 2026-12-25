@@ -27,6 +27,7 @@ export const config = {
     "/portfolio/:path*",
     "/recommendations/:path*",
     "/settings/:path*",
+    "/sync/:path*",
     "/system-health/:path*",
   ],
 };

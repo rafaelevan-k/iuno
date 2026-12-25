@@ -60,7 +60,7 @@ it("records a transaction with the dialog from the portfolio", async () => {
   await user.type(dialog.getByLabelText("Nominal setoran"), "750000");
   await user.click(dialog.getByRole("button", { name: "Simpan transaksi" }));
 
-  await waitFor(() => expect(screen.getByText("Transaksi ditambahkan ke ledger.")).toHaveAttribute("role", "status"));
+  expect((await screen.findByText(/Transaksi ditambahkan ke ledger\./)).closest("[role=status]")).not.toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
   const list = within(screen.getByRole("list", { name: "Transaksi terbaru" }));
   expect(await list.findByText("Rp 750.000")).toBeInTheDocument();

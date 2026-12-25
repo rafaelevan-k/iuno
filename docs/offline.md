@@ -1,12 +1,14 @@
 # Iuno tanpa koneksi
 
-Saat koneksi putus, Iuno tetap terbuka dan data terakhirnya tetap bisa dibaca:
+Saat koneksi putus, Iuno tetap terbuka, data terakhirnya tetap bisa dibaca, dan transaksi serta jurnal tetap bisa dicatat:
 
 - **Service worker** menyimpan aplikasinya. Kodenya di `apps/web/service-worker/`; `pnpm build` menghasilkan
   `apps/web/public/sw.js` dari sana.
-- **IndexedDB** menyimpan salinan data pengguna yang terenkripsi. Kodenya di `apps/web/lib/offline/`.
+- **IndexedDB** menyimpan salinan data pengguna dan perubahan yang belum terkirim, terenkripsi. Kodenya di
+  `apps/web/lib/offline/`.
 
-Perubahan data masih butuh koneksi. Tombolnya tetap terlihat, tetapi menjelaskan alasannya saat ditekan.
+Perubahan lain, misalnya tujuan dan pengaturan, masih butuh koneksi. Tombolnya tetap terlihat, tetapi menjelaskan
+alasannya saat ditekan.
 
 ## Yang disimpan service worker
 
@@ -36,6 +38,7 @@ jadi alamat API baru tidak ikut tersimpan tanpa sengaja.
 | `owner` | ID akun yang masuk dan kunci enkripsinya. Paling banyak satu baris |
 | `snapshots` | Jawaban terakhir server untuk Ringkasan, kepemilikan, 25 transaksi terbaru, tujuan, daftar instrumen, pantauan, kondisi keuangan, profil risiko, kualitas keputusan, dan rekomendasi yang terakhir dibuka. Paling banyak 40 |
 | `drafts` | Tulisan jurnal yang belum disimpan |
+| `operations` | Antrean: transaksi dan jurnal yang belum dipastikan server |
 
 - **Hanya yang ada di daftar yang disimpan.** Daftarnya di `snapshots.ts`. Jurnal yang tersimpan, percakapan dengan
   Assistant, dan hasil pencarian tidak pernah ikut.
@@ -45,24 +48,49 @@ jadi alamat API baru tidak ikut tersimpan tanpa sengaja.
 - **Kapan dibuat:** setiap kali data dimuat. Empat detik setelah halaman pertama terbuka, sisanya dimuat satu per satu.
 - **Kontrak API berubah:** salinan lama tidak dipakai, karena bentuknya bisa berbeda.
 - **Keluar** menghapus seluruh database. **Akun lain masuk** menghapus isinya sebelum apa pun disimpan. **Sesi berakhir**
-  menghapus salinan, tetapi menyisakan draf jurnal sampai akun yang sama masuk lagi.
-- **Penyimpanan penuh:** salinan dihapus supaya draf tetap muat, dan pengguna diberi tahu sekali. Browser yang menolak
+  menghapus salinan, tetapi menyisakan draf jurnal dan antrean sampai akun yang sama masuk lagi.
+- **Penyimpanan penuh:** salinan dihapus supaya draf dan antrean tetap muat, dan pengguna diberi tahu sekali. Browser yang menolak
   IndexedDB membuat Iuno berjalan tanpa salinan.
 
 ### Enkripsinya, dan batasnya
 
-Isi `snapshots` dan `drafts` dienkripsi dengan AES-GCM. Kuncinya dibuat di perangkat dan tidak bisa diekspor oleh skrip.
+Isi `snapshots`, `drafts`, dan `operations` dienkripsi dengan AES-GCM. Kuncinya dibuat di perangkat dan tidak bisa diekspor oleh skrip.
 Baris yang diubah atau ditukar tempatnya tidak bisa dibuka.
 
 Enkripsi ini **tidak** melindungi dari orang yang bisa memakai profil browser itu, atau dari skrip yang berhasil berjalan
 di halaman Iuno, karena kuncinya ada di browser yang sama. Yang melindungi dari itu adalah kunci layar perangkat. Yang
-tidak dienkripsi: ID akun, waktu, dan nama kueri, termasuk ID rekomendasi.
+tidak dienkripsi: ID akun, waktu, nama kueri termasuk ID rekomendasi, serta jenis, ID, dan status perubahan di antrean.
 
 ### Mengubah susunannya
 
 Versi yang sudah dirilis di `database.ts` tidak pernah diubah. Tambahkan `this.version(n)` berisi tabel yang berbeda, dan
 `upgrade` kalau barisnya ikut berubah. `database.test.ts` membuat perangkat dengan versi lama dan memastikan isinya masih
 bisa dibuka. `upgrade` tidak bisa membuka bagian terenkripsi, karena transaksinya selesai selama WebCrypto bekerja.
+
+## Antrean perubahan
+
+Transaksi dan jurnal selalu lewat antrean, juga saat ada koneksi. Setiap perubahan ditulis ke perangkat dulu, lalu
+dikirim ke `POST /v1/sync/batch` ([sync.md](sync.md)). Karena itu browser yang ditutup di tengah jalan tidak menghilangkan
+apa pun, dan ID operasi yang tetap membuat pengiriman ulang tidak pernah menggandakannya. Formulirnya menunggu jawaban
+paling lama 10 detik; setelah itu perubahan dianggap tersimpan di perangkat dan dikirim di belakang layar.
+
+| Status | Artinya | Yang terlihat |
+|---|---|---|
+| `waiting` | Belum dipastikan server | "Belum terkirim". Masih bisa diubah, dan bisa dibuang selama belum pernah dicoba dikirim |
+| `failed` | Ditolak server, atau 8 kali gagal | "Perlu diperbaiki" beserta alasannya. Formulirnya terbuka dengan isian dan kesalahan dari server |
+| `conflict` | Data itu juga diubah dari tempat lain | "Perlu kamu pilih". Kedua versi aman di server |
+
+- **Perubahan bertumpuk:** perubahan atas data yang belum terkirim menggantikan yang lama. Kalau yang lama mungkin sudah
+  sampai di server, perubahan baru menunjuk ke operasi lama itu. Aturannya di `chain.ts`.
+- **Kapan dikirim:** saat disimpan, Iuno dibuka, koneksi kembali, pengguna kembali ke tab, dan lewat tombol "Kirim
+  sekarang" di halaman Sinkronisasi. Browser yang mendukung Background Sync juga mengirimnya setelah Iuno ditutup.
+- **Satu pengirim:** Web Lock `iuno-queue` membuat hanya satu tab atau service worker yang mengirim pada satu waktu.
+- **Mencoba lagi:** setelah 30 detik, lalu dua kali lebih lama setiap kali, paling lama 30 menit. Server yang tidak bisa
+  dihubungi tidak dihitung sebagai percobaan.
+- **Angka di layar:** kas, kepemilikan, dan progres tujuan dihitung server, jadi perubahan yang belum terkirim belum
+  termasuk. Halamannya mengatakannya di dekat angka itu.
+- **Keluar** menghapus antrean. Kalau masih ada isinya, pengguna ditanya dulu.
+- **Browser yang menolak IndexedDB:** perubahan langsung dikirim, dan formulirnya tetap terbuka sampai berhasil.
 
 ## Mengetahui ada tidaknya koneksi
 

@@ -58,8 +58,8 @@ describe("every type of transaction", () => {
 
     await isSaved();
     expect(requests.sent).toHaveLength(1);
-    expect(requests.sent[0]).toMatchObject({ method: "POST", ifMatch: null });
-    expect(requests.sent[0]?.body).toEqual({
+    expect(requests.changes).toMatchObject([{ entity: "transaction", operation: "create" }]);
+    expect(requests.changes[0]).toHaveProperty("data", {
       type, currency: "IDR", grossAmount: "21000", feeAmount: hasInstrument ? "500" : "0", taxAmount: "0", occurredAt: expect.any(String),
       ...(hasInstrument ? { instrumentId: moneyMarketFund.id } : {}),
       ...(price ? { quantity: "10.5", unitPrice: "2000" } : {}),
@@ -90,7 +90,7 @@ describe("units, price, and amount", () => {
     expect(units).toHaveValue("262,5608");
     await user.click(saveButton());
     await isSaved();
-    expect(requests.sent[0]?.body).toMatchObject({ quantity: "262.5608", unitPrice: "1523.4567", grossAmount: "400000" });
+    expect(requests.changes[0]).toMatchObject({ data: { quantity: "262.5608", unitPrice: "1523.4567", grossAmount: "400000" } });
   });
 
   it("does not change what was typed", async () => {
@@ -193,7 +193,7 @@ describe("the instrument", () => {
     await user.type(form.getByLabelText("NAB per unit"), "1000");
     await user.click(saveButton());
     await isSaved();
-    expect(requests.sent[0]?.body).toMatchObject({ instrumentId: moneyMarketFund.id });
+    expect(requests.changes[0]).toMatchObject({ data: { instrumentId: moneyMarketFund.id } });
   });
 
   it("cannot be recorded twice under the same name or symbol", async () => {
@@ -226,7 +226,7 @@ describe("the instrument", () => {
     await form.findByRole("alert");
     await user.click(saveButton());
     await waitFor(() => expect(requests.sent).toHaveLength(2));
-    expect(requests.sent[0]?.body).toMatchObject({ instrument: { externalId: expect.stringMatching(/^manual:dana-saham-unggulan:/), assetClass: "equity_fund", name: "Dana Saham Unggulan" } });
+    expect(requests.changes[0]).toMatchObject({ data: { instrument: { externalId: expect.stringMatching(/^manual:dana-saham-unggulan:/), assetClass: "equity_fund", name: "Dana Saham Unggulan" } } });
     expect(requests.sent[1]).toEqual(requests.sent[0]);
   });
 
@@ -255,7 +255,7 @@ describe("saving", () => {
     await user.click(saveButton());
     await isSaved();
     expect(await screen.findByText("Gaji Desember")).toBeInTheDocument();
-    expect(requests.sent[0]?.body).toMatchObject({ grossAmount: "250000.50", notes: "Gaji Desember", goalId: goal.id });
+    expect(requests.changes[0]).toMatchObject({ data: { grossAmount: "250000.50", notes: "Gaji Desember", goalId: goal.id } });
     expect(screen.getByRole("link", { name: "Catat transaksi" })).toHaveFocus();
     // The list that the user was looking at is still open.
     expect(window.location.search).toBe("?tab=transactions");
@@ -281,10 +281,9 @@ describe("saving", () => {
 
   it.each([
     ["conflict", "Jumlah penjualan atau pencairan melebihi unit yang tercatat."],
-    ["outdated", "Data ini sudah diubah dari tempat lain."],
     ["unauthenticated", "Kamu perlu masuk dulu untuk melihat data ini."],
     ["rateLimited", "Terlalu banyak permintaan. Coba lagi dalam 1 menit."],
-    ["unavailable", "Layanan Iuno sedang tidak tersedia."],
+    ["unavailable", "Iuno belum bisa dihubungi."],
     ["offline", "Iuno belum bisa dihubungi."],
   ] as const)("keeps the form and explains the problem: %s", async (name, message) => {
     const { user, form } = await openDeposit();
@@ -298,14 +297,14 @@ describe("saving", () => {
 
   it("puts what the API rejected at its field", async () => {
     const { user, form } = await openDeposit();
-    server.use(...scenarios.rejected([{ path: ["body", "goalId"], code: "custom", message: "Tujuan ini tidak ditemukan atau sudah diarsipkan." }]));
+    server.use(...scenarios.rejected([{ path: ["data", "goalId"], code: "custom", message: "Tujuan ini tidak ditemukan atau sudah diarsipkan." }]));
     await user.click(saveButton());
     expect(await form.findByText("Tujuan ini tidak ditemukan atau sudah diarsipkan.")).toBeInTheDocument();
     expect(form.getByRole("combobox", { name: /^Untuk tujuan/ })).toHaveFocus();
     expect(form.queryByRole("alert")).toBeNull();
   });
 
-  it("repeats the same key after a lost connection, and a new key once the form changes", async () => {
+  it("repeats the same change after a lost connection, and makes a new one once the form changes", async () => {
     const { user, form } = await openDeposit();
     server.use(...scenarios.offline());
     await user.click(saveButton());
@@ -317,12 +316,12 @@ describe("saving", () => {
     await user.click(saveButton());
     await waitFor(() => expect(requests.sent).toHaveLength(3));
     expect(requests.sent[1]).toEqual(requests.sent[0]);
-    expect(requests.sent[2]?.key).not.toBe(requests.sent[0]?.key);
+    expect(requests.changes[2]?.id).not.toBe(requests.changes[0]?.id);
   });
 
-  it("repeats the same key after the server took too long to answer", async () => {
+  it("repeats the same change after the server took too long to answer", async () => {
     const { user, form } = await openDeposit();
-    server.use(http.post("*/v1/portfolio/transactions", () => delay("infinite")));
+    server.use(http.post("*/v1/sync/batch", () => delay("infinite")));
     const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
       const controller = new AbortController();
       setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), 100);
@@ -341,7 +340,7 @@ describe("saving", () => {
 
   it("sends one request however often the button is pressed, and stays open", async () => {
     const { user, form } = await openDeposit();
-    server.use(http.post("*/v1/portfolio/transactions", () => new Promise<HttpResponse<null>>(() => {})));
+    server.use(http.post("*/v1/sync/batch", () => new Promise<HttpResponse<null>>(() => {})));
     const save = saveButton();
     act(() => { save.click(); save.click(); });
     const saving = await form.findByRole("button", { name: "Menyimpan…" });
@@ -374,11 +373,20 @@ describe("a correction", () => {
     expect(form.getByLabelText("Nominal pembelian")).toHaveValue("200.000");
     await user.click(form.getByRole("button", { name: "Simpan koreksi" }));
     await isSaved();
-    expect(requests.sent[0]).toMatchObject({
-      method: "PUT", path: `/api/v1/portfolio/transactions/${linked.id}`, ifMatch: `"4"`,
-      body: { type: "subscription", instrumentId: moneyMarketFund.id, quantity: "131.2805", unitPrice: "1523.4567", grossAmount: "200000", feeAmount: "1500", occurredAt: linked.occurredAt, goalId: goal.id, recommendationId, notes: "Reksa dana pertama" },
+    expect(requests.changes[0]).toMatchObject({
+      operation: "update", entityId: linked.id, base: { version: 4 },
+      data: { type: "subscription", instrumentId: moneyMarketFund.id, quantity: "131.2805", unitPrice: "1523.4567", grossAmount: "200000", feeAmount: "1500", occurredAt: linked.occurredAt, goalId: goal.id, recommendationId, notes: "Reksa dana pertama" },
     });
     await waitFor(() => expect(screen.getByRole("button", { name: /Test Money Market Fund/ })).toHaveFocus());
+  });
+
+  it("says that the user has to choose when the entry was changed somewhere else", async () => {
+    const { user } = await renderPortfolio();
+    await user.click((await openDetails(user, "Setoran awal")).getByRole("button", { name: "Koreksi" }));
+    server.use(...scenarios.outdated());
+    await user.click(dialog().getByRole("button", { name: "Simpan koreksi" }));
+    expect(await screen.findByText("Perlu kamu pilih")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps an instrument that is not in the catalog on screen, and can drop the goal", async () => {
@@ -390,7 +398,7 @@ describe("a correction", () => {
     await choose(user, /^Untuk tujuan/, "Tidak ditautkan");
     await user.click(dialog().getByRole("button", { name: "Simpan koreksi" }));
     await isSaved();
-    expect(requests.sent[0]?.body).not.toHaveProperty("goalId");
+    expect(requests.changes[0]).not.toHaveProperty("data.goalId");
   });
 
   it("keeps a fee that a deposit was recorded with", async () => {

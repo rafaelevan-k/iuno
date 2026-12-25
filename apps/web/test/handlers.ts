@@ -1,5 +1,4 @@
 import {
-  CreatePortfolioTransactionSchema,
   InstrumentPageSchema,
   PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
@@ -13,13 +12,16 @@ import {
   type PortfolioPerformance,
   type PortfolioSummary,
   type PortfolioTransaction,
+  type SyncOperationResult,
   type ValidationIssue,
 } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
+import { authHandlers } from "./auth-handlers";
 import { corporateActionHandlers } from "./corporate-action-handlers";
 import { catalogInstrument, contributions, deposit, emptyContributions, emptyPerformance, emptySummary, fixture, moneyMarketFund, performance, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
-import { invalid, problem, readMutation, rejectMissingKey } from "./problems";
+import { problem } from "./problems";
+import { batchHandler, failure } from "./sync-server";
 import { watchlistHandlers } from "./watchlist-handlers";
 
 type Ledger = { summary: PortfolioSummary; performance?: PortfolioPerformance; contributions?: PortfolioContributions; transactions: PortfolioTransaction[]; instruments: PortfolioInstrument[] };
@@ -55,17 +57,30 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
     });
   }
 
-  /** The entry to change, or the API's answer when it is missing or outdated. */
-  function current(request: Request, id: unknown): { index: number; entry: PortfolioTransaction } | Response {
-    const index = find(id);
-    const entry = ledger.transactions[index];
-    if (!entry) return problem(request, 404, PROBLEM_CODES.resourceNotFound, "The requested resource does not exist.");
-    const ifMatch = request.headers.get("If-Match");
-    if (ifMatch !== null && ifMatch !== `"${entry.version}"`) {
-      return problem(request, 412, PROBLEM_CODES.preconditionFailed, "The resource changed since the version in If-Match.");
+  const done = new Map<string, SyncOperationResult>();
+  const save = batchHandler((operation) => {
+    const { id, entity, entityId } = operation;
+    if (entity !== "transaction") return undefined;
+    const answer = (version: number): SyncOperationResult => {
+      const result: SyncOperationResult = { id, status: "completed", outcome: "applied", entityId, version };
+      done.set(id, result);
+      return result;
+    };
+    const earlier = done.get(id);
+    if (earlier) return earlier;
+    if (operation.operation === "create") {
+      ledger.transactions.unshift(store(operation.data, entityId, 1));
+      return answer(1);
     }
-    return { index, entry };
-  }
+    const index = find(entityId);
+    const entry = ledger.transactions[index];
+    if (!entry) return failure(id, PROBLEM_CODES.resourceNotFound, "Transaksi ini tidak ditemukan.");
+    const base = "version" in operation.base ? { version: operation.base.version } : done.get(operation.base.operationId);
+    if (base === undefined || !("version" in base) || base.version !== entry.version) return { id, status: "conflict", entityId };
+    const version = entry.version + 1;
+    ledger.transactions[index] = operation.operation === "delete" ? { ...entry, voidedAt: "2026-12-22T04:00:00.000Z", version } : store(operation.data, entityId, version);
+    return answer(version);
+  });
 
   return [
     http.get("*/v1/ready", () => HttpResponse.json(fixture(ReadinessResponseSchema, { status: "ready", service: "iuno-api", apiVersion: "v1", timestamp: "2026-12-22T03:00:00.000Z" }))),
@@ -104,41 +119,14 @@ export function ledgerHandlers(initial: Ledger): HttpHandler[] {
         ],
       }));
     }),
-    http.post(TRANSACTIONS, async ({ request }) => {
-      const input = await readMutation(request, CreatePortfolioTransactionSchema);
-      if (input instanceof Response) return input;
-      const created = store(input, crypto.randomUUID(), 1);
-      ledger.transactions.unshift(created);
-      return HttpResponse.json(created, { status: 201, headers: { ETag: `"1"` } });
-    }),
-    http.put(TRANSACTION, async ({ request, params }) => {
-      const input = await readMutation(request, CreatePortfolioTransactionSchema);
-      if (input instanceof Response) return input;
-      const target = current(request, params.id);
-      if (target instanceof Response) return target;
-      const version = target.entry.version + 1;
-      const replaced = store(input, target.entry.id, version);
-      ledger.transactions[target.index] = replaced;
-      return HttpResponse.json(replaced, { headers: { ETag: `"${version}"` } });
-    }),
-    http.delete(TRANSACTION, ({ request, params }) => {
-      const target = rejectMissingKey(request) ?? current(request, params.id);
-      if (target instanceof Response) return target;
-      ledger.transactions[target.index] = { ...target.entry, voidedAt: "2026-12-22T04:00:00.000Z", version: target.entry.version + 1 };
-      return new HttpResponse(null, { status: 204 });
-    }),
+    save,
   ];
 }
 
 const every = (respond: (request: Request) => Response): HttpHandler[] => [http.all("*/v1/*", ({ request }) => respond(request))];
-const mutations = (respond: (request: Request) => Response): HttpHandler[] => [
-  http.post(TRANSACTIONS, ({ request }) => respond(request)),
-  http.put(TRANSACTION, ({ request }) => respond(request)),
-  http.delete(TRANSACTION, ({ request }) => respond(request)),
-];
-
-/** The default for every test: a finished onboarding and a ledger with one fund and one deposit. */
+/** The default for every test: signed in, a finished onboarding and a ledger with one fund and one deposit. */
 export const handlers = () => [
+  ...authHandlers({ signedIn: true }).handlers,
   ...corporateActionHandlers().handlers,
   ...watchlistHandlers().handlers,
   ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,
@@ -154,12 +142,12 @@ export const scenarios = {
   success: handlers,
   empty: () => ledgerHandlers({ summary: emptySummary, performance: emptyPerformance, contributions: emptyContributions, transactions: [], instruments: [] }),
   unauthenticated: () => every((request) => problem(request, 401, PROBLEM_CODES.authenticationRequired, "Sign in to use this resource.")),
-  conflict: () => mutations((request) => problem(request, 409, PROBLEM_CODES.portfolioConflict, "Jumlah penjualan atau pencairan melebihi unit yang tercatat.")),
-  outdated: () => mutations((request) => problem(request, 412, PROBLEM_CODES.preconditionFailed, "The resource changed since the version in If-Match.")),
+  conflict: () => [batchHandler(({ id }) => failure(id, PROBLEM_CODES.portfolioConflict, "Jumlah penjualan atau pencairan melebihi unit yang tercatat."))],
+  outdated: () => [batchHandler(({ id, entityId }) => ({ id, status: "conflict", entityId }))],
   rateLimited: () => every((request) => problem(request, 429, PROBLEM_CODES.rateLimitExceeded, "Too many requests were sent in the current time window.", { retryAfter: 60 })),
   unavailable: () => every((request) => problem(request, 503, PROBLEM_CODES.serviceUnavailable, "The portfolio service is not configured for this process.")),
   /** The server answers, but something in it went wrong. */
   broken: () => every((request) => problem(request, 500, PROBLEM_CODES.internalServerError, "An unexpected error occurred.")),
   offline: () => every(() => HttpResponse.error()),
-  rejected: (errors: ValidationIssue[]) => mutations((request) => invalid(request, errors)),
+  rejected: (issues: ValidationIssue[]) => [batchHandler(({ id }) => failure(id, PROBLEM_CODES.validationError, "One or more request fields are invalid.", { issues }))],
 };

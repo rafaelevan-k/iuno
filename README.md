@@ -114,8 +114,9 @@ kali. Cara kerjanya, termasuk kapan pengguna harus memilih, ada di
 
 ## Tanpa koneksi
 
-`pnpm build` membuat service worker, jadi Iuno tetap terbuka saat koneksi putus. Yang
-disimpan di perangkat dan cara versi baru dipasang ada di
+`pnpm build` membuat service worker, jadi Iuno tetap terbuka saat koneksi putus.
+Transaksi dan jurnal yang dicatat saat itu menunggu di perangkat sampai bisa dikirim.
+Yang disimpan di perangkat dan cara versi baru dipasang ada di
 [docs/offline.md](docs/offline.md). `pnpm dev` tidak memakainya.
 
 ## AI

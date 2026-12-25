@@ -16,6 +16,7 @@ import type { RiskAnswers } from "@/features/risk-profile/risk-questionnaire";
 import { describeApiError } from "@/lib/api/errors";
 import type { OnboardingStep } from "@/lib/api/onboarding";
 import { HOME } from "@/lib/auth/redirect";
+import { UnsentDialog } from "@/components/unsent-dialog";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import type { LegalDocuments } from "@/lib/legal-documents";
 import { isOnboardingFinished, useGoToStep, useOnboarding } from "@/lib/queries/onboarding";
@@ -160,7 +161,8 @@ function StepList({ onboarding, current, disabled, onSelect }: { onboarding: Onb
 }
 
 function TopBar() {
-  const { leave, leaving, error } = useSignOut();
+  const signingOut = useSignOut();
+  const { leave, leaving, error } = signingOut;
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-4 lg:justify-end">
@@ -168,6 +170,7 @@ function TopBar() {
         <Button variant="ghost" className="-mr-4" disabled={leaving} onClick={() => void leave()}>{leaving ? "Keluar…" : "Keluar"}</Button>
       </div>
       {error !== null && <p role="alert" className="m-0 text-sm text-negative">{error}</p>}
+      <UnsentDialog signingOut={signingOut} />
     </div>
   );
 }

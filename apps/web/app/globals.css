@@ -111,6 +111,7 @@
   --shadow-lit: inset 0 1px 0 rgba(214, 222, 255, 0.08);
   --shadow-dialog: 0 35px 120px rgba(0, 0, 0, 0.65);
   --shadow-toast: 0 22px 70px rgba(0, 0, 0, 0.5);
+  --shadow-note: 0 14px 28px -12px rgba(0, 0, 0, 0.6);
 
   --duration-fast: 160ms;
   --duration-base: 180ms;

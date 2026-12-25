@@ -308,7 +308,7 @@ describe("the purchase after accepting", () => {
     await user.click(dialog().getByRole("button", { name: "Simpan transaksi" }));
     const list = await panel.findByRole("list", { name: "Transaksi yang mengikuti rekomendasi ini" });
     expect(text(within(list).getByRole("listitem"))).toMatch(/Subscription reksa dana.*Rp 150\.000$/);
-    expect(requests.sent).toMatchObject([{ path: "/api/v1/portfolio/transactions", body: { type: "subscription", instrumentId: FUND.id, grossAmount: "150000", quantity: "100", unitPrice: "1500", goalId: GOAL.id, recommendationId: RECOMMENDATION_ID } }]);
+    expect(requests.changes).toMatchObject([{ operation: "create", data: { type: "subscription", instrumentId: FUND.id, grossAmount: "150000", quantity: "100", unitPrice: "1500", goalId: GOAL.id, recommendationId: RECOMMENDATION_ID } }]);
     // It can come in parts, but a second time is a different question.
     expect(panel.getByRole("button", { name: `Catat lagi ${FUND.name}` })).toHaveFocus();
   });

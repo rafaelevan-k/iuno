@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/icons";
+import { UnsentDialog } from "@/components/unsent-dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import { secondaryNavigation } from "@/lib/navigation";
@@ -15,7 +16,8 @@ export function initialsOf(name: string) {
 
 export function ProfileMenu({ pathname, onNavigate }: { pathname: string; onNavigate?: (() => void) | undefined }) {
   const { data: account, isPending } = useAccount();
-  const { leave, leaving, error } = useSignOut();
+  const signingOut = useSignOut();
+  const { leave, leaving, error } = signingOut;
   const name = account?.name.trim() || account?.email;
 
   return (
@@ -40,6 +42,7 @@ export function ProfileMenu({ pathname, onNavigate }: { pathname: string; onNavi
         </MenuContent>
       </Menu>
       {error !== null && <p role="alert" className="mx-2 mt-1 mb-0 text-xs leading-relaxed text-negative">{error}</p>}
+      <UnsentDialog signingOut={signingOut} />
     </>
   );
 }

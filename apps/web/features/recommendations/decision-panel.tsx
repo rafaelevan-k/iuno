@@ -5,6 +5,7 @@ import { DateTime, Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
+import { announce } from "@/components/saved-outcome";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -119,7 +120,7 @@ function Purchases({ recommendation: { id, request, purchases }, decision }: { r
           initialGoalId={request.goal?.id}
           follows={{ recommendationId: id, instrument: recording.instrument, amount: amountOf(recording, purchases, decision.actualAmount) }}
           onClose={() => setRecording(null)}
-          onSaved={(message) => { setRecording(null); toast.success(message); }}
+          onSaved={(outcome) => { setRecording(null); announce(outcome); }}
         />
       )}
     </div>

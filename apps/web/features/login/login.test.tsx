@@ -1,10 +1,13 @@
+import "fake-indexeddb/auto";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveFor } from "@/lib/auth/leave";
+import { forgetEverything } from "@/lib/offline/store";
 import { authHandlers, BACKUP_CODE, OWNER, TOTP } from "@/test/auth-handlers";
 import { expectNoAxeViolations } from "@/test/axe";
+import { depositOf, leaveChange, prepareDevice } from "@/test/queue";
 import { renderPage } from "@/test/render";
 import { server } from "@/test/server";
 import { Login } from "./login";
@@ -77,6 +80,15 @@ describe("signing in", () => {
     expect(await screen.findByText(/Sesimu sudah berakhir/)).toBeInTheDocument();
     await screen.findByLabelText("Email");
     expect(leaveFor).not.toHaveBeenCalled();
+    expect(screen.queryByText(/belum terkirim/)).toBeNull();
+  });
+
+  it("says that changes that were not sent are still there", async () => {
+    await prepareDevice();
+    await leaveChange({ entity: "transaction", data: depositOf("1000") });
+    open({}, { expired: true });
+    expect(await screen.findByText(/^Sesimu sudah berakhir\..*1 perubahan yang belum terkirim masih aman/)).toBeInTheDocument();
+    await forgetEverything();
   });
 });
 

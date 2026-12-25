@@ -1,27 +1,27 @@
 "use client";
 
 import type { Emotion, JournalEntry } from "@iuno/contracts";
-import { useIsMutating } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 import { IconDisc } from "@/components/data/icon-disc";
 import { Icon } from "@/components/icons";
+import { announce } from "@/components/saved-outcome";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Choice } from "@/components/ui/choice";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { SelectItem } from "@/components/ui/select";
-import { toast } from "@/components/ui/toast";
+import { PendingList } from "@/features/sync/pending-item";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
 import { EMOTION_LABELS } from "@/lib/emotions";
 import { readDraft, useHasNewDraft, type JournalDraft } from "@/lib/journal-drafts";
+import { usePending, type PendingEntry } from "@/lib/offline/pending";
 import { useInstruments } from "@/lib/queries/instruments";
 import { useJournal, useJournalEntry } from "@/lib/queries/journal";
 import { useDecisionQuality } from "@/lib/queries/reviews";
@@ -30,7 +30,8 @@ import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useTypedFilter } from "@/lib/use-typed-filter";
 import { cn } from "@/lib/utils";
-import { EntryForm } from "./entry-form";
+import { EntryDialog } from "./entry-dialog";
+import { draftPlaceOf } from "./entry-form";
 import { EntryCard, entryButtonId, EntryPanel } from "./entry-panel";
 import { countFilters, NO_FILTERS, readFilters, writeFilters, type JournalFilters } from "./journal-filters";
 import { useRemoveWithUndo } from "./use-remove-entry";
@@ -48,7 +49,7 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
   // This part starts late, when the account may already be there. The server never has it.
   const isHydrated = useHydrated();
   /** Null while it is closed; the entry is null for a new one. */
-  const [writing, setWriting] = useState<{ entry: JournalEntry | null; draft: JournalDraft | null } | null>(null);
+  const [writing, setWriting] = useState<{ entry: JournalEntry | null; pending: PendingEntry | undefined; draft: JournalDraft | null } | null>(null);
   const [shown, setShown] = useState<JournalEntry | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   // Other pages link to one entry, which may be too old to be in the list.
@@ -57,7 +58,8 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
   const linked = useJournalEntry(named);
   const linkedEntry = named !== null && named !== closed ? linked.data : undefined;
   const { remove, removing } = useRemoveWithUndo();
-  const saving = useIsMutating() > 0;
+  const waiting = usePending().filter((item) => item.entity === "journal_entry");
+  const pendingOf = (id: string) => waiting.find(({ entityId }) => entityId === id);
   const focusAfterRender = useFocusAfterRender();
   /** The form takes over, so the card must not get the focus in between. */
   const handingOver = useRef(false);
@@ -84,23 +86,14 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
     changeAddress((url) => url.searchParams.delete("entry"));
   }
 
-  async function write(entry: JournalEntry | null) {
+  async function write(entry: JournalEntry | null, pending?: PendingEntry) {
     if (accountId === undefined) return;
-    const draft = await readDraft({ accountId, entryId: entry?.id ?? null });
-    if (entry !== null) {
+    const draft = await readDraft(draftPlaceOf({ accountId, entry, pending }));
+    if (panelOpen || linkedEntry !== undefined) {
       handingOver.current = true;
       flushSync(closePanel);
     }
-    setWriting({ entry, draft });
-  }
-
-  function closeForm() {
-    if (saving || writing === null) return;
-    const { entry } = writing;
-    setWriting(null);
-    if (accountId !== undefined) void readDraft({ accountId, entryId: entry?.id ?? null }).then((draft) => {
-      if (draft !== null) toast.success("Draf tersimpan di perangkat ini", entry === null ? "Lanjutkan kapan saja dari halaman ini." : "Buka entri ini lalu pilih Ubah untuk melanjutkan.");
-    });
+    setWriting({ entry, pending, draft });
   }
 
   return (
@@ -114,6 +107,7 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
         <p role="alert" className="m-0 rounded-md bg-card p-4 text-sm leading-relaxed">{linked.error instanceof IunoApiError && linked.error.code === "RESOURCE_NOT_FOUND" ? "Entri yang kamu buka tidak ditemukan. Mungkin sudah dihapus." : describeApiError(linked.error)}</p>
       )}
       <DueNotice onShow={onShowReviews} />
+      <PendingList title="Belum terkirim" items={waiting} onEdit={(item) => { if (item.entity === "journal_entry") void write(item.seen, item); }} />
       <Filters filters={filters} />
 
       <section aria-labelledby={LIST} className="grid gap-4">
@@ -126,7 +120,7 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
           ? filtered
             ? <EmptyState icon="search" title="Tidak ada entri yang cocok" description="Ubah atau hapus filternya untuk melihat entri lain." action={<Button variant="secondary" onClick={() => { change(NO_FILTERS); document.getElementById(LIST)?.focus(); }}>Tampilkan semua entri</Button>} />
             : <EmptyState icon="journal" title="Jurnalmu masih kosong" description="Mulai dari satu keputusan: apa yang kamu lakukan, kenapa, dan apa yang kamu harapkan terjadi." />
-          : <ul aria-label="Entri jurnal" aria-busy={isPlaceholderData} className={cn("m-0 grid list-none gap-3 p-0 transition-opacity", isPlaceholderData && "opacity-60")}>{items.map((entry) => <EntryCard key={entry.id} entry={entry} onOpen={() => { setShown(entry); setPanelOpen(true); }} />)}</ul>}
+          : <ul aria-label="Entri jurnal" aria-busy={isPlaceholderData} className={cn("m-0 grid list-none gap-3 p-0 transition-opacity", isPlaceholderData && "opacity-60")}>{items.map((entry) => <EntryCard key={entry.id} entry={entry} pending={pendingOf(entry.id)} onOpen={() => { setShown(entry); setPanelOpen(true); }} />)}</ul>}
         {isFetchNextPageError && <ErrorState as="h3" title="Entri berikutnya belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void (error instanceof IunoApiError && error.code === "INVALID_CURSOR" ? refetch() : loadMore())} />}
         {hasNextPage && !isPlaceholderData && !isFetchNextPageError && <Button variant="secondary" className="justify-self-center" disabled={isFetchingNextPage} onClick={() => void loadMore()}>{isFetchingNextPage ? "Memuat…" : "Muat berikutnya"}</Button>}
       </section>
@@ -141,23 +135,19 @@ export function Journal({ onShowReviews }: { onShowReviews: () => void }) {
               if (!handingOver.current) (document.getElementById(entryButtonId(current.id)) ?? document.getElementById(LIST))?.focus();
             }}
           >
-            <EntryPanel entry={current} removing={removing} onEdit={() => void write(current)} onRemove={() => remove(current, closePanel)} />
+            <EntryPanel entry={current} pending={pendingOf(current.id)} removing={removing} onEdit={() => void write(current, pendingOf(current.id))} onRemove={() => remove(current, pendingOf(current.id), closePanel)} />
           </DrawerContent>
         )}
       </Drawer>
-      <Dialog open={writing !== null} onOpenChange={(open) => { if (!open) closeForm(); }}>
-        {writing && accountId !== undefined && (
-          <DialogContent
-            onInteractOutside={(event) => event.preventDefault()}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              (writing.entry && document.getElementById(entryButtonId(writing.entry.id)) || document.getElementById(WRITE))?.focus();
-            }}
-          >
-            <EntryForm accountId={accountId} entry={writing.entry} draft={writing.draft} onSaved={() => { setWriting(null); toast.success(writing.entry === null ? "Tersimpan di jurnal" : "Perubahan tersimpan"); }} />
-          </DialogContent>
-        )}
-      </Dialog>
+      {writing && accountId !== undefined && (
+        <EntryDialog
+          accountId={accountId}
+          {...writing}
+          onClose={() => setWriting(null)}
+          onSaved={(outcome) => { setWriting(null); announce(outcome); }}
+          onReturn={() => (writing.entry && document.getElementById(entryButtonId(writing.entry.id)) || document.getElementById(WRITE))?.focus()}
+        />
+      )}
     </div>
   );
 }

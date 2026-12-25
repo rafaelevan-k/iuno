@@ -4,8 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { useIsConnected } from "@/lib/offline/connection";
+import { onNoRoom } from "@/lib/offline/device";
 import { loadCopies } from "@/lib/offline/snapshots";
-import { onNoRoom } from "@/lib/offline/store";
 
 /** The page that was opened comes first. */
 const AFTER_MS = 4_000;

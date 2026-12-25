@@ -11,6 +11,7 @@ import {
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { calculatedFigureDigits, calculateTradeFigure, checkGrossAmount, MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS, type TradeFigures } from "@iuno/domain/portfolio";
 import { z } from "zod";
+import { fieldsOfTransaction } from "@/lib/offline/fields";
 import { formatMoney, fromJakartaInput, signOf, toJakartaInput } from "@/lib/format";
 import { isFund } from "@/lib/asset-classes";
 import type { KnownInstrument } from "@/lib/instrument-search";
@@ -107,21 +108,33 @@ export const formFollowing = ({ recommendationId, instrument, amount }: Followed
   grossAmount: canonical(amount, MONEY_FRACTION_DIGITS),
 });
 
-export const formOf = (entry: PortfolioTransaction): TransactionForm => ({
-  ...emptyForm(entry.type, entry.goalId ?? ""),
-  recommendationId: entry.recommendationId ?? "",
-  instrumentId: entry.instrument?.id ?? "",
-  quantity: canonical(entry.quantity, QUANTITY_FRACTION_DIGITS),
-  unitPrice: canonical(entry.unitPrice, UNIT_PRICE_FRACTION_DIGITS),
-  grossAmount: canonical(entry.grossAmount, MONEY_FRACTION_DIGITS),
-  feeAmount: optionalMoney(entry.feeAmount),
-  taxAmount: optionalMoney(entry.taxAmount),
-  occurredAt: toJakartaInput(new Date(entry.occurredAt)),
-  notes: entry.notes ?? "",
+/** What was going to be sent. */
+export const formOfRequest = (data: CreatePortfolioTransaction): TransactionForm => ({
+  ...emptyForm(data.type, data.goalId),
+  recommendationId: data.recommendationId ?? "",
+  instrumentId: data.instrumentId ?? "",
+  ...(data.instrument ? { isNewInstrument: true, instrumentName: data.instrument.name, instrumentSymbol: data.instrument.symbol ?? "", assetClass: data.instrument.assetClass as TransactionForm["assetClass"] } : {}),
+  quantity: canonical(data.quantity ?? null, QUANTITY_FRACTION_DIGITS),
+  unitPrice: canonical(data.unitPrice ?? null, UNIT_PRICE_FRACTION_DIGITS),
+  grossAmount: canonical(data.grossAmount, MONEY_FRACTION_DIGITS),
+  feeAmount: optionalMoney(data.feeAmount),
+  taxAmount: optionalMoney(data.taxAmount),
+  occurredAt: toJakartaInput(new Date(data.occurredAt)),
+  notes: data.notes ?? "",
 });
+export const formOf = (entry: PortfolioTransaction): TransactionForm => formOfRequest(fieldsOfTransaction(entry));
 
-/** `newInstrumentKey` keeps the external ID of a new instrument the same when the form is sent again. */
-export function toRequest(form: TransactionForm, newInstrumentKey: string): CreatePortfolioTransaction {
+export type NewInstrument = NonNullable<CreatePortfolioTransaction["instrument"]>;
+/** Keeps a new instrument the same one when the form is sent again. */
+export const newInstrumentKeyOf = (instrument: NewInstrument | undefined) => instrument?.externalId.split(":").at(-1) ?? crypto.randomUUID();
+
+/**
+ * `newInstrumentKey` ends the external ID of an instrument that is recorded
+ * here. `queued` are the ones that wait to be sent with another transaction:
+ * they have no ID yet, so the form knows them by their external ID.
+ */
+export function toRequest(form: TransactionForm, newInstrumentKey: string, queued: readonly NewInstrument[] = []): CreatePortfolioTransaction {
+  const waiting = queued.find(({ externalId }) => externalId === form.instrumentId);
   const symbol = form.instrumentSymbol.trim().toUpperCase();
   const name = form.instrumentName.trim();
   const notes = form.notes.trim();
@@ -136,7 +149,7 @@ export function toRequest(form: TransactionForm, newInstrumentKey: string): Crea
     ...(form.goalId ? { goalId: form.goalId } : {}),
     ...(form.recommendationId ? { recommendationId: form.recommendationId } : {}),
     ...(UNIT_TRANSACTION_TYPES.has(form.type) ? { quantity: form.quantity, unitPrice: form.unitPrice } : {}),
-    ...(!INSTRUMENT_TRANSACTION_TYPES.has(form.type) ? {} : !form.isNewInstrument ? { instrumentId: form.instrumentId } : {
+    ...(!INSTRUMENT_TRANSACTION_TYPES.has(form.type) ? {} : !form.isNewInstrument ? waiting ? { instrument: waiting } : { instrumentId: form.instrumentId } : {
       instrument: {
         externalId: `manual:${(symbol || name).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80)}:${newInstrumentKey}`,
         assetClass: form.assetClass,

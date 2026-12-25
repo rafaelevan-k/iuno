@@ -453,7 +453,7 @@ describe("the deposits", () => {
     const { queryClient } = await open();
     const timesLoaded = () => requests.loaded.filter((path) => path === "/api/v1/portfolio/contributions").length;
     expect(timesLoaded()).toBe(1);
-    act(() => refreshLedger(queryClient));
+    await act(() => refreshLedger(queryClient));
     await waitFor(() => expect(timesLoaded()).toBe(2));
   });
 });

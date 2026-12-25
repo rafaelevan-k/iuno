@@ -1,4 +1,4 @@
-import { WORKER_ADDRESS, type PageMessage, type WorkerMessage } from "@/service-worker/shared";
+import { SEND_CHANGES, WORKER_ADDRESS, type PageMessage, type WorkerMessage } from "@/service-worker/shared";
 import { reloadPage } from "./reload";
 
 type Handlers = {
@@ -45,6 +45,19 @@ export function connectServiceWorker({ onUpdate, onCatalogChanged }: Handlers) {
   // Iuno works without it, for example when the browser refuses its storage.
   start().catch(() => undefined);
   return () => stopped.abort();
+}
+
+/** What this browser can have and TypeScript does not know, because not every browser has it. */
+type WithBackgroundSync = ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } };
+
+/**
+ * For changes that only exist here. Where the browser can, it sends them once
+ * there is a connection, also after Iuno is closed. It is also asked not to
+ * clear them away when the device runs out of space.
+ */
+export function sendInBackground() {
+  void navigator.storage?.persist?.().catch(() => undefined);
+  void navigator.serviceWorker?.getRegistration().then((registration?: WithBackgroundSync) => registration?.sync?.register(SEND_CHANGES)).catch(() => undefined);
 }
 
 /** While developing, pages change all the time, and one from an earlier build would hide that. */

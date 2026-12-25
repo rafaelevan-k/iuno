@@ -23,10 +23,12 @@ import { toast } from "@/components/ui/toast";
 import { requestAddress } from "@/features/recommendations/request-address";
 import { isUsable } from "@/features/recommendations/request-values";
 import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
+import { NotYetCounted } from "@/features/sync/pending-notice";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useArchivedGoals, useArchiveGoal, useGoals, useSetGoalStatus } from "@/lib/queries/goals";
+import { usePending } from "@/lib/offline/pending";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { GoalCard } from "./goal-card";
 import { GoalForm } from "./goal-form";
@@ -142,6 +144,7 @@ const sum = (amounts: (string | null)[]) => amounts.reduce((total, amount) => to
 /** The active goals together, next to what is available for them. */
 function Totals({ goals }: { goals: Goal[] }) {
   const { data: baseline, isPending, isError } = useFinancialBaseline();
+  const pending = usePending();
   const funded = sum(goals.map(({ progress }) => progress.fundedAmount));
   // Not the targets minus what is there: what one goal has too much does not help another.
   const missing = sum(goals.map(({ progress }) => progress.remainingAmount));
@@ -153,6 +156,7 @@ function Totals({ goals }: { goals: Goal[] }) {
         <h2 className="m-0 text-sm font-medium text-muted-foreground">Terkumpul untuk semua tujuan aktif</h2>
         <HeroAmount value={fromMinor(funded)} />
         <p className="m-0 text-xs text-muted-foreground">{describeMissing(goals, missing)}</p>
+        <NotYetCounted pending={pending} />
       </div>
       <dl className="m-0 grid gap-x-4 gap-y-5 border-t border-border pt-5 xs:grid-cols-2">
         <Figure term="Kontribusi yang dibutuhkan per bulan" note={overdue > 0 ? `Belum termasuk ${overdue} tujuan yang tanggalnya sudah lewat` : `Untuk ${goals.length} tujuan aktif`}><Money value={fromMinor(required)} /></Figure>

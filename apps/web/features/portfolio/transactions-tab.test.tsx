@@ -170,21 +170,21 @@ describe("cancelling", () => {
     await user.click(await askToCancel(user));
     expect(await screen.findByText("Transaksi dibatalkan")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Setoran awal")).toBeNull());
-    expect(requests.sent).toMatchObject([{ method: "DELETE", ifMatch: `"${deposit.version}"` }]);
+    expect(requests.changes).toMatchObject([{ operation: "delete", entityId: deposit.id, base: { version: deposit.version } }]);
   });
 
-  it("closes and reloads when the entry turned out to be outdated", async () => {
+  it("closes and reloads when the entry was changed somewhere else", async () => {
     const { user } = await renderPortfolio();
     const confirm = await askToCancel(user);
     server.use(...scenarios.outdated());
     requests.loaded = [];
     await user.click(confirm);
-    expect(await screen.findByText("Pembatalan gagal")).toBeInTheDocument();
+    expect(await screen.findByText("Perlu kamu pilih")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(requests.loaded.some((path) => path.startsWith("/api/v1/portfolio/transactions?"))).toBe(true));
   });
 
-  it("repeats the same key when it is confirmed again", async () => {
+  it("repeats the same change when it is confirmed again", async () => {
     const { user } = await renderPortfolio();
     await askToCancel(user);
     server.use(...scenarios.offline());
@@ -193,6 +193,6 @@ describe("cancelling", () => {
       await waitFor(() => expect(requests.sent).toHaveLength(times));
       await dialog().findByRole("button", { name: "Ya, batalkan" });
     }
-    expect(requests.sent[1]?.key).toBe(requests.sent[0]?.key);
+    expect(requests.changes[1]).toEqual(requests.changes[0]);
   });
 });

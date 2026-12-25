@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reportAnswer } from "@/lib/offline/connection";
-import { forgetEverything, readSnapshot } from "@/lib/offline/store";
+import { claim, forgetEverything, readSnapshot } from "@/lib/offline/store";
 import { summaryQuery, usePortfolioSummary } from "@/lib/queries/portfolio";
 import { useServiceStatus } from "@/lib/queries/service";
 import { useAccount } from "@/lib/queries/session";
@@ -15,6 +15,7 @@ import { expectNoAxeViolations } from "@/test/axe";
 import { moneyMarketFund, summary } from "@/test/fixtures";
 import { goalHandlers, makeGoal } from "@/test/goal-handlers";
 import { ledgerHandlers, scenarios } from "@/test/handlers";
+import { ACCOUNT, depositOf, leaveChange } from "@/test/queue";
 import { renderPage } from "@/test/render";
 import { recordRequests } from "@/test/requests";
 import { server } from "@/test/server";
@@ -51,7 +52,11 @@ async function visitThen() {
 }
 const note = () => screen.getByRole("status");
 
-beforeEach(async () => { await forgetEverything(); serve(); });
+beforeEach(async () => {
+  window.history.replaceState(null, "", "/dashboard");
+  await forgetEverything();
+  serve();
+});
 afterEach(() => { vi.useRealTimers(); act(reportAnswer); });
 
 it("is silent while everything works", async () => {
@@ -163,4 +168,40 @@ it("only counts as gone when the service itself does not answer", async () => {
   await screen.findByText("Tersambung");
   await screen.findByText(`Kas ${summary.cashBalance}`);
   expect(note()).toBeEmptyDOMElement();
+});
+
+describe("changes that wait on this device", () => {
+  beforeEach(() => claim(ACCOUNT));
+  const leaveDeposit = (...outcome: Parameters<typeof leaveChange> extends [unknown, ...infer Rest] ? Rest : never) => leaveChange({ entity: "transaction", data: depositOf("1000") }, ...outcome);
+
+  it("are counted, with the way to them, also without a connection", async () => {
+    await leaveDeposit();
+    await leaveDeposit();
+    const { container } = renderPage(<Page />);
+    await waitFor(() => expect(note()).toHaveTextContent(/^2 perubahan sedang dikirim\. Lihat$/));
+    expect(screen.getByRole("link", { name: "Lihat" })).toHaveAttribute("href", "/sync");
+    // Nothing on the page is old, so there is nothing to load again.
+    expect(screen.queryByRole("button", { name: "Coba lagi" })).toBeNull();
+    await expectNoAxeViolations(container);
+    goOffline();
+    act(() => { window.dispatchEvent(new Event("offline")); });
+    await waitFor(() => expect(note()).toHaveTextContent(/Iuno belum bisa dihubungi\..*2 perubahan menunggu dikirim\./));
+    expect(screen.getByRole("button", { name: "Coba lagi" })).toBeVisible();
+  });
+
+  it.each([["were refused", { code: "PORTFOLIO_CONFLICT" }], ["need a choice", "conflict"]] as const)("come first when they %s", async (_case, outcome) => {
+    await leaveDeposit();
+    await leaveDeposit(outcome);
+    renderPage(<Page />);
+    await waitFor(() => expect(note()).toHaveTextContent("1 perubahan perlu kamu periksa."));
+  });
+
+  it("are not repeated above the page that lists them", async () => {
+    window.history.replaceState(null, "", "/sync");
+    await leaveDeposit();
+    renderPage(<Page />);
+    await screen.findByText(`Kas ${summary.cashBalance}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(note()).toBeEmptyDOMElement();
+  });
 });

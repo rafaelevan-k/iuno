@@ -16,6 +16,7 @@ import { describeAuthError, describeReturnedError } from "@/lib/auth/errors";
 import { leaveFor } from "@/lib/auth/leave";
 import { loginPath } from "@/lib/auth/redirect";
 import { moonShareAt } from "@/lib/moon-phase";
+import { countUnsent } from "@/lib/offline/queue";
 import { useSignInOptions } from "@/lib/queries/session";
 import { useNow } from "@/lib/use-now";
 
@@ -33,11 +34,15 @@ export function Login({ next, expired = false, returnedError }: LoginProps) {
   const options = useSignInOptions();
   const [twoFactor, setTwoFactor] = useState(false);
   const [pending, setPending] = useState(false);
+  const [unsent, setUnsent] = useState(0);
   const [error, setError] = useState(returnedError === undefined ? null : describeReturnedError(returnedError));
 
   useEffect(() => {
     // After a refused request, trusting the session again could send the user back and forth forever.
-    if (expired) return;
+    if (expired) {
+      void countUnsent().then(setUnsent);
+      return;
+    }
     getAccount().then((account) => { if (account !== null) leaveFor(next); }, () => undefined);
   }, [expired, next]);
 
@@ -81,7 +86,7 @@ export function Login({ next, expired = false, returnedError }: LoginProps) {
             <h1 id="login-heading" className="m-0 text-[clamp(1.75rem,1.5rem+1vw,2.25rem)] leading-tight font-semibold tracking-hero">{heading}</h1>
             {creating && !twoFactor && <p className="m-0 text-sm leading-relaxed text-muted-foreground">Pakai email yang diatur sebagai pemilik Iuno. Akun hanya bisa dibuat sekali.</p>}
           </div>
-          {expired && !twoFactor && error === null && <p role="status" className="m-0 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">Sesimu sudah berakhir. Masuk lagi untuk melanjutkan.</p>}
+          {expired && !twoFactor && error === null && <p role="status" className="m-0 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">Sesimu sudah berakhir. Masuk lagi untuk melanjutkan.{unsent > 0 && ` ${unsent} perubahan yang belum terkirim masih aman di perangkat ini, dan dikirim setelah kamu masuk.`}</p>}
           {error !== null && <p role="alert" className="m-0 rounded-md bg-negative/10 px-4 py-3 text-sm leading-relaxed">{error}</p>}
 
           {options.isPending && <LoginSkeleton />}

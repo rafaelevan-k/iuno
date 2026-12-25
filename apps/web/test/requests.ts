@@ -1,3 +1,4 @@
+import type { SyncOperationInput } from "@iuno/contracts";
 import { afterEach, beforeEach } from "vitest";
 import { server } from "./server";
 
@@ -5,7 +6,14 @@ export type Sent = { method: string; path: string; key: string | null; ifMatch: 
 
 /** Keeps every change the page sent and everything it loaded, both in order. */
 export function recordRequests() {
-  const record = { sent: [] as Sent[], loaded: [] as string[] };
+  const record = {
+    sent: [] as Sent[],
+    loaded: [] as string[],
+    /** The transactions and journal entries among what was sent, one by one. */
+    get changes() {
+      return record.sent.flatMap(({ path, body }) => path === "/api/v1/sync/batch" ? (body as { operations: SyncOperationInput[] }).operations : []);
+    },
+  };
   beforeEach(() => {
     record.sent = [];
     record.loaded = [];

@@ -1,19 +1,15 @@
-import type { CreatePortfolioTransaction, PerformancePeriod, PortfolioTransaction } from "@iuno/contracts";
-import { infiniteQueryOptions, keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { PerformancePeriod } from "@iuno/contracts";
+import { infiniteQueryOptions, keepPreviousData, queryOptions, useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
 import type { TransactionFilters } from "@/features/portfolio/transaction-filters";
 import { IunoApiError } from "@/lib/api/client";
 import {
-  createPortfolioTransaction,
   getPortfolioContributions,
   getPortfolioPerformance,
   getPortfolioSummary,
   getPortfolioTransaction,
   getPortfolioTransactions,
-  replacePortfolioTransaction,
-  voidPortfolioTransaction,
 } from "@/lib/api/portfolio";
 import { goalKeys } from "./goals";
-import { instrumentKeys } from "./instruments";
 import { scenarioKeys } from "./scenarios";
 
 export const portfolioKeys = {
@@ -64,39 +60,10 @@ export const useTransactionsFollowing = (recommendationId: string) => useQuery(f
 export const useTransaction = (id: string) => useQuery({ queryKey: portfolioKeys.transaction(id), queryFn: () => getPortfolioTransaction(id) });
 
 /** The progress of a goal and a simulation are calculated from the ledger. */
-export function refreshLedger(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: portfolioKeys.all });
-  void queryClient.invalidateQueries({ queryKey: goalKeys.all });
-  void queryClient.invalidateQueries({ queryKey: scenarioKeys.results });
-}
+export const refreshLedger = (queryClient: QueryClient) =>
+  Promise.all([portfolioKeys.all, goalKeys.all, scenarioKeys.results].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
 /** The ledger on screen is behind, or the change may have been saved after all. */
 export function ledgerMayDiffer(error: unknown) {
   return error instanceof IunoApiError && ([404, 409, 412].includes(error.status) || error.code === "TIMEOUT" || error.code === "INVALID_RESPONSE");
-}
-
-/** One key per intended change: keep it when sending the same change again. */
-type Keyed = { idempotencyKey: string };
-
-/** Records a transaction, or corrects `editing`. */
-export function useSaveTransaction() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ editing, input, idempotencyKey }: Keyed & { editing: PortfolioTransaction | null; input: CreatePortfolioTransaction }) =>
-      editing === null ? createPortfolioTransaction(input, idempotencyKey) : replacePortfolioTransaction(editing, input, idempotencyKey),
-    onSuccess: (_saved, { input }) => {
-      refreshLedger(queryClient);
-      if (input.instrument) void queryClient.invalidateQueries({ queryKey: instrumentKeys.all });
-    },
-    onError: (error) => { if (ledgerMayDiffer(error)) refreshLedger(queryClient); },
-  });
-}
-
-export function useVoidTransaction() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ entry, idempotencyKey }: Keyed & { entry: PortfolioTransaction }) => voidPortfolioTransaction(entry, idempotencyKey),
-    onSuccess: () => refreshLedger(queryClient),
-    onError: (error) => { if (ledgerMayDiffer(error)) refreshLedger(queryClient); },
-  });
 }

@@ -1,59 +1,26 @@
 import { liveQuery } from "dexie";
-import { IunoDatabase, type OwnerRow } from "./database";
+import type { OwnerRow } from "./database";
+import { database, getOwner, hasRoomForCopies, inOrder, isFull, isStillOf, makeRoom, ownerFor, writeForSure } from "./device";
 import { createKey, seal, unseal } from "./sealed";
 
 /**
- * The only way to the database on this device. Nothing here ever fails: a
- * browser can refuse its storage, for example in a private window, and Iuno
- * then simply works without it.
+ * Copies and drafts on this device; `queue.ts` has the changes. Nothing here
+ * ever fails: a browser can refuse its storage, for example in a private
+ * window, and Iuno then simply works without it.
  */
-const database = new IunoDatabase();
 
 /** Changes with the contracts. What was stored in another shape could break a page. */
 const SHAPE = process.env.CONTRACTS_SHAPE ?? "development";
 /** Everything that is always kept, and the last few recommendations that were opened. */
 const MOST_SNAPSHOTS = 40;
 
-/** One after the other, in the order asked for: the draft that was written last has to be the one that stays. */
-let last: Promise<unknown> = Promise.resolve();
-function inOrder<Result>(work: () => Promise<Result>, otherwise: Result): Promise<Result> {
-  const result = last.then(work).catch(() => otherwise);
-  last = result;
-  return result;
-}
-
-const getOwner = () => database.owner.get("owner");
-
-/** Another tab may have signed out while this was being encrypted. */
-const isStillOf = async (owner: OwnerRow) => (await getOwner())?.keyId === owner.keyId;
-
 /** What arrived before it was clear whose it is. */
 const waiting = new Map<string, { data: unknown; savedAt: number }>();
 let claimed = false;
-let hasRoom = true;
-let tellNoRoom = () => {};
-
-/** Called when the device is full. The snapshots are gone by then, and there are no new ones during this visit. */
-export function onNoRoom(listener: () => void) {
-  tellNoRoom = listener;
-  return () => { tellNoRoom = () => {}; };
-}
-
-/** Dexie wraps what the browser says, and a full disk can also show only when the transaction ends. */
-const isFull = (error: unknown): boolean =>
-  error instanceof Error && (error.name === "QuotaExceededError" || isFull((error as { inner?: unknown }).inner));
-
-/** What the server still has makes room for what only exists here. */
-async function makeRoom() {
-  hasRoom = false;
-  waiting.clear();
-  await database.snapshots.clear();
-  tellNoRoom();
-}
 
 async function putSnapshot(query: string, { data, savedAt }: { data: unknown; savedAt: number }) {
   const owner = await getOwner();
-  if (owner === undefined || !hasRoom) return;
+  if (owner === undefined || !hasRoomForCopies()) return;
   const sealed = await seal(owner.key, `snapshots:${query}`, data);
   try {
     await database.transaction("rw", database.owner, database.snapshots, async () => {
@@ -95,7 +62,7 @@ export const readSnapshot = (query: string) => inOrder(async () => {
   return { data: await unseal(owner.key, `snapshots:${query}`, row), savedAt: row.savedAt };
 }, null);
 
-/** The session is over, possibly because another device ended it. What was not saved yet stays for when the same user is back. */
+/** The session is over, possibly because another device ended it. What the server does not have yet stays for when the same user is back. */
 export function forgetSnapshots() {
   claimed = false;
   waiting.clear();
@@ -109,11 +76,6 @@ export function forgetEverything() {
   return inOrder(() => database.delete({ disableAutoOpen: false }), undefined);
 }
 
-const ownerFor = async (accountId: string) => {
-  const owner = await getOwner();
-  return owner?.accountId === accountId ? owner : undefined;
-};
-
 export const readDraftOf = (accountId: string, entry: string) => inOrder(async () => {
   const [owner, row] = await Promise.all([ownerFor(accountId), database.drafts.get(entry)]);
   return owner && row ? await unseal(owner.key, `drafts:${entry}`, row) : null;
@@ -124,18 +86,11 @@ export const keepDraftOf = (accountId: string, entry: string, draft: unknown) =>
   const owner = await ownerFor(accountId);
   if (owner === undefined) return false;
   const sealed = await seal(owner.key, `drafts:${entry}`, draft);
-  const put = () => database.transaction("rw", database.owner, database.drafts, async () => {
+  return writeForSure(() => database.transaction("rw", database.owner, database.drafts, async () => {
     if (!await isStillOf(owner)) return false;
     await database.drafts.put({ entry, ...sealed });
     return true;
-  });
-  try {
-    return await put();
-  } catch (error) {
-    if (!isFull(error)) return false;
-    await makeRoom();
-    return await put();
-  }
+  }));
 }, false);
 
 export const removeDraftOf = (entry: string) => inOrder(() => database.drafts.delete(entry), undefined);

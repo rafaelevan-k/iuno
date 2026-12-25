@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Caches } from "@/test/caches";
+import type { Sending } from "@/lib/offline/send";
+import { SEND_CHANGES } from "./shared";
 import { startWorker } from "./stand-in";
 
 const HTML = '<script src="/_next/static/a.js"></script>';
@@ -229,6 +231,45 @@ describe("the catalog", () => {
     const kept = [...caches.stored.get("iuno-catalog")!.keys()];
     expect(kept).toHaveLength(60);
     expect(kept.at(-1)).toContain("cursor=69");
+  });
+});
+
+describe("sending changes behind the scenes", () => {
+  const sending = async (sending: Partial<Sending>) => {
+    const send = vi.fn(async (): Promise<Sending> => ({ end: "done", results: [], ...sending }));
+    const worker = startWorker(build, caches, send);
+    await worker.install();
+    await worker.activate();
+    await worker.ask(CATALOG);
+    return { worker, send };
+  };
+  const result = { id: "1", status: "completed", outcome: "applied", entityId: "2", version: 1 } as const;
+  const hasCatalog = () => caches.addresses.some((address) => address.includes("instruments"));
+
+  it("happens when the browser says so, and only for this", async () => {
+    const { worker, send } = await sending({});
+    await worker.sync("something-else");
+    expect(send).not.toHaveBeenCalled();
+    await worker.sync(SEND_CHANGES);
+    expect(send).toHaveBeenCalledOnce();
+    expect(hasCatalog()).toBe(true);
+  });
+
+  it("forgets the catalog, which a new transaction can add to", async () => {
+    const { worker } = await sending({ results: [result] });
+    expect(hasCatalog()).toBe(true);
+    await worker.sync(SEND_CHANGES);
+    expect(hasCatalog()).toBe(false);
+  });
+
+  it.each(["unreachable", "later"] as const)("asks the browser for another time when it ends with %s", async (end) => {
+    const { worker } = await sending({ end });
+    await expect(worker.sync(SEND_CHANGES)).rejects.toThrow(end);
+  });
+
+  it("leaves it to the page when the user has to sign in", async () => {
+    const { worker } = await sending({ end: "signed-out" });
+    await expect(worker.sync(SEND_CHANGES)).resolves.toBeUndefined();
   });
 });
 

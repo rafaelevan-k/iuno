@@ -43,7 +43,7 @@ const toast = {
   success: (title: string, description?: string, action?: Action) => sonner.success(title, { description, duration: action ? 15_000 : 5000, action }),
   error: (title: string, description?: string, action?: Action) => sonner.error(title, { description, duration: Infinity, action }),
   /** Why nothing happened. Pressing again does not add another one. */
-  info: (title: string, description: string) => sonner.info(title, { id: "info", description, duration: 6000 }),
+  info: (title: string, description?: string) => sonner.info(title, { id: "info", description, duration: 6000 }),
   /** For something that can wait. There is only one at a time, and it stays until dismissed. */
   notice: (title: string, description: string, action: Action) => sonner.info(title, { id: "notice", icon: <Icon name="moon" className="size-4 text-moonlight" />, description, duration: Infinity, action }),
   dismiss: sonner.dismiss,

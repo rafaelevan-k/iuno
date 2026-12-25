@@ -179,7 +179,7 @@ describe("the end", () => {
 describe("a device without room", () => {
   it("gives up on the snapshots for this visit, and says so once", async () => {
     const onFull = vi.fn();
-    store.onNoRoom(onFull);
+    (await import("./device")).onNoRoom(onFull);
     await store.claim("me");
     await store.keepSnapshot("goals", 1);
     const refused = refuse(FULL, (table) => table === "snapshots");

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast, Toaster } from "@/components/ui/toast";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import { readDraft, writeDraft, type JournalValues } from "@/lib/journal-drafts";
+import { isConnected, reportNoAnswer } from "@/lib/offline/connection";
 import { claim, forgetEverything, keepDraftOf } from "@/lib/offline/store";
 import { authHandlers } from "@/test/auth-handlers";
 import { expectNoAxeViolations } from "@/test/axe";
@@ -15,13 +16,14 @@ import { emptySummary, moneyMarketFund, subscription } from "@/test/fixtures";
 import { ledgerHandlers } from "@/test/handlers";
 import { journalHandlers, makeEntry } from "@/test/journal-handlers";
 import { onboardingHandlers } from "@/test/onboarding-handlers";
-import { invalid, problem } from "@/test/problems";
+import { problem } from "@/test/problems";
 import { makeRecommendation, recommendationHandlers } from "@/test/recommendation-handlers";
 import { renderPage } from "@/test/render";
 import { choose, dialog } from "@/test/render-portfolio";
 import { recordRequests } from "@/test/requests";
 import { makeReview, reviewHandlers } from "@/test/review-handlers";
 import { server } from "@/test/server";
+import { batchHandler, failure, refuseBatch } from "@/test/sync-server";
 import { Journal } from "./journal";
 import { EMPTY } from "./journal-form-values";
 
@@ -70,6 +72,8 @@ async function open(entries: JournalEntry[] = [], { address = "/behavior", revie
   return { user: userEvent.setup(), ...journal, ...view };
 }
 
+type Opened = Awaited<ReturnType<typeof open>>;
+
 function entriesOnScreen() {
   const list = screen.queryByRole("list", { name: "Entri jurnal" });
   return list === null ? [] : within(list).getAllByRole("button").map((button) => button.textContent);
@@ -111,9 +115,9 @@ describe("writing", () => {
     await save(user);
     await closed();
     expect(requests.sent).toHaveLength(1);
-    expect(requests.sent[0]).toMatchObject({
-      method: "POST", path: "/api/v1/journal",
-      body: { thesis: "Dana darurat lebih penting.", expectation: null, emotion: null, reviewOn: null, instrumentId: null, transactionId: null, recommendationId: null, aiAllowed: false },
+    expect(requests.changes[0]).toMatchObject({
+      entity: "journal_entry", operation: "create",
+      data: { thesis: "Dana darurat lebih penting.", expectation: null, emotion: null, reviewOn: null, instrumentId: null, transactionId: null, recommendationId: null, aiAllowed: false },
     });
     expect(state.entries).toHaveLength(1);
     expect(entriesOnScreen()).toEqual(["Dana darurat lebih penting."]);
@@ -134,7 +138,7 @@ describe("writing", () => {
     await choose(user, /^Rekomendasi/, /Pertimbangkan/);
     await save(user);
     await closed();
-    expect(requests.sent[0]!.body).toEqual({
+    expect(requests.changes[0]).toHaveProperty("data", {
       thesis: "Mulai dari dana kas.", expectation: "Naik pelan.", emotion: "calm", reviewOn: shiftDate(30),
       instrumentId: FUND.id, transactionId: subscription.id, recommendationId: RECOMMENDATION.id, aiAllowed: false,
     });
@@ -158,7 +162,7 @@ describe("writing", () => {
     await save(user);
     await closed();
     expect(requests.sent).toHaveLength(1);
-    expect(requests.sent[0]!.body).toMatchObject({ instrumentId: null });
+    expect(requests.changes[0]).toMatchObject({ data: { instrumentId: null } });
   });
 
   it("only takes a review date that is still to come", async () => {
@@ -186,7 +190,7 @@ describe("writing", () => {
 
   it("puts what the API rejects next to its field", async () => {
     const { user } = await open();
-    server.use(http.post("*/v1/journal", ({ request }) => invalid(request, [{ path: ["body", "transactionId"], code: "custom", message: "Transaksi ini tidak ditemukan." }])));
+    server.use(batchHandler(({ id }) => failure(id, "VALIDATION_ERROR", "", { issues: [{ path: ["data", "transactionId"], code: "custom", message: "Transaksi ini tidak ditemukan." }] })));
     await write(user);
     type(thesis(), "Coba dulu.");
     await save(user);
@@ -194,17 +198,30 @@ describe("writing", () => {
     expect(screen.getByRole("combobox", { name: /^Transaksi/ })).toHaveFocus();
   });
 
-  it("sends the same text under the same key after a lost answer", async () => {
-    const { user } = await open();
-    server.use(http.post("*/v1/journal", () => HttpResponse.error(), { once: true }));
+  it("is kept on this device while the server cannot be reached, and can still be changed", async () => {
+    const { user, handlers } = await open();
+    server.use(refuseBatch(() => HttpResponse.error()));
     await write(user);
     type(thesis(), "Coba dulu.");
     await save(user);
-    expect(await dialog().findByRole("alert")).toHaveTextContent(/belum bisa dihubungi/);
+    await closed();
+    expect(await screen.findByText("Tersimpan di perangkat ini")).toBeVisible();
+    expect(await draftFor(null)).toBeNull();
+    const waiting = within(await screen.findByRole("region", { name: /^Belum terkirim/ }));
+    expect(waiting.getByRole("listitem", { name: "Coba dulu." })).toHaveTextContent(/Jurnal baru.*Belum terkirim/);
+    await expectNoAxeViolations(document.body);
+
+    await user.click(waiting.getByRole("button", { name: "Ubah" }));
+    await screen.findByRole("dialog", { name: "Ubah jurnal" });
+    expect(thesis()).toHaveValue("Coba dulu.");
+    type(thesis(), "Sudah kupikirkan.");
+    server.use(...handlers);
     await save(user);
     await closed();
-    expect(requests.sent).toHaveLength(2);
-    expect(requests.sent[1]!.key).toBe(requests.sent[0]!.key);
+    await waitFor(() => expect(entriesOnScreen()).toEqual(["Sudah kupikirkan."]));
+    // The server may have had the first one, so the second one builds on it.
+    expect(requests.changes.slice(1)).toMatchObject([{ operation: "create", data: { thesis: "Coba dulu." } }, { operation: "update", base: { operationId: requests.changes[0]!.id } }]);
+    expect(screen.queryByRole("region", { name: /^Belum terkirim/ })).toBeNull();
   });
 });
 
@@ -223,7 +240,7 @@ describe("the draft", () => {
     expect(within(screen.getByRole("region", { name: "Draf" })).getByText(/dipulihkan/)).toBeVisible();
     await save(user);
     await closed();
-    expect(requests.sent.at(-1)!.body).toMatchObject({ thesis: "Belum selesai menul", emotion: "unsure" });
+    expect(requests.changes.at(-1)).toMatchObject({ data: { thesis: "Belum selesai menul", emotion: "unsure" } });
     expect(await screen.findByRole("button", { name: "Tulis jurnal" })).toBeVisible();
     expect(await draftFor(null)).toBeNull();
   });
@@ -303,7 +320,7 @@ describe("the draft", () => {
 
   it("says so when the browser does not keep it, and still saves the entry", async () => {
     const { user, state } = await open();
-    vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    for (const write of ["put", "add"] as const) vi.spyOn(IDBObjectStore.prototype, write).mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
     await write(user);
     expect(dialog().getByText(/Draf tersimpan terenkripsi di perangkat ini/)).toBeVisible();
     type(thesis(), "Tanpa draf.");
@@ -349,7 +366,7 @@ describe("the permission for AI", () => {
     expect(permission()).not.toBeChecked();
     await save(user);
     await closed();
-    expect(requests.sent.at(-1)!.body).toMatchObject({ thesis: "Boleh dibaca.", aiAllowed: false });
+    expect(requests.changes.at(-1)).toMatchObject({ data: { thesis: "Boleh dibaca.", aiAllowed: false } });
   });
 
   it("follows the saved entry when a draft of it is restored", async () => {
@@ -384,60 +401,28 @@ describe("the permission for AI", () => {
 });
 
 describe("a change from somewhere else", () => {
-  async function conflict(before: Partial<JournalEntry>, after: Partial<JournalEntry>) {
-    const entry = makeEntry({ thesis: "Awal.", ...before });
+  it.each([
+    ["was changed", (entry: JournalEntry, { change }: Opened) => change({ ...entry, version: 2, thesis: "Dari ponsel." }), "Dari ponsel."],
+    ["was removed", (entry: JournalEntry, { state }: Opened) => { state.removed.add(entry.id); }, null],
+  ])("leaves the choice to the user when the entry %s", async (_case, happen, onScreen) => {
+    const entry = makeEntry({ thesis: "Awal." });
     const view = await open([entry]);
     await edit(view.user, "Awal.");
     type(thesis(), "Tulisanku.");
-    view.change({ ...entry, version: 2, thesis: "Dari ponsel.", ...after });
+    happen(entry, view);
     await save(view.user, "Simpan perubahan");
-    const newer = within(await screen.findByRole("region", { name: "Versi terbaru" }));
-    expect(newer.getByText("Dari ponsel.")).toBeVisible();
-    return { ...view, newer };
-  }
-
-  it("can be taken over", async () => {
-    const { user, newer, state } = await conflict({}, { reviewOn: shiftDate(3) });
-    await user.click(newer.getByRole("button", { name: "Pakai isi yang sekarang" }));
-    expect(thesis()).toHaveValue("Dari ponsel.");
-    expect(thesis()).toHaveFocus();
-    expect(window.localStorage).toHaveLength(0);
-    await save(user, "Simpan perubahan");
     await closed();
-    expect(state.entries[0]).toMatchObject({ thesis: "Dari ponsel.", version: 2 });
-  });
+    expect(await screen.findByText("Perlu kamu pilih", { selector: "[data-title]" })).toBeVisible();
+    const waiting = within(await screen.findByRole("region", { name: /^Belum terkirim/ }));
+    expect(waiting.getByRole("listitem", { name: "Tulisanku." })).toHaveTextContent(/juga diubah dari tempat lain/);
+    expect(waiting.queryByRole("button")).toBeNull();
 
-  it("can be replaced, knowing what it says", async () => {
-    const { user, newer, state } = await conflict({}, {});
-    await user.click(newer.getByRole("button", { name: "Lanjutkan tulisanku" }));
-    expect(thesis()).toHaveValue("Tulisanku.");
-    await save(user, "Simpan perubahan");
-    await closed();
-    expect(state.entries[0]).toMatchObject({ thesis: "Tulisanku.", version: 3 });
-    expect(requests.sent.at(-1)).toMatchObject({ ifMatch: '"2"' });
-  });
-
-  it("does not turn the permission for AI back on", async () => {
-    const { user, newer, state } = await conflict({ aiAllowed: true }, { aiAllowed: false });
-    await user.click(newer.getByRole("button", { name: "Lanjutkan tulisanku" }));
-    expect(permission()).not.toBeChecked();
-    await save(user, "Simpan perubahan");
-    await closed();
-    expect(state.entries[0]).toMatchObject({ thesis: "Tulisanku.", aiAllowed: false });
-  });
-
-  it("does not lose the text when the entry was removed", async () => {
-    const entry = makeEntry({ thesis: "Awal." });
-    const { user, state } = await open([entry]);
-    await edit(user, "Awal.");
-    type(thesis(), "Tulisanku.");
-    state.removed.add(entry.id);
-    await save(user, "Simpan perubahan");
-    expect(await dialog().findByRole("alert")).toHaveTextContent(/sudah dihapus dari tempat lain/);
-    await save(user, "Simpan perubahan");
-    await closed();
-    expect(requests.sent.at(-1)).toMatchObject({ method: "POST", path: "/api/v1/journal", body: { thesis: "Tulisanku." } });
-    expect(window.localStorage).toHaveLength(0);
+    if (onScreen === null) return;
+    await waitFor(() => expect(entriesOnScreen()).toEqual([onScreen]));
+    await view.user.click(screen.getByRole("button", { name: onScreen }));
+    expect(dialog().getByRole("status")).toHaveTextContent(/sampai kamu memilih/);
+    expect(dialog().queryByRole("button", { name: "Ubah" })).toBeNull();
+    expect(dialog().queryByRole("button", { name: "Hapus" })).toBeNull();
   });
 });
 
@@ -469,13 +454,64 @@ describe("removing", () => {
     expect(again!.key).toBe(lost!.key);
   });
 
-  it("leaves the entry when it fails", async () => {
+  it("leaves the entry when the server refuses", async () => {
     const { user } = await open([makeEntry({ thesis: "Hapus aku." })]);
-    server.use(http.delete("*/v1/journal/:id", () => HttpResponse.error()));
+    server.use(batchHandler(({ id }) => failure(id, "PORTFOLIO_CONFLICT", "Belum bisa.")));
     await user.click(screen.getByRole("button", { name: "Hapus aku." }));
     await user.click(dialog().getByRole("button", { name: "Hapus" }));
     expect(await screen.findByText("Jurnal belum dihapus")).toBeVisible();
     expect(dialog().getByText("Hapus aku.")).toBeVisible();
+    expect(screen.queryByRole("region", { name: /^Belum terkirim/, hidden: true })).toBeNull();
+  });
+
+  it("waits on this device without a connection, and undoing it takes it back", async () => {
+    const { user, state } = await open([makeEntry({ thesis: "Hapus aku." })]);
+    act(() => reportNoAnswer());
+    await user.click(screen.getByRole("button", { name: "Hapus aku." }));
+    await user.click(dialog().getByRole("button", { name: "Hapus" }));
+    await closed();
+    // The server still has it, so it stays on screen with what is going to happen.
+    expect(screen.getByRole("button", { name: "Hapus aku." }).closest("li")).toHaveTextContent("Penghapusan jurnal belum terkirim");
+    await user.click(await screen.findByRole("button", { name: "Urungkan" }));
+    expect(await screen.findByText("Jurnal dikembalikan")).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Belum terkirim/ })).toBeNull());
+    expect(requests.sent).toEqual([]);
+    expect(state.removed.size).toBe(0);
+  });
+
+  it("brings back a change that was waiting together with the entry", async () => {
+    const { user } = await open([makeEntry({ thesis: "Awal." })]);
+    await edit(user, "Awal.");
+    type(thesis(), "Kuubah.");
+    // Whatever is still being loaded says that Iuno can be reached.
+    await waitFor(async () => { act(reportNoAnswer); await new Promise((resolve) => setTimeout(resolve, 50)); expect(isConnected()).toBe(false); });
+    await save(user, "Simpan perubahan");
+    await closed();
+    await user.click(await screen.findByRole("button", { name: "Awal." }));
+    expect(dialog().getByRole("status")).toHaveTextContent(/perubahan yang belum terkirim/);
+    await user.click(dialog().getByRole("button", { name: "Hapus" }));
+    await closed();
+    await screen.findByText(/^Penghapusan jurnal, ditulis/);
+    await user.click(await screen.findByRole("button", { name: "Urungkan" }));
+    await waitFor(() => expect(screen.getByRole("listitem", { name: "Kuubah." })).toHaveTextContent(/Perubahan jurnal/));
+    expect(requests.sent).toEqual([]);
+  });
+
+  it("is not brought back before the server certainly removed it", async () => {
+    const { user, state, handlers } = await open([makeEntry({ thesis: "Hapus aku." })]);
+    server.use(refuseBatch(() => HttpResponse.error()));
+    await user.click(screen.getByRole("button", { name: "Hapus aku." }));
+    await user.click(dialog().getByRole("button", { name: "Hapus" }));
+    await closed();
+    await user.click(await screen.findByRole("button", { name: "Urungkan" }));
+    expect(await screen.findByText("Jurnal belum dikembalikan")).toBeVisible();
+    expect(requests.sent.some(({ path }) => path.endsWith("/restore"))).toBe(false);
+    server.use(...handlers);
+    await user.click(await screen.findByRole("button", { name: "Coba lagi" }));
+    expect(await screen.findByText("Jurnal dikembalikan")).toBeVisible();
+    expect(requests.changes.at(-1)).toMatchObject({ operation: "delete" });
+    expect(state.removed.size).toBe(0);
+    await waitFor(() => expect(entriesOnScreen()).toEqual(["Hapus aku."]));
   });
 });
 

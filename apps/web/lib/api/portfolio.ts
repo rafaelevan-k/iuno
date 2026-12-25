@@ -4,19 +4,14 @@ import {
   PortfolioSummarySchema,
   PortfolioTransactionDetailSchema,
   PortfolioTransactionPageSchema,
-  PortfolioTransactionSchema,
-  type CreatePortfolioTransaction,
   type CursorPage,
   type PerformancePeriod,
   type PortfolioTransaction,
   type PortfolioTransactionQuery,
-  type ReplacePortfolioTransaction,
 } from "@iuno/contracts";
-import { apiRequest, mutationHeaders } from "./client";
+import { apiRequest } from "./client";
 
 const TRANSACTIONS = "/v1/portfolio/transactions";
-
-type VersionedEntry = Pick<PortfolioTransaction, "id" | "version">;
 
 /** As it is now, or as it was at `asOf`. */
 export const getPortfolioSummary = (asOf?: string) => apiRequest(`/v1/portfolio/summary${asOf ? `?${new URLSearchParams({ asOf })}` : ""}`, PortfolioSummarySchema);
@@ -37,12 +32,3 @@ export function getPortfolioTransactions(filters: TransactionListQuery): Promise
 }
 
 export const getPortfolioTransaction = (id: string) => apiRequest(`${TRANSACTIONS}/${id}`, PortfolioTransactionDetailSchema);
-
-export const createPortfolioTransaction = (input: CreatePortfolioTransaction, idempotencyKey: string) =>
-  apiRequest(TRANSACTIONS, PortfolioTransactionSchema, { method: "POST", headers: mutationHeaders(idempotencyKey), body: JSON.stringify(input) });
-
-export const replacePortfolioTransaction = (entry: VersionedEntry, input: ReplacePortfolioTransaction, idempotencyKey: string) =>
-  apiRequest(`${TRANSACTIONS}/${entry.id}`, PortfolioTransactionSchema, { method: "PUT", headers: mutationHeaders(idempotencyKey, entry.version), body: JSON.stringify(input) });
-
-export const voidPortfolioTransaction = (entry: VersionedEntry, idempotencyKey: string) =>
-  apiRequest<void>(`${TRANSACTIONS}/${entry.id}`, null, { method: "DELETE", headers: mutationHeaders(idempotencyKey, entry.version) });

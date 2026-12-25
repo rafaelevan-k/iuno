@@ -1,4 +1,5 @@
-import { KEPT_AT, OFFLINE_PAGE, STAND_INS, type PageMessage, type WorkerMessage } from "./shared";
+import type { Sending } from "@/lib/offline/send";
+import { KEPT_AT, OFFLINE_PAGE, SEND_CHANGES, STAND_INS, type PageMessage, type WorkerMessage } from "./shared";
 
 /**
  * What Iuno keeps on the device to open quickly, and without a connection.
@@ -8,6 +9,9 @@ import { KEPT_AT, OFFLINE_PAGE, STAND_INS, type PageMessage, type WorkerMessage 
  * HTML is the same for everyone) and the catalog of instruments. Everything
  * else goes to the network as if there were no worker: signing in, changes,
  * event streams, and whatever belongs to the user.
+ *
+ * It also sends the changes that were made without a connection, in case no
+ * page is open by the time there is one.
  */
 
 export type Build = {
@@ -31,10 +35,13 @@ const FRESH_MS = 30_000;
 /** After a change, a page has to see the result, not what was here before. */
 const SETTLING_MS = 30_000;
 
+/** Not in the types: only some browsers have it. */
+type SyncEvent = ExtendableEvent & { tag: string };
+
 /** Next.js answers an address with HTML or with data for a page that is open, and says so in `Vary`. Only the HTML is stored. */
 const WHOEVER_ASKS = { ignoreVary: true } as const;
 
-export function setUp(worker: ServiceWorkerGlobalScope, { version, assets, pages }: Build) {
+export function setUp(worker: ServiceWorkerGlobalScope, { version, assets, pages }: Build, sendChanges: () => Promise<Sending>) {
   const { caches, clients } = worker;
   const shellName = SHELL + version;
   const files = new Set(assets);
@@ -130,6 +137,18 @@ export function setUp(worker: ServiceWorkerGlobalScope, { version, assets, pages
     if (message === "SKIP_WAITING") event.waitUntil(worker.skipWaiting());
     // Without a connection there will be another time.
     if (message === "FILL_SHELL") event.waitUntil(fillShell().catch(() => undefined));
+  });
+
+  async function sendInBackground() {
+    const { end, results } = await sendChanges();
+    // A change can add an instrument.
+    if (results.length > 0) await caches.delete(CATALOG);
+    // The browser tries again later when this fails.
+    if (end === "unreachable" || end === "later") throw new Error(`The changes were not sent: ${end}`);
+  }
+  worker.addEventListener("sync" as "message", (event) => {
+    const sync = event as unknown as SyncEvent;
+    if (sync.tag === SEND_CHANGES) sync.waitUntil(sendInBackground());
   });
 
   worker.addEventListener("fetch", (event) => {

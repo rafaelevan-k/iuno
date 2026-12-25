@@ -1,9 +1,10 @@
 import { addressOf, ORIGIN, type Caches } from "@/test/caches";
+import type { Sending } from "@/lib/offline/send";
 import type { WorkerMessage } from "./shared";
 import { setUp, type Build } from "./worker";
 
 /** Runs the worker without a browser. `fetch` has to be a stand-in, too. */
-export function startWorker(build: Build, caches: Caches) {
+export function startWorker(build: Build, caches: Caches, sendChanges = async (): Promise<Sending> => ({ end: "done", results: [] })) {
   const listeners = new Map<string, (event: unknown) => void>();
   const told: unknown[] = [];
   let hasSkippedWaiting = false;
@@ -14,7 +15,7 @@ export function startWorker(build: Build, caches: Caches) {
     fetch: (request: RequestInfo, options?: RequestInit) => fetch(request instanceof Request ? request : addressOf(request), options),
     skipWaiting: async () => { hasSkippedWaiting = true; },
     addEventListener: (type: string, listener: (event: unknown) => void) => { listeners.set(type, listener); },
-  } as unknown as ServiceWorkerGlobalScope, build);
+  } as unknown as ServiceWorkerGlobalScope, build, sendChanges);
 
   async function dispatch(type: string, details: object = {}) {
     const work: Promise<unknown>[] = [];
@@ -29,6 +30,7 @@ export function startWorker(build: Build, caches: Caches) {
     get hasSkippedWaiting() { return hasSkippedWaiting; },
     install: async () => (await dispatch("install")).settled(),
     activate: async () => (await dispatch("activate")).settled(),
+    sync: async (tag: string) => (await dispatch("sync", { tag })).settled(),
     send: async (message: WorkerMessage) => (await dispatch("message", { data: message })).settled(),
     /** What the page gets from the worker, or undefined when the worker leaves it to the browser. */
     async ask(path: string, { method = "GET", navigates = false }: { method?: string; navigates?: boolean } = {}) {

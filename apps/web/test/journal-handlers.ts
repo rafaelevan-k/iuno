@@ -1,7 +1,8 @@
-import { JournalEntrySchema, JournalPageSchema, JournalQuerySchema, PROBLEM_CODES, WriteJournalEntrySchema, type JournalEntry, type WriteJournalEntry } from "@iuno/contracts";
+import { JournalEntrySchema, JournalPageSchema, JournalQuerySchema, PROBLEM_CODES, type JournalEntry, type SyncOperationResult, type WriteJournalEntry } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { fixture } from "./fixtures";
-import { problem, readMutation, rejectMissingKey } from "./problems";
+import { problem, rejectMissingKey } from "./problems";
+import { batchHandler, failure } from "./sync-server";
 
 export const makeEntry = (overrides: Partial<JournalEntry> = {}): JournalEntry => fixture(JournalEntrySchema, {
   id: crypto.randomUUID(), version: 1, thesis: "Menambah dana darurat dulu.", expectation: null, emotion: null, reviewOn: null, instrument: null, transaction: null, recommendation: null,
@@ -20,12 +21,32 @@ export function journalHandlers(initial: JournalEntry[] = [], linked: Partial<Li
     ({ ...rest, instrument: find("instrument", instrumentId), transaction: find("transaction", transactionId), recommendation: find("recommendation", recommendationId) });
   const store = (changed: JournalEntry) => { state.entries = state.entries.map((entry) => entry.id === changed.id ? changed : entry); };
   const receipt = ({ id, version }: JournalEntry, status = 200) => HttpResponse.json({ id, version }, { status });
-  function current(request: Request, id: unknown): JournalEntry | Response {
-    const entry = visible().find((candidate) => candidate.id === id);
-    if (!entry) return problem(request, 404, PROBLEM_CODES.resourceNotFound, "Entri jurnal ini tidak ditemukan.");
-    return request.headers.get("If-Match") === `"${entry.version}"` ? entry : problem(request, 412, PROBLEM_CODES.preconditionFailed, "Data ini sudah diubah dari tempat lain.");
-  }
-  const created = new Map<string, JournalEntry>();
+  const done = new Map<string, SyncOperationResult>();
+  const save = batchHandler((operation) => {
+    const { id, entity, entityId } = operation;
+    if (entity !== "journal_entry") return undefined;
+    const answer = (version: number): SyncOperationResult => {
+      const result: SyncOperationResult = { id, status: "completed", outcome: "applied", entityId, version };
+      done.set(id, result);
+      return result;
+    };
+    const earlier = done.get(id);
+    if (earlier) return earlier;
+    if (operation.operation === "create") {
+      state.entries.unshift(makeEntry({ ...contentOf(operation.data), id: entityId, createdAt: "2026-12-24T03:00:00.000Z", updatedAt: "2026-12-24T03:00:00.000Z" }));
+      return answer(1);
+    }
+    const entry = state.entries.find((candidate) => candidate.id === entityId);
+    if (!entry) return failure(id, PROBLEM_CODES.resourceNotFound, "Entri jurnal ini tidak ditemukan.");
+    const base = "version" in operation.base ? { version: operation.base.version } : done.get(operation.base.operationId);
+    if (state.removed.has(entityId) || base === undefined || !("version" in base) || base.version !== entry.version) return { id, status: "conflict", entityId };
+    const version = entry.version + 1;
+    if (operation.operation === "delete") {
+      state.removed.add(entityId);
+      store({ ...entry, version });
+    } else store(fixture(JournalEntrySchema, { ...entry, ...contentOf(operation.data), version, updatedAt: "2026-12-24T04:00:00.000Z" }));
+    return answer(version);
+  });
 
   const handlers: HttpHandler[] = [
     http.get("*/v1/journal", ({ request }) => {
@@ -43,30 +64,7 @@ export function journalHandlers(initial: JournalEntry[] = [], linked: Partial<Li
       const entry = visible().find(({ id }) => id === params.id);
       return entry ? HttpResponse.json(entry) : problem(request, 404, PROBLEM_CODES.resourceNotFound, "Entri jurnal ini tidak ditemukan.");
     }),
-    http.post("*/v1/journal", async ({ request }) => {
-      const input = await readMutation(request, WriteJournalEntrySchema);
-      if (input instanceof Response) return input;
-      const key = request.headers.get("Idempotency-Key")!;
-      const entry = created.get(key) ?? makeEntry({ ...contentOf(input), createdAt: "2026-12-24T03:00:00.000Z", updatedAt: "2026-12-24T03:00:00.000Z" });
-      if (!created.has(key)) state.entries.unshift(entry);
-      created.set(key, entry);
-      return receipt(entry, 201);
-    }),
-    http.put("*/v1/journal/:id", async ({ request, params }) => {
-      const input = await readMutation(request, WriteJournalEntrySchema);
-      if (input instanceof Response) return input;
-      const entry = current(request, params.id);
-      if (entry instanceof Response) return entry;
-      const changed = fixture(JournalEntrySchema, { ...entry, ...contentOf(input), version: entry.version + 1, updatedAt: "2026-12-24T04:00:00.000Z" });
-      store(changed);
-      return receipt(changed);
-    }),
-    http.delete("*/v1/journal/:id", ({ request, params }) => {
-      const entry = rejectMissingKey(request) ?? current(request, params.id);
-      if (entry instanceof Response) return entry;
-      state.removed.add(entry.id);
-      return new HttpResponse(null, { status: 204 });
-    }),
+    save,
     http.post("*/v1/journal/:id/restore", ({ request, params }) => {
       const rejected = rejectMissingKey(request);
       if (rejected) return rejected;

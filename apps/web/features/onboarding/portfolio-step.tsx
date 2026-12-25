@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Figure } from "@/components/data/figure";
 import { DateTime, Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import type { SavedOutcome } from "@/components/saved-outcome";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,8 +15,10 @@ import { ImportFlow } from "@/features/imports/import-flow";
 import { CashIncompleteNotice } from "@/features/portfolio/cash-incomplete-notice";
 import { TransactionDialog } from "@/features/portfolio/transaction-dialog";
 import { TYPE_LABELS } from "@/features/portfolio/transaction-types";
+import { PendingList } from "@/features/sync/pending-item";
 import { describeApiError } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
+import { usePending, type PendingTransaction } from "@/lib/offline/pending";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary, useRecentTransactions } from "@/lib/queries/portfolio";
 
@@ -32,8 +35,10 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
   const summary = usePortfolioSummary();
   const transactions = useRecentTransactions(SHOWN_TRANSACTIONS);
   const instruments = useInstruments();
-  const [recording, setRecording] = useState(false);
-  const [saved, setSaved] = useState("");
+  const waiting = usePending().filter((item) => item.entity === "transaction");
+  const [recording, setRecording] = useState<{ pending?: PendingTransaction } | null>(null);
+  const [saved, setSaved] = useState<SavedOutcome | null>(null);
+  const record = (pending?: PendingTransaction) => { setSaved(null); setRecording(pending ? { pending } : {}); };
   const failed = [summary, transactions].filter((query) => query.isError);
   const isEmpty = summary.data?.transactionCount === 0;
 
@@ -61,10 +66,11 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
               </ul>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{transactions.data.pageInfo.hasNextPage && `Hanya ${SHOWN_TRANSACTIONS} transaksi terbaru yang tampil. `}Transaksi yang salah bisa dikoreksi atau dibatalkan di halaman Portofolio.</p>
             </>}
+        <PendingList as="h3" title="Belum terkirim" items={waiting} onEdit={(item) => { if (item.entity === "transaction") record(item); }} />
         <div className="grid justify-items-start gap-3">
-          <Button variant="secondary" disabled={pending} onClick={() => { setSaved(""); setRecording(true); }}><Icon name="plus" />Catat transaksi</Button>
+          <Button variant="secondary" disabled={pending} onClick={() => record()}><Icon name="plus" />Catat transaksi</Button>
           {/* Always there, so a screen reader notices when the message appears. */}
-          <p role="status" className="m-0 text-sm text-positive empty:-mt-3">{saved}</p>
+          <p role="status" className="m-0 text-sm empty:-mt-3">{saved && <span className={saved.kind === "success" ? "text-positive" : "text-foreground"}>{saved.title}. {saved.description}</span>}</p>
         </div>
       </section>
 
@@ -77,7 +83,7 @@ export function PortfolioStep({ pending, error, onBack, onContinue }: PortfolioS
         <Button asChild variant="ghost"><Link href={HOME}>Lanjut nanti</Link></Button>
         <Button size="lg" disabled={pending} onClick={onContinue}>{pending ? "Menyimpan…" : isEmpty ? "Lewati langkah ini" : "Lanjutkan"}</Button>
       </StepActions>
-      {recording && <TransactionDialog editing={null} instruments={instruments.data} initialType="cash_deposit" onClose={() => setRecording(false)} onSaved={(message) => { setRecording(false); setSaved(message); }} />}
+      {recording && <TransactionDialog editing={recording.pending?.seen ?? null} pending={recording.pending} instruments={instruments.data} initialType="cash_deposit" onClose={() => setRecording(null)} onSaved={(outcome) => { setRecording(null); setSaved(outcome); }} />}
     </div>
   );
 }

@@ -9,14 +9,16 @@ import { HeroAmount } from "@/components/data/hero-amount";
 import { DateTime, Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
+import { announce } from "@/components/saved-outcome";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "@/components/ui/toast";
 import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
+import { NotYetCounted } from "@/features/sync/pending-notice";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
+import { usePending, type PendingTransaction } from "@/lib/offline/pending";
 import { useInstruments } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import { CashIncompleteNotice } from "./cash-incomplete-notice";
@@ -33,12 +35,14 @@ type Tab = keyof typeof TABS;
 const isTab = (value: string | null): value is Tab => value !== null && Object.hasOwn(TABS, value);
 
 function Totals({ summary, updating }: { summary: PortfolioSummary; updating: boolean }) {
+  const pending = usePending();
   return (
     <section aria-label="Ringkasan" aria-busy={updating} className="grid gap-6">
       <div className="grid gap-2 [--text-hero:clamp(2rem,1.6rem+1.7vw,2.75rem)]">
         <h2 className="m-0 text-sm font-medium text-muted-foreground">Nilai portofolio</h2>
         <HeroAmount value={summary.totalValue} />
         <p className="m-0 text-xs text-muted-foreground">Per <DateTime value={summary.asOf} />, dari {summary.transactionCount} transaksi aktif</p>
+        <NotYetCounted pending={pending} />
       </div>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 xl:grid-cols-4">
         <Figure term="Kas tercatat"><Money value={summary.cashBalance} /></Figure>
@@ -62,7 +66,7 @@ export default function Portfolio() {
   const failed = queries.filter((query) => query.isError);
   const loading = queries.some((query) => query.isFetching);
   const summary = summaryQuery.data;
-  const [opened, setDialog] = useState<{ editing: PortfolioTransaction | null; type: TransactionType } | null>(null);
+  const [opened, setDialog] = useState<{ editing: PortfolioTransaction | null; pending?: PendingTransaction | undefined; type: TransactionType } | null>(null);
   // Links from other pages open the dialog with `?add=`.
   const requested = ["transaction", "contribution"].includes(address.get("add") ?? "");
   const dialog = opened ?? (requested ? { editing: null, type: "cash_deposit" as const } : null);
@@ -101,13 +105,13 @@ export default function Portfolio() {
             <TransactionsTab
               filters={filters}
               instruments={instrumentsQuery.data}
-              onEdit={(transaction) => setDialog({ editing: transaction, type: transaction.type })}
+              onEdit={(editing, pending) => setDialog({ editing, pending, type: "cash_deposit" })}
             />
           </TabsContent>
           <TabsContent value="income"><IncomeCostsTab incomeAndCosts={summary.incomeAndCosts} /></TabsContent>
         </Tabs>
       </>}
-      {dialog && <TransactionDialog editing={dialog.editing} instruments={instrumentsQuery.data} initialType={dialog.type} initialGoalId={tab === "transactions" ? filters.goalId : undefined} onClose={closeDialog} onSaved={(message) => { closeDialog(); toast.success("Perubahan tersimpan", message); }} />}
+      {dialog && <TransactionDialog editing={dialog.editing} pending={dialog.pending} instruments={instrumentsQuery.data} initialType={dialog.type} initialGoalId={tab === "transactions" ? filters.goalId : undefined} onClose={closeDialog} onSaved={(outcome) => { closeDialog(); announce(outcome); }} />}
     </div>
   );
 }

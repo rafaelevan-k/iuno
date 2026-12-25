@@ -9,6 +9,8 @@ export type PageMessage = "CATALOG_CHANGED";
 export const KEPT_AT = "x-iuno-kept-at";
 
 export const WORKER_ADDRESS = "/sw.js";
+/** What the browser is asked to do in the background once there is a connection. */
+export const SEND_CHANGES = "iuno-send-changes";
 export const OFFLINE_PAGE = "/offline";
 /** Pages that exist once for every ID, and the one that stands in for all of them without a connection. */
 export const STAND_INS: readonly { path: RegExp; page: string }[] = [{ path: /^\/recommendations\/[\da-f-]{36}$/, page: "/recommendations/offline" }];

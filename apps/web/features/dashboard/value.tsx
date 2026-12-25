@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PerformanceChart, PeriodChoice, PERIODS } from "@/features/portfolio/performance-chart";
+import { NotYetCounted } from "@/features/sync/pending-notice";
 import { describeApiError } from "@/lib/api/errors";
 import { signOf } from "@/lib/format";
 import { hideAmounts, useAmountsHidden } from "@/lib/hidden-amounts";
+import { usePending } from "@/lib/offline/pending";
 import { FIRST_PERIOD, usePortfolioPerformance, usePortfolioSummary } from "@/lib/queries/portfolio";
 import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
@@ -77,6 +79,7 @@ export function PortfolioValue() {
   const hidden = useAmountsHidden();
   const { data: summary, error, isFetching, refetch } = usePortfolioSummary();
   const isEmpty = summary?.transactionCount === 0;
+  const pending = usePending();
   return (
     <section aria-labelledby="dashboard-value" className={styles.value}>
       <div className={cn(styles.amount, styles.inside, "grid content-start gap-1")}>
@@ -90,6 +93,7 @@ export function PortfolioValue() {
           : isEmpty
             ? <EmptyState icon="wallet" title="Portofoliomu masih kosong" description="Catat setoran atau pembelian pertamamu. Nilai, alokasi, dan grafiknya dihitung dari situ." action={<Button asChild><Link href="/portfolio?add=transaction"><Icon name="plus" />Catat transaksi pertama</Link></Button>} className="justify-items-start px-0 py-4 text-left" />
             : <Now summary={summary} hidden={hidden} />}
+        <NotYetCounted pending={pending} className="mt-2" />
       </div>
       {summary && !isEmpty ? <Sea period={period} onPeriod={setPeriod} /> : <div className={styles.sea}><CalmSea /></div>}
     </section>

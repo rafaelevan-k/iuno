@@ -17,11 +17,11 @@ async function leaveVersionOne(name: string) {
   old.close();
 }
 
-it("keeps everything of version 1, and can open it, after moving to version 2", async () => {
+it("keeps everything of version 1, and can open it, after moving to the newest version", async () => {
   await leaveVersionOne("from-one");
   const database = new IunoDatabase("from-one");
   const owner = (await database.owner.get("owner"))!;
-  expect(database.verno).toBe(2);
+  expect(database.verno).toBe(3);
   expect(owner).toMatchObject({ accountId: "account", keyId: "key" });
 
   const rows = await database.snapshots.orderBy("savedAt").toArray();
@@ -30,6 +30,20 @@ it("keeps everything of version 1, and can open it, after moving to version 2", 
 
   await database.drafts.add({ entry: "new", ...await seal(owner.key, "drafts:new", "text") });
   expect(await database.drafts.count()).toBe(1);
+  expect(await database.operations.count()).toBe(0);
+});
+
+it("keeps the drafts of version 2", async () => {
+  const old = new Dexie("from-two");
+  old.version(2).stores({ owner: "id", snapshots: "query, savedAt", drafts: "entry" });
+  const key = await createKey();
+  await old.table("owner").add({ id: "owner", accountId: "account", keyId: "key", key });
+  await old.table("drafts").add({ entry: "new", ...await seal(key, "drafts:new", "Belum selesai") });
+  old.close();
+  const database = new IunoDatabase("from-two");
+  const [owner, draft] = [await database.owner.get("owner"), await database.drafts.get("new")];
+  expect(await unseal(owner!.key, "drafts:new", draft!)).toBe("Belum selesai");
+  expect(await database.operations.count()).toBe(0);
 });
 
 it("has the same tables on a new device", async () => {

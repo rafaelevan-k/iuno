@@ -354,7 +354,7 @@ describe("loading and failing", () => {
     const { state, queryClient } = await open({}, "?scenario=market_correction");
     await said(/turun Rp\s2\.000\.000/);
     state.situation = { ...SITUATION, holdings: [holding(1, "Saham Nusantara", "equity", "20000000")] };
-    act(() => refreshLedger(queryClient));
+    await act(() => refreshLedger(queryClient));
     await said(/turun Rp\s4\.000\.000/);
   });
 });

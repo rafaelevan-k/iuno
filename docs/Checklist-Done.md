@@ -300,7 +300,7 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C11. Behavior dan Journal — P1
 
-- [x] Implementasikan journal CRUD dan offline draft. Drafnya terenkripsi di perangkat; menyimpan entri tanpa koneksi menyusul di FE32.
+- [x] Implementasikan journal CRUD dan offline draft. Draf dan entri yang disimpan tanpa koneksi terenkripsi di perangkat.
 - [x] Buat field thesis, emotion, expectation, dan review date.
 - [x] Implementasikan decision/outcome review. API, jadwal, dan notifikasinya selesai (BE37, `docs/reviews.md`).
 - [x] Tampilkan FOMO, loss aversion, recency bias, risk drift, dan budget drift sebagai sinyal—bukan diagnosis. Deteksi dan pengaruhnya selesai (`docs/behavior.md`).
@@ -325,7 +325,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Hubungkan data-health endpoint.
 - [ ] Tampilkan feed freshness per provider.
 - [ ] Tampilkan quality status, stale source, dan provider outage.
-- [ ] Tampilkan sync queue dan conflict count.
+- [x] Tampilkan sync queue dan conflict count. Halaman Sinkronisasi dan jumlahnya di kerangka aplikasi; menyelesaikan konflik menyusul di FE33.
 - [ ] Tampilkan failed/retrying jobs.
 - [ ] Tampilkan AI usage dan cost.
 - [ ] Tampilkan OpenAI outage/degraded mode.
@@ -342,10 +342,10 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Terapkan network-first untuk portfolio dan recommendation. Salinannya hanya dipakai saat server tidak bisa dihubungi, dan disimpan terenkripsi di IndexedDB, bukan Cache Storage.
 - [x] Tambahkan IndexedDB/Dexie.
 - [x] Simpan snapshot minimum untuk offline read.
-- [~] Simpan transaction/journal draft offline. Draf jurnal selesai; transaksi menyusul di FE32.
-- [~] Buat idempotent sync queue. Sisi server selesai (BE38, `docs/sync.md`); antrean di perangkat menunggu FE32.
-- [ ] Buat retry with backoff.
-- [ ] Buat pending-sync indicators.
+- [x] Simpan transaction/journal draft offline. Transaksi dan jurnal yang disimpan tanpa koneksi masuk ke antrean terenkripsi.
+- [x] Buat idempotent sync queue. Sisi server di `docs/sync.md`, sisi perangkat di `docs/offline.md`.
+- [x] Buat retry with backoff.
+- [x] Buat pending-sync indicators.
 - [ ] Buat conflict resolution UI.
 - [x] Buat service-worker update prompt.
 - [x] Buat IndexedDB schema migration strategy dan tests.
