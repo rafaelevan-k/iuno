@@ -122,7 +122,7 @@ describe("the consent step", () => {
     }));
     await user.click(save());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     expect(await screen.findByText(new RegExp(`^Kamu sudah menyetujui versi ${CONSENT_DOCUMENT_VERSIONS.privacy_notice}`))).toBeInTheDocument();
     expect(await disclaimer()).toBeChecked();
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
@@ -198,7 +198,7 @@ describe("moving between steps", () => {
     await isOnStep(4);
     server.use(http.patch("*/v1/onboarding", () => HttpResponse.error()));
     await user.click(await screen.findByRole("button", { name: "Lanjutkan" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     expect(screen.getByText("Langkah 4 dari 6")).toBeInTheDocument();
   });
 

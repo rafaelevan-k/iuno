@@ -285,7 +285,7 @@ describe("saving", () => {
     ["unauthenticated", "Kamu perlu masuk dulu untuk melihat data ini."],
     ["rateLimited", "Terlalu banyak permintaan. Coba lagi dalam 1 menit."],
     ["unavailable", "Layanan Iuno sedang tidak tersedia."],
-    ["offline", "API Iuno belum dapat dijangkau."],
+    ["offline", "Iuno belum bisa dihubungi."],
   ] as const)("keeps the form and explains the problem: %s", async (name, message) => {
     const { user, form } = await openDeposit();
     server.use(...scenarios[name]());

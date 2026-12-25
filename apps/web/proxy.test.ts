@@ -21,7 +21,7 @@ describe("proxy", () => {
     expect(matches(`${path}/detail`)).toBe(true);
   });
 
-  it.each(["/", "/login", "/api/auth/get-session", "/api/v1/portfolio/summary", "/icon.svg", "/manifest.webmanifest", "/unknown"])("leaves %s alone", (path) => {
+  it.each(["/", "/login", "/api/auth/get-session", "/api/v1/portfolio/summary", "/icon.svg", "/manifest.webmanifest", "/offline", "/sw.js", "/unknown"])("leaves %s alone", (path) => {
     expect(matches(path)).toBe(false);
   });
 

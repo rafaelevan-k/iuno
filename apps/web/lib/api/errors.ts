@@ -4,7 +4,7 @@ const UNEXPECTED = "Terjadi kendala tak terduga. Coba lagi beberapa saat.";
 const SERVER_DOWN = "Layanan Iuno sedang tidak tersedia. Coba lagi beberapa saat.";
 
 const MESSAGES: Record<ApiErrorCode, string> = {
-  NETWORK: "API Iuno belum dapat dijangkau. Pastikan backend berjalan lalu coba lagi.",
+  NETWORK: "Iuno belum bisa dihubungi. Periksa koneksi internetmu, lalu coba lagi.",
   TIMEOUT: "Server terlalu lama menjawab. Coba lagi; mengirim ulang perubahan yang sama tidak mencatatnya dua kali.",
   INVALID_RESPONSE: "Jawaban server tidak dikenali. Muat ulang halaman ini untuk memakai versi terbaru.",
   AUTHENTICATION_REQUIRED: "Kamu perlu masuk dulu untuk melihat data ini.",

@@ -224,7 +224,7 @@ describe("one review", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     server.use(http.put("*/v1/outcome-reviews/:id/completion", () => HttpResponse.error(), { once: true }));
     await save(user);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/belum dapat dijangkau/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/belum bisa dihubungi/);
     await save(user);
     await answered();
     expect(new Set(requests.sent.map(({ key }) => key)).size).toBe(1);

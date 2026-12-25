@@ -168,7 +168,7 @@ describe("when saving fails", () => {
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       await user.click(save());
       await waitFor(() => expect(keys).toHaveLength(attempt));
-      expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+      expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     }
     await user.type(await field("Total utang"), "5");
     await user.click(save());
@@ -182,7 +182,7 @@ describe("when saving fails", () => {
     await fill(user);
     server.use(http.patch("*/v1/onboarding", () => HttpResponse.error(), { once: true }));
     await user.click(save());
-    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     await user.click(save());
     await isOnStep(3);
     expect(state.baselines).toHaveLength(1);

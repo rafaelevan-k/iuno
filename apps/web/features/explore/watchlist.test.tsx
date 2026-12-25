@@ -208,7 +208,7 @@ describe("starting to watch", () => {
     await user.click(button("Pantau Bank Contoh"));
     await fill(user, { "Alasan memantau": "Dividen rutin" });
     await user.click(button("Mulai pantau"));
-    expect(await dialog().findByRole("alert")).toHaveTextContent("API Iuno belum dapat dijangkau");
+    expect(await dialog().findByRole("alert")).toHaveTextContent("Iuno belum bisa dihubungi");
     await user.click(button("Mulai pantau"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(requests.sent).toHaveLength(2);

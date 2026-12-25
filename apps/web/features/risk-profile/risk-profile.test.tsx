@@ -234,7 +234,7 @@ describe("when something fails", () => {
     const keys: (string | null)[] = [];
     server.use(http.post(ASSESSMENTS, ({ request }) => { keys.push(request.headers.get("Idempotency-Key")); return HttpResponse.error(); }));
     await submit(user);
-    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     expect(await choice("time_until_use", 0)).toBeChecked();
     await user.click(button("Lihat hasil"));
     await waitFor(() => expect(keys).toHaveLength(2));

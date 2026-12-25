@@ -129,7 +129,7 @@ describe("asking", () => {
     const { user, state } = await open();
     server.use(http.post("*/v1/assistant/threads", () => HttpResponse.error(), { once: true }));
     await ask(user, "Apa itu NAB?");
-    expect(await screen.findByRole("alert")).toHaveTextContent("API Iuno belum dapat dijangkau.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Iuno belum bisa dihubungi.");
     expect(question()).toHaveValue("Apa itu NAB?");
     await user.click(button("Tanyakan"));
     await screen.findByRole("article");
@@ -387,7 +387,7 @@ describe("cancelling", () => {
     const { user } = await openThread([openMessage(messageEvents("data"))]);
     server.use(http.post("*/v1/assistant/messages/:id/cancel", () => HttpResponse.error(), { once: true }));
     await user.click(button("Batalkan"));
-    expect(await within(article()).findByRole("alert")).toHaveTextContent("Belum dibatalkan. API Iuno belum dapat dijangkau.");
+    expect(await within(article()).findByRole("alert")).toHaveTextContent("Belum dibatalkan. Iuno belum bisa dihubungi.");
     await user.click(button("Batalkan"));
     await waitFor(() => expect(status()).toBe("Kamu membatalkan pertanyaan ini"));
     const [first, second] = sentOf("POST", /cancel$/);
@@ -431,7 +431,7 @@ describe("permission for AI", () => {
     const { user } = await open({ consents: [...NO_AI] });
     server.use(http.post("*/v1/consents", () => HttpResponse.error(), { once: true }));
     await user.click(await screen.findByRole("button", { name: "Izinkan pemrosesan oleh Contoh AI" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("API Iuno belum dapat dijangkau.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Iuno belum bisa dihubungi.");
     await user.click(button("Izinkan pemrosesan oleh Contoh AI"));
     await waitFor(() => expect(button("Tanyakan")).toBeEnabled());
   });
@@ -631,7 +631,7 @@ describe("earlier conversations", () => {
     server.use(http.delete("*/v1/assistant/threads/:id", () => HttpResponse.error(), { once: true }));
     await user.click(await screen.findByRole("button", { name: "Hapus percakapan: Pertanyaan 2" }));
     await user.click(await screen.findByRole("button", { name: "Ya, hapus" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("API Iuno belum dapat dijangkau.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Iuno belum bisa dihubungi.");
     await user.click(button("Coba hapus lagi"));
     await waitFor(() => expect(state.threads.map(({ id }) => id)).toEqual([threads[0]!.id]));
     const [first, second] = sentOf("DELETE", threads[1]!.id);

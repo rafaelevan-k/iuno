@@ -112,6 +112,12 @@ Transaksi dan jurnal bisa diubah tanpa koneksi lalu dikirim belakangan, tepat sa
 kali. Cara kerjanya, termasuk kapan pengguna harus memilih, ada di
 [docs/sync.md](docs/sync.md).
 
+## Tanpa koneksi
+
+`pnpm build` membuat service worker, jadi Iuno tetap terbuka saat koneksi putus. Yang
+disimpan di perangkat dan cara versi baru dipasang ada di
+[docs/offline.md](docs/offline.md). `pnpm dev` tidak memakainya.
+
 ## AI
 
 AI menuliskan penjelasan rekomendasi dan menjawab pertanyaan di

@@ -111,7 +111,7 @@ describe("the first goal", () => {
     await user.type(field("Target"), "500000000");
     await user.type(dateField(), inMonths(60));
     await user.click(save());
-    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     await user.click(save());
     await screen.findByRole("heading", { name: "Tujuanmu" });
     expect(sent).toHaveLength(2);

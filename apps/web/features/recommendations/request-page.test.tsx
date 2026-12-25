@@ -272,7 +272,7 @@ describe("sending", () => {
     await user.type(freeCash(), "500000");
     server.use(http.post("*/v1/recommendation-requests", () => HttpResponse.error(), { once: true }));
     await user.click(send());
-    expect(await screen.findByText(/API Iuno belum dapat dijangkau/)).toBeVisible();
+    expect(await screen.findByText(/Iuno belum bisa dihubungi/)).toBeVisible();
     expect(freeCash()).toHaveValue("500.000");
     await user.click(send());
     await waitFor(() => expect(requests.requests).toHaveLength(1));

@@ -13,7 +13,7 @@ function Toaster() {
       offset={{ bottom: "var(--above-navigation)" }}
       mobileOffset={{ bottom: "var(--above-navigation)" }}
       containerAriaLabel="Notifikasi"
-      icons={{ success: <Icon name="check" className="size-4 text-positive" />, error: <Icon name="activity" className="size-4 text-negative" />, close: <Icon name="close" className="size-4" /> }}
+      icons={{ success: <Icon name="check" className="size-4 text-positive" />, error: <Icon name="activity" className="size-4 text-negative" />, info: <Icon name="moon" className="size-4 text-moonlight" />, close: <Icon name="close" className="size-4" /> }}
       toastOptions={{
         unstyled: true,
         closeButton: true,
@@ -22,6 +22,7 @@ function Toaster() {
           toast: "flex w-[min(410px,calc(100vw-32px))] items-start gap-3 rounded-lg border bg-popover p-4 pr-14 font-sans text-popover-foreground shadow-toast",
           success: "border-positive/32",
           error: "border-negative/38",
+          info: "border-iuno-blue/45",
           icon: "mt-0.5 shrink-0",
           content: "grid gap-1",
           title: "text-sm font-strong",
@@ -34,12 +35,15 @@ function Toaster() {
   );
 }
 
-type Action = { label: string; onClick: () => void };
+/** `event.preventDefault()` keeps the message on the page after the click. */
+type Action = { label: string; onClick: (event: React.MouseEvent<HTMLButtonElement>) => void };
 
 /** Errors stay until dismissed, so they are not missed. A message with an action stays longer. */
 const toast = {
   success: (title: string, description?: string, action?: Action) => sonner.success(title, { description, duration: action ? 15_000 : 5000, action }),
   error: (title: string, description?: string, action?: Action) => sonner.error(title, { description, duration: Infinity, action }),
+  /** For something that can wait. There is only one at a time, and it stays until dismissed. */
+  notice: (title: string, description: string, action: Action) => sonner.info(title, { id: "notice", description, duration: Infinity, action }),
   dismiss: sonner.dismiss,
 };
 

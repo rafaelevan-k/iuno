@@ -228,7 +228,7 @@ describe("reviewing and saving", () => {
     const table = await review(user, DEPOSIT, BUY);
     server.use(http.post("*/v1/imports/transactions/commit", () => Response.error(), { once: true }));
     await user.click(save());
-    expect(await screen.findByText(/belum dapat dijangkau/)).toHaveAttribute("role", "alert");
+    expect(await screen.findByText(/belum bisa dihubungi/)).toHaveAttribute("role", "alert");
     await user.click(save());
     await onStep("Selesai");
     const [first, second] = requests.sent.filter(({ path }) => path.endsWith("/commit"));

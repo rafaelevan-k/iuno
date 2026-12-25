@@ -186,7 +186,7 @@ describe("writing", () => {
     await write(user);
     type(thesis(), "Coba dulu.");
     await save(user);
-    expect(await dialog().findByRole("alert")).toHaveTextContent(/belum dapat dijangkau/);
+    expect(await dialog().findByRole("alert")).toHaveTextContent(/belum bisa dihubungi/);
     await save(user);
     await closed();
     expect(requests.sent).toHaveLength(2);

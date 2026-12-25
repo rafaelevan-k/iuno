@@ -336,10 +336,10 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat PNG icon 192x192.
 - [x] Buat PNG icon 512x512.
 - [x] Buat maskable PNG icon.
-- [ ] Tambahkan service worker/Serwist.
-- [ ] Precache app shell.
-- [ ] Terapkan stale-while-revalidate untuk katalog non-sensitif.
-- [ ] Terapkan network-first untuk portfolio dan recommendation.
+- [x] Tambahkan service worker. Ditulis sendiri, alasannya di `docs/offline.md`.
+- [x] Precache app shell.
+- [x] Terapkan stale-while-revalidate untuk katalog non-sensitif.
+- [~] Terapkan network-first untuk portfolio dan recommendation. Selalu dari jaringan dan tidak disimpan di Cache Storage; salinan offline menunggu FE31.
 - [ ] Tambahkan IndexedDB/Dexie.
 - [ ] Simpan snapshot minimum untuk offline read.
 - [ ] Simpan transaction/journal draft offline.
@@ -347,7 +347,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Buat retry with backoff.
 - [ ] Buat pending-sync indicators.
 - [ ] Buat conflict resolution UI.
-- [ ] Buat service-worker update prompt.
+- [x] Buat service-worker update prompt.
 - [ ] Buat IndexedDB schema migration strategy dan tests.
 - [x] Buat iOS Add to Home Screen guidance.
 - [ ] Pastikan push notification tidak menampilkan data finansial sensitif.

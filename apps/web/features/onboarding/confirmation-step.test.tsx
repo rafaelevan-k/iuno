@@ -73,7 +73,7 @@ describe("the confirmation", () => {
     const button = await finish();
     server.use(http.patch("*/v1/onboarding", () => HttpResponse.error(), { once: true }));
     await user.click(button);
-    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat dijangkau");
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum bisa dihubungi");
     expect(window.location.pathname).toBe("/onboarding");
     await user.click(await finish());
     await waitFor(() => expect(state.completed).toBe(true));

@@ -34,7 +34,7 @@
       "dependsOn": ["^build"],
       "env": ["IUNO_API_URL"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/legal/**"],
-      "outputs": [".next/**", "!.next/cache/**"]
+      "outputs": [".next/**", "!.next/cache/**", "public/sw.js"]
     },
     "@iuno/web#test": {
       "dependsOn": ["^build"],
