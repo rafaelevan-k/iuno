@@ -131,7 +131,8 @@ it("notices by itself when the browser loses or finds its network", async () => 
 
 it("asks again every few seconds until there is an answer, and not more often", async () => {
   goOffline();
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  // Not `setImmediate`: the storage runs on it, and what it was doing would never end once the real timers are back.
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   renderPage(<Page />);
   await waitFor(() => expect(note()).toHaveTextContent("Iuno belum bisa dihubungi."));
   // What the page itself asks for has to be over first.
