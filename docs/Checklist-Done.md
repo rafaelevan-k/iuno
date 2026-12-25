@@ -151,8 +151,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
 - [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
 - [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
-- [~] PWA manifest tersedia, tetapi installability belum lengkap.
-- [~] Maskable icon masih SVG `sizes:any`; PNG 192x192 dan 512x512 belum tersedia.
+- [x] PWA manifest lengkap dan memenuhi kriteria pemasangan Chrome/Edge.
+- [x] PNG 192x192, 512x512, maskable 512x512, dan apple-touch-icon 180x180 tersedia.
 - [~] Responsive styling tersedia, tetapi belum diuji pada matriks perangkat Android/iOS yang lengkap.
 - [~] Accessibility dasar tersedia, tetapi belum melalui audit WCAG 2.2 AA.
 
@@ -333,9 +333,9 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C14. PWA dan Offline — P0/P1
 
-- [ ] Buat PNG icon 192x192.
-- [ ] Buat PNG icon 512x512.
-- [ ] Buat maskable PNG icon.
+- [x] Buat PNG icon 192x192.
+- [x] Buat PNG icon 512x512.
+- [x] Buat maskable PNG icon.
 - [ ] Tambahkan service worker/Serwist.
 - [ ] Precache app shell.
 - [ ] Terapkan stale-while-revalidate untuk katalog non-sensitif.
@@ -349,7 +349,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Buat conflict resolution UI.
 - [ ] Buat service-worker update prompt.
 - [ ] Buat IndexedDB schema migration strategy dan tests.
-- [ ] Buat iOS Add to Home Screen guidance.
+- [x] Buat iOS Add to Home Screen guidance.
 - [ ] Pastikan push notification tidak menampilkan data finansial sensitif.
 
 ### C15. Accessibility, Performance, dan UX Quality — P0

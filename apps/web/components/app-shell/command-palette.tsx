@@ -29,7 +29,7 @@ export function CommandPalette({ children }: { children: React.ReactElement }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="top-[12dvh] translate-y-0 gap-0 p-2">
+      <DialogContent className="top-[calc(12dvh+env(safe-area-inset-top))] translate-y-0 gap-0 p-2">
         <DialogTitle className="sr-only">Cari</DialogTitle>
         <DialogDescription className="sr-only">Ketik nama halaman atau instrumen, pilih dengan panah, lalu tekan Enter.</DialogDescription>
         <Palette onClose={() => setOpen(false)} />

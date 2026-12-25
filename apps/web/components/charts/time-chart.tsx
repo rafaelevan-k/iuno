@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, useYAxisScale, XAxis, YAxis } from "recharts";
 import type { ChartLine } from "./chart-lines";
 import { timeTicks } from "./time-ticks";
 import { valueAxis } from "./value-axis";
@@ -28,6 +28,8 @@ type TimeChartProps<Point extends TimePoint> = {
 };
 
 const EDGE_ROOM = 14;
+/** Of a value, above its grid line. */
+const LABEL_HEIGHT = 18;
 /** Half of the widest date. */
 const HALF_A_DATE = 26;
 
@@ -39,6 +41,17 @@ function EdgeTick({ x = 0, y = 0, payload, first, last, text }: { x?: number; y?
     ? x < HALF_A_DATE + EDGE_ROOM ? (["start", EDGE_ROOM] as const) : (["middle", x] as const)
     : x / place - x < HALF_A_DATE + EDGE_ROOM ? (["end", x / place - EDGE_ROOM] as const) : (["middle", x] as const);
   return <text x={from} y={y + 12} textAnchor={anchor} {...axisText}>{text(payload.value)}</text>;
+}
+
+/** Stands inside the chart, on its grid line, unless a line that starts there would run through it. */
+function InnerTick({ y = 0, payload, starts, text }: { y?: number; payload?: { value: number }; starts: readonly number[]; text: (value: number) => string }) {
+  const place = useYAxisScale();
+  if (payload === undefined) return null;
+  const isCrossed = starts.some((value) => {
+    const above = y - (place?.(value) ?? -Infinity);
+    return above > 0 && above < LABEL_HEIGHT;
+  });
+  return isCrossed ? null : <text x={EDGE_ROOM + 6} y={y - 5} {...axisText}>{text(payload.value)}</text>;
 }
 
 function ChartTooltip<Point>({ active, payload, describe }: { active?: boolean; payload?: readonly { payload?: Point }[]; describe: (point: Point) => React.ReactNode }) {
@@ -71,7 +84,7 @@ export default function TimeChart<Point extends TimePoint>({ label, points, line
           {wide && <Area dataKey={surface} type="linear" stroke="none" fill={`url(#${fill})`} fillOpacity={1} activeDot={false} {...motion} />}
           <CartesianGrid vertical={false} stroke="var(--color-line)" />
           <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={ticks} interval="equidistantPreserveStart" tickFormatter={text} tick={wide && first && last ? <EdgeTick first={first.time} last={last.time} text={text} /> : axisText} tickLine={false} axisLine={wide ? false : { stroke: "var(--color-line)" }} minTickGap={16} tickMargin={8} />
-          <YAxis domain={domain} tickFormatter={format} tickLine={false} axisLine={false} width={64} {...(wide ? { mirror: true, tickMargin: 14, tick: { ...axisText, dy: -9 } } : { tick: axisText })} />
+          <YAxis domain={domain} tickFormatter={format} tickLine={false} axisLine={false} width={64} {...(wide ? { mirror: true, tick: <InnerTick starts={lines.flatMap(({ key }) => first?.[key] == null ? [] : [Number(first[key])])} text={format} /> } : { tick: axisText })} />
           {values.some((value) => value < 0) && <ReferenceLine y={0} stroke="var(--color-moon-dim)" />}
           <Tooltip content={<ChartTooltip describe={describe} />} cursor={{ stroke: "var(--color-moon-muted)", strokeWidth: 1 }} isAnimationActive={false} />
           {lines.map(({ key, color, dash, dots = false }) => {

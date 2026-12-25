@@ -47,7 +47,7 @@ export function Onboarding({ documents }: { documents: LegalDocuments }) {
       </NightPanel>
 
       <PhoneSky />
-      <div className="grid min-w-0 content-start gap-8 px-5 py-6 sm:px-10 lg:py-10 xl:px-16">
+      <div className="grid min-w-0 content-start gap-8 px-[max(20px,var(--notch))] pt-[calc(24px+env(safe-area-inset-top))] pb-6 sm:px-[max(40px,var(--notch))] lg:py-10 xl:px-16">
         <TopBar />
         {data === undefined
           ? error

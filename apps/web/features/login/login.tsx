@@ -74,7 +74,7 @@ export function Login({ next, expired = false, returnedError }: LoginProps) {
       </NightPanel>
 
       <PhoneSky />
-      <div className="grid content-center justify-items-center gap-8 px-6 py-10">
+      <div className="grid content-center justify-items-center gap-8 px-[max(24px,var(--notch))] pt-[calc(40px+env(safe-area-inset-top))] pb-10">
         <div className="flex w-full max-w-[400px] items-end justify-between gap-4 lg:hidden"><Brand href="/" label="Iuno, halaman depan" /><RisingMoon share={tonight} className="m-1 size-24" /></div>
         <section className="grid w-full max-w-[400px] gap-6" aria-labelledby="login-heading">
           <div className="grid gap-2">

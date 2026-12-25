@@ -30,7 +30,9 @@ export type IconName =
   | "more"
   | "eye"
   | "eye-off"
-  | "moon";
+  | "moon"
+  | "share"
+  | "phone";
 
 type IconProps = SVGProps<SVGSVGElement> & { name: IconName };
 
@@ -64,6 +66,8 @@ export function Icon({ name, ...props }: IconProps) {
     eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></>,
     "eye-off": <><path d="M9.5 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6.2 7.3A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.5-1.200M10 10a3 3 0 0 0 4 4M4 4l16 16" /></>,
     upload: <><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" /></>,
+    share: <><path d="M12 15V3M8 6.5 12 3l4 3.5M8 10H5.5v11h13V10H16" /></>,
+    phone: <><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M10.5 18.5h3" /></>,
     more: <><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="2.6" /></>,
     moon: <><path d="M20.5 15.2A8.8 8.8 0 0 1 8.8 3.5 9 9 0 1 0 20.5 15.2Z" /></>,
   };

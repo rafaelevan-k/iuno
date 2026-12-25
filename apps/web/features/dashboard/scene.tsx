@@ -13,12 +13,12 @@ function GoalGlints() {
 }
 
 /** What it is all about, before anything else: what there is now, and how far that is from the goal. */
-export function Scene() {
+export function Scene({ headingRef }: { headingRef: React.Ref<HTMLHeadingElement> }) {
   return (
     <div className={styles.scene}>
       <Stars />
       <div className={styles.sky}>
-        <div className={`${styles.greeting} ${styles.inside}`}><Greeting /></div>
+        <div className={`${styles.greeting} ${styles.inside}`}><Greeting headingRef={headingRef} /></div>
         <PortfolioValue />
         <MainGoal />
       </div>

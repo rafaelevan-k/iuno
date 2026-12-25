@@ -15,7 +15,7 @@ export function CompareBar({ chosen, onClear }: { chosen: readonly Instrument[];
   if (first === undefined) return null;
   const className = ASSET_CLASS_LABELS[first.assetClass].toLowerCase();
   return (
-    <section aria-label="Pilihan untuk dibandingkan" className="sticky bottom-24 z-20 flex flex-col gap-3 rounded-xl border border-iuno-blue/35 bg-popover p-4 shadow-toast sm:flex-row sm:items-center sm:justify-between lg:bottom-5">
+    <section aria-label="Pilihan untuk dibandingkan" className="sticky bottom-[calc(96px+env(safe-area-inset-bottom))] z-20 flex flex-col gap-3 rounded-xl border border-iuno-blue/35 bg-popover p-4 shadow-toast sm:flex-row sm:items-center sm:justify-between lg:bottom-5">
       <p role="status" className="m-0 min-w-0 text-sm leading-relaxed wrap-anywhere">
         <span className="font-strong">{listNames(chosen.map(({ name }) => name))}</span>
         <span className="block text-xs text-muted-foreground">{chosen.length < MINIMUM_COMPARED ? `Pilih paling sedikit satu ${className} lagi.` : chosen.length < MAXIMUM_COMPARED ? `Bisa ditambah sampai ${MAXIMUM_COMPARED} ${className}.` : `Sudah ${MAXIMUM_COMPARED}, jumlah paling banyak.`}</span>

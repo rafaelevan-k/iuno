@@ -36,6 +36,18 @@ describe("the time chart", () => {
     expect((await draw([day(1, 10, -5), day(2, 20, 5)])).querySelector(".recharts-reference-line")).not.toBeNull();
   });
 
+  it("leaves out a label inside the chart that a line would run through", async () => {
+    const labels = async (one: number) => {
+      const { container, unmount } = render(<TimeChart label="Dari tepi ke tepi" points={[day(1, one, 100), day(2, 90, 100)]} lines={lines} describe={describePoint} surface={() => 0} />);
+      await waitFor(() => expect(container.querySelectorAll("path.recharts-line-curve")).toHaveLength(2));
+      const shown = [...container.querySelectorAll("text")].map((label) => label.textContent).filter((text) => /^\d+$/.test(text));
+      unmount();
+      return shown;
+    };
+    expect(await labels(45)).toEqual(["0", "25", "50", "75", "100"]);
+    expect(await labels(51)).toEqual(["0", "25", "75", "100"]);
+  });
+
   it("lets the arrow keys move from day to day", async () => {
     const container = await draw([day(1, 10, 5), day(2, 20, 5), day(3, null, 8)]);
     const user = userEvent.setup();

@@ -7,6 +7,8 @@ import { Moon } from "@/components/data/moon";
 import { Icon } from "@/components/icons";
 import { Stars, useDayPart } from "@/components/sky";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+// The browser offers to install Iuno once, on whatever page is open by then.
+import "@/lib/install";
 import { bottomNavigation, primaryNavigation, type NavigationItem } from "@/lib/navigation";
 import { AddTransaction } from "./add-transaction";
 import { CommandPalette } from "./command-palette";

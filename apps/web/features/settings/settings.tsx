@@ -10,9 +10,11 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InstallButton } from "@/features/install/install-button";
 import { REASSESSMENT_REASONS } from "@/features/risk-profile/risk-result";
 import { behaviorTab } from "@/lib/behavior-address";
 import { formatDate } from "@/lib/format";
+import { useInstallWay } from "@/lib/install";
 import { useAiUsage } from "@/lib/queries/ai";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
@@ -57,6 +59,7 @@ export function Settings() {
             <Row icon="journal" title="Pola di keputusanmu" href={behaviorTab("patterns")}>Pilih pola mana yang boleh dicari, dan koreksi yang keliru.</Row>
           </Group>
 
+          <ThisDevice />
         </div>
         <div className="grid gap-12">
           <MonthlyBudget />
@@ -77,6 +80,21 @@ function Group({ title, about, children }: { title: string; about: string; child
       </div>
       <ul className="m-0 grid list-none gap-2 p-0">{children}</ul>
     </section>
+  );
+}
+
+/** Only where this browser can install Iuno. */
+function ThisDevice() {
+  const way = useInstallWay();
+  if (way === null) return null;
+  return (
+    <Group title="Perangkat ini" about="Iuno bisa terbuka langsung dari layar utama, tanpa bilah alamat browser.">
+      <li className="flex flex-wrap items-center gap-4 rounded-xl bg-card p-5 shadow-lit">
+        <IconDisc icon="phone" tone="default" />
+        <h3 className="m-0 flex-1 font-strong">Pasang Iuno</h3>
+        <InstallButton way={way} />
+      </li>
+    </Group>
   );
 }
 

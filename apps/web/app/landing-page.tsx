@@ -13,7 +13,7 @@ import { HOME, loginPath } from "@/lib/auth/redirect";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const inside = "mx-auto w-[min(1120px,100%-2.5rem)]";
+const inside = "mx-auto w-[min(1120px,100%-2*max(20px,var(--notch)))]";
 const sectionTitle = "m-0 text-[clamp(1.875rem,1.4rem+2vw,3.125rem)] leading-[1.1] font-semibold tracking-hero text-balance";
 const sectionText = "m-0 max-w-[56ch] text-lg leading-relaxed text-muted-foreground";
 
@@ -48,7 +48,7 @@ export default function LandingPage() {
     <div id="top" data-part={useDayPart()} className="overflow-x-clip bg-background text-foreground">
       <div className="relative isolate bg-[linear-gradient(180deg,var(--color-night),var(--sky)_30%,var(--horizon)_62%,var(--color-night))]">
         <Stars />
-        <header className={cn(inside, "flex items-center justify-between gap-6 py-6")}>
+        <header className={cn(inside, "flex items-center justify-between gap-6 pt-[calc(24px+env(safe-area-inset-top))] pb-6")}>
           <Brand href="#top" label="Iuno, kembali ke atas" />
           <nav aria-label="Bagian halaman ini" className="ml-auto hidden gap-7 text-sm sm:flex">
             <a href="#cara-kerja" className="inline-flex min-h-touch items-center text-moon-muted-bright transition-colors hover:text-foreground">Cara kerja</a>

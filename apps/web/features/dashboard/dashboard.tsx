@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InstallInvitation } from "@/features/install/install-invitation";
 import { OnboardingReminder } from "@/features/onboarding/onboarding-reminder";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
 import { Allocation } from "./allocation";
@@ -22,10 +24,12 @@ function PortfolioParts() {
 }
 
 export default function Dashboard() {
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <div className="grid gap-12 xl:gap-16">
-      <Scene />
+      <Scene headingRef={heading} />
       <OnboardingReminder />
+      <InstallInvitation onRefused={() => heading.current?.focus({ preventScroll: true })} />
       <div className={pair}><Attention /><Contributions /></div>
       <LatestRecommendation />
       <PortfolioParts />

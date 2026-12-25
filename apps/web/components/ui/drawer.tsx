@@ -19,8 +19,8 @@ const drawerVariants = cva(
   {
     variants: {
       side: {
-        left: "inset-y-0 left-0 w-[min(300px,88vw)] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
-        right: "inset-y-0 right-0 w-[min(420px,92vw)] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+        left: "inset-y-0 left-0 w-[min(300px,88vw)] pl-[max(24px,env(safe-area-inset-left))] pt-[calc(24px+env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
+        right: "inset-y-0 right-0 w-[min(420px,92vw)] pr-[max(24px,env(safe-area-inset-right))] pt-[calc(24px+env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
         bottom: "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-2xl border-t pb-[max(24px,env(safe-area-inset-bottom))] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
       },
     },
@@ -35,7 +35,7 @@ function DrawerContent({ className, children, side, ...props }: React.ComponentP
       <DialogOverlay />
       <DrawerPrimitive.Content data-slot="drawer-content" className={cn(drawerVariants({ side }), className)} {...props}>
         {children}
-        <DrawerPrimitive.Close asChild><IconButton icon="close" label="Tutup panel" className="absolute top-4 right-4" /></DrawerPrimitive.Close>
+        <DrawerPrimitive.Close asChild><IconButton icon="close" label="Tutup panel" className={cn("absolute top-4 right-4", side !== "bottom" && "top-[calc(16px+env(safe-area-inset-top))]", side !== "left" && "right-[max(16px,env(safe-area-inset-right))]")} /></DrawerPrimitive.Close>
       </DrawerPrimitive.Content>
     </DrawerPrimitive.Portal>
   );

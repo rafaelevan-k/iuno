@@ -9,7 +9,7 @@ function Toaster() {
     <SonnerToaster
       position="bottom-right"
       // Above the navigation at the bottom of small screens: an error stays until it is dismissed.
-      className="[--above-navigation:96px] lg:[--above-navigation:24px]"
+      className="[--above-navigation:calc(96px+env(safe-area-inset-bottom))] lg:[--above-navigation:24px]"
       offset={{ bottom: "var(--above-navigation)" }}
       mobileOffset={{ bottom: "var(--above-navigation)" }}
       containerAriaLabel="Notifikasi"

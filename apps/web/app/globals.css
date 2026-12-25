@@ -183,6 +183,8 @@
 
   body {
     margin: 0;
+    /* What the notch takes from a phone on its side. Backgrounds go under it; text keeps this distance on both sides. */
+    --notch: max(env(safe-area-inset-left), env(safe-area-inset-right));
     background: var(--color-night);
     color: var(--color-moon);
     font-family: var(--font-sans);

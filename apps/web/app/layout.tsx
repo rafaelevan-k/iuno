@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   },
 };
 
-/** The bar of the browser takes the color of the page. */
-export const viewport: Viewport = { themeColor: "#0f1328" };
+/** The bar of the browser takes the color of the page, which also lies under the notch and the home indicator. */
+export const viewport: Viewport = { themeColor: "#0f1328", viewportFit: "cover" };
 
 export default function RootLayout({
   children,

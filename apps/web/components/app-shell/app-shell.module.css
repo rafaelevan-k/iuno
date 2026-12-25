@@ -21,7 +21,7 @@
   flex-direction: column;
   gap: --spacing(6);
   overflow-y: auto;
-  padding: --spacing(6) --spacing(4) --spacing(4);
+  padding: calc(--spacing(6) + env(safe-area-inset-top)) --spacing(4) --spacing(4);
   border-right: 1px solid var(--color-line);
 }
 
@@ -156,14 +156,15 @@
 
 /* A part of a page can go from edge to edge: it takes 100cqi, and knows the room around the page. */
 .main {
-  --gutter: clamp(24px, 4vw, 56px);
+  --gutter: max(clamp(24px, 4vw, 56px), var(--notch));
   --page-width: 1160px;
   --page-top: --spacing(10);
+  --under-status-bar: env(safe-area-inset-top);
   position: relative;
   isolation: isolate;
   container-type: inline-size;
   margin-left: --spacing(64);
-  padding-block: var(--page-top) --spacing(18);
+  padding-block: calc(var(--page-top) + var(--under-status-bar)) --spacing(18);
 }
 .main > * { width: min(var(--page-width), 100% - 2 * var(--gutter)); margin-inline: auto; }
 .main > .sky { position: absolute; z-index: -1; inset: 0 0 auto; width: auto; height: 420px; overflow: hidden; background: linear-gradient(180deg, --alpha(var(--horizon) / 42%), --alpha(var(--sky) / 45%) 38%, transparent); }
@@ -186,14 +187,14 @@
     top: 0;
     grid-template: "brand find bell" / 1fr auto auto;
     gap: 0;
-    padding: --spacing(1.5) --spacing(3) --spacing(1.5) --spacing(2);
+    padding: calc(--spacing(1.5) + env(safe-area-inset-top)) max(--spacing(3), var(--notch)) --spacing(1.5) max(--spacing(2), var(--notch));
     background: --alpha(var(--color-night) / 88%);
     backdrop-filter: blur(16px);
   }
   .bar .find { width: var(--spacing-touch); justify-content: center; padding: 0; background: transparent; }
   .find > span { display: none; }
 
-  .main { --gutter: 20px; --page-top: --spacing(4); margin-left: 0; padding-block-end: --spacing(30); }
+  .main { --gutter: max(20px, var(--notch)); --page-top: --spacing(4); --under-status-bar: 0px; margin-left: 0; padding-block-end: calc(--spacing(30) + env(safe-area-inset-bottom)); }
 
   .bottom {
     position: fixed;
@@ -202,7 +203,7 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
-    padding: --spacing(1.5) --spacing(2) max(--spacing(1.5), env(safe-area-inset-bottom));
+    padding: --spacing(1.5) max(--spacing(2), var(--notch)) max(--spacing(1.5), env(safe-area-inset-bottom));
     border-top: 1px solid var(--color-line);
     background: --alpha(var(--color-night-raised) / 94%);
     backdrop-filter: blur(16px);
