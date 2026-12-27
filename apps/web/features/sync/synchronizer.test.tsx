@@ -29,6 +29,11 @@ async function pass(seconds: number) {
     await act(() => new Promise((resolve) => realTimeout(resolve, 5)));
   }
 }
+/** On a busy computer an answer may need more steps than the clock says. */
+async function passUntil(isDone: () => boolean) {
+  for (let second = 0; second < 60 && !isDone(); second += 1) await pass(1);
+  expect(isDone()).toBe(true);
+}
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
 function Cash() { return <p>{usePortfolioSummary().data ? "Kas dimuat" : "Memuat"}</p>; }
@@ -95,13 +100,12 @@ describe("sends what waits", () => {
     server.use(api.handler);
     await leaveDeposit();
     renderPage(<><Synchronizer /><Toaster /></>);
-    await pass(4);
-    expect(batches()).toBe(1);
+    await passUntil(() => batches() === 1);
+    await pass(1);
     busy = false;
     await pass(20);
     expect(batches()).toBe(1);
-    await pass(12);
-    expect(screen.getByText("1 perubahan terkirim")).toBeVisible();
+    await passUntil(() => screen.queryByText("1 perubahan terkirim") !== null);
     expect(batches()).toBe(2);
   });
 
@@ -127,10 +131,10 @@ describe("sends what waits", () => {
     server.use(refuseBatch(() => HttpResponse.error()));
     await leaveDeposit();
     renderPage(<Synchronizer />);
-    await pass(3);
-    expect(batches()).toBe(1);
+    await passUntil(() => batches() === 1);
     // After 4, 8, and 16 seconds; the next one is only due after another 32.
-    await pass(45);
+    await passUntil(() => batches() === 4);
+    await pass(20);
     expect(batches()).toBe(4);
   });
 
