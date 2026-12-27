@@ -1,5 +1,7 @@
 # Rahasia dan cara menggantinya
 
+Kalau sesuatu sudah bocor, mulai dari [runbook rahasia bocor](runbooks/leaked-secret.md).
+
 Semua rahasia Iuno ada di environment server. Di komputermu tempatnya `.env`, yang tidak ikut di-commit; di hosting, simpan sebagai rahasia. Browser tidak menerima satu pun, kecuali DSN Sentry yang memang boleh diketahui umum.
 
 ## Kapan mengganti
@@ -15,9 +17,11 @@ Semua rahasia Iuno ada di environment server. Di komputermu tempatnya `.env`, ya
 | Variabel | Akibat kalau bocor | Akibat menggantinya |
 |---|---|---|
 | `DATABASE_URL`, `DATABASE_MIGRATION_URL` | Semua data bisa dibaca dan diubah | Koneksi lama putus |
+| `DATABASE_RESTORE_URL` | Sama, untuk database tujuan pemulihan | Tidak ada. Kosongkan setelah memulihkan |
 | `DATABASE_API_URL`, `DATABASE_WORKER_URL` | Data bisa dibaca, dalam batas [role-nya](database-roles.md) | Koneksi lama putus |
 | `BETTER_AUTH_SECRET` | Cookie sesi bisa dipalsukan bersama data dari database | Semua perangkat keluar, kode TOTP lama mati |
 | `JOURNAL_ENCRYPTION_KEYS` | Jurnal bisa dibaca bersama isi database | Tidak ada, kalau langkahnya diikuti |
+| `BACKUP_ENCRYPTION_KEY` | Cadangan yang juga bocor bisa dibaca | Cadangan lama tetap butuh kunci lama |
 | `VAPID_PRIVATE_KEY` | Orang lain bisa mengirim notifikasi atas nama Iuno | Setiap perangkat harus mengaktifkan notifikasi lagi |
 | `GOOGLE_CLIENT_SECRET` | Orang lain bisa menyamar sebagai Iuno di depan Google | Tidak ada |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AI_COMPATIBLE_API_KEY` | Tagihan, dan isi permintaan yang disimpan penyedia | Tidak ada |
@@ -42,6 +46,8 @@ Langkah di sisi Iuno sudah diperiksa di kode. Langkah di layanan luar ditulis da
 
 Password `iuno_api` dan `iuno_worker` tidak ikut berubah.
 
+`DATABASE_RESTORE_URL` hanya terisi selama [memulihkan cadangan](backup.md#memulihkan). Kalau bocor, setel ulang password database tujuannya dengan cara yang sama.
+
 ### Login API dan job
 
 1. Kosongkan `DATABASE_API_URL` dan `DATABASE_WORKER_URL` di `.env`.
@@ -60,7 +66,14 @@ Kalau nilainya terlanjur diganti dan kode TOTP ditolak, jalankan `pnpm auth:rese
 
 Ikuti [mengganti kunci jurnal](journal.md#mengganti-kunci). Jangan menghapus kunci lama sebelum enkripsi ulangnya selesai. Tanpa kunci itu, jurnal tidak bisa dibuka oleh siapa pun.
 
-Mengganti kunci tidak melindungi salinan database lama yang sudah ikut bocor bersama kunci lamanya.
+Mengganti kunci tidak melindungi salinan database lama yang sudah ikut bocor bersama kunci lamanya. Untuk membaca jurnal di [cadangan](backup.md) lama, kunci lamanya tetap dibutuhkan.
+
+### `BACKUP_ENCRYPTION_KEY`
+
+1. Simpan kunci lama di pengelola password, selama cadangan yang memakainya masih ada.
+2. Kosongkan nilainya di `.env`, jalankan `pnpm db:create-backup-key`, lalu simpan juga kunci barunya.
+3. Buat cadangan baru dengan `pnpm db:backup`.
+4. Kalau kunci lamanya bocor, hapus semua cadangan yang memakainya, termasuk salinannya.
 
 ### `VAPID_PRIVATE_KEY`
 

@@ -168,6 +168,13 @@ ke browser.
 `pnpm db:create-logins` membuat pengguna database terpisah dengan hak minimum untuk
 API dan job. Langkah peralihannya ada di [docs/database-roles.md](docs/database-roles.md).
 
+## Cadangan dan gangguan
+
+`pnpm db:backup` menyimpan seluruh database dalam satu file terenkripsi, dan
+`pnpm db:rehearse-restore` membuktikan bahwa file itu bisa dipulihkan. Cara memakainya dan cara
+memulihkan ada di [docs/backup.md](docs/backup.md). Langkah untuk gangguan yang paling
+mungkin ada di [docs/runbooks](docs/runbooks/README.md).
+
 ## Keamanan
 
 Ancaman, mitigasi, test yang membuktikannya, dan risiko yang tersisa ada di

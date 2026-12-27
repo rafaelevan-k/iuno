@@ -1,5 +1,7 @@
 # Kesehatan sistem
 
+Langkah untuk setiap gangguan ada di [runbook](runbooks/README.md).
+
 Dua endpoint menjawab "apakah Iuno berjalan dengan baik?" untuk pengguna yang sedang masuk. Keduanya hanya membaca.
 
 | Endpoint | Isi |

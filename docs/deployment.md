@@ -91,7 +91,7 @@ Preview adalah Iuno yang lengkap dengan data contoh, untuk mencoba rilis sebelum
 1. **Vercel:** buat project `iuno-api` (Root Directory `apps/api`) dan `iuno-web` (Root Directory `apps/web`), dengan Node.js 24.x. Jangan sambungkan repository-nya. Untuk keduanya:
    - nyalakan *Automatically expose System Environment Variables*. API menolak menyala tanpa itu;
    - matikan *Vercel Authentication* di Deployment Protection. Kalau menyala, web, QStash, dan uji asap tidak bisa mencapai preview. Iuno memeriksa sesi, asal permintaan, dan tanda tangan sendiri.
-2. **Database:** buat cadangan, lalu ikuti [peralihan role](database-roles.md#peralihan).
+2. **Database:** buat [cadangan](backup.md), lalu ikuti [peralihan role](database-roles.md#peralihan).
 3. **Upstash:** buat Redis di Singapura, lalu catat token dan kedua kunci QStash.
 4. **Isi semua variabel** di atas.
 5. **Rilis ke preview**, lalu ke produksi.
@@ -102,7 +102,7 @@ Preview adalah Iuno yang lengkap dengan data contoh, untuk mencoba rilis sebelum
 ## Merilis
 
 1. Pastikan CI lulus di `main`.
-2. Kalau ada migration baru, baca dulu [aturannya](#migration) dan buat cadangan.
+2. Kalau ada migration baru, baca dulu [aturannya](#migration) dan buat [cadangan](backup.md).
 3. Di GitHub, buka Actions > Release > Run workflow. Pilih `preview`, lalu ulangi untuk `production`.
 
 Alurnya berurutan, dan berhenti di langkah pertama yang gagal:
@@ -143,6 +143,8 @@ Sesudahnya, periksa dengan akunmu sendiri: masuk, buka Ringkasan, minta satu rek
 
 ## Rollback
 
+Pemeriksaan sebelum dan sesudahnya ada di [runbook](runbooks/release-rollback.md).
+
 Kembalikan **web dulu, lalu API**, karena web baru bisa saja memakai API baru. Database tidak ikut mundur, dan tidak perlu.
 
 1. Cari deployment sebelumnya di dashboard, atau dengan `vercel list iuno-web --environment production`.
@@ -153,7 +155,7 @@ Yang perlu diingat:
 
 - **Rilis berikutnya tidak otomatis tayang.** Vercel mematikan pemindahan alamat setelah rollback. Jalankan `vercel promote <alamat deployment>` untuk API lalu web. Uji asap gagal kalau ini terlewat.
 - **Variabel tidak ikut mundur.** Deployment lama memakai nilai saat ia dibangun, jadi ia tidak bisa bekerja kalau rahasianya sudah dicabut sejak itu.
-- **Kalau data yang rusak**, rollback tidak menolong. Pulihkan dari cadangan.
+- **Kalau data yang rusak**, rollback tidak menolong. [Pulihkan dari cadangan](backup.md#memulihkan).
 
 ## Mencoba di komputer sendiri
 
