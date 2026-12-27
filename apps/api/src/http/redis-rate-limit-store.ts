@@ -1,5 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
 
+import { log } from "@iuno/telemetry/node";
 import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { createClient } from "redis";
 
@@ -20,7 +21,7 @@ export async function createRedisRateLimitStore(url: string): Promise<{
   let reported = false;
   client.on("error", () => {
     // Repeats on every attempt, and the cause can name internal hosts.
-    if (!reported) console.error("Redis is not reachable; retrying in the background");
+    if (!reported) log("redis_unreachable");
     reported = true;
   });
   client.on("ready", () => {

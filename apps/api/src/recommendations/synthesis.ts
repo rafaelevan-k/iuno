@@ -1,5 +1,5 @@
 import {
-  AiContextError, buildExplanationContext, EXPLANATION_TASK, validateExplanation,
+  buildExplanationContext, EXPLANATION_TASK, validateExplanation,
   type ExplanationInput, type ExplanationOutput, type ExplanationRefs, type InstrumentRole,
 } from "@iuno/ai";
 import { RecommendationFactTypeSchema, type ExplanationFallback } from "@iuno/contracts";
@@ -7,6 +7,7 @@ import type { RecommendationRepository } from "@iuno/db";
 import { isWithinReach, PRICE_BUFFER_PERCENT } from "@iuno/domain/allocation";
 import { candidateKindOf } from "@iuno/domain/eligibility";
 import type { Decision, DecisionSnapshot } from "@iuno/domain/recommendation";
+import { reportError } from "@iuno/telemetry/node";
 
 import { askUntilRight } from "../ai/ask-until-right.js";
 import type { AiGateway } from "../ai/gateway.js";
@@ -146,7 +147,7 @@ export async function writeExplanation(snapshot: DecisionSnapshot, decision: Dec
   } catch (error) {
     if (error instanceof RequestOver || signal?.aborted === true) throw error;
     // The decision is made and can be explained without a model, so nothing here is worth failing for.
-    console.error(`An explanation could not be asked for: ${error instanceof AiContextError ? error.message : error instanceof Error ? error.name : typeof error}`);
+    reportError("explanation_failed", error);
     return byIuno("provider_failed");
   }
 

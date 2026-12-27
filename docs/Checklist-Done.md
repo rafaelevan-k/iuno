@@ -20,7 +20,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 - Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
 - Supabase MCP dan runtime Express terverifikasi ke project `your-project-ref`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
-- API memiliki environment validation, security headers, CORS allowlist, per-instance rate limit, request ID, dan structured logging minimal tanpa body/query sensitif.
+- API memiliki environment validation, security headers, CORS allowlist, per-instance rate limit, dan request ID. Log, trace, metrik, dan laporan galat lewat satu penyaring di `packages/telemetry` (`docs/observability.md`).
 - Tidak ada transaksi otomatis. Seluruh fitur saat ini adalah decision-support/prototype UI.
 - Production build dan lint terakhir berhasil pada 3 Agustus 2026.
 
@@ -468,7 +468,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Terapkan redaction sebelum data dikirim ke AI. Data dari Iuno hanya berisi isian yang terdaftar, tanpa ID, email, dan catatan transaksi; teks yang kamu ketik sendiri di pertanyaan dikirim apa adanya.
 - [x] Tetapkan retention schedule. Tabelnya di `docs/account-deletion.md`.
 - [x] Buat export/delete workflows. `docs/export.md` dan `docs/account-deletion.md`.
-- [x] Pastikan logs tidak merekam raw financial profile.
+- [x] Pastikan logs tidak merekam raw financial profile. Log, trace, metrik, dan laporan galat hanya berisi field yang terdaftar, dan test mencari data contoh di semua yang keluar (`docs/observability.md`).
 - [x] Buat dependency and secret scanning.
 - [~] Uji authZ, CSRF, injection, rate limit, dan secret leak. AuthZ, CSRF, dan rate limit selesai (BE08); secret leak dipindai di CI (BE06); injection belum diuji khusus.
 - [!] Lakukan kajian hukum Indonesia sebelum penggunaan publik/multi-user/monetisasi.

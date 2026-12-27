@@ -51,7 +51,6 @@ describe("the assistant", () => {
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     userId = (await seedUser(database.db)).id;
     use(truthful);
     await agree("privacy_notice", null);

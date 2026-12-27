@@ -26,7 +26,7 @@ export async function postBatch(operations: readonly SyncOperationInput[], readR
   try {
     response = await fetch("/api/v1/sync/batch", {
       method: "POST",
-      headers: { Accept: "application/json, application/problem+json", "Content-Type": "application/json" },
+      headers: { Accept: "application/json, application/problem+json", "Content-Type": "application/json", "X-Request-Id": crypto.randomUUID() },
       body: JSON.stringify({ operations }),
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutFor(operations.length)),

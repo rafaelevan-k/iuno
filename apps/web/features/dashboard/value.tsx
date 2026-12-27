@@ -1,6 +1,6 @@
 import type { PerformancePeriod, PortfolioPerformance, PortfolioSummary } from "@iuno/contracts";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Figure } from "@/components/data/figure";
 import { HeroAmount } from "@/components/data/hero-amount";
 import { DateTime, Percent } from "@/components/data/values";
@@ -15,6 +15,7 @@ import { describeApiError } from "@/lib/api/errors";
 import { signOf } from "@/lib/format";
 import { hideAmounts, useAmountsHidden } from "@/lib/hidden-amounts";
 import { usePending } from "@/lib/offline/pending";
+import { countShownDashboard } from "@/lib/product-events";
 import { FIRST_PERIOD, usePortfolioPerformance, usePortfolioSummary } from "@/lib/queries/portfolio";
 import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
@@ -80,6 +81,8 @@ export function PortfolioValue() {
   const { data: summary, error, isFetching, refetch } = usePortfolioSummary();
   const isEmpty = summary?.transactionCount === 0;
   const pending = usePending();
+  const isShown = summary !== undefined;
+  useEffect(() => { if (isShown) countShownDashboard(); }, [isShown]);
   return (
     <section aria-labelledby="dashboard-value" className={styles.value}>
       <div className={cn(styles.amount, styles.inside, "grid content-start gap-1")}>

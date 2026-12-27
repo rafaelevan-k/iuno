@@ -215,4 +215,5 @@ export {
   type DataExportFile,
   type DataExportRow,
 } from "./data-exports.js";
+export { deleteOldProductEvents, ProductEventRepository, type NewProductEvent } from "./product-events.js";
 export { AccountDeletionRepository, listDueAccountDeletions, purgeAccount, type AccountDeletionRow } from "./account-deletions.js";

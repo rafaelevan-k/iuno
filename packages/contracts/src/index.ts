@@ -144,6 +144,7 @@ export * from "./contributions.js";
 export * from "./watchlist.js";
 export * from "./account-deletion.js";
 export * from "./data-export.js";
+export * from "./product-events.js";
 export * from "./push.js";
 export * from "./scenarios.js";
 export * from "./recommendation-terms.js";

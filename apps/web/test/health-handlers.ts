@@ -28,7 +28,7 @@ export const HEALTHY_SYSTEM: SystemHealth = {
 
 export const makeFailedJob = (overrides: Partial<FailedJob> = {}): FailedJob => {
   const id = overrides.id ?? crypto.randomUUID();
-  return { id, type: "check_alerts", errorCode: "UNEXPECTED", traceId: `job:${id}`, attempts: 5, failedAt: at, recoveredAt: null, retry: "available", retryAvailableAt: null, ...overrides };
+  return { id, type: "check_alerts", errorCode: "UNEXPECTED", traceId: id, attempts: 5, failedAt: at, recoveredAt: null, retry: "available", retryAvailableAt: null, ...overrides };
 };
 /** As the API counts them. */
 export const withFailedJobs = (...failed: FailedJob[]): SystemHealth => ({ ...HEALTHY_SYSTEM, jobs: { ...HEALTHY_SYSTEM.jobs, failedCount: failed.length, failed } });

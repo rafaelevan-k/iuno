@@ -18,6 +18,8 @@ export function createDatabaseClient(options: DatabaseClientOptions = {}) {
       prepare: false,
       connect_timeout: 10,
       idle_timeout: 20,
+      // Printed otherwise, although a notice can quote a row.
+      onnotice: () => undefined,
     },
   );
 

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@iuno/web",
     "dev:api": "turbo run dev --filter=@iuno/api",
+    "analytics:report": "pnpm --filter @iuno/db analytics:report",
     "ai:eval": "turbo run build --filter=@iuno/ai^... --output-logs=errors-only && pnpm --filter @iuno/ai eval",
     "ai:eval:live": "turbo run build --filter=@iuno/ai^... --output-logs=errors-only && pnpm --filter @iuno/ai eval:live",
     "auth:reset-password": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api auth:reset-password",

@@ -1,7 +1,8 @@
 import { AiError, costOf, hasPrices, largestCostOf, type AiErrorCode, type PreparedTask } from "@iuno/ai";
 import type { AiObstacle } from "@iuno/contracts";
-import { AiUsageRepository, UserSettingsRepository, type AiSubject, type IunoDatabase } from "@iuno/db";
+import { AiUsageRepository, UserSettingsRepository, type AiOutcome, type AiSubject, type IunoDatabase } from "@iuno/db";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
+import { log, recordMetric, withSpan } from "@iuno/telemetry/node";
 
 import { findObstacle, MAX_REQUESTS_PER_ANSWER, readPermissions } from "./budget.js";
 import { chooseModels, type AiRuntime, type ChosenModels } from "./runtime.js";
@@ -75,28 +76,42 @@ export class AiGateway {
       await usage.settle(reservation.id, { outcome: "cancelled", durationMs: 0, usage: null, cost: { idr: "0", usd: "0" } });
       throw error;
     }
-    const startedAt = performance.now();
-    const durationSoFar = () => Math.round(performance.now() - startedAt);
-    const deadline = AbortSignal.timeout(limitMs);
-    try {
-      const response = await prepared.send({ provider, userId, signal: signal === undefined ? deadline : AbortSignal.any([signal, deadline]) });
-      const durationMs = durationSoFar();
-      const verdict = judge(response.output);
-      const problems = [...new Set(verdict.violations.map(({ code }) => code))];
-      await usage.settle(reservation.id, { outcome: problems.length === 0 ? "succeeded" : "rejected", problems, durationMs, usage: response.usage, cost: costOf(model, response.usage, idrPerUsd) });
-      return { status: "answered", output: response.output, verdict, model: response.model };
-    } catch (error) {
-      if (!(error instanceof AiError)) throw error;
-      const failure = error.code === "cancelled" && signal?.aborted !== true ? new AiError("timeout") : error;
-      await usage.settle(reservation.id, {
-        outcome: failure.code,
-        durationMs: durationSoFar(),
-        usage: failure.usage,
-        cost: failure.usage !== null ? costOf(model, failure.usage, idrPerUsd) : FREE_FAILURES.has(failure.code) ? { idr: "0", usd: "0" } : null,
-      });
-      // Holds a code and at most the names of fields, never what was sent or answered.
-      console.error(`${provider.id}/${model.id}: ${failure.message}`);
-      return { status: "failed", error: failure };
-    }
+    const about = { provider: provider.id, purpose: subject.purpose };
+    return withSpan("ai_request", about, async (span) => {
+      const startedAt = performance.now();
+      const durationSoFar = () => Math.round(performance.now() - startedAt);
+      const settle = async (ending: AiOutcome) => {
+        await usage.settle(reservation.id, ending);
+        const { outcome, durationMs, cost, usage: tokens } = ending;
+        span.add({ outcome });
+        recordMetric("ai.duration", durationMs, { ...about, outcome });
+        if (cost !== null) recordMetric("ai.cost", Number(cost.usd), { ...about, outcome });
+        if (tokens !== null) recordMetric("ai.tokens", tokens.inputTokens + tokens.outputTokens, { ...about, outcome });
+      };
+      const deadline = AbortSignal.timeout(limitMs);
+      try {
+        const response = await prepared.send({ provider, userId, signal: signal === undefined ? deadline : AbortSignal.any([signal, deadline]) });
+        const durationMs = durationSoFar();
+        const verdict = judge(response.output);
+        const problems = [...new Set(verdict.violations.map(({ code }) => code))];
+        const outcome = problems.length === 0 ? "succeeded" : "rejected";
+        await settle({ outcome, problems, durationMs, usage: response.usage, cost: costOf(model, response.usage, idrPerUsd) });
+        log("ai_request_completed", { ...about, outcome, durationMs });
+        return { status: "answered", output: response.output, verdict, model: response.model };
+      } catch (error) {
+        if (!(error instanceof AiError)) throw error;
+        const failure = error.code === "cancelled" && signal?.aborted !== true ? new AiError("timeout") : error;
+        const durationMs = durationSoFar();
+        await settle({
+          outcome: failure.code,
+          durationMs,
+          usage: failure.usage,
+          cost: failure.usage !== null ? costOf(model, failure.usage, idrPerUsd) : FREE_FAILURES.has(failure.code) ? { idr: "0", usd: "0" } : null,
+        });
+        span.fail();
+        log("ai_request_failed", { ...about, durationMs }, failure);
+        return { status: "failed", error: failure };
+      }
+    });
   }
 }

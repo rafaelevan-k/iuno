@@ -23,6 +23,7 @@ import { catalogInstrument, contributions, deposit, emptyContributions, emptyPer
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
 import { privacyHandlers } from "./privacy-handlers";
 import { problem } from "./problems";
+import { productEventHandlers } from "./product-event-handlers";
 import { batchHandler, failure } from "./sync-server";
 import { watchlistHandlers } from "./watchlist-handlers";
 
@@ -131,6 +132,7 @@ export const handlers = () => [
   ...authHandlers({ signedIn: true }).handlers,
   ...conflictHandlers().handlers,
   ...privacyHandlers().handlers,
+  ...productEventHandlers().handlers,
   ...corporateActionHandlers().handlers,
   ...watchlistHandlers().handlers,
   ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,

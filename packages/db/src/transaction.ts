@@ -10,6 +10,9 @@ export type UserTransactionContext = {
   traceId: string;
 };
 
+/** The trace ID of the transaction that a query is a part of; null outside of one. */
+export const currentTraceId = sql<string | null>`nullif(current_setting('app.trace_id', true), '')`;
+
 /**
  * Runs `work` in one transaction whose audit events carry the given context.
  *

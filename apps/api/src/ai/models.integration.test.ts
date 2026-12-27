@@ -39,7 +39,6 @@ describe("the choice of a model", () => {
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     userId = (await seedUser(database.db)).id;
     use();
     await completeProfile(app);

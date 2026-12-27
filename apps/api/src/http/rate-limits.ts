@@ -1,5 +1,6 @@
 import type { ApiConfig } from "@iuno/config";
 import { PROBLEM_CODES } from "@iuno/contracts";
+import { log } from "@iuno/telemetry/node";
 import type { RequestHandler } from "express";
 import { ipKeyGenerator, rateLimit, type Store } from "express-rate-limit";
 
@@ -13,6 +14,9 @@ export type CreateRateLimitStore = (name: RateLimitClass) => Store;
 
 /** A POST that only calculates and stores nothing. Trying out plans must not use up what is left for saving. */
 const CALCULATION = /^\/goals\/[^/]+\/projection$/;
+
+/** The library would print the error itself. */
+const tell = (...given: unknown[]) => log("rate_limit_not_counted", {}, given.find((part) => part instanceof Error));
 
 export type RateLimits = ReturnType<typeof createRateLimits>;
 
@@ -36,6 +40,7 @@ export function createRateLimits(
         next(new ApiError(PROBLEM_CODES.rateLimitExceeded));
       },
       passOnStoreError: allowWithoutStore,
+      logger: { warn: tell, error: tell },
       ...(createStore === undefined ? {} : { store: createStore(name) }),
     });
 

@@ -57,6 +57,7 @@ Job `delete_expired_records` berjalan setiap jam.
 | Pratinjau impor yang tidak dilanjutkan | 24 jam | Tidak |
 | Sesi dan kode masuk | Sampai kedaluwarsa | Tidak |
 | Rujukan bukti dari sinyal perilaku yang dihapus | 400 hari | Tidak |
+| Catatan [pemakaian Iuno](observability.md#analitik-produk) | 400 hari | Tidak |
 | Jawaban sumber harga | 90 hari | Tidak |
 | Job selesai / gagal | 7 / 90 hari | Tidak |
 

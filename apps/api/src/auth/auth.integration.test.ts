@@ -20,6 +20,7 @@ import { createAuth } from "./auth.js";
 import { createAuthenticator } from "./authenticate.js";
 import { createSignInOptions } from "./sign-in-options.js";
 import { checkNewPassword, resetPassword } from "./reset-password.js";
+import { readLog } from "../testing/log.js";
 
 const WEB = "http://localhost:3000";
 const EMAIL = "owner@example.com";
@@ -422,15 +423,13 @@ describe("sign-in on PostgreSQL", () => {
   });
 
   it("keeps personal data out of the log when the database fails", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await database.db.execute(sql`alter table auth_users rename to auth_users_gone`);
     try {
       const response = await device().signIn().expect(500);
       expect(response.body.code).toBe(PROBLEM_CODES.internalServerError);
-      expect(`${JSON.stringify(response.body)} ${log.mock.calls.flat().map(String).join(" ")}`).not.toMatch(/owner@|select|auth_users/i);
+      expect(`${JSON.stringify(response.body)} ${JSON.stringify(readLog())}`).not.toMatch(/owner@|select|auth_users/i);
     } finally {
       await database.db.execute(sql`alter table auth_users_gone rename to auth_users`);
-      log.mockRestore();
     }
   });
 

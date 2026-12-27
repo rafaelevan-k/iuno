@@ -2,6 +2,8 @@ import type { z } from "zod";
 
 export type JobContext = {
   jobId: string;
+  /** Of the request that asked for this; the ID of the job itself when nobody did. */
+  traceId: string;
   /** 1 for the first try. */
   attempt: number;
   /** The owner of the data; null for the data that everyone shares. */
@@ -10,7 +12,7 @@ export type JobContext = {
   signal: AbortSignal;
 };
 
-export type JobFailure = Pick<JobContext, "jobId" | "userId"> & {
+export type JobFailure = Pick<JobContext, "jobId" | "traceId" | "userId"> & {
   /** Such as TIMEOUT; UNEXPECTED for an error that is not a JobError. */
   code: string;
   willRetry: boolean;

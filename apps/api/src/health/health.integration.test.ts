@@ -52,7 +52,6 @@ describe("health", () => {
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     checkAlerts.mockReset().mockResolvedValue(undefined);
     dispatched = [];
     fetchPrice = async ({ instrumentId }) => [{ recordId: null, payload: { id: instrumentId } }];
@@ -217,9 +216,9 @@ describe("health", () => {
       const { jobs: { failed, failedCount } } = await readSystem();
       expect(failedCount).toBe(2);
       expect(failed.map(({ id }) => id)).toEqual([dead.id, older.id]);
-      expect(failed[0]).toEqual({ id: dead.id, type: "check_alerts", errorCode: "UNEXPECTED", traceId: `job:${dead.id}`, attempts: 5, failedAt: dead.finishedAt!.toISOString(), recoveredAt: null, retry: "available", retryAvailableAt: null });
+      expect(failed[0]).toEqual({ id: dead.id, type: "check_alerts", errorCode: "UNEXPECTED", traceId: dead.id, attempts: 5, failedAt: dead.finishedAt!.toISOString(), recoveredAt: null, retry: "available", retryAvailableAt: null });
 
-      expect(RetriedJobSchema.parse((await retry(dead.id).expect(202)).body)).toEqual({ id: dead.id, type: "check_alerts", traceId: `job:${dead.id}` });
+      expect(RetriedJobSchema.parse((await retry(dead.id).expect(202)).body)).toEqual({ id: dead.id, type: "check_alerts", traceId: dead.id });
       expect(dispatched).toEqual([dead.id]);
       expect((await retry(dead.id).expect(409)).body.code).toBe(PROBLEM_CODES.jobConflict);
       expect(await jobs.run(dead.id)).toBe("succeeded");

@@ -47,6 +47,7 @@ export {
   type SyncPayload,
   AiUsageRepository,
   deleteOldAiUsage,
+  deleteOldProductEvents,
   type AiModelUsage,
   type AiMonth,
   type AiOutcome,
@@ -198,6 +199,8 @@ export {
   type TransactionWriteRecord,
   DataExportRepository,
   deleteExpiredDataExports,
+  ProductEventRepository,
+  type NewProductEvent,
   type DataExportFile,
   type DataExportRow,
 } from "./repositories/index.js";
@@ -207,4 +210,5 @@ export {
   withUserTransaction,
   type UserTransactionContext,
 } from "./transaction.js";
+export { describeReportLine, readProductReport, type ReportArea, type ReportLine } from "./product-report.js";
 export { EXPORT_DECISIONS, readUserData, type ExportedColumn, type ExportedEntity } from "./user-data.js";

@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 
 import { IdempotencyKeySchema, PROBLEM_CODES } from "@iuno/contracts";
 import type { IdempotencyRepository, StoredResponse } from "@iuno/db";
+import { reportError } from "@iuno/telemetry/node";
 import type { Request, RequestHandler, Response } from "express";
 
 import { canonicalJson } from "../canonical-json.js";
 import { ApiError } from "./errors.js";
+import { traceIdOf } from "./tracing.js";
 import { getUserServices } from "./user-services.js";
 
 export type IdempotencyStore = Pick<
@@ -92,7 +94,7 @@ export function idempotentMutation(
     let result: MutationResult;
     try {
       result = await mutate(request, response, {
-        traceId: String(request.id),
+        traceId: traceIdOf(response),
         idempotencyKey: key,
         ...(ifMatch === undefined ? {} : { ifMatch }),
       });
@@ -111,7 +113,7 @@ export function idempotentMutation(
       await store.complete(claim.claimId, stored);
     } catch (error) {
       // The change is committed; failing now would wrongly report otherwise.
-      request.log.error({ err: error }, "idempotent response was not stored");
+      reportError("answer_not_kept", error);
     }
     send(response, stored, result.replayed ?? false);
   };

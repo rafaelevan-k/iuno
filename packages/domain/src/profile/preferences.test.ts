@@ -42,6 +42,7 @@ describe("legal documents", () => {
     ["privacy_notice", "5", "privacy-notice-v5.md", "1fb069f06a47631d907bf5e94c1531607fd7ba3d9a3d90d4225e5778909f81b8"],
     ["privacy_notice", "6", "privacy-notice-v6.md", "00a4d2f3ee2cc3ce2bfe33b45009f6ea5a1177ef635679ddb46e5027c0077fd1"],
     ["privacy_notice", "7", "privacy-notice-v7.md", "88a4a39921828a8b70eb3c678d44349552c1cdf0f3d3a087657a72509ae845f2"],
+    ["privacy_notice", "8", "privacy-notice-v8.md", "0eaf951bd6d3486d1aeb3fdc195ce0d972ebee7f45fcfbce76541c93cf321840"],
     ["disclaimer", "1", "disclaimer-v1.md", "88d74301590ed899a9802b1667e9f380be11835059f722345f2bfafd6ce7e6e6"],
   ])("keeps the text of %s version %s", (_type, version, file, hash) => {
     const text = readDocument(`legal/${file}`);

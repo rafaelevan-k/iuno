@@ -26,7 +26,7 @@ export async function pushNotification(db: IunoDatabase, { notificationId, subsc
   if (!settings.push[category]) return;
 
   const later = (work: PushWork, dedupeKey: string, delayMs = 0) =>
-    new JobRepository(db).enqueue({ type: PUSH_NOTIFICATION, payload: { ...work }, userId, dedupeKey, delayMs, maxAttempts: 5 });
+    new JobRepository(db).enqueue({ type: PUSH_NOTIFICATION, payload: { ...work }, userId, dedupeKey, delayMs, maxAttempts: 5, traceId });
   const quietEnd = quietUntil(now, settings.quietHours);
   if (quietEnd !== null) {
     await later({ notificationId, subscriptionId }, `${notificationId} ${subscriptionId ?? "all"} ${quietEnd.toISOString()}`, quietEnd.getTime() - now.getTime());

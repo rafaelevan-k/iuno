@@ -27,8 +27,6 @@ const PROVIDER_FAILURES: ReadonlySet<string> = new Set(["timeout", "rate_limited
 const recurringTypes = recurringJobs.map(({ type }) => type);
 /** A stored code should never be anything else, but this is the last door before it is shown. */
 const safeCode = (code: string | null) => HealthCodeSchema.catch("UNEXPECTED").parse(code);
-/** The same as what a job writes to the audit trail. */
-const traceIdOf = (jobId: string) => `job:${jobId}`;
 
 export interface SystemHealthOperations {
   get(): Promise<SystemHealth>;
@@ -82,8 +80,8 @@ export class SystemHealthService implements SystemHealthOperations {
         lastScheduledAt: lastScheduledAt?.toISOString() ?? null,
         ...counts,
         failedCount: dead,
-        failed: (await this.jobs.listDead({ limit: LISTED_JOBS, recurring: recurringTypes })).map(({ id, type, errorCode, attempts, failedAt, recoveredAt }): FailedJob => ({
-          id, type: safeCode(type), errorCode: safeCode(errorCode), traceId: traceIdOf(id), attempts,
+        failed: (await this.jobs.listDead({ limit: LISTED_JOBS, recurring: recurringTypes })).map(({ id, type, errorCode, traceId, attempts, failedAt, recoveredAt }): FailedJob => ({
+          id, type: safeCode(type), errorCode: safeCode(errorCode), traceId, attempts,
           failedAt: failedAt.toISOString(),
           recoveredAt: recoveredAt?.toISOString() ?? null,
           ...this.retryOf({ type, errorCode, failedAt }, now),
@@ -111,7 +109,7 @@ export class SystemHealthService implements SystemHealthOperations {
     }
     if (!await this.jobs.revive(jobId)) throw notFailed();
     await startAgain.call(this.given.jobs, jobId);
-    return { id: jobId, type: safeCode(job.type), traceId: traceIdOf(jobId) };
+    return { id: jobId, type: safeCode(job.type), traceId: job.traceId };
   }
 
   private retryOf({ type, errorCode, failedAt }: { type: string; errorCode: string | null; failedAt: Date }, now: Date): Pick<FailedJob, "retry" | "retryAvailableAt"> {

@@ -15,6 +15,7 @@ packages/
   contracts/  # Zod schemas, DTO types, dan OpenAPI 3.1
   db/         # Drizzle schema, migrations, dan repositories
   domain/     # Pure portfolio analytics dan financial eligibility gates
+  telemetry/  # Log, trace, metrik, dan penyaringnya
 ```
 
 Workspace root sudah mencakup `apps/*` dan `packages/*`, sehingga aplikasi API dan shared packages dari PRD dapat ditambahkan tanpa membuat repository Git terpisah.

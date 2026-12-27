@@ -4,7 +4,10 @@ import {
   type ProblemDetails,
   type ValidationIssue,
 } from "@iuno/contracts";
+import { reportError } from "@iuno/telemetry/node";
 import type { ErrorRequestHandler, RequestHandler } from "express";
+
+import { noteFailure } from "./tracing.js";
 
 type ProblemDefinition = {
   status: number;
@@ -166,6 +169,12 @@ function isMalformedJsonError(error: unknown): boolean {
 const isTooLargeError = (error: unknown): boolean =>
   error instanceof Error && "type" in error && error.type === "entity.too.large";
 
+/** Whether it was thrown to be answered like this, by us or by whoever reads a body. */
+const isKnown = (error: unknown): boolean => error instanceof ApiError || isMalformedJsonError(error) || isTooLargeError(error);
+
+/** The client closed the connection before it had everything. */
+const hasLeft = (error: unknown): boolean => error instanceof Error && "code" in error && error.code === "ERR_STREAM_PREMATURE_CLOSE";
+
 function getApiError(error: unknown): ApiError {
   if (error instanceof ApiError) {
     return error;
@@ -195,14 +204,18 @@ export const errorHandler: ErrorRequestHandler = (
   error,
   request,
   response,
-  next,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express knows an error handler by its four parameters.
+  _next,
 ) => {
   if (response.headersSent) {
-    next(error);
+    // Express would print the error whole. The broken connection tells the client that something is missing.
+    if (!hasLeft(error)) reportError("stream_cut_short", error);
+    response.destroy();
     return;
   }
 
   const apiError = getApiError(error);
+  noteFailure(response, { errorCode: apiError.code, ...(!isKnown(error) && { error }) });
   const definition = problemDefinitions[apiError.code];
   const problem: ProblemDetails = {
     type: `urn:iuno:problem:${apiError.code.toLowerCase()}`,

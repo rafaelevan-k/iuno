@@ -9,7 +9,7 @@ import { aiUsageEvents, recommendationRequests } from "@iuno/db/schema";
 import { createTestDatabase, seedInstrument, seedTransaction, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { asc, sql } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AiRuntime } from "../ai/runtime.js";
 import { createApp } from "../app.js";
@@ -21,6 +21,7 @@ import { browser, signedInAs } from "../testing/browser.js";
 import { completeProfile, inMonths, post, seedFund } from "../testing/recommendations.js";
 import { createRecommendation } from "./create.js";
 import { reconstruct } from "./reconstruct.js";
+import { readLog, readProblems } from "../testing/log.js";
 
 const truthful = (request: AiRequest): FakeAnswer => ({ output: answerTruthfully(contextOf(request)) });
 const changed = (change: (output: ExplanationOutput) => ExplanationOutput) => (request: AiRequest): FakeAnswer => ({ output: change(answerTruthfully(contextOf(request))) });
@@ -35,14 +36,12 @@ describe("an explanation by AI", () => {
   let jobs: Jobs;
   let userId: string;
   let provider: FakeProvider;
-  let log: MockInstance<typeof console.error>;
 
   beforeAll(async () => {
     database = await createTestDatabase();
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     userId = (await seedUser(database.db)).id;
     use(truthful);
     await completeProfile(app);
@@ -131,7 +130,7 @@ describe("an explanation by AI", () => {
     expect(others).toEqual([]);
     expect(event).toMatchObject({ purpose: "recommendation", recommendationRequestId: recommendation.jobId, provider: "openai", model: "gpt-5.6-sol", promptVersion: "explanation-prompt-v1", outcome: "succeeded", problems: [], cost: "630.00", costUsd: "0.030000000000", idrPerUsd: "21000.00", inputTokens: 1_200, outputTokens: 800, reasoningTokens: 300, durationMs: expect.any(Number), completedAt: expect.any(Date) });
     expect(JSON.stringify(event)).not.toMatch(/Kata AI|Obligasi/);
-    expect(log).not.toHaveBeenCalled();
+    expect(readProblems()).toEqual([]);
   });
 
   describe("every action", () => {
@@ -150,7 +149,7 @@ describe("an explanation by AI", () => {
     ])("%s can be explained", async (action, prepare) => {
       const recommendation = await recommend(await prepare() ?? {});
       expect(recommendation).toMatchObject({ action, explanation: { writtenBy: "ai" }, summary: "Kata AI, ini ringkasannya." });
-      expect(log).not.toHaveBeenCalled();
+      expect(readProblems()).toEqual([]);
       // Which holding it is and which candidate could not be judged is for Iuno to say.
       const own = textsOf(recommendation).filter((text) => !text.startsWith("Kata AI"));
       if (action === "REVIEW") expect(own).toContain("Tingkat risiko Obligasi Prima adalah 2, di atas batasmu 1.");
@@ -322,7 +321,7 @@ describe("an explanation by AI", () => {
     it("goes on when Iuno itself makes a mistake", async () => {
       vi.spyOn(AiUsageRepository.prototype, "withBudgetTransaction").mockRejectedValueOnce(new Error("isi rahasia"));
       expect(reasonOf(await recommend())).toBe("provider_failed");
-      expect(JSON.stringify(log.mock.calls)).not.toContain("rahasia");
+      expect(JSON.stringify(readLog())).not.toContain("rahasia");
     });
   });
 

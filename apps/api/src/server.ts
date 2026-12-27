@@ -8,6 +8,7 @@ import {
   pingDatabase,
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS } from "@iuno/domain/prices";
+import { flushTelemetry, log, reportCrashes, startTelemetry } from "@iuno/telemetry/node";
 
 import { createAiRuntime, modelObstacle } from "./ai/runtime.js";
 import { createApp } from "./app.js";
@@ -26,6 +27,8 @@ import { createPushSender } from "./push/sender.js";
 loadEnvironmentFileIfPresent(new URL("../../../.env", import.meta.url));
 
 const config = readApiConfig();
+await startTelemetry({ logLevel: config.logLevel, sentry: config.sentry });
+reportCrashes();
 const database = createDatabaseClient();
 const authConfig = config.auth;
 if (authConfig === undefined) {
@@ -77,7 +80,7 @@ let ticking = false;
 async function tick() {
   if (ticking) return;
   ticking = true;
-  await jobs.tick().catch(() => console.error("Jobs could not be checked; retrying in a minute"));
+  await jobs.tick().catch((error: unknown) => log("jobs_not_checked", {}, error));
   ticking = false;
 }
 const ticker = config.jobs.driver === "local" ? setInterval(tick, TICK_MS) : undefined;
@@ -93,6 +96,7 @@ async function shutdown() {
     await jobs.close();
     rateLimitStore?.close();
     await database.close();
+    await flushTelemetry();
     process.exitCode = 0;
   });
 }

@@ -1,5 +1,6 @@
 import { createDatabaseClient, JobRepository, type DatabaseClient } from "@iuno/db";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -37,5 +38,12 @@ describe("jobs in several processes", () => {
     const added = await Promise.all(processes.map((jobs) => jobs.enqueue({ type: "count", dedupeKey: "same" })));
     expect(added.filter(({ created }) => created)).toHaveLength(1);
     expect(new Set(added.map(({ id }) => id)).size).toBe(1);
+  });
+
+  it("does not print what the database mentions on the way", async () => {
+    const printed = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    await clients[0]!.db.execute(sql`do $$ begin raise notice 'income 17654321'; end $$`);
+    expect(printed).not.toHaveBeenCalled();
+    printed.mockRestore();
   });
 });

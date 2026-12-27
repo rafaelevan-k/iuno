@@ -9,6 +9,7 @@ import { ANNOUNCE_REVIEWS, CALCULATE_METRICS, CHECK_ALERTS, createJobDefinitions
 import { defineJob, JobError, retryDelayMs, type JobContext } from "./job.js";
 import { Jobs, type JobDispatcher } from "./jobs.js";
 import { createLocalDispatcher } from "./local-dispatcher.js";
+import { readLog, readProblems } from "../testing/log.js";
 
 describe("jobs", () => {
   let database: TestDatabase;
@@ -25,7 +26,6 @@ describe("jobs", () => {
     work.mockReset().mockResolvedValue(undefined);
     sent = [];
     dispatch = async (jobId, delayMs) => { sent.push({ jobId, delayMs }); };
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
   afterAll(() => database.close());
@@ -101,7 +101,9 @@ describe("jobs", () => {
     await jobs.tick();
     expect(await jobs.run(id)).toBe("skipped");
     expect(work).toHaveBeenCalledTimes(3);
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("5000000");
+    expect(readProblems()).toEqual(["job_failed", "job_retried", "job_failed", "job_retried", "job_failed", "job_given_up"]);
+    expect(readLog()[0]).toMatchObject({ jobId: id, jobType: "greet", attempt: 1, errorType: "Error", traceId: id });
+    expect(JSON.stringify(readLog())).not.toContain("5000000");
   });
 
   it("gives up at once when trying again cannot help", async () => {
@@ -174,7 +176,7 @@ describe("jobs", () => {
     const user = await seedUser(database.db);
     const enqueue = async () => (await jobs.enqueue({ type: "greet", payload: { name: "Iuno" }, userId: user.id })).id;
 
-    const reported = (jobId: string, code: string, willRetry: boolean) => [{ name: "Iuno" }, { jobId, userId: user.id, code, willRetry }];
+    const reported = (jobId: string, code: string, willRetry: boolean) => [{ name: "Iuno" }, { jobId, traceId: jobId, userId: user.id, code, willRetry }];
     const failed = await enqueue();
     for (const [error, outcome] of [[new Error("not now"), "retrying"], [new JobError("SLOW"), "retrying"], [new Error("not now"), "dead"]] as const) {
       work.mockRejectedValueOnce(error);

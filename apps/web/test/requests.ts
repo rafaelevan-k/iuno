@@ -23,6 +23,8 @@ export function recordRequests() {
         record.loaded.push(pathname + search);
         return;
       }
+      // Counting how Iuno is used changes nothing of the user.
+      if (pathname === "/api/v1/product-events") return;
       const entry: Sent = { method: request.method, path: pathname, key: request.headers.get("Idempotency-Key"), ifMatch: request.headers.get("If-Match"), body: null };
       record.sent.push(entry);
       const text = await request.clone().text();

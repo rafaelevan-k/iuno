@@ -221,7 +221,6 @@ describe("notifications on the devices", () => {
     });
 
     it("gives up at once on what will never be accepted, where somebody can see it", async () => {
-      vi.spyOn(console, "error").mockImplementation(() => undefined);
       await choose({ price_target: true });
       await subscribe();
       send.mockRejectedValue(new JobError("PUSH_REFUSED", { retry: false }));
@@ -229,7 +228,6 @@ describe("notifications on the devices", () => {
       await runJobs();
       expect(await runJobs()).toEqual(["dead"]);
       expect(await database.db.select({ errorCode: jobTable.errorCode }).from(jobTable).where(eq(jobTable.status, "dead"))).toEqual([{ errorCode: "PUSH_REFUSED" }]);
-      vi.mocked(console.error).mockRestore();
     });
 
     it("does nothing on a server without a key", async () => {

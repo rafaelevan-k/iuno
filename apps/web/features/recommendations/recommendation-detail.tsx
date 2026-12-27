@@ -3,7 +3,7 @@
 import type { Recommendation } from "@iuno/contracts";
 import type { TermId } from "@iuno/domain/glossary";
 import Link from "next/link";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { IconDisc } from "@/components/data/icon-disc";
 import { Confidence } from "@/components/data/status";
 import { DateTime } from "@/components/data/values";
@@ -19,6 +19,7 @@ import { describeApiError } from "@/lib/api/errors";
 import { INSTRUMENT_CLASS_LABELS } from "@/lib/asset-classes";
 import { behaviorTab } from "@/lib/behavior-address";
 import { formatDate, formatDateTime, formatMoney, signOf, todayInJakarta } from "@/lib/format";
+import { countOpenedRecommendation } from "@/lib/product-events";
 import { useRecommendation } from "@/lib/queries/recommendations";
 import { cn } from "@/lib/utils";
 import { ACTIONS } from "./actions";
@@ -79,6 +80,7 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
   const names = namesIn(recommendation);
   const stale = describeStaleness(recommendation);
   const claims = { facts, names };
+  useEffect(() => countOpenedRecommendation(recommendation.id), [recommendation.id]);
   return (
     <div className="grid gap-10">
       <header className="grid gap-4">
