@@ -123,6 +123,12 @@ kali. Cara kerjanya, termasuk kapan pengguna harus memilih, ada di
 Semua datamu bisa diunduh sebagai ZIP berisi JSON, CSV, dan transaksi yang siap
 diimpor lagi. Isi, enkripsi, dan masa berlakunya ada di [docs/export.md](docs/export.md).
 
+## Hapus akun dan masa simpan
+
+Akun dihapus tujuh hari setelah diminta, dan sampai saat itu bisa dibatalkan. Yang
+terhapus, yang tersisa, dan berapa lama data lain disimpan ada di
+[docs/account-deletion.md](docs/account-deletion.md).
+
 ## Tanpa koneksi
 
 `pnpm build` membuat service worker, jadi Iuno tetap terbuka saat koneksi putus.

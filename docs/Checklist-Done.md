@@ -317,7 +317,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Implementasikan AI monthly budget dan usage limit UI.
 - [x] Implementasikan notification preferences. Ada di `/settings/notifications`; aturannya di `docs/notifications.md`.
 - [~] Implementasikan JSON/CSV export request flow. API selesai (BE40, `docs/export.md`); halaman di FE36.
-- [ ] Implementasikan account deletion dengan re-auth dan grace period.
+- [~] Implementasikan account deletion dengan re-auth dan grace period. API selesai (BE41, `docs/account-deletion.md`); halaman di FE36.
 - [ ] Buat sensitive-action confirmation dialog yang jelas.
 
 ### C13. System Health — P1
@@ -466,8 +466,8 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Terapkan least-privilege DB roles.
 - [~] Review RLS sebagai defense-in-depth. Seluruh tabel sudah RLS-enabled dan akses `anon`/`authenticated` dicabut; ownership policy menunggu keputusan auth provider.
 - [~] Terapkan redaction sebelum data dikirim ke AI. Data dari Iuno hanya berisi isian yang terdaftar, tanpa ID, email, dan catatan transaksi; teks yang kamu ketik sendiri di pertanyaan dikirim apa adanya.
-- [ ] Tetapkan retention schedule.
-- [~] Buat export/delete workflows. Ekspor selesai (`docs/export.md`); hapus akun di BE41.
+- [x] Tetapkan retention schedule. Tabelnya di `docs/account-deletion.md`.
+- [x] Buat export/delete workflows. `docs/export.md` dan `docs/account-deletion.md`.
 - [x] Pastikan logs tidak merekam raw financial profile.
 - [x] Buat dependency and secret scanning.
 - [~] Uji authZ, CSRF, injection, rate limit, dan secret leak. AuthZ, CSRF, dan rate limit selesai (BE08); secret leak dipindai di CI (BE06); injection belum diuji khusus.

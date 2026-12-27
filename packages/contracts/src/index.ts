@@ -140,6 +140,7 @@ export * from "./data-sources.js";
 export * from "./performance.js";
 export * from "./contributions.js";
 export * from "./watchlist.js";
+export * from "./account-deletion.js";
 export * from "./data-export.js";
 export * from "./push.js";
 export * from "./scenarios.js";

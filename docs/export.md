@@ -28,7 +28,7 @@ Semua data satu pengguna dalam satu ZIP. Kodenya ada di `apps/api/src/exports`; 
 - Katalog instrumen, aksi korporasi, dan indikator ikut, karena transaksi merujuk ke sana. Harga ikut kalau diketik atau diimpor sendiri; harga dari penyedia tidak.
 - Yang tidak ikut beserta alasannya ada di `LEFT_OUT`: rahasia untuk masuk dan catatan kerja server. Kolom rahasia di tabel lain disebut di `except`.
 
-**Menambah tabel atau kolom.** Kolom baru ikut dengan sendirinya. Tabel baru harus masuk `EXPORTED` atau `LEFT_OUT`; test membandingkan keduanya dengan tabel di database dan gagal kalau ada yang terlewat. Isian terenkripsi yang baru juga perlu dibuka di `createOpener`.
+**Menambah tabel atau kolom.** Kolom baru ikut dengan sendirinya. Tabel baru harus masuk `EXPORTED` atau `LEFT_OUT`; test membandingkan keduanya dengan tabel di database dan gagal kalau ada yang terlewat. Isian terenkripsi yang baru juga perlu dibuka di `createOpener`. Tabel yang sama perlu ikut [hapus akun](account-deletion.md#fungsi-penghapusnya).
 
 ## Mengimpor lagi
 

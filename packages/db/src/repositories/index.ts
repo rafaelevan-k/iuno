@@ -6,6 +6,7 @@ export {
   type OwnerIdentity,
   type PasswordReset,
   listUserIds,
+  deleteExpiredSignIns,
 } from "./accounts.js";
 import type { IunoDatabase } from "../client.js";
 
@@ -214,3 +215,4 @@ export {
   type DataExportFile,
   type DataExportRow,
 } from "./data-exports.js";
+export { AccountDeletionRepository, listDueAccountDeletions, purgeAccount, type AccountDeletionRow } from "./account-deletions.js";

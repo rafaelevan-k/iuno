@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -69,6 +69,13 @@ export async function connectAccountToOwner(
       target: [users.identityProvider, users.identitySubject],
       set: { authUserId, updatedAt: new Date() },
     });
+}
+
+/** Sessions hold where somebody signed in from, which is of no use once they are over. */
+export async function deleteExpiredSignIns(db: IunoDatabase): Promise<number> {
+  const sessions = await db.delete(authSessions).where(lte(authSessions.expiresAt, sql`now()`)).returning({ id: authSessions.id });
+  const codes = await db.delete(authVerifications).where(lte(authVerifications.expiresAt, sql`now()`)).returning({ id: authVerifications.id });
+  return sessions.length + codes.length;
 }
 
 export type PasswordReset = {
