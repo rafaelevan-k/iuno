@@ -74,3 +74,13 @@ const quote = (cell: string, delimiter: CsvDelimiter) =>
 
 export const formatCsv = (rows: readonly (readonly string[])[], delimiter: CsvDelimiter): string =>
   rows.map((cells) => `${cells.map((cell) => quote(cell, delimiter)).join(delimiter)}\r\n`).join("");
+
+/** What a spreadsheet takes for a formula, also behind spaces or in the wide form of the same characters. */
+const FORMULA = /^[\s']*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/;
+const PLAIN_NUMBER = /^-?\d+(?:[.,]\d+)?$/;
+
+/** Makes a spreadsheet show a text that looks like a formula instead of working it out. */
+export const guardCell = (cell: string): string => FORMULA.test(cell) && !PLAIN_NUMBER.test(cell) ? `'${cell}` : cell;
+
+/** The text as it was before `guardCell`. */
+export const unguardCell = (cell: string): string => cell.startsWith("'") && FORMULA.test(cell) ? cell.slice(1).trim() : cell;

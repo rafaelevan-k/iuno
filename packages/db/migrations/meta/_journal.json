@@ -218,6 +218,13 @@
       "when": 1798343192892,
       "tag": "0030_web_push",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798345386111,
+      "tag": "0031_data_exports",
+      "breakpoints": true
     }
   ]
 }

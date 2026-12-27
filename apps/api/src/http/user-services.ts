@@ -4,6 +4,7 @@ import {
   BehaviorSignalRepository,
   ConsentRepository,
   CorporateActionRepository,
+  DataExportRepository,
   DataFetchRepository,
   DecisionRepository,
   FinancialProfileRepository,
@@ -37,6 +38,8 @@ import { AssistantCipher } from "../assistant/cipher.js";
 import { AssistantService, type AssistantOperations } from "../assistant/service.js";
 import { BehaviorService, type BehaviorOperations } from "../behavior/service.js";
 import { DataSourceService, type DataSourceOperations } from "../data-sources/service.js";
+import { ExportCipher } from "../exports/cipher.js";
+import { DataExportService, type DataExportOperations } from "../exports/service.js";
 import { IndicatorService, type IndicatorOperations } from "../data-sources/indicators.js";
 import { PriceService, type PriceOperations } from "../prices/service.js";
 import { ContributionService, type ContributionOperations } from "../portfolio/contributions.js";
@@ -112,6 +115,7 @@ export type UserServices = {
   aiUsage: AiUsageOperations;
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
+  dataExports: DataExportOperations;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -150,7 +154,7 @@ function withFollowUp<Service extends object>(service: Service, changes: readonl
 
 export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime(), vapid }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
-  const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys), review: new ReviewCipher(journalKeys), sync: new SyncCipher(journalKeys) };
+  const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys), review: new ReviewCipher(journalKeys), sync: new SyncCipher(journalKeys), export: new ExportCipher(journalKeys) };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
       await checkEveryAlert(db, { traceId, maxAge });
@@ -238,6 +242,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       behavior: andDetect(new BehaviorService({ signals, settings: new UserSettingsRepository(db, userId), instruments: new InstrumentRepository(db, userId) }), "confirm", "correct", "dismiss", "remove"),
       outcomeReviews: new OutcomeReviewService(db, userId, ciphers),
       sync: andDetect(new SyncService(db, userId, { priceMaxAge: maxAge, ciphers }), "apply", "resolve"),
+      dataExports: new DataExportService(new DataExportRepository(db, userId), ciphers?.export, jobs),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };
   };

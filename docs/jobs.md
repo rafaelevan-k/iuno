@@ -64,6 +64,7 @@ Hitungan batas permintaan bisa dibagi antarproses dengan salah satu dari:
 | Job | Kapan | Tugas |
 |---|---|---|
 | `create_recommendation` | Saat rekomendasi diminta | Menyusun [rekomendasi](recommendations.md) |
+| `create_data_export` | Saat ekspor diminta | Membuat file [ekspor data](export.md) |
 | `delete_expired_records` | Setiap jam | Menghapus data sementara yang masa simpannya habis |
 | `refresh_prices` | Jam bursa ([data-sources.md](data-sources.md)) | Mengambil harga otomatis, lalu memeriksa watchlist dan menghitung metrik |
 | `calculate_metrics` | Setelah harga dicatat atau diimpor, dan sekali setiap hari | Menyimpan [metrik instrumen](formulas.md) |

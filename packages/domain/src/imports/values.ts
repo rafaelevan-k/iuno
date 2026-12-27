@@ -75,9 +75,9 @@ export type ReadMoment = Readonly<{ occurredAt: string; hasTime: boolean }>;
  */
 export function readDate(text: string, format: DateFormat): Read<ReadMoment> {
   const problem = `${quoted(text)} bukan tanggal dengan format ${format}.`;
-  const match = /^(\d{1,4}|[a-z]+)[\s/.-]+(\d{1,2}|[a-z]+)[\s/.,-]+(\d{1,4})(?:[\sT,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?\s*(am|pm)?\s*(wib|z|[+-]\d{2}:?\d{2})?)?$/i.exec(text.trim());
+  const match = /^(\d{1,4}|[a-z]+)[\s/.-]+(\d{1,2}|[a-z]+)[\s/.,-]+(\d{1,4})(?:[\sT,]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.(\d+))?)?\s*(am|pm)?\s*(wib|z|[+-]\d{2}:?\d{2})?)?$/i.exec(text.trim());
   if (match === null) return { problem };
-  const [, a = "", b = "", c = "", hourText, minuteText, secondText, half, zone = ""] = match;
+  const [, a = "", b = "", c = "", hourText, minuteText, secondText, fraction = "", half, zone = ""] = match;
   const [year, month, day] = format === "YYYY-MM-DD" ? [a, b, c] : format === "DD/MM/YYYY" ? [c, b, a] : [c, a, b];
   if (!/^\d{1,2}$/.test(day)) return { problem };
   if (/^\d{1,2}$/.test(year)) return { problem: `${quoted(text)} harus memakai tahun empat angka.` };
@@ -95,7 +95,7 @@ export function readDate(text: string, format: DateFormat): Read<ReadMoment> {
   }
   const [minute, second] = [Number(minuteText ?? 0), Number(secondText ?? 0)];
   if (hour > 23 || minute > 59 || second > 59) return { problem };
-  const moment = midnight + ((hour * 60 + minute - readOffset(zone)) * 60 + second) * 1_000;
+  const moment = midnight + ((hour * 60 + minute - readOffset(zone)) * 60 + second) * 1_000 + Number(fraction.slice(0, 3).padEnd(3, "0"));
   return { value: { occurredAt: new Date(moment).toISOString(), hasTime: hourText !== undefined } };
 }
 
@@ -109,6 +109,7 @@ export type ImportTransactionType =
 export type ImportAssetClass =
   | "money_market_fund" | "bond_fund" | "equity_fund" | "government_bond" | "corporate_bond" | "equity";
 
+/** The spelling that comes first is the one that Iuno writes. */
 const TYPE_NAMES: Readonly<Record<ImportTransactionType, readonly string[]>> = {
   buy: ["beli", "pembelian", "buy", "b", "beli saham obligasi", "beli saham", "beli obligasi"],
   sell: ["jual", "penjualan", "sell", "s", "jual saham obligasi", "jual saham", "jual obligasi"],
@@ -139,6 +140,13 @@ function createReader<Name extends string>(names: Readonly<Record<Name, readonly
     return value === undefined ? { problem: `${quoted(text)} bukan ${what} yang dikenal. Pakai ${examples}.` } : { value };
   };
 }
+
+const written = <Name extends string>(names: Readonly<Record<Name, readonly string[]>>, name: Name) => {
+  const [first = ""] = names[name];
+  return first.charAt(0).toUpperCase() + first.slice(1);
+};
+export const writeTransactionType = (type: ImportTransactionType): string => written(TYPE_NAMES, type);
+export const writeAssetClass = (assetClass: ImportAssetClass): string => written(ASSET_CLASS_NAMES, assetClass);
 
 export const readTransactionType = createReader(TYPE_NAMES, "jenis transaksi",
   "Beli, Jual, Dividen, Kupon, Biaya, Pajak, Setoran, atau Penarikan");

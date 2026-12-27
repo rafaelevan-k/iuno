@@ -10,6 +10,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export type SignedInUser = {
   /** The owner of the financial data, not the ID of the sign-in account. */
   id: string;
+  sessionId: string;
   signedInAt: Date;
 };
 

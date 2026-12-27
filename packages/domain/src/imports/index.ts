@@ -1,4 +1,5 @@
 export { CSV_DELIMITERS, detectDelimiter, formatCsv, parseCsv, type CsvDelimiter } from "./csv.js";
+export { createCsvFile, createTransactionFiles, EXPORT_FORMAT, writeDecimal, type ExportedTransaction } from "./export.js";
 export { createImportTemplate, IMPORT_FIELD_LABELS, IMPORT_FIELDS, suggestColumns, type ImportColumns, type ImportField } from "./fields.js";
 export {
   planImport,

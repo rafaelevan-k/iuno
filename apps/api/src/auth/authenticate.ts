@@ -30,6 +30,6 @@ export function createAuthenticator({ auth, db, ownerEmail }: {
     if (session === null || session.user.email !== ownerEmail) return undefined;
 
     const id = await findUserIdByAccount(db, session.user.id);
-    return id === undefined ? undefined : { id, signedInAt: session.session.createdAt };
+    return id === undefined ? undefined : { id, sessionId: session.session.id, signedInAt: session.session.createdAt };
   };
 }

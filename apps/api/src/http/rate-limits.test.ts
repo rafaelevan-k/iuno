@@ -29,7 +29,7 @@ function start(createRateLimitStore?: CreateRateLimitStore) {
     auth: { handler: async () => new Response("{}") },
     authenticate: async (incoming) => {
       const id = incoming.get("X-Test-User");
-      return id === undefined ? undefined : { id, signedInAt: new Date() };
+      return id === undefined ? undefined : { id, sessionId: "00000000-0000-4000-8000-000000000000", signedInAt: new Date() };
     },
     createUserServices: () => ({ portfolio: { getSummary: async () => ({}) } }) as unknown as UserServices,
     ...(createRateLimitStore && { createRateLimitStore }),

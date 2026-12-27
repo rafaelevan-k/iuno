@@ -1,5 +1,5 @@
 import type { JournalKey } from "@iuno/config";
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredDataExports, deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
@@ -11,6 +11,8 @@ import { ANSWER_QUESTION } from "../assistant/service.js";
 import { DELETED_SIGNAL_DAYS, updateBehaviorSignals } from "../behavior/detection.js";
 import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
+import { createDataExport, reportFailedExport } from "../exports/create.js";
+import { CREATE_DATA_EXPORT } from "../exports/service.js";
 import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { JournalCipher } from "../journal/cipher.js";
@@ -41,6 +43,7 @@ const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).o
 
 const RecommendationPayloadSchema = z.strictObject({ requestId: z.uuid() });
 const QuestionPayloadSchema = z.strictObject({ messageId: z.uuid() });
+const ExportPayloadSchema = z.strictObject({ exportId: z.uuid() });
 const PushPayloadSchema = z.strictObject({ notificationId: z.uuid(), subscriptionId: z.uuid().optional() });
 
 function ownerOf(userId: string | null): string {
@@ -57,9 +60,10 @@ export const createJobDefinitions = (
     type: DELETE_EXPIRED_RECORDS,
     payload: NoPayloadSchema,
     run: async () => {
-      // The first two hold financial data, so they must not outlive their use.
+      // The first three hold financial data, so they must not outlive their use.
       await deleteExpiredIdempotencyRecords(db);
       await deleteExpiredImportPreviews(db);
+      await deleteExpiredDataExports(db, DEFAULT_SETTINGS.retentionDays.exports);
       await deleteOldDataFetches(db);
       await deleteOldJobs(db);
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
@@ -113,6 +117,14 @@ export const createJobDefinitions = (
       });
     },
     onFailure: async ({ messageId }, { jobId, userId, ...failure }) => reportFailedAnswer(db, { messageId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
+  }),
+  defineJob({
+    type: CREATE_DATA_EXPORT,
+    payload: ExportPayloadSchema,
+    maxAttempts: 3,
+    timeoutMs: 3 * 60_000,
+    run: async ({ exportId }, { jobId, userId, signal }) => createDataExport(db, { exportId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { journalKeys, signal }),
+    onFailure: async ({ exportId }, { jobId, userId, ...failure }) => reportFailedExport(db, { exportId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
   }),
   defineJob({
     type: DETECT_BEHAVIOR,
