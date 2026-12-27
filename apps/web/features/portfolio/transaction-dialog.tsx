@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { INSTRUMENT_TRANSACTION_TYPES, UNIT_TRANSACTION_TYPES, type PortfolioInstrument, type PortfolioTransaction } from "@iuno/contracts";
+import { INSTRUMENT_TRANSACTION_TYPES, UNIT_TRANSACTION_TYPES, type CreatePortfolioTransaction, type PortfolioInstrument, type PortfolioTransaction } from "@iuno/contracts";
 import { QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -15,13 +15,13 @@ import { DecimalInput, MoneyInput } from "@/components/ui/money-input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StepActions } from "@/components/ui/step-actions";
 import { Textarea } from "@/components/ui/textarea";
-import { describeApiError, fieldErrorsOf } from "@/lib/api/errors";
+import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { focusPageHeading } from "@/lib/focus-heading";
 import { formatMoney, signOf } from "@/lib/format";
 import { findSimilarInstruments, type KnownInstrument } from "@/lib/instrument-search";
 import { usePending, type PendingTransaction } from "@/lib/offline/pending";
-import { errorOf, useSaveChange } from "@/lib/queries/changes";
+import { errorOf, useSaveChange, type Saved } from "@/lib/queries/changes";
 import { useGoals } from "@/lib/queries/goals";
 import { InstrumentPicker } from "./instrument-picker";
 import { calculate, emptyForm, expectedGross, formFollowing, formOf, formOfRequest, newInstrumentKeyOf, toRequest, TRADE_FIELDS, TransactionFormSchema, type FollowedPurchase, type NewInstrument, type TradeField, type TransactionForm } from "./transaction-form";
@@ -39,6 +39,8 @@ type TransactionDialogProps = {
   editing: PortfolioTransaction | null;
   /** What was changed about it and is not on the server yet: the form goes on from there. */
   pending?: PendingTransaction | undefined;
+  /** Settles a conflict: starts with one version of it, and saves what the user makes of that. */
+  settles?: { start: CreatePortfolioTransaction; save: (data: CreatePortfolioTransaction) => Promise<Saved> } | undefined;
   /** Undefined until the catalog has loaded. */
   instruments: PortfolioInstrument[] | undefined;
   /** What a new entry starts with. Not needed when it follows a recommendation. */
@@ -77,12 +79,12 @@ export function TransactionDialog({ onClose, ...form }: TransactionDialogProps) 
   );
 }
 
-function TransactionFields({ editing, pending, instruments, initialType = "cash_deposit", initialGoalId, follows, onSaved, onSavingChange }: Omit<TransactionDialogProps, "onClose"> & { onSavingChange: (saving: boolean) => void }) {
-  const save = useSaveChange();
+function TransactionFields({ editing, pending, settles, instruments, initialType = "cash_deposit", initialGoalId, follows, onSaved, onSavingChange }: Omit<TransactionDialogProps, "onClose"> & { onSavingChange: (saving: boolean) => void }) {
+  const save = useSaveChange(settles && ((data) => settles.save(data as CreatePortfolioTransaction)));
   const goals = useGoals().data;
   // It can be sent while the form is open, and then the form still changes the same thing.
   const [earlier] = useState(pending);
-  const start = earlier?.kind === "delete" ? null : earlier?.data ?? null;
+  const [start] = useState(settles?.start ?? (earlier?.kind === "delete" ? null : earlier?.data ?? null));
   const [newInstrumentKey] = useState(() => newInstrumentKeyOf(start?.instrument));
   const [refusal] = useState(() => earlier?.problem ? errorOf(earlier.problem) : null);
   const [refused] = useState(() => Object.fromEntries(fieldErrorsOf(refusal, API_FIELDS).map(({ name, message }) => [name, { type: "server", message }])));
@@ -123,7 +125,9 @@ function TransactionFields({ editing, pending, instruments, initialType = "cash_
   const sending = useRef(false);
   const outcome = useRef<HTMLDivElement>(null);
   const failure = save.error ?? (save.isIdle ? refusal : null);
-  const generalFailure = failure !== null && fieldErrorsOf(failure, API_FIELDS).length === 0 ? describeApiError(failure) : null;
+  const generalFailure = failure !== null && fieldErrorsOf(failure, API_FIELDS).length === 0
+    ? settles && isOutdated(failure) ? "Versi di server baru saja berubah lagi. Isianmu masih ada; simpan lagi untuk memakainya." : describeApiError(failure)
+    : null;
   useEffect(() => { if (generalFailure !== null) outcome.current?.scrollIntoView({ block: "nearest" }); }, [generalFailure]);
 
   // Only now, because the fields cannot take the focus while it is being saved.
@@ -182,7 +186,7 @@ function TransactionFields({ editing, pending, instruments, initialType = "cash_
     const data = toRequest({ ...values, ...(hasDeductions ? {} : { feeAmount: "", taxAmount: "" }) }, newInstrumentKey, [...queued, ...chosenQueued]);
     sending.current = true;
     save.mutate({ entity: "transaction", entityId, seen: editing ?? earlier?.seen ?? null, after: earlier && { id: earlier.id, data: start }, data }, {
-      onSuccess: (saved) => onSaved(describeSaved(saved, { title: "Perubahan tersimpan", description: isNew ? "Transaksi ditambahkan ke ledger." : "Koreksi tersimpan, dan versi sebelumnya tetap ada di riwayat." })),
+      onSuccess: (saved) => onSaved(describeSaved(saved, { title: "Perubahan tersimpan", description: settles ? "Versi yang kamu tulis sekarang dipakai." : isNew ? "Transaksi ditambahkan ke ledger." : "Koreksi tersimpan, dan versi sebelumnya tetap ada di riwayat." })),
       onError: (reason) => {
         for (const { name, message } of fieldErrorsOf(reason, API_FIELDS)) setError(name, { message });
       },
@@ -190,7 +194,7 @@ function TransactionFields({ editing, pending, instruments, initialType = "cash_
     });
   }
 
-  const isNew = editing === null && (earlier?.seen ?? null) === null;
+  const isNew = !settles && editing === null && (earlier?.seen ?? null) === null;
   const hintOf = (field: TradeField, hint?: string) => needsUnits && calculated === field ? "Dihitung dari dua isian lain. Ubah kalau catatanmu berbeda." : hint;
   const figure = (name: TradeField, label: string, hint: string | undefined, fractionDigits: number) => (
     <Controller
@@ -210,7 +214,7 @@ function TransactionFields({ editing, pending, instruments, initialType = "cash_
       if (first) setFocus(first);
     })(event)}>
       <DialogHeader>
-        <DialogTitle>{!isNew ? "Koreksi transaksi" : earlier ? "Perbaiki transaksi" : "Catat transaksi"}</DialogTitle>
+        <DialogTitle>{settles ? "Tulis versi yang benar" : !isNew ? "Koreksi transaksi" : earlier ? "Perbaiki transaksi" : "Catat transaksi"}</DialogTitle>
         <DialogDescription>Catat yang sudah terjadi di bank, broker, atau agen reksa danamu. Iuno tidak menjalankan transaksi.{follows && " Isian awalnya berasal dari rekomendasi yang kamu terima. Lengkapi unit, harga, dan biayanya sesuai bukti transaksimu."}</DialogDescription>
       </DialogHeader>
 
@@ -345,7 +349,7 @@ function TransactionFields({ editing, pending, instruments, initialType = "cash_
       <div ref={outcome}>
         <StepActions pending={busy} error={generalFailure}>
           <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
-          <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : isNew ? "Simpan transaksi" : "Simpan koreksi"}</Button>
+          <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : settles ? "Pakai versi ini" : isNew ? "Simpan transaksi" : "Simpan koreksi"}</Button>
         </StepActions>
       </div>
     </form>

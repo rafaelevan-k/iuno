@@ -5,6 +5,9 @@ import {
   CreatePortfolioTransactionSchema,
   CursorPaginationQuerySchema,
   CursorTokenSchema,
+  PortfolioHoldingSchema,
+  PortfolioInstrumentSchema,
+  PortfolioSummarySchema,
   PortfolioTransactionSchema,
   ProblemCodeSchema,
   ReplacePortfolioTransactionSchema,
@@ -167,3 +170,14 @@ export const ResolveSyncConflictSchema = z.discriminatedUnion("choice", [
 ]);
 export type ResolveSyncConflict = z.infer<typeof ResolveSyncConflictSchema>;
 export const SyncCompletedSchema = completed;
+
+const { quantity, costBasis } = PortfolioHoldingSchema.shape;
+const { cashBalance } = PortfolioSummarySchema.shape;
+/** What a choice about a transaction would change in the portfolio. Nothing is stored. */
+export const SyncConflictPreviewSchema = z.strictObject({
+  cashBefore: cashBalance,
+  cashAfter: cashBalance,
+  /** Only what changes. An amount of nothing is "0". */
+  holdings: z.array(z.strictObject({ instrument: PortfolioInstrumentSchema, quantityBefore: quantity, quantityAfter: quantity, costBasisBefore: costBasis, costBasisAfter: costBasis })),
+});
+export type SyncConflictPreview = z.infer<typeof SyncConflictPreviewSchema>;

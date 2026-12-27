@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useCallback, useId } from "react";
 import { announce } from "@/components/saved-outcome";
 import { InstrumentMark } from "@/components/data/instrument-mark";
@@ -77,7 +78,7 @@ function EntryFacts({ item, titleId }: { item: PendingEntry; titleId: string }) 
 export type EditPending = (item: Pending) => void;
 
 /** One change that the server does not have, and what can be done about it. */
-function PendingItem({ item, onEdit, onDiscard }: { item: Pending; onEdit: EditPending; onDiscard: () => void }) {
+function PendingItem({ item, choosePage, onEdit, onDiscard }: { item: Pending; choosePage: string | undefined; onEdit: EditPending; onDiscard: () => void }) {
   const id = useId();
   const { status, kind, canDiscard } = item;
   const discard = useDiscardWithUndo();
@@ -96,14 +97,26 @@ function PendingItem({ item, onEdit, onDiscard }: { item: Pending; onEdit: EditP
             {canDiscard && <Button variant="ghost" aria-describedby={`${id}-title`} onClick={() => { onDiscard(); void discard(item); }}>Buang</Button>}
           </div>
         )}
+        {choosePage !== undefined && <Button asChild variant="secondary" className="-my-1"><Link href={choosePage} aria-describedby={`${id}-title`}>Pilih versi</Link></Button>}
       </div>
       {obstacle && <p className="m-0 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">{obstacle}</p>}
     </li>
   );
 }
 
+type PendingListProps = {
+  title: string;
+  items: readonly Pending[];
+  /** Said about all of them. */
+  note?: string | undefined;
+  onEdit: EditPending;
+  /** Where the user chooses between the versions of an item, once that is possible. */
+  choosePageOf?: (item: Pending) => string | undefined;
+  as?: "h2" | "h3";
+};
+
 /** Nothing on screen without changes that wait. */
-export function PendingList({ title, items, onEdit, as: Heading = "h2" }: { title: string; items: readonly Pending[]; onEdit: EditPending; as?: "h2" | "h3" }) {
+export function PendingList({ title, items, note, onEdit, choosePageOf, as: Heading = "h2" }: PendingListProps) {
   const id = useId();
   if (items.length === 0) return null;
   // The button that was pressed goes with its item, and the list goes with the last one.
@@ -111,7 +124,8 @@ export function PendingList({ title, items, onEdit, as: Heading = "h2" }: { titl
   return (
     <section aria-labelledby={id} className="grid gap-4">
       <Heading id={id} tabIndex={-1} className="m-0 outline-none text-section font-strong tracking-title">{title} <span className="font-normal text-muted-foreground">({items.length})</span></Heading>
-      <ul className="m-0 grid list-none gap-3 p-0">{items.map((item) => <PendingItem key={item.entityId} item={item} onEdit={onEdit} onDiscard={moveFocus} />)}</ul>
+      {note && <p className="m-0 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">{note}</p>}
+      <ul className="m-0 grid list-none gap-3 p-0">{items.map((item) => <PendingItem key={item.entityId} item={item} choosePage={choosePageOf?.(item)} onEdit={onEdit} onDiscard={moveFocus} />)}</ul>
     </section>
   );
 }

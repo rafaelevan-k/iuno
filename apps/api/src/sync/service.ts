@@ -17,6 +17,7 @@ import {
   type SyncCompleted,
   type SyncConflict,
   type SyncConflictList,
+  type SyncConflictPreview,
   type SyncEntity,
   type SyncOperation,
   type SyncOperationResult,
@@ -32,7 +33,9 @@ import { ApiError } from "../http/errors.js";
 import type { MutationContext } from "../http/idempotency.js";
 import type { JournalCipher } from "../journal/cipher.js";
 import { JournalService } from "../journal/service.js";
-import { mapTransaction } from "../portfolio/service.js";
+import { moneyFromMinor, quantityFromMicros } from "../portfolio/amounts.js";
+import { mapInstrument, mapTransaction } from "../portfolio/service.js";
+import { valueLedger, type ValuedLedger } from "../portfolio/value-ledger.js";
 import { MissingKeyError } from "../text-cipher.js";
 import type { SyncCipher } from "./cipher.js";
 import { syncedJournal, syncedLedger, type SyncedEntity } from "./entities.js";
@@ -67,6 +70,13 @@ class Unfinished extends Error {
   }
 }
 
+/** Undoes a choice that the user only wanted to see. */
+class Previewed extends Error {
+  constructor(readonly preview: SyncConflictPreview) {
+    super("Only a preview");
+  }
+}
+
 const failed = (id: string, { code, message, issues = [] }: ApiError): SyncOperationResult => ({
   id,
   status: "failed",
@@ -90,6 +100,24 @@ function parseOperation(sent: SentOperation): SyncOperation {
   const parsed = SyncOperationSchema.safeParse(sent);
   if (parsed.success) return parsed.data;
   throw new ApiError(PROBLEM_CODES.validationError, undefined, parsed.error.issues.map(({ path, code, message }) => ({ path: path.map(String), code, message })));
+}
+
+function comparePortfolios(before: ValuedLedger, after: ValuedLedger): SyncConflictPreview {
+  const heldIn = ({ positions }: ValuedLedger) => new Map(positions.map(({ instrument, holding }) => [instrument.id, { instrument, quantity: quantityFromMicros(holding.quantityMicros), costBasis: moneyFromMinor(holding.costBasisMinor) }]));
+  const [held, willHold] = [heldIn(before), heldIn(after)];
+  const holdings = [...new Set([...held.keys(), ...willHold.keys()])].flatMap((id) => {
+    const [one, other] = [held.get(id), willHold.get(id)];
+    const shown = one ?? other;
+    if (shown === undefined || (one?.quantity === other?.quantity && one?.costBasis === other?.costBasis)) return [];
+    return [{
+      instrument: mapInstrument(shown.instrument),
+      quantityBefore: one?.quantity ?? "0",
+      quantityAfter: other?.quantity ?? "0",
+      costBasisBefore: one?.costBasis ?? "0",
+      costBasisAfter: other?.costBasis ?? "0",
+    }];
+  });
+  return { cashBefore: moneyFromMinor(before.cashMinor), cashAfter: moneyFromMinor(after.cashMinor), holdings };
 }
 
 export class SyncService {
@@ -160,9 +188,7 @@ export class SyncService {
 
   async resolve(operationId: string, input: ResolveSyncConflict, { traceId }: { traceId: string }): Promise<SyncCompleted> {
     return this.sync.withOperation({ traceId }, async (sync, db) => {
-      const row = await sync.find(operationId);
-      if (row === undefined || row.status === "failed") throw new ApiError(PROBLEM_CODES.resourceNotFound, "Konflik ini tidak ditemukan.");
-      if (row.status !== "conflict") throw new ApiError(PROBLEM_CODES.preconditionFailed, "Konflik ini sudah diselesaikan. Muat ulang untuk melihat hasilnya.");
+      const row = await this.openConflict(sync, operationId);
       const context = { traceId, idempotencyKey: operationId };
       const ending = row.entityType === "transaction"
         ? await this.settle(this.ledger(db), ReplacePortfolioTransactionSchema, row, input, context)
@@ -170,6 +196,30 @@ export class SyncService {
       await sync.settle(operationId, ending);
       return completed(operationId, ending);
     });
+  }
+
+  /** Goes through the same steps as the choice itself, and then takes them back. */
+  async preview(operationId: string, input: ResolveSyncConflict, { traceId }: { traceId: string }): Promise<SyncConflictPreview> {
+    try {
+      return await this.sync.withOperation({ traceId }, async (sync, db) => {
+        const row = await this.openConflict(sync, operationId);
+        if (row.entityType !== "transaction") throw new ApiError(PROBLEM_CODES.validationError, "Hanya konflik transaksi yang mengubah portofolio.");
+        const before = await valueLedger(new PortfolioRepository(db, this.userId), { priceMaxAge: this.options.priceMaxAge });
+        await this.settle(this.ledger(db), ReplacePortfolioTransactionSchema, row, input, { traceId, idempotencyKey: operationId });
+        const after = await valueLedger(new PortfolioRepository(db, this.userId), { priceMaxAge: this.options.priceMaxAge });
+        throw new Previewed(comparePortfolios(before, after));
+      });
+    } catch (error) {
+      if (error instanceof Previewed) return error.preview;
+      throw error;
+    }
+  }
+
+  private async openConflict(sync: SyncRepository, operationId: string): Promise<SyncOperationRow> {
+    const row = await sync.find(operationId);
+    if (row === undefined || row.status === "failed") throw new ApiError(PROBLEM_CODES.resourceNotFound, "Konflik ini tidak ditemukan.");
+    if (row.status !== "conflict") throw new ApiError(PROBLEM_CODES.preconditionFailed, "Konflik ini sudah diselesaikan. Muat ulang untuk melihat hasilnya.");
+    return row;
   }
 
   private async applyOne(sent: SentOperation, traceId: string): Promise<SyncOperationResult> {
@@ -327,4 +377,4 @@ export class SyncService {
   }
 }
 
-export type SyncOperations = Pick<SyncService, "apply" | "changes" | "conflicts" | "resolve">;
+export type SyncOperations = Pick<SyncService, "apply" | "changes" | "conflicts" | "preview" | "resolve">;

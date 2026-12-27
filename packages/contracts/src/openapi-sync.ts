@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 
-import { ResolveSyncConflictSchema, SyncBatchResultSchema, SyncBatchSchema, SyncChangePageSchema, SyncCompletedSchema, SyncConflictListSchema } from "./sync.js";
+import { ResolveSyncConflictSchema, SyncBatchResultSchema, SyncBatchSchema, SyncChangePageSchema, SyncCompletedSchema, SyncConflictListSchema, SyncConflictPreviewSchema } from "./sync.js";
 
 const jsonOf = (name: string) => ({ "application/json": { schema: { $ref: `#/components/schemas/${name}` } } });
 const problem = { $ref: "#/components/responses/Problem" };
@@ -14,6 +14,7 @@ export const syncSchemas: Record<string, ZodType> = {
   SyncChangePage: SyncChangePageSchema,
   SyncConflictList: SyncConflictListSchema,
   SyncCompleted: SyncCompletedSchema,
+  SyncConflictPreview: SyncConflictPreviewSchema,
   ResolveSyncConflict: ResolveSyncConflictSchema,
 };
 
@@ -53,6 +54,16 @@ export const syncPaths = {
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
       requestBody: { required: true, content: jsonOf("ResolveSyncConflict") },
       responses: { "200": { description: "How it ended", content: jsonOf("SyncCompleted") }, "400": validationProblem, "404": problem, "409": conflictProblem, "412": preconditionProblem, default: problem },
+    },
+  },
+  "/v1/sync/conflicts/{operationId}/preview": {
+    parameters: [{ name: "operationId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+    post: {
+      operationId: "previewSyncConflict",
+      summary: "What a choice about a transaction would do to the portfolio",
+      description: "Takes the same choice as `resolve`, applies the same rules, and stores nothing. Needs no `Idempotency-Key`. Only for transactions: a journal entry changes no holdings.",
+      requestBody: { required: true, content: jsonOf("ResolveSyncConflict") },
+      responses: { "200": { description: "The cash and the holdings that would change", content: jsonOf("SyncConflictPreview") }, "400": validationProblem, "404": problem, "409": conflictProblem, "412": preconditionProblem, default: problem },
     },
   },
 };

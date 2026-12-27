@@ -286,6 +286,7 @@ it.each([
   "/api/v1/assistant/conversations/1/events",
   "/api/v1/recommendation-jobs/1/events",
   "/api/v1/sync/changes",
+  "/api/v1/sync/conflicts",
   "/goals?_rsc=abc",
   "/login",
 ])("leaves %s to the browser and stores nothing of it", async (path) => {

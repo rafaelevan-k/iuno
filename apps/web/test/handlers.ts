@@ -17,6 +17,7 @@ import {
 } from "@iuno/contracts";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { authHandlers } from "./auth-handlers";
+import { conflictHandlers } from "./conflict-handlers";
 import { corporateActionHandlers } from "./corporate-action-handlers";
 import { catalogInstrument, contributions, deposit, emptyContributions, emptyPerformance, emptySummary, fixture, moneyMarketFund, performance, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
@@ -127,6 +128,7 @@ const every = (respond: (request: Request) => Response): HttpHandler[] => [http.
 /** The default for every test: signed in, a finished onboarding and a ledger with one fund and one deposit. */
 export const handlers = () => [
   ...authHandlers({ signedIn: true }).handlers,
+  ...conflictHandlers().handlers,
   ...corporateActionHandlers().handlers,
   ...watchlistHandlers().handlers,
   ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,

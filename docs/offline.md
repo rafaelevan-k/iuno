@@ -78,7 +78,7 @@ paling lama 10 detik; setelah itu perubahan dianggap tersimpan di perangkat dan 
 |---|---|---|
 | `waiting` | Belum dipastikan server | "Belum terkirim". Masih bisa diubah, dan bisa dibuang selama belum pernah dicoba dikirim |
 | `failed` | Ditolak server, atau 8 kali gagal | "Perlu diperbaiki" beserta alasannya. Formulirnya terbuka dengan isian dan kesalahan dari server |
-| `conflict` | Data itu juga diubah dari tempat lain | "Perlu kamu pilih". Kedua versi aman di server |
+| `conflict` | Data itu juga diubah dari tempat lain | "Perlu kamu pilih", dengan tautan ke [layar konflik](sync.md#layar-konflik) selama ada koneksi. Perubahan untuk data lain tetap dikirim |
 
 - **Perubahan bertumpuk:** perubahan atas data yang belum terkirim menggantikan yang lama. Kalau yang lama mungkin sudah
   sampai di server, perubahan baru menunjuk ke operasi lama itu. Aturannya di `chain.ts`.
