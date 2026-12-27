@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { FRAME_POLICY } from "./lib/content-security-policy";
 
 // Read when the app is built or `next dev` starts, not on each request.
 const API_URL = (process.env.IUNO_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
@@ -14,7 +15,29 @@ function shapeOfContracts() {
   return hash.digest("hex").slice(0, 16);
 }
 
+/** What Iuno never asks a browser for. Passkeys and copying stay possible, on its own pages only. */
+const PERMISSIONS = [
+  ...["accelerometer", "autoplay", "camera", "display-capture", "encrypted-media", "geolocation", "gyroscope", "hid", "magnetometer", "microphone", "midi", "payment", "picture-in-picture", "screen-wake-lock", "serial", "usb", "xr-spatial-tracking"].map((feature) => `${feature}=()`),
+  ...["clipboard-write", "fullscreen", "publickey-credentials-create", "publickey-credentials-get"].map((feature) => `${feature}=(self)`),
+].join(", ");
+
+const SECURITY_HEADERS = {
+  // `proxy.ts` replaces it with the whole policy where a page is rendered on request.
+  "Content-Security-Policy": FRAME_POLICY,
+  // Browsers ignore it over HTTP, so it changes nothing on a computer where Iuno is built.
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+  "Permissions-Policy": PERMISSIONS,
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  // The API sets its own.
+  headers: async () => [{ source: "/((?!api/).*)", headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })) }],
   // Everybody who opens Iuno can read these.
   env: {
     CONTRACTS_SHAPE: shapeOfContracts(),

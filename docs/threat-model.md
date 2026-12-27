@@ -123,7 +123,10 @@ Test pertama mengunjungi semua endpoint yang terdaftar. Endpoint baru dengan par
 
 **Mitigasi:**
 
-- React menulis semua teks sebagai teks. ESLint menolak `dangerouslySetInnerHTML`.
+- React menulis semua teks sebagai teks. ESLint menolak `dangerouslySetInnerHTML`. Satu-satunya pengecualian,
+  `components/early-requests.tsx`, berisi teks tetap tanpa data pengguna atau API.
+- Skrip yang tetap berhasil masuk tidak dijalankan: setiap halaman punya content security policy, lihat
+  [di bawah](#kebijakan-keamanan-di-halaman-web).
 - Jawaban API berupa JSON atau CSV dengan `nosniff` dan `default-src 'none'`, jadi browser tidak menjalankannya sebagai halaman.
 - Cookie sesi dan kunci penyimpanan di perangkat tidak bisa dibaca skrip.
 
@@ -132,6 +135,8 @@ Test pertama mengunjungi semua endpoint yang terdaftar. Endpoint baru dengan par
 - `apps/api/src/security.integration.test.ts`: "gets no answer that a browser could run or keep"
 - `apps/api/src/auth/auth.integration.test.ts`: "signs in with a cookie scripts cannot read, and signs out"
 - `apps/web/lib/offline/sealed.test.ts`: "has a key that no script can read"
+- `apps/web/lib/content-security-policy.test.ts`: "runs only the files of Iuno and the scripts that are named", "knows which pages are rendered on request"
+- `apps/web/proxy.test.ts`: "names the scripts of a page that is rendered on request, with another nonce each time"
 
 ### 7. Teks yang menyuruh model AI (prompt injection)
 
@@ -322,6 +327,33 @@ Ada dua arah: file yang diimpor bisa merusak catatan atau membebani server, dan 
 
 Ini dijaga job `Production dependency audit` di CI, bukan oleh test.
 
+## Kebijakan keamanan di halaman web
+
+Aturannya ditulis di `apps/web/lib/content-security-policy.ts`:
+
+- **Skrip:** hanya berkas milik Iuno, dan skrip di dalam halaman yang disebut oleh halaman itu. Kode dari teks (`eval`)
+  ditolak, jadi Zod dijalankan tanpa itu (`lib/zod-without-eval.ts`).
+- **Data:** hanya ke Iuno sendiri, ditambah Sentry kalau `SENTRY_DSN` diisi saat build.
+- **Bingkai:** tidak ada situs yang boleh memuat Iuno di dalam bingkai.
+
+Cara menyebut skripnya berbeda menurut jenis halaman:
+
+| Halaman | Cara | Tempat |
+|---|---|---|
+| Ditulis saat build, isinya sama untuk semua orang | Hash setiap skrip, di `<meta>` di dalam HTML. Tetap berlaku saat service worker memberikannya tanpa koneksi | `scripts/secure-pages.mjs`, bagian dari `pnpm build` |
+| Dibuat saat diminta: login dan halaman dengan ID | Nonce baru setiap kali, di header | `proxy.ts` |
+
+Halaman baru dengan ID di alamatnya, atau halaman statis di sebelahnya, harus tercatat di
+`lib/content-security-policy.ts`. Kalau tidak, build gagal. `next dev` tidak memakai aturan skrip, jadi periksa hasil build.
+
+Header lain di `next.config.ts` berlaku untuk semua jawaban selain `/api/`, yang memakai header dari API sendiri: HSTS dua
+tahun termasuk subdomain, `Permissions-Policy` yang menutup kamera, lokasi, dan lainnya, `nosniff`, `Referrer-Policy`,
+serta isolasi dari situs lain. HSTS termasuk subdomain berarti semua subdomain dari alamat Iuno harus memakai HTTPS.
+
+Diperiksa pada 27 Desember 2026 di Chromium: 55 kunjungan ke semua alamat, 96 kunjungan dengan service worker (separuhnya
+tanpa koneksi), 30 dialog dan menu, serta proses login. Tidak ada yang ditolak browser, dan skrip yang sengaja disisipkan
+tidak pernah berjalan. Firefox dan Safari belum diperiksa.
+
 ## Risiko yang tersisa
 
 | Risiko | Tingkat | Kenapa diterima, atau apa yang harus dilakukan |
@@ -329,7 +361,7 @@ Ini dijaga job `Production dependency audit` di CI, bukan oleh test.
 | Orang yang tahu email pemilik bisa mendaftar lebih dulu, karena kepemilikan email tidak diperiksa | Sedang | Buat akunmu sebelum API dibuka ke internet. Sesudahnya pendaftaran tertutup |
 | `TRUST_PROXY` yang salah membuat batas percobaan masuk bisa diakali dengan alamat palsu | Sedang | Diperiksa saat menyiapkan hosting |
 | `sslmode=require` mengenkripsi tetapi tidak memeriksa identitas server | Sedang | Pakai `verify-full` di produksi |
-| CSP halaman web belum dipasang, jadi skrip yang berhasil masuk tidak punya penahan kedua | Sedang | Dikerjakan bersama pengerasan browser |
+| Gaya sisipan (`style`) masih diizinkan di halaman web, jadi isi yang berhasil masuk bisa mengubah tampilan walaupun tidak bisa menjalankan skrip | Rendah | React dan komponen dialog menulis gaya di dalam halaman |
 | Penyerang yang bisa menjalankan SQL sendiri sebagai role API bisa mengaku sebagai pengguna mana pun. RLS melindungi dari query yang lupa menyebut pengguna, bukan dari ini | Sedang | Tidak ada jalan yang diketahui untuk menjalankan SQL sendiri. Untuk satu pemilik, dampaknya sama dengan menguasai API |
 | Orang yang bisa memakai profil browser yang masih masuk bisa membuka semuanya | Sedang | Kunci perangkatmu |
 | Penyedia AI menyimpan yang terkirim menurut kebijakannya | Rendah | Bisa dimatikan. Lihat [penyedia AI](ai-providers.md) |
