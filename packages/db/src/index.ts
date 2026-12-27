@@ -81,6 +81,8 @@ export {
   deleteOldDataFetches,
   findLatestPrices,
   MetricRepository,
+  readMarketHistory,
+  type MarketHistory,
   RecommendationPolicyRepository,
   RecommendationRepository,
   type PersonalFactRecord,

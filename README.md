@@ -11,6 +11,7 @@ apps/
 docs/         # PRD, aturan produk dan desain, checklist implementasi
 packages/
   ai/         # Prompt, skema, dan adapter model AI
+  backtest/   # Uji bobot rekomendasi dengan data masa lalu
   config/     # Shared environment validation
   contracts/  # Zod schemas, DTO types, dan OpenAPI 3.1
   db/         # Drizzle schema, migrations, dan repositories
@@ -171,6 +172,12 @@ Hasil audit WCAG 2.2 AA, yang diperbaiki, dan yang belum diuji ada di
 
 Cara mengukur Ringkasan, hasilnya, dan batas ukuran JavaScript per halaman ada di
 [docs/web-performance.md](docs/web-performance.md). `pnpm build` gagal kalau batasnya terlewati.
+
+## Backtest
+
+`pnpm backtest` menguji bobot rekomendasi di pasar buatan, dan `pnpm backtest:recorded` dengan
+harga di database. Cara kerja, hasil, dan batas kesimpulannya ada di
+[docs/backtest.md](docs/backtest.md). Bobot tidak pernah berganti sendiri.
 
 ## Pemeriksaan otomatis
 

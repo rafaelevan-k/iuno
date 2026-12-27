@@ -1,0 +1,11 @@
+export * from "./backtest.js";
+export { addDays, momentOn } from "./days.js";
+export type { Investor } from "./investor.js";
+export { INVESTORS } from "./investors.js";
+export * from "./market.js";
+export { compare, measure, MEASURES, type Measures } from "./measures.js";
+export { renderReport } from "./report.js";
+export { simulate, type Run } from "./simulate.js";
+export { BASELINES, FIXED_MIX, followPolicy, SAVE_IN_MONEY_MARKET, type Strategy } from "./strategies.js";
+export { createSyntheticMarket } from "./synthetic.js";
+export { listVariants, shiftWeight } from "./weights.js";

@@ -2,7 +2,7 @@
 
 Kandidat yang [lolos pemeriksaan kelayakan](eligibility.md) diberi skor 0 sampai 100, lalu diperingkat. Kodenya ada di `packages/domain/src/scoring`, dan test memastikan tabel di bawah sama dengan kebijakan yang tersimpan.
 
-Bobot komponen berasal dari contoh di PRD. Semua ukuran dan ambangnya adalah keputusan produk Iuno, belum dikalibrasi dengan data nyata, dan belum ditinjau ahli keuangan.
+Bobot komponen berasal dari contoh di PRD. Semua ukuran dan ambangnya adalah keputusan produk Iuno, belum dikalibrasi dengan data nyata, dan belum ditinjau ahli keuangan. [Backtest](backtest.md) sudah mengujinya di pasar buatan.
 
 ## Prinsip
 
@@ -144,6 +144,7 @@ Ukuran lain adalah [metrik instrumen](formulas.md), dan masing-masing membawa `f
 Kebijakan disimpan di tabel `recommendation_policy_versions`. Isinya tidak bisa diubah atau dihapus; yang bisa diganti hanya versi mana yang aktif. Untuk mengubah bobot atau ambang:
 
 1. Buat versi baru dengan nama baru lewat `addPolicy` (`apps/api/src/recommendations/policy.ts`). Kebijakan yang tidak masuk akal ditolak, misalnya bobot yang tidak berjumlah 100%.
-2. Aktifkan dengan `RecommendationPolicyRepository.activate`. Versi lama tetap ada, jadi rekomendasi lama masih bisa dihitung ulang.
+2. Uji dulu dengan [backtest](backtest.md). Usulan bobot dari backtest juga tersimpan sebagai versi nonaktif.
+3. Aktifkan dengan `pnpm policy activate <versi>`; `pnpm policy` menampilkan daftarnya. Versi lama tetap ada, jadi rekomendasi lama masih bisa dihitung ulang.
 
 Selain bobot dan ukuran, satu versi juga memuat batas usia harga, [aturan kelayakan](eligibility.md), dan batas porsi yang berlaku kalau kamu belum mengatur sendiri di [preferensi](settings.md).
