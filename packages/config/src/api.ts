@@ -1,3 +1,5 @@
+import { createECDH } from "node:crypto";
+
 import { AiConfigSchema, type AiConfig } from "@iuno/ai/config";
 import { z } from "zod";
 
@@ -98,6 +100,19 @@ const JournalKeysSchema = z.string().transform((value, context) => {
   return keys;
 });
 
+/** The public key follows from the private one, so the two can never belong to different pairs. */
+const VapidKeySchema = z.string().transform((privateKey, context) => {
+  try {
+    const curve = createECDH("prime256v1");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(privateKey)) throw new Error("Not 32 bytes");
+    curve.setPrivateKey(privateKey, "base64url");
+    return { privateKey, publicKey: curve.getPublicKey("base64url") };
+  } catch {
+    context.addIssue({ code: "custom", message: "Must be a VAPID private key; make one with pnpm push:create-key" });
+    return z.NEVER;
+  }
+});
+
 const ApiEnvironmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: integerFromEnvironment(1, 65_535).default(3001),
@@ -148,6 +163,8 @@ const ApiEnvironmentSchema = z.object({
   ),
   BETTER_AUTH_URL: optional(OriginSchema),
   JOURNAL_ENCRYPTION_KEYS: optional(JournalKeysSchema),
+  VAPID_PRIVATE_KEY: optional(VapidKeySchema),
+  VAPID_SUBJECT: optional(z.string().regex(/^(?:mailto:[^\s@]+@[^\s@]+|https:\/\/\S+)$/, "Must start with mailto: or https://")),
   GOOGLE_CLIENT_ID: optional(z.string()),
   GOOGLE_CLIENT_SECRET: optional(z.string()),
 }).superRefine((environment, context) => {
@@ -200,6 +217,14 @@ export type AuthConfig = {
 /** 32 bytes in base64url. */
 export type JournalKey = { version: number; key: string };
 
+/** Proves to the push services of the browsers that a notification comes from this server. */
+export type VapidConfig = {
+  publicKey: string;
+  privateKey: string;
+  /** Where the push services can reach whoever runs this server. */
+  subject: string;
+};
+
 /** How work outside requests gets started. */
 export type JobConfig =
   | { driver: "local" }
@@ -240,6 +265,8 @@ export type ApiConfig = {
   ai: AiConfig;
   /** Encrypt the journal, which is not available without them; production requires them. */
   journalKeys?: JournalKey[];
+  /** Nothing is sent to the devices without it. */
+  vapid?: VapidConfig;
   /** Absent until IUNO_OWNER_EMAIL is set; production requires it. */
   auth?: AuthConfig;
 };
@@ -272,6 +299,9 @@ export function readApiConfig(
     QSTASH_TOKEN: token,
     QSTASH_CURRENT_SIGNING_KEY: current,
     QSTASH_NEXT_SIGNING_KEY: next,
+    VAPID_PRIVATE_KEY: vapidKeys,
+    // An address that nobody can write to, for a computer without one of its own.
+    VAPID_SUBJECT: subject = url.startsWith("https:") ? url : "mailto:iuno@localhost.invalid",
   } = result.data;
   const google = clientId && clientSecret ? { google: { clientId, clientSecret } } : {};
 
@@ -300,6 +330,7 @@ export function readApiConfig(
     ownerSubject: result.data.IUNO_OWNER_SUBJECT,
     ai: ai.data,
     ...(result.data.JOURNAL_ENCRYPTION_KEYS ? { journalKeys: result.data.JOURNAL_ENCRYPTION_KEYS } : {}),
+    ...(vapidKeys ? { vapid: { ...vapidKeys, subject } } : {}),
     ...(ownerEmail && secret ? { auth: { ownerEmail, secret, url, ...google } } : {}),
   };
 }

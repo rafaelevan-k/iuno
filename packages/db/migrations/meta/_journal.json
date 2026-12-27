@@ -211,6 +211,13 @@
       "when": 1798148458654,
       "tag": "0029_offline_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798343192892,
+      "tag": "0030_web_push",
+      "breakpoints": true
     }
   ]
 }

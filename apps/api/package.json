@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/server.ts",
     "journal:replace-key": "tsx src/scripts/replace-journal-key.ts",
+    "push:create-key": "tsx src/scripts/create-push-key.ts",
     "lint": "eslint .",
     "start": "node dist/server.js",
     "test": "vitest run",
@@ -33,6 +34,7 @@
     "pino-http": "^11.0.0",
     "rate-limit-redis": "^6.0.2",
     "redis": "^6.4.0",
+    "web-push": "^4.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -41,6 +43,7 @@
     "@types/express": "5.0.6",
     "@types/node": "^20.19.43",
     "@types/supertest": "7.2.1",
+    "@types/web-push": "^3.6.4",
     "eslint": "^10.17.0",
     "supertest": "7.3.2",
     "tsx": "4.23.16",

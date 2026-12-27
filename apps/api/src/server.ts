@@ -21,6 +21,7 @@ import { createJobDefinitions, recurringJobs } from "./jobs/definitions.js";
 import { Jobs } from "./jobs/jobs.js";
 import { createLocalDispatcher } from "./jobs/local-dispatcher.js";
 import { createJobWorkerRouter, createQStashDispatcher } from "./jobs/qstash.js";
+import { createPushSender } from "./push/sender.js";
 
 loadEnvironmentFileIfPresent(new URL("../../../.env", import.meta.url));
 
@@ -31,6 +32,7 @@ if (authConfig === undefined) {
   console.warn("Sign-in is disabled, so no data can be opened: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
 }
 if (config.journalKeys === undefined) console.warn("The journal and the assistant are off: set JOURNAL_ENCRYPTION_KEYS in .env");
+if (config.vapid === undefined) console.warn("Notifications to devices are off: make a key with pnpm push:create-key");
 const auth =
   authConfig && createAuth({ config: { ...config, auth: authConfig }, db: database.db });
 const rateLimitStore =
@@ -49,7 +51,7 @@ if (aiObstacle !== null) {
 }
 const jobs = new Jobs({
   repository: new JobRepository(database.db),
-  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai, journalKeys: config.journalKeys }),
+  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai, journalKeys: config.journalKeys, sendPush: config.vapid && createPushSender(config.vapid) }),
   recurring: recurringJobs,
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
@@ -62,7 +64,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalKeys: config.journalKeys, ai }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalKeys: config.journalKeys, ai, vapid: config.vapid }),
   checkReadiness: () => pingDatabase(database.db),
   eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),

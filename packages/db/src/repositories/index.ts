@@ -77,6 +77,7 @@ export { IndicatorRepository, type IndicatorRecord, type IndicatorRow } from "./
 export {
   listWatchingUserIds,
   NotificationRepository,
+  PUSH_NOTIFICATION,
   WatchlistRepository,
   type AlertRecord,
   type AlertRow,
@@ -86,6 +87,12 @@ export {
   type WatchlistItemRecord,
   type WatchlistItemRow,
 } from "./watchlist.js";
+export {
+  NotificationSettingsRepository,
+  PushSubscriptionRepository,
+  type NotificationSettingsRow,
+  type PushSubscriptionRow,
+} from "./push.js";
 export {
   HoldingSnapshotRepository,
   type HoldingSnapshotPositionRecord,

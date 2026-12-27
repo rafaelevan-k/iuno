@@ -68,6 +68,7 @@ Hitungan batas permintaan bisa dibagi antarproses dengan salah satu dari:
 | `refresh_prices` | Jam bursa ([data-sources.md](data-sources.md)) | Mengambil harga otomatis, lalu memeriksa watchlist dan menghitung metrik |
 | `calculate_metrics` | Setelah harga dicatat atau diimpor, dan sekali setiap hari | Menyimpan [metrik instrumen](formulas.md) |
 | `check_alerts` | Sekali setiap hari | Memeriksa pemberitahuan [watchlist](watchlist.md) |
+| `push_notification` | Bersama setiap notifikasi baru | Memberi tahu [perangkat](notifications.md) yang mengaktifkannya |
 | `record_portfolio_values` | Sekali setiap hari | Menyimpan [nilai portofolio](performance.md) hari sebelumnya |
 
 ## Menambah job

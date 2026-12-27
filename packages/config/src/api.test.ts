@@ -1,3 +1,5 @@
+import { createECDH } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
 import { readApiConfig } from "./api.js";
@@ -50,6 +52,18 @@ describe("API configuration", () => {
     }
   });
 
+  it("derives the public key for notifications, and says who runs the server only when that is known", () => {
+    const pair = createECDH("prime256v1");
+    // Node.js leaves out leading zeros, so not every pair can be written down like this.
+    do pair.generateKeys(); while (pair.getPrivateKey().length < 32);
+    const VAPID_PRIVATE_KEY = pair.getPrivateKey("base64url");
+    const vapid = { privateKey: VAPID_PRIVATE_KEY, publicKey: pair.getPublicKey("base64url") };
+    expect(readApiConfig({ VAPID_PRIVATE_KEY }).vapid).toEqual({ ...vapid, subject: "mailto:iuno@localhost.invalid" });
+    expect(readApiConfig({ VAPID_PRIVATE_KEY, BETTER_AUTH_URL: "https://iuno.example" }).vapid?.subject).toBe("https://iuno.example");
+    expect(readApiConfig({ VAPID_PRIVATE_KEY, BETTER_AUTH_URL: "https://iuno.example", VAPID_SUBJECT: "mailto:me@example.com" }).vapid?.subject).toBe("mailto:me@example.com");
+    expect(readApiConfig({ VAPID_PRIVATE_KEY: "" }).vapid).toBeUndefined();
+  });
+
   it("treats empty values as missing", () => {
     expect(
       readApiConfig({ IUNO_OWNER_EMAIL: "", BETTER_AUTH_SECRET: "", BETTER_AUTH_URL: "", GOOGLE_CLIENT_ID: "" }).auth,
@@ -68,6 +82,9 @@ describe("API configuration", () => {
     ["QStash without its keys", { ...authEnvironment, JOB_DRIVER: "qstash", QSTASH_TOKEN: "hunter2-token" }, "QSTASH_CURRENT_SIGNING_KEY: Required when JOB_DRIVER is qstash"],
     ["half of the Upstash credentials", { ...authEnvironment, UPSTASH_REDIS_REST_TOKEN: "hunter2-token" }, "UPSTASH_REDIS_REST_URL"],
     ["two places for the rate limits", { ...authEnvironment, REDIS_URL: "redis://cache.example", UPSTASH_REDIS_REST_URL: "https://cache.example", UPSTASH_REDIS_REST_TOKEN: "hunter2-token" }, "not both"],
+    ["a key for notifications that is too short", { VAPID_PRIVATE_KEY: "hunter2" }, "VAPID_PRIVATE_KEY: Must be a VAPID private key"],
+    ["a key for notifications that is not on the curve", { VAPID_PRIVATE_KEY: "_".repeat(42) + "8" }, "VAPID_PRIVATE_KEY: Must be a VAPID private key"],
+    ["a contact that nobody can use", { VAPID_SUBJECT: "hunter2@example.com" }, "VAPID_SUBJECT: Must start with"],
     ["half of the Google credentials", { ...authEnvironment, GOOGLE_CLIENT_SECRET: "google-secret" }, "GOOGLE_CLIENT_ID"],
   ])("rejects %s without echoing values", (_name, environment, message) => {
     const read = () => readApiConfig(environment);

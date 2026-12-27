@@ -52,6 +52,10 @@
       "types": "./dist/metrics/index.d.ts",
       "import": "./dist/metrics/index.js"
     },
+    "./notifications": {
+      "types": "./dist/notifications/index.d.ts",
+      "import": "./dist/notifications/index.js"
+    },
     "./portfolio": {
       "types": "./dist/portfolio/index.d.ts",
       "import": "./dist/portfolio/index.js"
