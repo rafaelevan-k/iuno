@@ -151,6 +151,7 @@ function Detail({ instrument }: { instrument: Instrument }) {
                   {metadata.verifiedOn === null ? "Belum ada yang memeriksa data instrumen ini, jadi semuanya masih belum diketahui." : <>Diperiksa <time dateTime={metadata.verifiedOn}>{formatDate(metadata.verifiedOn)}</time>. Sumber: {metadata.source}.</>}
                 </p>
                 {metadata.status === "partial" && metadata.missing.length > 0 && <p className="m-0 text-muted-foreground">{describeMissing(metadata.missing)}.</p>}
+                {metadata.status !== "complete" && <p className="m-0 text-muted-foreground">Rekomendasi belum bisa menilai instrumen ini sampai datanya lengkap.</p>}
               </div>
             </Panel>
           </div>

@@ -30,7 +30,8 @@ type DataScopeProps = {
 export function DataScope({ options, error, retrying, onRetry, kinds, onToggle, lastSent, onWithdrawn }: DataScopeProps) {
   const consents = useConsents().data;
   return (
-    <section aria-labelledby={SCOPE} className="grid min-w-0 gap-4">
+    // Next to the question on a wide screen, where only the outline shows that "Ubah data" leads here.
+    <section aria-labelledby={SCOPE} className="grid min-w-0 gap-4 rounded-sm outline-offset-12 has-[h2:focus]:outline-2 has-[h2:focus]:outline-iuno-blue-soft">
       <div className="grid gap-1">
         <h2 id={SCOPE} tabIndex={-1} className="m-0 text-section font-strong tracking-title scroll-my-32 outline-none">Data yang boleh dipakai</h2>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">Berlaku untuk pertanyaan berikutnya. Yang dimatikan tidak dibaca sama sekali.</p>

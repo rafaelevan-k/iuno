@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { FinancialBaseline, Goal, Instrument, InvestableAssetClass, RecommendationJob, RiskAssessment } from "@iuno/contracts";
+import Link from "next/link";
 import { useId, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch, type Resolver } from "react-hook-form";
 import { OnlineButton } from "@/components/online-button";
@@ -83,6 +84,7 @@ export function RequestForm({ start, goals: allGoals, baseline, assessment, inst
   const busy = request.isPending || request.isSuccess;
   return (
     <form noValidate className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,1fr)_360px]" onSubmit={(event) => void handleSubmit(submit)(event)}>
+      <CatalogNotice instruments={instruments} />
       {notices.length > 0 && <ul className="col-span-full m-0 grid list-none gap-1 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>}
 
       <fieldset className={PANEL}>
@@ -228,6 +230,21 @@ function AssetClassChoice({ id, selected, error, disabled, onChange, firstRef }:
       </div>
       {error && <p id={`${id}-classes-error`} className="m-0 text-sm text-negative">{error}</p>}
     </div>
+  );
+}
+
+const canBeJudged = ({ metadata, price }: Instrument) => metadata.status === "complete" && price !== null && price.quality !== "stale";
+
+/** Says before the form is filled in what would otherwise only be said after the analysis. */
+function CatalogNotice({ instruments }: { instruments: readonly Instrument[] | undefined }) {
+  if (instruments === undefined || instruments.some(canBeJudged)) return null;
+  return (
+    <p className="col-span-full m-0 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">
+      {instruments.length === 0
+        ? "Katalogmu masih kosong, jadi belum ada yang bisa dinilai. Tambahkan dulu instrumen yang ingin kamu pertimbangkan, lalu catat harganya."
+        : "Belum ada instrumen yang datanya lengkap dan harganya masih baru, jadi belum ada yang bisa dinilai. Lengkapi dulu yang ingin kamu pertimbangkan."}{" "}
+      <Link href="/explore" className="text-iuno-blue-soft underline underline-offset-4">Buka katalog</Link>
+    </p>
   );
 }
 

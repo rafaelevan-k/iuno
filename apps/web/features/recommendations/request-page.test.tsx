@@ -1,4 +1,4 @@
-import { PROBLEM_CODES, type FinancialBaseline, type Goal, type Settings } from "@iuno/contracts";
+import { PROBLEM_CODES, type FinancialBaseline, type Goal, type Instrument, type Settings } from "@iuno/contracts";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, type HttpHandler } from "msw";
@@ -35,7 +35,7 @@ const sent = () => record.sent.filter(({ path }) => path === REQUESTS);
 /** Nothing has a size in jsdom, so the currency and its number are told apart by any space. */
 const text = (value: string) => new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s"));
 
-type Options = Parameters<typeof onboardingHandlers>[0] & { settings?: Partial<Settings>; goals?: Goal[]; address?: string; /** These answer before the others. */ first?: HttpHandler[] };
+type Options = Parameters<typeof onboardingHandlers>[0] & { settings?: Partial<Settings>; goals?: Goal[]; catalog?: Instrument[]; address?: string; /** These answer before the others. */ first?: HttpHandler[] };
 
 const COMPLETE: Options = { consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, assessment: assess(answerAll(1), { maxInstrumentRiskLevel: 4 }), completed: true, goals: [house], baseline: settled };
 const down = (path: string) => http.get(path, ({ request }) => problem(request, 503, PROBLEM_CODES.serviceUnavailable, "Down."));
@@ -43,11 +43,13 @@ const down = (path: string) => http.get(path, ({ request }) => problem(request, 
 /** With a complete profile, unless `options` replace it. */
 const open = (options: Options = {}) => openWith({ ...COMPLETE, ...options });
 
-async function openWith({ settings, address = "", first = [], ...profile }: Options) {
+const CATALOG = [moneyFund, shares, makeInstrument({ id: GONE, name: "Obligasi Lama", status: "matured" })];
+
+async function openWith({ settings, address = "", catalog = CATALOG, first = [], ...profile }: Options) {
   window.history.replaceState(null, "", `/recommendations/new${address}`);
   const onboarding = onboardingHandlers(profile);
   const recommendations = recommendationHandlers({ settings: makeSettings(settings) });
-  server.use(...first, ...onboarding.handlers, ...instrumentHandlers([moneyFund, shares, makeInstrument({ id: GONE, name: "Obligasi Lama", status: "matured" })]).handlers, ...recommendations.handlers);
+  server.use(...first, ...onboarding.handlers, ...instrumentHandlers(catalog).handlers, ...recommendations.handlers);
   const view = renderPage(<RequestPage />);
   await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
   return { user: userEvent.setup(), onboarding: onboarding.state, requests: recommendations.state, ...view };
@@ -70,6 +72,21 @@ describe("what the form starts with", () => {
     expect(amount()).toHaveValue("200.000");
     expect(freeCash()).toHaveValue("");
     await expectNoAxeViolations(container);
+  });
+
+  it.each<[string, Instrument[], RegExp]>([
+    ["there is nothing in the catalog", [], /Katalogmu masih kosong/],
+    ["nothing in the catalog has all its facts and a price", [{ ...moneyFund, price: null }, { ...shares, metadata: { status: "partial", missing: ["riskLevel"], source: "Prospektus", verifiedOn: "2026-12-01" } }], /Belum ada instrumen yang datanya lengkap/],
+  ])("says so before anything is filled in when %s", async (_case, catalog, notice) => {
+    const { container } = await open({ catalog });
+    expect(screen.getByText(notice)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Buka katalog" })).toHaveAttribute("href", "/explore");
+    await expectNoAxeViolations(container);
+  });
+
+  it("does not mention the catalog when something in it can be judged", async () => {
+    await open({ catalog: [shares, { ...moneyFund, metadata: { status: "complete", missing: [], source: "Prospektus", verifiedOn: "2026-12-01" }, price: { unitPrice: "1500", asOf: "2026-12-01T09:00:00.000Z", source: "manual", quality: "valid" } }] });
+    expect(screen.queryByRole("link", { name: "Buka katalog" })).toBeNull();
   });
 
   it("takes all goals together when there are several, and the horizon from the questionnaire", async () => {
