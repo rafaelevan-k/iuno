@@ -188,6 +188,10 @@ export {
   type RiskAssessmentRow,
   type StoredResponse,
   type TransactionWriteRecord,
+  DataExportRepository,
+  deleteExpiredDataExports,
+  type DataExportFile,
+  type DataExportRow,
 } from "./repositories/index.js";
 export {
   readAtOneMoment,
@@ -195,3 +199,4 @@ export {
   withUserTransaction,
   type UserTransactionContext,
 } from "./transaction.js";
+export { EXPORT_DECISIONS, readUserData, type ExportedColumn, type ExportedEntity } from "./user-data.js";

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
+import { authSessions, authUsers } from "../schema/auth.js";
 import {
   financialProfiles,
   instruments,
@@ -36,6 +37,26 @@ export async function seedUser(
         identitySubject: randomUUID(),
         ...overrides,
       })
+      .returning(),
+  );
+}
+
+/** An account that the user signs in with, and a session of it. */
+export async function seedSession(
+  db: IunoDatabase,
+  userId: string,
+  overrides: Overrides<typeof authSessions> = {},
+) {
+  const [owner] = await db.select({ accountId: users.authUserId }).from(users).where(eq(users.id, userId));
+  let accountId = owner?.accountId;
+  if (!accountId) {
+    accountId = firstRow(await db.insert(authUsers).values({ name: "Test", email: `${randomUUID()}@example.com` }).returning()).id;
+    await db.update(users).set({ authUserId: accountId }).where(eq(users.id, userId));
+  }
+  return firstRow(
+    await db
+      .insert(authSessions)
+      .values({ userId: accountId, token: randomUUID(), expiresAt: new Date(Date.now() + 86_400_000), ...overrides })
       .returning(),
   );
 }

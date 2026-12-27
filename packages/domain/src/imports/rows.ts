@@ -1,5 +1,5 @@
 import { MONEY_FRACTION_DIGITS, QUANTITY_FRACTION_DIGITS, UNIT_PRICE_FRACTION_DIGITS } from "../portfolio/unit-price.js";
-import { detectDelimiter, formatCsv, isDelimiterHint, parseCsv, UnclosedQuoteError, type CsvDelimiter, type CsvRow } from "./csv.js";
+import { detectDelimiter, formatCsv, isDelimiterHint, parseCsv, unguardCell, UnclosedQuoteError, type CsvDelimiter, type CsvRow } from "./csv.js";
 import { IMPORT_FIELD_LABELS, IMPORT_FIELDS, type ImportColumns, type ImportField } from "./fields.js";
 import { findExtraCells, locateColumns, readCsvTable } from "./table.js";
 import {
@@ -82,7 +82,7 @@ function readRow(row: CsvRow, places: ReadonlyMap<ImportField, number>, width: n
   const issues: ImportIssue[] = [];
   const extra = findExtraCells(row, width);
   if (extra !== null) return { rowNumber, transaction: null, issues: [{ field: null, message: extra }] };
-  const textOf = (field: ImportField) => cells[places.get(field) ?? -1] ?? "";
+  const textOf = (field: ImportField) => unguardCell(cells[places.get(field) ?? -1] ?? "");
   function read<Value>(field: ImportField, reader: (text: string) => Read<Value>): Value | null {
     const text = textOf(field);
     if (text === "") return null;

@@ -60,4 +60,6 @@ node -e "console.log('1:' + require('crypto').randomBytes(32).toString('base64ur
 3. Enkripsi ulang yang lama dengan `pnpm journal:replace-key`, termasuk percakapan Assistant dan pelajaran dari tinjauan. Perintah ini boleh dihentikan dan diulang kapan saja.
 4. Setelah perintah itu menyatakan semuanya memakai versi 2, hapus kunci lama dari `JOURNAL_ENCRYPTION_KEYS` dan jalankan ulang API. Simpan kunci lama selama cadangan database yang memakainya masih ada.
 
+File [ekspor](export.md) tidak ikut dienkripsi ulang. Yang memakai kunci lama menjadi kedaluwarsa begitu kuncinya dihapus; buat ekspor baru kalau perlu.
+
 Mengganti kunci tidak mengubah versi maupun waktu ubah entri, karena isinya tetap sama.

@@ -23,7 +23,7 @@ describe("two users of one API process", () => {
     userB = (await seedUser(database.db)).id;
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
-      authenticate: async (request) => ({ id: request.get("X-Test-User") ?? "", signedInAt: new Date() }),
+      authenticate: async (request) => ({ id: request.get("X-Test-User") ?? "", sessionId: "00000000-0000-4000-8000-000000000000", signedInAt: new Date() }),
       createUserServices: createUserServices(database.db),
     });
   }, 30_000);

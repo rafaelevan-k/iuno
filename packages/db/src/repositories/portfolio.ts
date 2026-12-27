@@ -150,12 +150,13 @@ export class PortfolioRepository {
     return row && row.decision;
   }
 
+  /** Also what can no longer be bought, because old entries are about it; what can comes first. */
   async listInstruments() {
     return this.db
       .select()
       .from(instruments)
-      .where(and(eq(instruments.status, "active"), isNull(instruments.mergedIntoId)))
-      .orderBy(instruments.name);
+      .where(isNull(instruments.mergedIntoId))
+      .orderBy(desc(sql`${instruments.status} = 'active'`), instruments.name);
   }
 
   async ensureManualInstrument(input: ManualInstrumentRecord) {

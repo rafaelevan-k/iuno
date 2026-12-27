@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -20,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-import { authUsers } from "./auth.js";
+import { authSessions, authUsers } from "./auth.js";
 
 const money = (name: string) => numeric(name, { precision: 20, scale: 2 });
 /** Prices per unit keep 8 decimals because fund NAVs exceed money precision. */
@@ -32,6 +33,7 @@ const ratio = (name: string) => numeric(name, { precision: 12, scale: 10 });
 const instant = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 const id = (name = "id") => uuid(name).defaultRandom().primaryKey();
+const bytes = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 
 export const users = pgTable(
   "users",
@@ -1840,6 +1842,58 @@ export const jobAttempts = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * A copy of everything about one user, to take along. Only the session that asked
+ * for it can fetch it, so it goes when that session ends.
+ */
+export const dataExports = pgTable(
+  "data_exports",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => authSessions.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("queued"),
+    requestedAt: instant("requested_at").notNull().defaultNow(),
+    completedAt: instant("completed_at"),
+    /** The parts are removed then. */
+    expiresAt: instant("expires_at").notNull(),
+    sizeBytes: integer("size_bytes"),
+    partCount: integer("part_count"),
+    /** Which key the parts are encrypted with. */
+    keyVersion: integer("key_version"),
+  },
+  (table) => [
+    uniqueIndex("data_exports_session_uidx").on(table.sessionId),
+    index("data_exports_user_idx").on(table.userId),
+    index("data_exports_expires_idx").on(table.expiresAt),
+    check("data_exports_status_check", sql`${table.status} in ('queued', 'ready', 'failed')`),
+    check("data_exports_completed_check", sql`(${table.status} = 'queued') = (${table.completedAt} is null)`),
+    check("data_exports_ready_check", sql`num_nonnulls(${table.sizeBytes}, ${table.partCount}, ${table.keyVersion}) = case when ${table.status} = 'ready' then 3 else 0 end`),
+    check("data_exports_size_check", sql`${table.sizeBytes} > 0 and ${table.partCount} > 0`),
+  ],
+).enableRLS();
+
+/** The file of an export in encrypted pieces, so that none of them is large. */
+export const dataExportParts = pgTable(
+  "data_export_parts",
+  {
+    exportId: uuid("export_id")
+      .notNull()
+      .references(() => dataExports.id, { onDelete: "cascade" }),
+    /** From 0. */
+    number: integer("number").notNull(),
+    content: bytes("content").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.exportId, table.number] }),
+    check("data_export_parts_number_check", sql`${table.number} >= 0`),
+  ],
+).enableRLS();
+
 export const coreTables = [
   users,
   financialProfiles,
@@ -1887,4 +1941,6 @@ export const coreTables = [
   dataFetches,
   jobs,
   jobAttempts,
+  dataExports,
+  dataExportParts,
 ] as const;

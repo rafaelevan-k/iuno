@@ -135,7 +135,9 @@ export function planImport({ rows, catalog, ledger, actions = [], now, accepted 
     let figures: Pick<ImportTransaction, keyof TradeFigures | "calculated"> = { quantity: null, unitPrice: null, grossAmount: transaction.grossAmount, calculated: null };
     if (side !== undefined) figures = settleFigures(transaction, instrument?.assetClass ?? "", issues);
     else if (transaction.grossAmount === null) issues.push({ field: "grossAmount", message: "Nominal kosong." });
-    if (figures.grossAmount !== null && isZero(figures.grossAmount)) issues.push({ field: "grossAmount", message: "Nominal harus lebih dari nol." });
+    // Units can be free, but only when the file says so.
+    const isFree = side !== undefined && transaction.unitPrice !== null && isZero(transaction.unitPrice);
+    if (figures.grossAmount !== null && isZero(figures.grossAmount) && !isFree) issues.push({ field: "grossAmount", message: "Nominal harus lebih dari nol." });
     if (instrument === null && !NEEDS_INSTRUMENT.has(type) && !(isZero(transaction.feeAmount) && isZero(transaction.taxAmount))) {
       issues.push({ field: isZero(transaction.feeAmount) ? "taxAmount" : "feeAmount", message: "Biaya atau pajak di jenis transaksi ini tidak akan mengurangi kas. Tulis sebagai baris Biaya atau Pajak tersendiri." });
     }

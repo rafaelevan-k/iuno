@@ -208,3 +208,9 @@ export {
   type AssistantThreadPosition,
   type AssistantThreadRow,
 } from "./assistant.js";
+export {
+  DataExportRepository,
+  deleteExpiredDataExports,
+  type DataExportFile,
+  type DataExportRow,
+} from "./data-exports.js";

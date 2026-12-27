@@ -118,6 +118,11 @@ Transaksi dan jurnal bisa diubah tanpa koneksi lalu dikirim belakangan, tepat sa
 kali. Cara kerjanya, termasuk kapan pengguna harus memilih, ada di
 [docs/sync.md](docs/sync.md).
 
+## Ekspor data
+
+Semua datamu bisa diunduh sebagai ZIP berisi JSON, CSV, dan transaksi yang siap
+diimpor lagi. Isi, enkripsi, dan masa berlakunya ada di [docs/export.md](docs/export.md).
+
 ## Tanpa koneksi
 
 `pnpm build` membuat service worker, jadi Iuno tetap terbuka saat koneksi putus.

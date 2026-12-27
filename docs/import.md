@@ -12,13 +12,14 @@ Aturannya ada di `packages/domain/src/imports`. Pratinjau dan penyimpanan memaka
 
 - **Tanggal** memakai format yang dipilih pengguna dan tidak pernah ditebak, karena 03/04/2026 bisa berarti dua tanggal. Tahun harus empat angka. Tanpa jam, transaksi dianggap terjadi pukul 00.00 WIB.
 - **Angka** boleh campur antara `1.234,56` dan `1,234.56`. Format yang dipilih hanya menentukan angka yang bisa dibaca dua cara, seperti `1.234`. Angka negatif ditolak: arah uang mengikuti jenis transaksi.
+- **Teks yang diawali tanda petik lalu tanda rumus**, seperti `'=A1`, dibaca tanpa petiknya. Begitulah [ekspor](export.md#rumus-di-dalam-csv) menulisnya.
 - **Jenis**: Beli, Jual, Dividen, Kupon, Biaya, Pajak, Setoran, Penarikan, atau kode API seperti `cash_deposit`. Beli dan Jual pada reksa dana dicatat sebagai subscription dan redemption.
-- **Nominal** ditulis sebelum biaya dan pajak. Kalau hanya dua dari unit, harga, dan nominal yang terisi, yang ketiga dihitung dan ditandai. Kalau ketiganya terisi tetapi tidak cocok, barisnya ditolak.
+- **Nominal** ditulis sebelum biaya dan pajak. Kalau hanya dua dari unit, harga, dan nominal yang terisi, yang ketiga dihitung dan ditandai. Kalau ketiganya terisi tetapi tidak cocok, barisnya ditolak. Nominal nol hanya diterima kalau harga per unitnya juga ditulis nol, misalnya unit gratis.
 - **Biaya dan pajak** pada setoran, penarikan, atau baris biaya tersendiri ditolak, karena tidak akan mengurangi kas.
 
 ## Instrumen
 
-Dicocokkan dengan kode, lalu nama, tanpa membedakan huruf besar atau tanda baca. Instrumen yang belum ada butuh kelas aset, dan baru dibuat saat impor disimpan.
+Dicocokkan dengan kode, lalu nama, tanpa membedakan huruf besar atau tanda baca. Instrumen yang sudah jatuh tempo atau delisting juga dikenali. Instrumen yang belum ada butuh kelas aset, dan baru dibuat saat impor disimpan.
 
 ## Dugaan duplikat
 

@@ -46,20 +46,29 @@ export class TextCipher {
   }
 
   sealText(place: string, text: string, keyVersion = this.keyVersion): string {
-    const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv(ALGORITHM, this.keyOf(keyVersion), iv, { authTagLength: TAG_BYTES }).setAAD(Buffer.from(place, "utf8"));
-    const encrypted = Buffer.concat([cipher.update(pad(text)), cipher.final(), cipher.getAuthTag()]);
-    return `${iv.toString("base64url")}.${encrypted.toString("base64url")}`;
+    const sealed = this.sealBytes(place, pad(text), keyVersion);
+    return `${sealed.subarray(0, IV_BYTES).toString("base64url")}.${sealed.subarray(IV_BYTES).toString("base64url")}`;
   }
 
   /** Throws when a text was changed, or moved here from another place. */
   openText(place: string, sealed: string, keyVersion: number): string {
     const [iv = "", encrypted = ""] = sealed.split(".");
-    const bytes = Buffer.from(encrypted, "base64url");
-    const decipher = createDecipheriv(ALGORITHM, this.keyOf(keyVersion), Buffer.from(iv, "base64url"), { authTagLength: TAG_BYTES })
+    return unpad(this.openBytes(place, Buffer.concat([Buffer.from(iv, "base64url"), Buffer.from(encrypted, "base64url")]), keyVersion));
+  }
+
+  /** For what is not a text, such as a piece of a file. Its length can be seen. */
+  sealBytes(place: string, bytes: Uint8Array, keyVersion = this.keyVersion): Buffer {
+    const iv = randomBytes(IV_BYTES);
+    const cipher = createCipheriv(ALGORITHM, this.keyOf(keyVersion), iv, { authTagLength: TAG_BYTES }).setAAD(Buffer.from(place, "utf8"));
+    return Buffer.concat([iv, cipher.update(bytes), cipher.final(), cipher.getAuthTag()]);
+  }
+
+  /** Throws like `openText`. */
+  openBytes(place: string, sealed: Uint8Array, keyVersion: number): Buffer {
+    const decipher = createDecipheriv(ALGORITHM, this.keyOf(keyVersion), sealed.subarray(0, IV_BYTES), { authTagLength: TAG_BYTES })
       .setAAD(Buffer.from(place, "utf8"))
-      .setAuthTag(bytes.subarray(-TAG_BYTES));
-    return unpad(Buffer.concat([decipher.update(bytes.subarray(0, -TAG_BYTES)), decipher.final()]));
+      .setAuthTag(sealed.subarray(-TAG_BYTES));
+    return Buffer.concat([decipher.update(sealed.subarray(IV_BYTES, -TAG_BYTES)), decipher.final()]);
   }
 
   private keyOf(version: number): Buffer {
