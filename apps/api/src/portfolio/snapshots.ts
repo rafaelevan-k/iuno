@@ -38,7 +38,7 @@ export async function recordDailyValues(
     const values = valueDays({
       rows,
       corporateActions: await ledger.listCorporateActions(),
-      prices: await prices.listAll(instrumentIds),
+      prices: await prices.listUnitPrices(instrumentIds),
       dates: datesBetween(from, yesterday),
       now,
       priceMaxAge,

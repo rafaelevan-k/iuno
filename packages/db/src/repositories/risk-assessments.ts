@@ -52,16 +52,13 @@ export class RiskAssessmentRepository {
     return latest;
   }
 
-  /** The version in effect at `at`. */
-  async findEffective(at: Date): Promise<RiskAssessmentRow | undefined> {
-    const [effective] = await this.db
+  /** The versions that had taken effect at `at`. The first one was in effect then: later versions always start later. */
+  async listEffective(at: Date): Promise<RiskAssessmentRow[]> {
+    return this.db
       .select()
       .from(riskAssessments)
       .where(and(eq(riskAssessments.userId, this.ownerUserId), lte(riskAssessments.effectiveFrom, at)))
-      // Later versions always start later, so the highest one applies.
-      .orderBy(desc(riskAssessments.version))
-      .limit(1);
-    return effective;
+      .orderBy(desc(riskAssessments.version));
   }
 
   /** Newest first. */

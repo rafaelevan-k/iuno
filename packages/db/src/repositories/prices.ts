@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { instruments, marketSnapshots, transactions } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
 import { findActiveCorporateActions } from "./corporate-action-queries.js";
-import { pricedInstrumentId } from "./instruments.js";
+import { isPriceOf, isUsable, pricedInstrumentId, pricedInstruments } from "./price-queries.js";
 
 export type PriceRow = {
   id: string;
@@ -17,6 +17,9 @@ export type PriceRow = {
   version: number;
   receivedAt: Date;
 };
+
+/** All that a calculation needs. */
+export type UnitPriceRow = Pick<PriceRow, "id" | "instrumentId" | "asOf" | "unitPrice" | "source" | "qualityStatus">;
 
 export type PriceRecord = {
   instrumentId: string;
@@ -47,28 +50,38 @@ export type PriceHistoryOptions = {
 /** PostgreSQL takes at most 65,535 parameters per statement, and a price has twelve. */
 const INSERT_SIZE = 1_000;
 
-const priceColumns = {
+const unitPriceColumns = {
   id: marketSnapshots.id,
   instrumentId: pricedInstrumentId,
   asOf: marketSnapshots.asOf,
   unitPrice: sql<string>`${marketSnapshots.unitPrice}`,
   source: marketSnapshots.source,
   qualityStatus: marketSnapshots.qualityStatus,
+};
+const priceColumns = {
+  ...unitPriceColumns,
   qualityIssues: marketSnapshots.qualityIssues,
   version: marketSnapshots.version,
   receivedAt: marketSnapshots.receivedAt,
 };
 
-const usable = () => and(ne(marketSnapshots.qualityStatus, "invalid"), isNotNull(marketSnapshots.unitPrice));
+const isAbout = (instrumentIds: string[], after?: Date) => and(inArray(pricedInstrumentId, instrumentIds), isUsable(), after && gt(marketSnapshots.asOf, after));
+const lastOneCounts = [asc(marketSnapshots.asOf), asc(marketSnapshots.receivedAt), asc(marketSnapshots.version), asc(marketSnapshots.id)];
 
-/** All versions of all prices of these instruments, oldest first. The last one of a moment is the one that counts. */
-export async function findPrices(db: IunoDatabase, instrumentIds: string[], after?: Date): Promise<PriceRow[]> {
+/**
+ * All versions of all prices of these instruments, oldest first. The last one of
+ * a moment is the one that counts. Years of prices are many rows, so nothing is
+ * read that a calculation does not use.
+ */
+export async function findUnitPrices(db: IunoDatabase, instrumentIds: string[], after?: Date): Promise<UnitPriceRow[]> {
   if (instrumentIds.length === 0) return [];
-  return db
-    .select(priceColumns)
-    .from(marketSnapshots)
-    .where(and(inArray(pricedInstrumentId, instrumentIds), usable(), after && gt(marketSnapshots.asOf, after)))
-    .orderBy(asc(marketSnapshots.asOf), asc(marketSnapshots.receivedAt), asc(marketSnapshots.version), asc(marketSnapshots.id));
+  return db.select(unitPriceColumns).from(marketSnapshots).innerJoin(pricedInstruments, isPriceOf).where(isAbout(instrumentIds, after)).orderBy(...lastOneCounts);
+}
+
+/** The same prices, with everything that is known about them. */
+export async function findPrices(db: IunoDatabase, instrumentIds: string[]): Promise<PriceRow[]> {
+  if (instrumentIds.length === 0) return [];
+  return db.select(priceColumns).from(marketSnapshots).innerJoin(pricedInstruments, isPriceOf).where(isAbout(instrumentIds)).orderBy(...lastOneCounts);
 }
 
 export class PriceRepository {
@@ -106,8 +119,13 @@ export class PriceRepository {
     return row;
   }
 
-  async listAll(instrumentIds: string[], after?: Date): Promise<PriceRow[]> {
-    return findPrices(this.db, instrumentIds, after);
+  async listAll(instrumentIds: string[]): Promise<PriceRow[]> {
+    return findPrices(this.db, instrumentIds);
+  }
+
+  /** See `findUnitPrices`. */
+  async listUnitPrices(instrumentIds: string[], after?: Date): Promise<UnitPriceRow[]> {
+    return findUnitPrices(this.db, instrumentIds, after);
   }
 
   /**
@@ -164,9 +182,10 @@ export class PriceRepository {
     return this.db
       .select(priceColumns)
       .from(marketSnapshots)
+      .innerJoin(pricedInstruments, isPriceOf)
       .where(and(
         eq(pricedInstrumentId, instrumentId),
-        usable(),
+        isUsable(),
         from && gte(marketSnapshots.asOf, from),
         before && lt(marketSnapshots.asOf, before),
         latestOnly ? sql`not exists (

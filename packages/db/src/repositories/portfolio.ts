@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import {
@@ -12,7 +12,7 @@ import {
 import { withLockedUserTransaction } from "../transaction.js";
 import { findActiveCorporateActions } from "./corporate-action-queries.js";
 import { lastDecisionFirst } from "./decisions.js";
-import { findLatestPrices } from "./instruments.js";
+import { findLatestPrices } from "./price-queries.js";
 
 export type ManualInstrumentRecord = {
   externalId: string;
@@ -102,6 +102,11 @@ export type LatestMarketSnapshotRow = {
 
 /** The driver allows 65,535 values in one statement. */
 const ENTRIES_PER_INSERT = 1_000;
+
+function joinInstruments(rows: (typeof transactions.$inferSelect)[], found: (typeof instruments.$inferSelect)[]): PortfolioTransactionRow[] {
+  const byId = new Map(found.map((instrument) => [instrument.id, instrument]));
+  return rows.map((row) => ({ ...row, instrument: row.instrumentId === null ? null : byId.get(row.instrumentId) ?? null }));
+}
 
 export class PortfolioRepository {
   constructor(
@@ -234,20 +239,24 @@ export class PortfolioRepository {
    * Calculations must never use a limited list.
    */
   async listActiveLedger(until?: Date): Promise<PortfolioTransactionRow[]> {
-    const rows = await this.selectTransactions()
-      .where(
-        and(
-          eq(transactions.userId, this.ownerUserId),
-          isNull(transactions.voidedAt),
-          until && lte(transactions.occurredAt, until),
-        ),
-      )
-      .orderBy(asc(transactions.occurredAt), asc(transactions.createdAt), asc(transactions.id));
+    const rows = await this.selectActive(until && lte(transactions.occurredAt, until));
+    const ids = new Set(rows.flatMap(({ instrumentId }) => instrumentId ?? []));
+    // Read once each: thousands of entries are about the same few instruments.
+    const found = ids.size === 0 ? [] : await this.db.select().from(instruments).where(inArray(instruments.id, [...ids]));
+    return joinInstruments(rows, found);
+  }
 
-    return rows.map(({ transaction, instrument }) => ({
-      ...transaction,
-      instrument,
-    }));
+  /** What the active ledger holds about these instruments, oldest first: all that decides how many units there are. */
+  async listActiveLedgerOf(instrumentIds: string[]): Promise<PortfolioTransactionRow[]> {
+    if (instrumentIds.length === 0) return [];
+    const rows = await this.selectActive(inArray(transactions.instrumentId, instrumentIds));
+    return joinInstruments(rows, await this.db.select().from(instruments).where(inArray(instruments.id, instrumentIds)));
+  }
+
+  private selectActive(condition: SQL | undefined) {
+    return this.db.select().from(transactions)
+      .where(and(eq(transactions.userId, this.ownerUserId), isNull(transactions.voidedAt), condition))
+      .orderBy(asc(transactions.occurredAt), asc(transactions.createdAt), asc(transactions.id));
   }
 
   /** Money that was put in up to this moment. */

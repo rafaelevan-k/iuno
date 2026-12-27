@@ -123,9 +123,9 @@ export function Login({ next, expired = false, again = false, returnedError }: L
   );
 }
 
-/** The API is running but has no owner yet: only this page can say what to do. */
+/** The API is running but has no owner yet: only this page can say what to do. What passes by itself says when to ask again. */
 function describeOptionsError(error: Error) {
-  return error instanceof IunoApiError && error.code === "SERVICE_UNAVAILABLE" && error.problem
+  return error instanceof IunoApiError && error.code === "SERVICE_UNAVAILABLE" && error.problem && error.retryAfter === undefined
     ? "Login belum diatur di server. Isi IUNO_OWNER_EMAIL dan BETTER_AUTH_SECRET di berkas .env, lalu nyalakan ulang API."
     : describeApiError(error);
 }

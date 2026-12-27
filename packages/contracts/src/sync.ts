@@ -15,7 +15,8 @@ import {
   ValidationIssueSchema,
 } from "./schemas.js";
 
-export const SYNC_BATCH_MAX = 50;
+/** Each change takes a moment by itself, and an answer should take less than a second. */
+export const SYNC_BATCH_MAX = 10;
 
 const version = z.number().int().positive();
 const timestamp = z.iso.datetime({ offset: true });

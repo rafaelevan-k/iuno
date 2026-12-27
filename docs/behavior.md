@@ -64,7 +64,7 @@ Selama jeda pertimbangan, form keputusan menyebut kapan jedanya selesai dan memi
 
 ## Kapan dicari
 
-Job `detect_behavior` berjalan setelah transaksi, impor, keputusan, jurnal, kondisi keuangan, profil risiko, atau pengaturan berubah, dan sekali sehari untuk semua. Tidak ada yang ditulis kalau hasilnya sama. Sinyal yang buktinya sudah terlalu lama atau hilang akan berakhir sendiri.
+Job `detect_behavior` berjalan setelah transaksi, impor, keputusan, jurnal, kondisi keuangan, profil risiko, atau pengaturan berubah, dan sekali sehari untuk semua. Perubahan dalam 10 detik yang sama dilihat sekaligus sesudahnya, jadi mengirim banyak perubahan offline cukup menjalankannya sekali. Tidak ada yang ditulis kalau hasilnya sama. Sinyal yang buktinya sudah terlalu lama atau hilang akan berakhir sendiri.
 
 ## Privasi
 

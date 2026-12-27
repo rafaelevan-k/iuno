@@ -87,6 +87,15 @@ export class FinancialProfileRepository {
     return effective;
   }
 
+  /** The versions that had taken effect at `at`. The first one was in effect then, as far as is known now. */
+  async listEffective(at: Date): Promise<FinancialProfileRow[]> {
+    return this.db
+      .select()
+      .from(financialProfiles)
+      .where(and(eq(financialProfiles.userId, this.ownerUserId), lte(financialProfiles.effectiveFrom, at)))
+      .orderBy(desc(financialProfiles.version));
+  }
+
   /** Newest first. */
   async list(options: {
     beforeVersion?: number | undefined;

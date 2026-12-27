@@ -3,7 +3,7 @@ import type { Problem } from "./chain";
 import { postponeOperations, settleOperations, takeOperations } from "./queue";
 
 /** As many as the API takes at once. Not imported: that would bring all contracts into the service worker. */
-export const MOST_AT_ONCE = 50;
+export const MOST_AT_ONCE = 10;
 /** A slow database needs time for each of them. What was done by then is not done again. */
 const timeoutFor = (count: number) => 15_000 + count * 1000;
 

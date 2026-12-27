@@ -114,6 +114,7 @@ class MemoryPortfolioRepository {
   async listTransactionAudit() { return []; }
   async listActiveGoalTargets() { return []; }
   async listActiveLedger() { return this.rows.filter((item) => item.voidedAt === null); }
+  async listActiveLedgerOf(instrumentIds: string[]) { return this.rows.filter((item) => item.voidedAt === null && instrumentIds.includes(item.instrumentId ?? "")); }
   async withLedgerTransaction<Result>(
     _context: { traceId: string },
     work: (ledger: this) => Promise<Result>,

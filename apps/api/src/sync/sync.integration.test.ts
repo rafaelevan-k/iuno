@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readApiConfig } from "@iuno/config";
 import {
   PROBLEM_CODES,
+  SYNC_BATCH_MAX,
   SyncBatchResultSchema,
   SyncChangePageSchema,
   SyncCompletedSchema,
@@ -233,11 +234,11 @@ describe("synchronisation with a device", () => {
 
     it("refuses a batch that cannot be told apart", async () => {
       const money = create("transaction", deposit());
-      for (const operations of [[], [money, money], Array.from({ length: 51 }, () => create("transaction", deposit())), [{ ...money, id: "satu" }], [{ ...money, entity: "goal" }]]) {
+      for (const operations of [[], [money, money], Array.from({ length: SYNC_BATCH_MAX + 1 }, () => create("transaction", deposit())), [{ ...money, id: "satu" }], [{ ...money, entity: "goal" }]]) {
         expect((await post(operations).expect(400)).body.code).toBe(PROBLEM_CODES.validationError);
       }
       expect(await ledger()).toEqual([]);
-      expect(await statuses(Array.from({ length: 50 }, (_, index) => create("transaction", deposit(String(index + 1)))))).toEqual(Array(50).fill("completed"));
+      expect(await statuses(Array.from({ length: SYNC_BATCH_MAX }, (_, index) => create("transaction", deposit(String(index + 1)))))).toEqual(Array(SYNC_BATCH_MAX).fill("completed"));
     }, 60_000);
   });
 

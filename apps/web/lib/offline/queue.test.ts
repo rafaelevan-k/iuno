@@ -290,9 +290,9 @@ describe("a conflict", () => {
 
 it("sends as many at once as the API takes", async () => {
   expect((await import("./send")).MOST_AT_ONCE).toBe(SYNC_BATCH_MAX);
-  for (let count = 0; count < 60; count++) await page.write(add());
+  for (let count = 0; count < 23; count++) await page.write(add());
   await page.send();
-  expect(api.batches.map((batch) => batch.length)).toEqual([50, 10]);
+  expect(api.batches.map((batch) => batch.length)).toEqual([10, 10, 3]);
 });
 
 describe.each([1, 2, 3])("a hundred changes while the connection keeps breaking (%i)", (seed) => {

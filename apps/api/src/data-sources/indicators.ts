@@ -82,24 +82,35 @@ export class IndicatorService implements IndicatorOperations {
   async record(input: RecordIndicator, context: Trace) {
     const problem = findProblem(input);
     if (problem !== null) throw new ApiError(PROBLEM_CODES.validationError, problem.message, [{ path: ["body", problem.field], code: "custom", message: problem.message }]);
-    return this.indicators.withIndicatorTransaction(context, (indicators) => store(input, indicators));
+    return this.indicators.withIndicatorTransaction(context, async (indicators) => {
+      const { current, added } = await store([input], indicators);
+      const [row] = [...added, ...current];
+      if (row === undefined) throw new Error("The stored value was not returned");
+      return { value: mapValue(row), unchanged: added.length === 0 };
+    });
   }
 
   async importFile({ content, source }: ImportIndicators, context: Trace) {
     const values = readFile(content, source);
     return this.indicators.withIndicatorTransaction(context, async (indicators) => {
-      let storedCount = 0;
-      for (const value of values) storedCount += (await store(value, indicators)).unchanged ? 0 : 1;
+      const { length: storedCount } = (await store(values, indicators)).added;
       return { storedCount, unchangedCount: values.length - storedCount };
     });
   }
 }
 
-async function store({ indicator, date, value, source }: RecordIndicator, indicators: IndicatorRepository) {
-  const current = await indicators.findCurrent(indicator, date);
-  if (current !== undefined && canonical(current.value) === canonical(value)) return { value: mapValue(current), unchanged: true };
-  const added = await indicators.add({ indicator, asOf: date, value, source, version: (current?.version ?? 0) + 1 });
-  return { value: mapValue(added), unchanged: false };
+/** Adds those that say something else than what is `current`. No two of them are about the same indicator and day. */
+async function store(values: RecordIndicator[], indicators: IndicatorRepository) {
+  const keyOf = (indicator: string, date: string) => `${indicator} ${date}`;
+  const [names, days] = [new Set(values.map(({ indicator }) => indicator)), new Set(values.map(({ date }) => date))];
+  const current = await indicators.findCurrent([...names], [...days]);
+  const known = new Map(current.map((row) => [keyOf(row.indicator, row.asOf), row]));
+  const added = await indicators.add(values.flatMap(({ indicator, date, value, source }) => {
+    const earlier = known.get(keyOf(indicator, date));
+    if (earlier !== undefined && canonical(earlier.value) === canonical(value)) return [];
+    return [{ indicator, asOf: date, value, source, version: (earlier?.version ?? 0) + 1 }];
+  }));
+  return { current, added };
 }
 
 function findProblem({ indicator, date, value }: Pick<RecordIndicator, "indicator" | "date" | "value">): { field: "date" | "value"; message: string } | null {

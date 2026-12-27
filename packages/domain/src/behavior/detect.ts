@@ -45,8 +45,16 @@ const isSameDecision = (one: Trade, other: Trade) => one.instrumentId === other.
 const tradeKey = (transactionId: string) => `transaction:${transactionId}`;
 
 /** The first part of every decision that still counts. */
-const recentTrades = ({ today, trades }: BehaviorData, days: number, isLeftOut: IsLeftOut) =>
-  trades.filter((trade, index) => trade.date >= addDays(today, -days) && !isLeftOut(tradeKey(trade.id)) && trades.findIndex((other) => isSameDecision(trade, other)) === index);
+const recentTrades = ({ today, trades }: BehaviorData, days: number, isLeftOut: IsLeftOut) => {
+  const since = addDays(today, -days);
+  const known = new Set<string>();
+  return trades.filter((trade) => {
+    const decision = `${trade.instrumentId} ${trade.side} ${trade.date}`;
+    if (known.has(decision)) return false;
+    known.add(decision);
+    return trade.date >= since && !isLeftOut(tradeKey(trade.id));
+  });
+};
 
 const about = ({ id, instrumentId, date }: Trade) => ({ key: tradeKey(id), transactionId: id, instrumentId, date });
 

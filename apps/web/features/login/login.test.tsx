@@ -192,6 +192,14 @@ describe("when the page cannot ask the API", () => {
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));
     expect(await screen.findByLabelText("Email")).toBeInTheDocument();
   });
+
+  it("does not blame the settings of the server for a database that does not answer", async () => {
+    server.use(...authHandlers().handlers);
+    const problem = { type: "urn:iuno:problem:service_unavailable", title: "Service unavailable", status: 503, detail: "The database does not answer right now.", instance: "/v1/sign-in-options", code: "SERVICE_UNAVAILABLE" };
+    server.use(http.get("*/v1/sign-in-options", () => HttpResponse.json(problem, { status: 503, headers: { "Retry-After": "5" } })));
+    renderPage(<Login next="/portfolio" />, { landmark: false });
+    expect(await alertText()).toContain("Layanan Iuno sedang tidak tersedia. Coba lagi beberapa saat.");
+  });
 });
 
 it("has no detectable accessibility problems in any step", async () => {

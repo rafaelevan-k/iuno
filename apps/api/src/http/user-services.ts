@@ -146,6 +146,11 @@ export type UserServiceOptions = {
   vapid?: Pick<VapidConfig, "publicKey"> | undefined;
 };
 
+/** Changes in the same period are looked at together, once it is over: a device that was offline sends many in a row. */
+const LOOK_TOGETHER_MS = 10_000;
+/** The clock of the database may be behind, and what starts too early misses the last change. */
+const CLOCK_MARGIN_MS = 1_000;
+
 /** The same service, which has `follow` done after each of these changes. */
 function withFollowUp<Service extends object>(service: Service, changes: readonly (keyof Service)[], follow: () => Promise<void>): Service {
   const followed = Object.create(service) as Service;
@@ -183,7 +188,9 @@ export function createUserServices(databaseOf: (userId: string) => IunoDatabase,
   };
   const detectBehavior = async (userId: string) => {
     try {
-      await jobs?.enqueue({ type: DETECT_BEHAVIOR, userId });
+      const now = Date.now();
+      const period = Math.floor(now / LOOK_TOGETHER_MS);
+      await jobs?.enqueue({ type: DETECT_BEHAVIOR, userId, dedupeKey: `${userId} ${period}`, delayMs: (period + 1) * LOOK_TOGETHER_MS - now + CLOCK_MARGIN_MS });
     } catch (error) {
       // The change itself is stored; the next detection, at the latest tomorrow, makes up for this one.
       reportError("signals_not_scheduled", error);

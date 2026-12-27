@@ -33,7 +33,7 @@ Beberapa tabel tidak bisa diubah atau dihapus karena dijaga trigger, misalnya re
 | `iuno_worker` | Memanggil fungsi itu, di samping [pekerjaan job lainnya](database-roles.md) |
 
 - Fungsi menolak permintaan yang belum lewat masa tenggangnya, siapa pun yang memanggil. Masa tenggang yang lebih pendek ditolak database.
-- API tidak bisa memanggilnya setelah [memakai role-nya sendiri](database-roles.md#peralihan). Sebelum itu API dan job berbagi satu koneksi, dan job memakai `iuno_worker` dengan `SET LOCAL ROLE`.
+- API tidak bisa memanggilnya setelah [memakai role-nya sendiri](database-roles.md#peralihan). Sebelum itu API dan job memakai login yang sama, dan job memakai `iuno_worker` dengan `SET LOCAL ROLE`.
 
 **Menambah tabel milik pengguna.** Ikuti juga [hak dan policy tabel baru](database-roles.md#menambah-tabel). Test `account-deletion.integration.test.ts` gagal sampai tabelnya punya baris di `seedEverythingOfUser`.
 

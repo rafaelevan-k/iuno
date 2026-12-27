@@ -45,7 +45,6 @@ export {
   type ImportRowRecord,
 } from "./imports.js";
 export {
-  findLatestPrices,
   InstrumentRepository,
   type CatalogInstrumentRow,
   type InstrumentFactsRecord,
@@ -54,6 +53,7 @@ export {
   type InstrumentPosition,
   type InstrumentSort,
 } from "./instruments.js";
+export { findLatestPrices } from "./price-queries.js";
 export {
   CorporateActionRepository,
   type CorporateActionRecord,
@@ -66,6 +66,7 @@ export {
   type PricePosition,
   type PriceRecord,
   type PriceRow,
+  type UnitPriceRow,
 } from "./prices.js";
 export { deleteOldJobs, JobOverviewRepository, JobRepository, WORKER_LOST, type ClaimedJob, type DeadJobRow, type JobCounts, type LostJob, type NewJob } from "./jobs.js";
 export {

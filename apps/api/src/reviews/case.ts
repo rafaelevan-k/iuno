@@ -77,13 +77,12 @@ export async function describeCase(
 
 /** Compared with the risk profile as it was at the end of the day of each trade. */
 async function withRisk(db: IunoDatabase, userId: string, trades: readonly Trade[]): Promise<DecisionFacts["trades"]> {
-  const assessments = new RiskAssessmentRepository(db, userId);
-  const judged = [];
-  for (const { side, date, instrument } of trades) {
-    const riskLimit = side === "buy" ? (await assessments.findEffective(closeOf(date)))?.maxInstrumentRiskLevel ?? null : null;
-    judged.push({ side, date, instrumentId: instrument.id, riskLevel: factsOf(instrument).riskLevel, riskLimit });
-  }
-  return judged;
+  const latest = trades.map(({ date }) => date).sort().at(-1);
+  const assessments = latest === undefined ? [] : await new RiskAssessmentRepository(db, userId).listEffective(closeOf(latest));
+  return trades.map(({ side, date, instrument }) => {
+    const assessment = assessments.find(({ effectiveFrom }) => effectiveFrom <= closeOf(date));
+    return { side, date, instrumentId: instrument.id, riskLevel: factsOf(instrument).riskLevel, riskLimit: side === "buy" ? assessment?.maxInstrumentRiskLevel ?? null : null };
+  });
 }
 
 async function listMonths(db: IunoDatabase, userId: string, rows: readonly PortfolioTransactionRow[], trades: readonly Trade[]): Promise<DecisionFacts["months"]> {
@@ -93,15 +92,13 @@ async function listMonths(db: IunoDatabase, userId: string, rows: readonly Portf
   if (latest === undefined) return [];
   // Money that was spent without a deposit in the ledger was new money as well.
   const days = assumeMissingDeposits(listCashDays(rows, latest));
-  const profiles = new FinancialProfileRepository(db, userId);
-  const months = [];
-  for (const [month, date] of last) {
+  const profiles = await new FinancialProfileRepository(db, userId).listEffective(closeOf(latest));
+  return [...last].map(([month, date]) => {
     const newMoneyMinor = days.filter((day) => day.date.startsWith(month) && day.date <= date).reduce((total, { depositsMinor, withdrawalsMinor }) => total + depositsMinor - withdrawalsMinor, 0n);
     // What was written down later was no budget to keep to at that time.
-    const baseline = await profiles.findEffective(closeOf(date), closeOf(date));
-    months.push({ month, newMoneyMinor, budgetMinor: baseline === undefined ? null : moneyToMinor(baseline.investableBudget) });
-  }
-  return months;
+    const baseline = profiles.find(({ effectiveFrom, recordedAt }) => effectiveFrom <= closeOf(date) && recordedAt <= closeOf(date));
+    return { month, newMoneyMinor, budgetMinor: baseline === undefined ? null : moneyToMinor(baseline.investableBudget) };
+  });
 }
 
 /** When something was written in the journal about these trades, or about the recommendation behind them. */
@@ -143,12 +140,10 @@ async function measureOutcomes(
 ): Promise<TradeOutcome[]> {
   if (trades.length === 0) return [];
   const catalog = new MetricRepository(db);
-  const benchmarkIds = new Map<string, string>();
-  for (const { instrument } of trades) {
+  const benchmarkIds = await catalog.findBenchmarks(trades.flatMap(({ instrument }) => {
     const { benchmark } = factsOf(instrument);
-    const id = benchmark === null || benchmarkIds.has(instrument.id) ? undefined : await catalog.findBenchmark(benchmark, instrument.id);
-    if (id !== undefined) benchmarkIds.set(instrument.id, id);
-  }
+    return benchmark === null ? [] : [{ instrumentId: instrument.id, benchmark }];
+  }));
 
   const portfolio = new PortfolioRepository(db, userId);
   const isInEffect = ({ effectiveDate }: { effectiveDate: string }) => startOfJakartaDate(effectiveDate) <= now;
@@ -157,7 +152,7 @@ async function measureOutcomes(
   const actions = toUnitActions((await catalog.listCorporateActions(ids)).filter(isInEffect));
   const sales = new Map(listSales(rows.flatMap((row) => asCostBasisTransaction(row, row.id) ?? []), ownActions).map((sale) => [sale.transactionId, sale]));
   const starts = trades.map(({ row }) => Date.parse(sales.get(row.id)?.heldSince ?? row.occurredAt.toISOString()));
-  const priceRows = (await new PriceRepository(db, userId).listAll(ids, new Date(Math.min(...starts) - EARLIER_PRICES_DAYS * DAY_MS))).filter(({ asOf }) => asOf <= now);
+  const priceRows = (await new PriceRepository(db, userId).listUnitPrices(ids, new Date(Math.min(...starts) - EARLIER_PRICES_DAYS * DAY_MS))).filter(({ asOf }) => asOf <= now);
   const prices = new Map<string, readonly PricePoint[]>(ids.map((id) => [id, toDailyPrices(id, priceRows, actions, now)]));
 
   return trades.map(({ row, instrument, side, date }): TradeOutcome => {
