@@ -117,7 +117,7 @@ export function InstrumentForm({ instrument, onSaved }: { instrument: Instrument
         {instrument !== null && <SelectField {...common} name="status" label="Status" options={INSTRUMENT_STATUSES} />}
       </div>
 
-      <Group title="Pembelian" hint="Kosongkan yang belum kamu ketahui. Iuno menampilkannya sebagai belum diketahui, bukan nol.">
+      <Group title="Pembelian" hint="Kosongkan yang belum kamu ketahui. Iuno menampilkannya sebagai belum diketahui, bukan nol. Rekomendasi baru bisa menilai instrumen ini setelah datanya lengkap.">
         <NumberField {...common} name="minimumOrder" kind="money" label="Minimum pembelian" hint={isShare ? "Isi 0 kalau tidak ada batas lain selain kelipatan lembarnya." : "Uang paling sedikit untuk satu pembelian."} />
         <NumberField {...common} name="lotSize" kind="units" label="Kelipatan unit" hint={isShare ? "Saham di bursa dibeli per 100 lembar." : "Unit paling kecil yang bisa dibeli."} />
       </Group>
