@@ -8,7 +8,8 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import EmbeddedPostgres from "embedded-postgres";
 
 import { createDatabaseClient, type DatabaseClient } from "../client.js";
-import { DATABASE_OWNER, migrationsFolder, supabasePrerequisites } from "./database.js";
+import { migrationsFolder } from "../migrations-folder.js";
+import { DATABASE_OWNER, supabasePrerequisites } from "./database.js";
 
 /** Who connects: the user that owns the database, or one of those that Iuno runs as. */
 export type TestDatabaseUser = typeof DATABASE_OWNER | "iuno_api" | "iuno_worker";
@@ -43,11 +44,12 @@ function findFreePort(): Promise<number> {
 }
 
 /**
- * Starts a real, temporary PostgreSQL 17 server with every migration applied.
- * It takes around ten seconds, so use it only for behavior that needs several
- * connections; `createTestDatabase` covers everything else.
+ * Starts a real, temporary PostgreSQL 17 server with every migration applied,
+ * or as empty as a new Supabase project. It takes around ten seconds, so use it
+ * only for behavior that needs several connections; `createTestDatabase` covers
+ * everything else.
  */
-export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
+export async function createTestDatabaseServer({ empty = false }: { empty?: boolean } = {}): Promise<TestDatabaseServer> {
   const directory = await mkdtemp(join(tmpdir(), "iuno-postgres-"));
   // PostgreSQL refuses to run as root, so in a container the library runs it as another user, who has to write here.
   if (process.getuid?.() === 0) await chmod(directory, 0o777);
@@ -97,6 +99,7 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
     await server.initialise();
     await server.start();
     await main.connect("postgres").db.execute(sql.raw(supabasePrerequisites("postgres")));
+    if (empty) return { ...main, copy, close };
     const { db } = main.connect(DATABASE_OWNER);
     await migrate(db, { migrationsFolder });
     for (const role of ["iuno_api", "iuno_worker"]) await db.execute(sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD 'test'`));

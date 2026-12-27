@@ -19,13 +19,13 @@ export type DatabaseClientOptions = {
 /** For the client behind the web. A page asks for several things at once, and waits 15 seconds for an answer. */
 export const WHILE_SOMEBODY_WAITS = { maxConnections: 4, statementTimeoutMs: 10_000, silenceMs: 12_000 } as const satisfies DatabaseClientOptions;
 /** No single query of a job or a script comes close to this. */
-const LONGEST_SILENCE_MS = 300_000;
+export const LONGEST_SILENCE_MS = 300_000;
 
 /**
  * The driver itself waits forever for a database that went silent, and so does
  * every query behind that one. An unused connection closes in the same way.
  */
-const openSocket = (silenceMs: number) => ({ host: [host], port: [port] }: { host: string[]; port: number[] }) => {
+export const openSocket = (silenceMs: number) => ({ host: [host], port: [port] }: { host: string[]; port: number[] }) => {
   const socket = new Socket();
   socket.setTimeout(silenceMs, () => socket.destroy());
   // The driver checks the certificate for this name.
