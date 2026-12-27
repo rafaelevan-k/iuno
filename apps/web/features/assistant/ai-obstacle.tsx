@@ -1,4 +1,4 @@
-import type { AiObstacle as Obstacle, AiUsage } from "@iuno/contracts";
+import type { AiUsage } from "@iuno/contracts";
 import Link from "next/link";
 import { useId } from "react";
 import { Money } from "@/components/data/values";
@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { LegalText } from "@/components/legal-text";
 import { OnlineButton } from "@/components/online-button";
 import { Button } from "@/components/ui/button";
+import { AI_SERVER_PROBLEMS } from "@/lib/ai-reasons";
 import { describeApiError } from "@/lib/api/errors";
 import type { LegalDocument } from "@/lib/legal-documents";
 import { showsItself, useRecordConsent } from "@/lib/queries/ai";
@@ -24,16 +25,9 @@ export function AiObstacle(props: ObstacleProps) {
     case "no_consent": return <MissingConsent {...props} />;
     case "turned_off": return <TurnedOff onSolved={props.onSolved} />;
     case "budget_used_up": return <Notice title="Budget AI bulan ini habis">Sisanya <Money value={budget.remaining} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} />, kurang untuk satu pertanyaan lagi. Budget dihitung ulang mulai tanggal 1 bulan depan, atau <Link href={AI_SETTINGS_PAGE} className="text-iuno-blue-soft underline-offset-4 hover:underline">naikkan budgetnya di pengaturan</Link>. Percakapan sebelumnya tetap bisa dibaca.</Notice>;
-    default: return <Notice title="Assistant belum bisa menjawab">{SERVER_PROBLEMS[obstacle]}</Notice>;
+    default: return <Notice title="Assistant belum bisa menjawab">{AI_SERVER_PROBLEMS[obstacle]}</Notice>;
   }
 }
-
-/** Only whoever runs the server can solve these. */
-const SERVER_PROBLEMS: Record<Exclude<Obstacle, "no_consent" | "turned_off" | "budget_used_up">, string> = {
-  not_configured: "Belum ada API key penyedia AI di server. Isi OPENAI_API_KEY atau key penyedia lain di berkas .env, lalu nyalakan ulang API-nya.",
-  no_price: "Harga model yang dipakai belum diisi, jadi budgetmu tidak bisa dijaga. Isi AI_COMPATIBLE_INPUT_PRICE dan AI_COMPATIBLE_OUTPUT_PRICE di berkas .env, lalu nyalakan ulang API-nya.",
-  not_evaluated: "Model yang dipakai belum lolos evaluasi Iuno. Jalankan pnpm ai:eval:live di server dulu, supaya jawabannya bisa dipercaya.",
-};
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   const id = useId();

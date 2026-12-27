@@ -16,7 +16,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 ## Kondisi Proyek Saat Ini
 
 - Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
-- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, Assistant, Jurnal, dan Pengaturan membaca API. Kesehatan sistem masih berisi contoh yang diberi label.
+- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, Assistant, Jurnal, Pengaturan, dan Kesehatan sistem membaca API.
 - Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
 - Supabase MCP dan runtime Express terverifikasi ke project `your-project-ref`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
@@ -149,7 +149,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] CSV import: preview, mapping, validation, deduplication, commit, dan rollback (BE14, BE15), beserta halamannya (FE14).
 - [x] Assistant menjawab lewat API dengan bukti yang bisa dibuka; simulasinya sudah dihapus (BE35, FE26). Belum dicoba dengan penyedia AI sungguhan karena belum ada API key.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
-- [~] System Health masih menggunakan shared prototype pattern. Halaman lain sudah memakai data nyata.
+- [x] Semua halaman memakai data nyata, termasuk Kesehatan sistem (FE37).
 - [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
 - [x] PWA manifest lengkap dan memenuhi kriteria pemasangan Chrome/Edge.
 - [x] PNG 192x192, 512x512, maskable 512x512, dan apple-touch-icon 180x180 tersedia.
@@ -267,7 +267,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tampilkan nominal optimizer progress (FE21).
 - [x] Tampilkan AI synthesis dan validator progress (FE21).
 - [x] Implementasikan SSE client dengan polling fallback (FE21).
-- [ ] Buat retry, timeout, cancel, failed-job, dan degraded-mode UI.
+- [x] Buat retry, timeout, cancel, failed-job, dan degraded-mode UI (FE21, FE37).
 - [ ] Pastikan no-buy state terlihat sebagai hasil valid, bukan error.
 
 ### C9. Recommendation Detail Production — P0
@@ -322,14 +322,14 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C13. System Health — P1
 
-- [ ] Hubungkan data-health endpoint.
-- [ ] Tampilkan feed freshness per provider.
-- [ ] Tampilkan quality status, stale source, dan provider outage.
+- [x] Hubungkan data-health endpoint (BE42, FE37, `docs/health.md`).
+- [x] Tampilkan feed freshness per provider.
+- [x] Tampilkan quality status, stale source, dan provider outage.
 - [x] Tampilkan sync queue dan conflict count. Halaman Sinkronisasi dan jumlahnya di kerangka aplikasi.
-- [ ] Tampilkan failed/retrying jobs.
-- [ ] Tampilkan AI usage dan cost.
-- [ ] Tampilkan OpenAI outage/degraded mode.
-- [ ] Tampilkan trace ID yang aman untuk troubleshooting.
+- [x] Tampilkan failed/retrying jobs, dengan coba lagi.
+- [x] Tampilkan AI usage dan cost.
+- [x] Tampilkan OpenAI outage/degraded mode.
+- [x] Tampilkan trace ID yang aman untuk troubleshooting.
 
 ### C14. PWA dan Offline — P0/P1
 

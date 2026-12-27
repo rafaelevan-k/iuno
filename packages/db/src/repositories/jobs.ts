@@ -149,7 +149,7 @@ export class JobOverviewRepository {
       .select({
         waiting: countWhere(isQueued),
         running: countWhere(sql`${jobs.status} = 'running'`),
-        retrying: countWhere(sql`${isQueued} and ${jobs.attempts} > 0`),
+        retrying: countWhere(sql`${isQueued} and ${jobs.attempts} > 0 and ${jobs.runAfter} > now()`),
         overdue: countWhere(sql`${isQueued} and ${jobs.runAfter} < ${inMs(-overdueMs)}`),
         dead: countWhere(sql`${jobs.status} = 'dead'`),
       })

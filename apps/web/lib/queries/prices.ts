@@ -1,5 +1,5 @@
 import type { CommitPriceImport, RecordPrice } from "@iuno/contracts";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { commitPriceImport, getPriceHistory, previewPriceImport, recordPrice } from "@/lib/api/prices";
 import { instrumentKeys } from "./instruments";
 import { portfolioKeys } from "./portfolio";
@@ -14,12 +14,13 @@ export const usePriceHistory = (instrumentId: string, from: string | undefined) 
   useQuery({ queryKey: priceKeys.history(instrumentId, from), queryFn: () => getPriceHistory(instrumentId, from), placeholderData: keepPreviousData });
 
 /** A new price changes the catalog and what the portfolio is worth. */
+export function refreshPriceData(client: QueryClient) {
+  for (const { all } of [priceKeys, instrumentKeys, portfolioKeys]) void client.invalidateQueries({ queryKey: all });
+  refreshAlerts(client);
+}
 function useRefreshPrices() {
   const queryClient = useQueryClient();
-  return () => {
-    for (const { all } of [priceKeys, instrumentKeys, portfolioKeys]) void queryClient.invalidateQueries({ queryKey: all });
-    refreshAlerts(queryClient);
-  };
+  return () => refreshPriceData(queryClient);
 }
 
 /** One key per intended change: keep it when sending the same change again. */
