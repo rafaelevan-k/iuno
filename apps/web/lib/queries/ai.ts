@@ -27,7 +27,7 @@ export function useRecordConsent() {
     mutationFn: (consent: RecordConsent) => recordConsent(consent),
     onSuccess: async (consents) => {
       queryClient.setQueryData(onboardingKeys.consents, consents);
-      await Promise.all([aiKeys.usage, aiKeys.models, aiKeys.assistantOptions].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      await Promise.all([aiKeys.usage, aiKeys.models, aiKeys.assistantOptions, onboardingKeys.progress].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
     // The text may have changed, or the one that it builds on.
     onError: () => queryClient.invalidateQueries({ queryKey: onboardingKeys.consents }),

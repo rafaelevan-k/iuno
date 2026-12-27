@@ -13,6 +13,7 @@ import { bottomNavigation, primaryNavigation, type NavigationItem } from "@/lib/
 import { AddTransaction } from "./add-transaction";
 import { CommandPalette } from "./command-palette";
 import { ConnectionNote } from "./connection-note";
+import { DeletionNote } from "./deletion-note";
 import { Notifications } from "./notifications";
 import { ProfileMenu } from "./profile-menu";
 import { ServiceStatus } from "./service-status";
@@ -65,6 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* The same sky as over the Dashboard, only fainter. */}
         <div aria-hidden="true" className={styles.sky}><Stars className="opacity-40!" /></div>
         <ConnectionNote className={styles.connection} />
+        <DeletionNote pathname={pathname} className="relative z-30 mb-6 flex items-center gap-3 rounded-lg border border-warning/35 bg-popover px-4 py-3 text-sm" />
         {children}
       </main>
 

@@ -10,6 +10,7 @@ Semua data satu pengguna dalam satu ZIP. Kodenya ada di `apps/api/src/exports`; 
 | `GET /v1/privacy/export` | Keadaan ekspor terakhir: `queued`, `ready`, `failed`, atau `expired` |
 | `GET /v1/privacy/export/{id}/download` | Mengunduh ZIP-nya |
 
+- Halamannya `/settings/privacy`. Kalau login-nya sudah lama, halaman itu mengantar masuk lagi lalu kembali. Masuk lagi berarti sesi baru, jadi ekspor yang sudah jadi ikut hilang.
 - File dibuat oleh job `create_data_export`. Meminta lagi selama job belum selesai memberi ekspor yang sama; sesudahnya, ekspor baru menggantikan yang lama.
 - **Hanya sesi yang meminta** yang bisa melihat dan mengunduhnya. Sesi lain milik pengguna yang sama tidak bisa. Keluar dari akun langsung menghapus filenya.
 - File bisa diunduh selama 24 jam setelah jadi. Catatan bahwa ekspor pernah dibuat dihapus sesuai [masa simpan](settings.md#masa-simpan) `exports`.

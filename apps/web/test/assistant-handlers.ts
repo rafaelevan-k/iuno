@@ -67,7 +67,7 @@ type InitialState = {
   /** What stands in the way of a kind, next to the consent for the journal. */
   kinds?: Kinds;
   settings?: Settings;
-} & Pick<NonNullable<Parameters<typeof onboardingHandlers>[0]>, "consents" | "consentsFor" | "aiNotice">;
+} & Pick<NonNullable<Parameters<typeof onboardingHandlers>[0]>, "consents" | "consentsFor" | "aiNotice" | "outdated">;
 
 /** Stores questions as the API does, but never answers them: a test does that with `change`. */
 export function assistantHandlers({ threads = [], obstacle, budget, estimate = { typical: "150", isMeasured: false, maximum: "900" }, kinds = {}, settings = makeSettings(), consents = ["privacy_notice", "disclaimer", "ai_processing"], ...rest }: InitialState = {}) {

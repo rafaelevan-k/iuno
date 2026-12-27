@@ -1,7 +1,8 @@
+import type { CurrentAccountDeletion } from "@iuno/contracts";
 import { Router } from "express";
 
 import { idempotentMutation } from "../../http/idempotency.js";
-import { requireRecentAuth } from "../../http/session.js";
+import { needsRecentAuth, requireRecentAuth } from "../../http/session.js";
 import { getUserServices } from "../../http/user-services.js";
 
 /** Mount behind `requireSession` and `provideUserServices`. */
@@ -15,7 +16,10 @@ export function createAccountRouter() {
   );
 
   router.get("/account/deletion", async (_request, response) => {
-    response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).accountDeletion.current());
+    response.status(200).set("Cache-Control", "no-store").json({
+      deletion: await getUserServices(response).accountDeletion.current(),
+      needsSignIn: needsRecentAuth(response),
+    } satisfies CurrentAccountDeletion);
   });
 
   router.delete(

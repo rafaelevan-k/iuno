@@ -28,6 +28,7 @@ export const privacyPaths = {
     get: {
       operationId: "getAccountDeletion",
       summary: "Get when the account is going to be removed",
+      description: "`needsSignIn` says whether asking for a deletion would be refused, so the user can sign in again before confirming it.",
       responses: { "200": { description: "CurrentAccountDeletion", content: jsonOf("CurrentAccountDeletion") }, default: problem },
     },
     delete: {

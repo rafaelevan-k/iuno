@@ -7,8 +7,10 @@ Bagaimana data pribadi dihapus: seluruhnya atas permintaan pengguna, dan yang la
 | Endpoint | Fungsi |
 |---|---|
 | `DELETE /v1/account` | Menjadwalkan penghapusan 7 hari lagi. Login-nya paling lama 10 menit yang lalu |
-| `GET /v1/account/deletion` | Jadwal yang sedang berjalan, atau `null` |
+| `GET /v1/account/deletion` | Jadwal yang sedang berjalan, atau `null`. `needsSignIn` memberi tahu apakah pengguna harus masuk lagi sebelum bisa meminta |
 | `DELETE /v1/account/deletion` | Membatalkannya |
+
+Halamannya `/settings/privacy/delete-account`: menjelaskan yang hilang dan yang tersisa, menawarkan ekspor, memastikan login-nya baru, lalu meminta pengguna mengetik HAPUS AKUN. Setelah itu data di perangkat dihapus dan halaman `/account-deletion` menampilkan waktunya beserta nomor bukti. Selama masa tenggang, setiap halaman menampilkan catatan dengan jalan untuk membatalkan.
 
 1. **Diminta.** Semua sesi langsung berakhir, termasuk yang meminta. File [ekspor](export.md) dan pendaftaran notifikasi perangkat ikut hilang, jadi ekspor diunduh dulu sebelum meminta. Meminta lagi tidak menggeser harinya.
 2. **Masa tenggang 7 hari.** Pengguna masih bisa masuk, memakai Iuno, dan membatalkan. Masuk saja tidak membatalkan.

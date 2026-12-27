@@ -443,9 +443,10 @@ describe("permission for AI", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Izinkan AI menjawab pertanyaanmu" })).toHaveFocus());
     expect(state.onboarding.recorded).toEqual([{ type: "ai_processing", provider: "contoh-ai", granted: false }]);
     expect(button("Tanyakan")).toBeDisabled();
-    // Allowing it again is no reason to send the journal at once.
+    // The journal lost its own permission too, and does not get it back with this one.
     await user.click(await screen.findByRole("button", { name: "Izinkan pemrosesan oleh Contoh AI" }));
-    await waitFor(() => expect(kind("Jurnal")).toBeEnabled());
+    await waitFor(() => expect(button("Tanyakan")).toBeEnabled());
+    expect(kind("Jurnal")).toBeDisabled();
     expect(kind("Jurnal")).not.toBeChecked();
   });
 

@@ -5,7 +5,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId } from "react";
 import { IconDisc } from "@/components/data/icon-disc";
-import { Money } from "@/components/data/values";
+import { DateTime, Money } from "@/components/data/values";
 import { Icon, type IconName } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,10 +20,11 @@ import { useDataSources } from "@/lib/queries/data-sources";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
 import { NOTIFICATION_SETTINGS_PAGE } from "@/lib/notification-address";
+import { useAccountDeletion } from "@/lib/queries/privacy";
 import { useNotificationSettings } from "@/lib/queries/push";
 import { useAccount } from "@/lib/queries/session";
 import { useSettings } from "@/lib/queries/settings";
-import { AI_SETTINGS_PAGE, DATA_SOURCES_PAGE, LIMITS_PAGE, SECURITY_PAGE } from "@/lib/settings-address";
+import { AI_SETTINGS_PAGE, DATA_SOURCES_PAGE, LIMITS_PAGE, PRIVACY_PAGE, SECURITY_PAGE } from "@/lib/settings-address";
 import { useHydrated } from "@/lib/use-hydrated";
 import { describeNotifications } from "./notifications-page";
 import { FINANCES_PAGE, RISK_PROFILE_PAGE } from "./profile-page";
@@ -39,6 +40,7 @@ export function Settings() {
   const usage = useAiUsage();
   const sources = useDataSources();
   const notifications = useNotificationSettings();
+  const deletion = useAccountDeletion().data?.deletion;
   const openPrices = sources.data === undefined ? 0 : sources.data.prices.outdated.length + sources.data.prices.held.length;
   return (
     <div className="grid gap-12">
@@ -77,15 +79,17 @@ export function Settings() {
           </Row>
         </Group>
 
-        <Group title="Akun" about="Siapa yang bisa masuk, dan apa yang sampai ke perangkatmu.">
+        <Group title="Akun" about="Siapa yang bisa masuk, apa yang sampai ke perangkatmu, dan apa yang terjadi dengan datamu.">
           <Row icon="shield" title="Keamanan" href={SECURITY_PAGE}>
             {!isHydrated || account.data === undefined ? "Password, passkey, dan perangkat yang sedang masuk." : `Verifikasi dua langkah ${account.data.twoFactorEnabled ? "menyala" : "mati"}`}
           </Row>
           <Row icon="bell" title="Notifikasi" href={NOTIFICATION_SETTINGS_PAGE}><Current query={notifications}>{describeNotifications}</Current></Row>
+          <Row icon="lock" title="Privasi dan data" href={PRIVACY_PAGE} needsAttention={Boolean(deletion)}>
+            {deletion ? <>Akunmu dihapus pada <DateTime value={deletion.scheduledFor} /></> : "Persetujuan, masa simpan, ekspor, dan hapus akun."}
+          </Row>
         </Group>
 
         <ThisDevice />
-        <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">Masa simpan data, ekspor, dan menghapus akun belum bisa dilakukan dari halaman ini.</p>
       </div>
     </div>
   );

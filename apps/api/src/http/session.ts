@@ -48,14 +48,15 @@ export const requireSession: RequestHandler = (_request, response, next) => {
   next();
 };
 
+/** Whether `requireRecentAuth` would refuse. */
+export const needsRecentAuth = (response: Response) => Date.now() - getSignedInUser(response).signedInAt.getTime() > RECENT_AUTH_MS;
+
 /**
  * For actions such as exporting or deleting everything, so an unattended device
  * is not enough. The client has to sign in again to continue.
  */
 export const requireRecentAuth: RequestHandler = (_request, response, next) => {
-  if (Date.now() - getSignedInUser(response).signedInAt.getTime() > RECENT_AUTH_MS) {
-    throw new ApiError(PROBLEM_CODES.reauthenticationRequired);
-  }
+  if (needsRecentAuth(response)) throw new ApiError(PROBLEM_CODES.reauthenticationRequired);
   next();
 };
 

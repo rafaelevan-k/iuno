@@ -5,6 +5,7 @@ import { authHandlers, OWNER } from "@/test/auth-handlers";
 import { expectNoAxeViolations } from "@/test/axe";
 import { baseline, moneyMarketFund } from "@/test/fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "@/test/onboarding-handlers";
+import { DELETION, privacyHandlers } from "@/test/privacy-handlers";
 import { pushHandlers } from "@/test/push";
 import { makeSettings } from "@/test/recommendation-handlers";
 import { renderPage } from "@/test/render";
@@ -41,6 +42,7 @@ it("shows how everything stands now, and leads to where it is changed", async ()
     ["Sumber data", "/settings/data-sources"],
     ["Keamanan", "/settings/security"],
     ["Notifikasi", "/settings/notifications"],
+    ["Privasi dan data", "/settings/privacy"],
   ]);
   await expectNoAxeViolations(container);
 });
@@ -55,6 +57,11 @@ it("says what is still missing", async () => {
 it("says when the risk profile needs another look", async () => {
   start({ assessment: assess(answerAll(1), { reassessmentReasons: ["OLDER_THAN_12_MONTHS"] }) });
   expect(await row("Profil risiko").findByText("Penilaian ini sudah lebih dari 12 bulan. Sebaiknya nilai ulang.")).toBeVisible();
+});
+
+it("says when the account is about to go", async () => {
+  start(undefined, {}, privacyHandlers({ deletion: DELETION }).handlers);
+  expect(await row("Privasi dan data").findByText(/^Akunmu dihapus pada/)).toHaveTextContent("Akunmu dihapus pada 3 Jan 2027, 10.00 WIB");
 });
 
 it("points at what needs a look", async () => {
