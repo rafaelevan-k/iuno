@@ -121,7 +121,7 @@ export const SystemHealthSchema = z.strictObject({
     lastScheduledAt: moment.nullable(),
     waiting: count,
     running: count,
-    /** Among those waiting: failed before, and is tried again. */
+    /** Among those waiting: failed before, and is tried again later. The others can start now. */
     retrying: count,
     /** Among those waiting: should have been started minutes ago. */
     overdue: count,

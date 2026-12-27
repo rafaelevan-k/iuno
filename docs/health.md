@@ -11,6 +11,8 @@ Dua endpoint menjawab "apakah Iuno berjalan dengan baik?" untuk pengguna yang se
 
 Kalau databasenya mati, keempatnya ikut gagal. Untuk itu ada `GET /v1/ready`.
 
+Halaman **Kesehatan sistem** (`/system-health`) menampilkan keduanya, ditambah perubahan yang masih menunggu di perangkat. Setiap masalah disertai dampak dan yang bisa dilakukan. Fitur yang belum diatur di server dipisah dan tidak dihitung sebagai masalah. Kalau salah satu pemeriksaan gagal, bagian itu tertulis "Belum bisa dicek", bukan "Baik".
+
 ## Data
 
 - **`providers`**: sumber yang ditanya otomatis, dengan keadaannya, hasil tujuh hari terakhir, dan kuota hari ini. Artinya dijelaskan di [data-sources.md](data-sources.md).

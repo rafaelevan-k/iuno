@@ -3,9 +3,10 @@
 import { RecordIndicatorSchema, type DataSourceOverview, type Indicator, type IndicatorOverview } from "@iuno/contracts";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { DateTime, Percent } from "@/components/data/values";
+import { Percent } from "@/components/data/values";
 import { OnlineButton } from "@/components/online-button";
 import { PageHeader } from "@/components/page-header";
+import { ProviderRow } from "@/components/provider-row";
 import { ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,19 +30,6 @@ const ROW = "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-
 const LINK = "text-iuno-blue-soft underline-offset-4 hover:underline";
 const PERCENT_FRACTION_DIGITS = 4;
 
-const STATES: Record<Provider["status"], { label: string; variant: "neutral" | "positive" | "warning" }> = {
-  not_asked_yet: { label: "Belum pernah ditanya", variant: "neutral" },
-  working: { label: "Berjalan", variant: "positive" },
-  failing: { label: "Bermasalah", variant: "warning" },
-  paused: { label: "Dijeda", variant: "warning" },
-};
-const FAILURES: Record<NonNullable<Provider["lastFailure"]>, string> = {
-  TIMEOUT: "terlalu lama menjawab",
-  UNAVAILABLE: "sedang tidak bisa dihubungi",
-  RATE_LIMITED: "kuotanya habis",
-  UNAUTHORIZED: "API key-nya ditolak",
-  BAD_RESPONSE: "jawabannya tidak dikenali",
-};
 /** Each of them finishes "Ditahan karena …". */
 const HELD_REASONS: Record<DataSourceOverview["prices"]["held"][number]["reason"], string> = {
   UNREADABLE: "jawabannya tidak terbaca",
@@ -83,15 +71,7 @@ function Automatic({ providers }: { providers: readonly Provider[] }) {
       {providers.length === 0
         ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Belum ada sumber yang aktif, jadi semua harga berasal dari catatanmu. Untuk mengaktifkannya, isi <code className="rounded-sm bg-crater px-1.5 py-0.5 text-foreground">EODHD_API_KEY</code> di berkas .env server, lalu nyalakan ulang API-nya.</p>
         : <ul className={LIST}>
-          {providers.map(({ name, status, lastSuccessAt, lastFailureAt, lastFailure, pausedUntil }) => (
-            <li key={name} className={ROW}>
-              <div className="grid min-w-0 flex-[1_1_240px] gap-1 text-sm">
-                <h3 className="m-0 text-sm font-strong wrap-anywhere">{name}</h3>
-                <p className="m-0 leading-relaxed text-muted-foreground">{lastSuccessAt === null ? "Belum pernah berhasil." : <>Terakhir berhasil <DateTime value={lastSuccessAt} />.</>}{status !== "working" && lastFailure !== null && <> Terakhir gagal <DateTime value={lastFailureAt} />: {FAILURES[lastFailure]}.</>}{status === "paused" && pausedUntil !== null && <> Ditanya lagi setelah <DateTime value={pausedUntil} />.</>}</p>
-              </div>
-              <Badge variant={STATES[status].variant}>{STATES[status].label}</Badge>
-            </li>
-          ))}
+          {providers.map((provider) => <ProviderRow key={provider.name} provider={provider} />)}
         </ul>}
     </Section>
   );
