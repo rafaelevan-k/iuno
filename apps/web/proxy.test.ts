@@ -21,7 +21,7 @@ describe("proxy", () => {
     expect(matches(`${path}/detail`)).toBe(true);
   });
 
-  it.each(["/", "/login", "/account-deletion", "/api/auth/get-session", "/api/v1/portfolio/summary", "/icon.svg", "/manifest.webmanifest", "/offline", "/sw.js", "/unknown"])("leaves %s alone", (path) => {
+  it.each(["/", "/account-deletion", "/api/auth/get-session", "/api/v1/portfolio/summary", "/icon.svg", "/manifest.webmanifest", "/offline", "/sw.js", "/unknown"])("leaves %s alone", (path) => {
     expect(matches(path)).toBe(false);
   });
 
@@ -33,5 +33,25 @@ describe("proxy", () => {
 
   it.each(["iuno.session_token=x", "__Secure-iuno.session_token=x"])("lets %s through", (cookie) => {
     expect(visit("/portfolio", cookie).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("names the scripts of a page that is rendered on request, with another nonce each time", () => {
+    const policies = ["/explore/8859f13a-4be4-4260-baae-d45f1b1ec37e", "/explore/8859f13a-4be4-4260-baae-d45f1b1ec37e", "/login"].map((path) => {
+      const { headers } = visit(path, "iuno.session_token=x");
+      const policy = headers.get("content-security-policy");
+      expect(policy).toMatch(/script-src 'self' 'nonce-[\w=]{40,}';.*frame-ancestors 'none'$/);
+      // Next.js reads the nonce from here.
+      expect(policy).toContain(headers.get("x-middleware-request-content-security-policy"));
+      return policy;
+    });
+    expect(new Set(policies).size).toBe(3);
+  });
+
+  it("leaves a page that was written while building alone: it names its own scripts", () => {
+    expect(visit("/dashboard", "iuno.session_token=x").headers.get("content-security-policy")).toBeNull();
+  });
+
+  it("lets a visitor sign in", () => {
+    expect(visit("/login").headers.get("x-middleware-next")).toBe("1");
   });
 });

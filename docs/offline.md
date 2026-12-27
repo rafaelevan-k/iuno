@@ -18,6 +18,8 @@ alasannya saat ditekan.
 | Halaman statis, termasuk halaman offline | Disimpan semua saat versi baru dipasang | `iuno-shell-<versi>` |
 | Katalog: daftar, detail, metrik, harga, dan perbandingan instrumen | Dijawab dari perangkat, lalu diperbarui di belakang layar | `iuno-catalog` |
 
+Setiap halaman yang disimpan membawa [aturan keamanannya](threat-model.md#kebijakan-keamanan-di-halaman-web) di dalam HTML, jadi tetap berlaku tanpa koneksi.
+
 Halaman statis Iuno hanya kerangka. HTML-nya sama untuk semua orang, dan datanya baru diambil setelah halaman terbuka,
 jadi tidak ada data pribadi di dalamnya. [Belajar istilah](glossary.md) isinya sudah lengkap di HTML. Halaman yang tidak statis, misalnya detail instrumen, diganti halaman offline
 saat tidak ada koneksi. Detail rekomendasi punya satu halaman pengganti untuk semua ID (`/recommendations/offline`), yang
@@ -45,7 +47,7 @@ jadi alamat API baru tidak ikut tersimpan tanpa sengaja.
 - **Kapan dipakai:** hanya kalau server tidak bisa dihubungi. Jawaban seperti "tidak ditemukan" atau "masuk dulu" tidak
   pernah diganti salinan.
 - **Umur data** selalu tampil di atas halaman, dari waktu data itu diterima, bukan waktu dibaca.
-- **Kapan dibuat:** setiap kali data dimuat. Empat detik setelah halaman pertama terbuka, sisanya dimuat satu per satu.
+- **Kapan dibuat:** setiap kali data dimuat. Kodenya sendiri (`storage.ts`) baru dimuat setelah halaman pertama terbuka, supaya tidak memperlambatnya, kecuali halaman itu membutuhkannya lebih dulu. Empat detik setelah halaman pertama terbuka, sisanya dimuat satu per satu.
 - **Kontrak API berubah:** salinan lama tidak dipakai, karena bentuknya bisa berbeda.
 - **Keluar** menghapus seluruh database. **Akun lain masuk** menghapus isinya sebelum apa pun disimpan. **Sesi berakhir**
   menghapus salinan, tetapi menyisakan draf jurnal dan antrean sampai akun yang sama masuk lagi.
