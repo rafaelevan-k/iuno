@@ -20,7 +20,8 @@ packages/
   telemetry/  # Log, trace, metrik, dan penyaringnya
 ```
 
-Workspace root sudah mencakup `apps/*` dan `packages/*`, sehingga aplikasi API dan shared packages dari PRD dapat ditambahkan tanpa membuat repository Git terpisah.
+Yang sudah terbukti dari PRD, buktinya, dan yang belum terpenuhi ada di
+[docs/mvp-verification.md](docs/mvp-verification.md).
 
 ## Menjalankan project
 
