@@ -1,6 +1,7 @@
 import type { PortfolioSummary } from "@iuno/contracts";
 import Link from "next/link";
 import { Money, Percent } from "@/components/data/values";
+import { Term } from "@/components/term";
 import { Button } from "@/components/ui/button";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatPercentPoints, signOf } from "@/lib/format";
@@ -37,8 +38,8 @@ export function AllocationComparison({ summary: { allocation, allocationDrift: d
         <h2 id="allocation-heading" className="m-0 text-section font-strong tracking-title">{drift ? "Alokasi dibanding target" : "Alokasi"}</h2>
         <p className="m-0 max-w-[68ch] text-sm text-muted-foreground">
           {drift
-            ? `Garis tegak menandai target gabungan dari ${drift.goalCount} tujuan aktif, ditimbang menurut nominalnya. Selisihnya gambaran umum, bukan perintah untuk membeli atau menjual.`
-            : "Selisih terhadap target muncul setelah ada tujuan aktif dan aset yang tercatat."}
+            ? <>Garis tegak menandai target gabungan dari {drift.goalCount} tujuan aktif, ditimbang menurut nominalnya. <Term id="allocation-drift">Selisihnya</Term> gambaran umum, bukan perintah untuk membeli atau menjual.</>
+            : <><Term id="allocation-drift">Selisih terhadap target</Term> muncul setelah ada tujuan aktif dan aset yang tercatat.</>}
         </p>
       </div>
       <ul className="m-0 grid list-none gap-x-14 gap-y-7 p-0 md:grid-cols-2">

@@ -32,9 +32,9 @@ function Purchase({ purchase }: { purchase: RecommendedPurchase }) {
       <dl className={figures}>
         <Figure term="Nominal"><Money value={amount} /></Figure>
         <Figure term={byAmount ? "Perkiraan unit" : "Unit"} {...(byAmount ? { note: "NAB pastinya baru diketahui setelah pesanan" } : lots === null ? {} : { note: lots })}><Quantity value={quantity} /></Figure>
-        <Figure term={byAmount ? "NAB per unit" : "Harga per unit"}><Money value={unitPrice} fractionDigits={8} /></Figure>
+        <Figure term={byAmount ? "NAB per unit" : "Harga per unit"} explains={byAmount ? "net-asset-value" : undefined}><Money value={unitPrice} fractionDigits={8} /></Figure>
         <Figure term="Biaya"><Money value={fee} /></Figure>
-        {/[1-9]/.test(priceBuffer) && <Figure term="Cadangan harga" note="Disisihkan kalau harganya naik sebelum pesananmu diproses"><Money value={priceBuffer} /></Figure>}
+        {/[1-9]/.test(priceBuffer) && <Figure term="Cadangan harga" explains="price-reserve" note="Disisihkan kalau harganya naik sebelum pesananmu diproses"><Money value={priceBuffer} /></Figure>}
         {toMinor(purchase.total) !== toMinor(amount) && <Figure term="Siapkan paling banyak"><Money value={purchase.total} /></Figure>}
       </dl>
     </li>

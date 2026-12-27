@@ -41,7 +41,7 @@ Setiap bagian terpisah, supaya yang pasti tidak tercampur dengan yang disimpulka
 
 **Instrumen pembanding** dipilih Iuno, paling banyak dua: kelas aset yang sama, dengan tolok ukur, jangka waktu, dan biaya yang bisa dibandingkan. Kalau tidak ada, jawabannya mengatakan itu.
 
-**Istilah** hanya dijelaskan dari daftar istilah Iuno (`glossary.ts`). Istilah di luar daftar dijawab "belum ada di daftar", bukan dari ingatan model.
+**Istilah** hanya dijelaskan dari daftar istilah Iuno, yang sama dengan halaman [Belajar istilah](glossary.md). Contoh Rupiahnya tidak dikirim, supaya tidak tertukar dengan uangmu. Istilah di luar daftar dijawab "belum ada di daftar", bukan dari ingatan model.
 
 **Skenario** dihitung oleh [simulasi Iuno](scenarios.md). Pertanyaan yang tidak menyebut besarnya memakai ukuran bawaan, dan itu ditulis di `assumptions`.
 

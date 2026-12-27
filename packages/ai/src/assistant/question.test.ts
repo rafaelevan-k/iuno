@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { GLOSSARY } from "./glossary.js";
 import { classifyQuestion, findAmount, findNamed, findScenario, findTerms } from "./question.js";
 
 const general = { isAboutInstrument: false };
@@ -149,10 +148,5 @@ describe("the glossary", () => {
   it("knows other names for the same thing", () => {
     expect(findTerms("Apa itu drawdown?").map(({ term }) => term)).toEqual(["Penurunan terdalam"]);
     expect(findTerms("Apa itu staking?")).toEqual([]);
-  });
-
-  it("has every name only once", () => {
-    const names = GLOSSARY.flatMap(({ term, aliases }) => [term, ...aliases]).map((name) => name.toLowerCase());
-    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
   });
 });

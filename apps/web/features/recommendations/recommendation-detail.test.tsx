@@ -71,7 +71,7 @@ const purchase: Partial<Recommendation> = {
 
 const section = (name: string) => screen.getByRole("region", { name });
 /** The value next to its name, in a list of facts. */
-const valueOf = (list: HTMLElement, term: string) => within(list).getByText(term, { selector: "dt" }).nextElementSibling!.textContent!.replace(/\s/g, " ");
+const valueOf = (list: HTMLElement, term: string) => within(list).getByText(term, { selector: "dt, dt > button" }).closest("dt")!.nextElementSibling!.textContent!.replace(/\s/g, " ");
 
 async function open(overrides: Partial<Recommendation>) {
   server.use(...recommendationHandlers({ recommendations: [makeRecommendation({ reviewOn: shiftDate(90), ...overrides })] }).handlers);

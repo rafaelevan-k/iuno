@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Figure } from "@/components/data/figure";
 import { MoonProgress } from "@/components/data/moon";
 import { Money, Percent } from "@/components/data/values";
+import { Term } from "@/components/term";
 import { Badge } from "@/components/ui/badge";
 import { AllocationBar } from "@/features/portfolio/allocation-comparison";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
@@ -47,15 +48,15 @@ export function GoalCard({ goal, action, footer }: { goal: Goal; action?: React.
           </div>
         </div>
         <dl className="m-0 grid content-start gap-5 xs:grid-cols-2">
-          <Figure term="Kontribusi yang dibutuhkan" note={contributionNote(goal)}>
+          <Figure term="Kontribusi yang dibutuhkan" explains="required-contribution" note={contributionNote(goal)}>
             <Money value={plan.requiredMonthlyContribution} />
           </Figure>
           <Figure term="Target"><Money value={goal.targetAmount} /></Figure>
           <Figure term="Tanggal target" note={timeLeft(plan)}><time dateTime={goal.targetDate}>{formatDate(goal.targetDate)}</time></Figure>
-          <Figure term="Kebutuhan likuiditas"><Money value={goal.liquidityNeed} /></Figure>
+          <Figure term="Kebutuhan likuiditas" explains="liquidity-need"><Money value={goal.liquidityNeed} /></Figure>
         </dl>
         <div className="grid content-start gap-3">
-          <h4 className="m-0 text-xs font-normal text-muted-foreground">Target alokasi</h4>
+          <h4 className="m-0 text-xs font-normal text-muted-foreground"><Term id="asset-allocation">Target alokasi</Term></h4>
           <ul className="m-0 grid list-none gap-3.5 p-0 text-sm">
             {AssetClassSchema.options.flatMap((assetClass) => {
               const percent = goal.targetAllocation[assetClass];

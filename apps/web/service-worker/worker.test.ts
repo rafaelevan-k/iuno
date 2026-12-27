@@ -5,7 +5,7 @@ import { SEND_CHANGES } from "./shared";
 import { startWorker } from "./stand-in";
 
 const HTML = '<script src="/_next/static/a.js"></script>';
-const build = { version: "one", assets: ["/_next/static/a.js", "/_next/static/a.css"], pages: ["/dashboard", "/offline"] };
+const build = { version: "one", assets: ["/_next/static/a.js", "/_next/static/a.css"], pages: ["/dashboard", "/learn", "/offline"] };
 const CATALOG = "/api/v1/instruments?limit=25";
 
 /** What the server answers, by path. A string is a page or file; null is a server that cannot be reached. */
@@ -16,7 +16,7 @@ const times = (address: string) => asked.filter((each) => each === address).leng
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T01:00:00Z") });
-  answers = { "/_next/static/a.js": "script", "/_next/static/a.css": "styles", "/dashboard": HTML, "/offline": `${HTML} offline`, "/api/v1/instruments": "first" };
+  answers = { "/_next/static/a.js": "script", "/_next/static/a.css": "styles", "/dashboard": HTML, "/learn": `${HTML} terms`, "/offline": `${HTML} offline`, "/api/v1/instruments": "first" };
   asked = [];
   caches = new Caches();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
@@ -47,6 +47,7 @@ describe("the app itself", () => {
     const worker = await installed();
     cutConnection();
     expect(await worker.ask("/dashboard?tab=x", { navigates: true })).toBe(HTML);
+    expect(await worker.ask("/learn", { navigates: true })).toBe(`${HTML} terms`);
     expect(await worker.ask("/_next/static/a.js")).toBe("script");
   });
 
@@ -108,7 +109,7 @@ describe("the app itself", () => {
     const worker = await installed();
     caches.stored.clear();
     await worker.send("FILL_SHELL");
-    expect(caches.addresses).toHaveLength(4);
+    expect(caches.addresses).toHaveLength(build.assets.length + build.pages.length);
   });
 
   it("does nothing about it without a connection", async () => {
@@ -299,5 +300,5 @@ it.each([
 it("leaves signing in and changes to the browser", async () => {
   const worker = await installed();
   for (const path of ["/api/auth/sign-in/email", "/api/v1/portfolio/transactions", "/api/v1/instruments"]) expect(await worker.ask(path, { method: "POST" })).toBeUndefined();
-  expect(caches.addresses).toHaveLength(4);
+  expect(caches.addresses).toHaveLength(build.assets.length + build.pages.length);
 });

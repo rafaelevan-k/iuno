@@ -24,6 +24,7 @@ export const config = {
     "/dashboard/:path*",
     "/explore/:path*",
     "/goals/:path*",
+    "/learn/:path*",
     "/notifications/:path*",
     "/portfolio/:path*",
     "/recommendations/:path*",

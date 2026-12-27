@@ -2,6 +2,7 @@ import type { CandidateScore, Recommendation, RecommendationCandidate } from "@i
 import Link from "next/link";
 import { InstrumentMark } from "@/components/data/instrument-mark";
 import { CONFIDENCE_LABELS } from "@/components/data/status";
+import { Term } from "@/components/term";
 import { Progress } from "@/components/ui/progress";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
 import { formatNumber } from "@/lib/format";
@@ -75,7 +76,7 @@ export function Candidates({ recommendation: { candidates, facts }, names }: { r
     <>
       {scored.length === 0 ? <p className="m-0 text-sm leading-relaxed">Tidak ada kandidat yang lolos semua batasmu.</p> : (
         <div className="grid gap-4">
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">Skor hanya bisa dibandingkan dengan jenis yang sama, dan bukan perkiraan hasil investasi.</p>
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground"><Term id="candidate-score">Skor</Term> hanya bisa dibandingkan dengan jenis yang sama, dan bukan perkiraan hasil investasi.</p>
           <ul aria-label="Kandidat yang lolos" className="m-0 grid list-none gap-4 p-0">
             {scored.map(({ candidate, score }) => <ScoredCandidate key={candidate.instrument.id} candidate={candidate} score={score} peers={scored.filter((other) => other.score.kind === score.kind).length} facts={facts} names={names} />)}
           </ul>

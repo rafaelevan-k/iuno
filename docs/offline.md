@@ -19,7 +19,7 @@ alasannya saat ditekan.
 | Katalog: daftar, detail, metrik, harga, dan perbandingan instrumen | Dijawab dari perangkat, lalu diperbarui di belakang layar | `iuno-catalog` |
 
 Halaman statis Iuno hanya kerangka. HTML-nya sama untuk semua orang, dan datanya baru diambil setelah halaman terbuka,
-jadi tidak ada data pribadi di dalamnya. Halaman yang tidak statis, misalnya detail instrumen, diganti halaman offline
+jadi tidak ada data pribadi di dalamnya. [Belajar istilah](glossary.md) isinya sudah lengkap di HTML. Halaman yang tidak statis, misalnya detail instrumen, diganti halaman offline
 saat tidak ada koneksi. Detail rekomendasi punya satu halaman pengganti untuk semua ID (`/recommendations/offline`), yang
 membaca ID-nya dari alamat. Daftar halaman pengganti ada di `STAND_INS` di `service-worker/shared.ts`.
 
