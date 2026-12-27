@@ -91,7 +91,7 @@ function ClassValues({ allocation }: { allocation: Portfolio["allocation"] }) {
                   <strong className="font-strong">{ASSET_CLASS_LABELS[assetClass]}</strong>
                   {([["before", before], ["after", after]] as const).map(([side, { value, percent }]) => (
                     <span key={side} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                      <span aria-hidden="true" className="block h-2.5 rounded-pill bg-crater/70"><i className={cn("block h-full origin-left animate-grow rounded-pill transition-[width] duration-(--duration-slow) ease-(--ease-moon)", BARS[side])} style={{ width: `${widthOf(value, longest)}%` }} /></span>
+                      <span aria-hidden="true" className="bar-track block h-2.5 rounded-pill bg-crater/70"><i className={cn("block h-full origin-left animate-grow rounded-pill transition-[width] duration-(--duration-slow) ease-(--ease-moon)", BARS[side])} style={{ width: `${widthOf(value, longest)}%` }} /></span>
                       <span className={cn("sm:text-right", side === "before" && "text-muted-foreground")}><span className="sr-only">{COLUMNS[side]}: </span><Money value={value} />, <Percent value={percent} /></span>
                     </span>
                   ))}

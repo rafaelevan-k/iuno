@@ -89,8 +89,8 @@ function TransactionRow({ transaction, pending, onOpen }: { transaction: Portfol
           {pending && <PendingBadge item={pending} />}
         </div>}
       </StackedRowHeader>
-      <StackedCell label="Waktu" className="col-span-2"><DateTime value={transaction.occurredAt} /></StackedCell>
-      <StackedCell label="Unit" className={transaction.quantity === null ? "hidden" : "col-span-2"}><Quantity value={transaction.quantity} /></StackedCell>
+      <StackedCell label="Waktu" className="col-span-full"><DateTime value={transaction.occurredAt} /></StackedCell>
+      <StackedCell label="Unit" className={transaction.quantity === null ? "hidden" : "col-span-full"}><Quantity value={transaction.quantity} /></StackedCell>
       <StackedCell label="Nominal"><Money value={transaction.grossAmount} className={voidedAt === null ? "font-strong" : "line-through"} /></StackedCell>
       <StackedCell label="Pengaruh ke kas">{voidedAt === null ? <Money signed value={transaction.cashAmount} /> : "Tidak dihitung"}</StackedCell>
     </StackedRow>

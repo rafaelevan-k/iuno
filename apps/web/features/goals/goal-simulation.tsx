@@ -98,7 +98,7 @@ export function GoalSimulation({ goal }: { goal: Goal }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+      <div className="grid gap-3 2xs:grid-cols-2 sm:gap-4">
         <Outcome title="Sekarang" projection={current.data} busy={current.isFetching} empty={overdue ? "Tanggalnya sudah lewat, jadi rencananya tidak bisa dihitung." : null} />
         <Outcome title="Simulasi" highlighted projection={result} busy={simulated.isFetching} empty={input === null ? form.date === "" ? "Pilih tanggal target untuk memulai." : "Perbaiki isiannya untuk melihat hasilnya." : null} />
       </div>

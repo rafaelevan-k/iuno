@@ -167,7 +167,7 @@ function ReviewRow({ row, checked, disabled, onToggle }: { row: ImportRow; check
           </div>
         </div>
       </StackedRowHeader>
-      <StackedCell label="Waktu" className={cn("col-span-2", transaction === null && "hidden")}>{transaction && (transaction.hasTime ? <DateTime value={transaction.occurredAt} /> : <time dateTime={transaction.occurredAt}>{formatDate(transaction.occurredAt)}</time>)}</StackedCell>
+      <StackedCell label="Waktu" className={cn("col-span-full", transaction === null && "hidden")}>{transaction && (transaction.hasTime ? <DateTime value={transaction.occurredAt} /> : <time dateTime={transaction.occurredAt}>{formatDate(transaction.occurredAt)}</time>)}</StackedCell>
       <StackedCell label="Unit" className={transaction?.quantity == null ? "hidden" : undefined}>{transaction?.quantity != null && <Quantity value={transaction.quantity} />}</StackedCell>
       <StackedCell label="Harga per unit" className={transaction?.unitPrice == null ? "hidden" : undefined}>{transaction?.unitPrice != null && <Money value={transaction.unitPrice} fractionDigits={8} />}</StackedCell>
       <StackedCell label="Nominal" className={transaction === null ? "hidden" : undefined}>

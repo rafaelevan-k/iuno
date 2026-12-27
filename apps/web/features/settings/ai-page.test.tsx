@@ -25,19 +25,19 @@ describe("choosing a model", () => {
     expect((await model("Contoh 1")).getByText("Utama")).toBeVisible();
     expect(await screen.findByText("Siap dipakai dengan Contoh 1 dari Contoh AI.")).toBeVisible();
     await expectNoAxeViolations(container);
-    await user.click(screen.getByRole("button", { name: "Jadikan Contoh 2 model utama" }));
+    await user.click(screen.getByRole("button", { name: "Jadikan utama: Contoh 2" }));
     await waitFor(() => expect(state.settings.aiModel).toEqual({ provider: FIRST_AI.id, id: "contoh-2" }));
     expect(await (await model("Contoh 2")).findByText("Utama")).toBeVisible();
     expect(state.onboarding.recorded).toEqual([]);
 
     // The default of the server is followed, not written down.
-    await user.click(screen.getByRole("button", { name: "Jadikan Contoh 1 model utama" }));
+    await user.click(screen.getByRole("button", { name: "Jadikan utama: Contoh 1" }));
     await waitFor(() => expect(state.settings.aiModel).toBeNull());
   });
 
   it("asks for consent before a new provider gets anything", async () => {
     const { state, user } = start();
-    await user.click(await screen.findByRole("button", { name: "Jadikan Kedua 1 model utama" }));
+    await user.click(await screen.findByRole("button", { name: "Jadikan utama: Kedua 1" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Izinkan AI Kedua memproses datamu?" }));
     expect(dialog.getByText(SECOND_AI.notice)).toBeVisible();
     expect(await dialog.findByText(`Baca pemberitahuan privasi versi ${privacyNotice.version}`)).toBeVisible();
@@ -52,7 +52,7 @@ describe("choosing a model", () => {
 
   it("changes nothing when the user does not agree", async () => {
     const { state, user } = start();
-    await user.click(await screen.findByRole("button", { name: "Jadikan Kedua 1 model cadangan" }));
+    await user.click(await screen.findByRole("button", { name: "Jadikan cadangan: Kedua 1" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Batal" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(state.settings).toMatchObject({ version: 0, aiModel: null, aiBackupModel: null });
@@ -61,7 +61,7 @@ describe("choosing a model", () => {
 
   it("does not record consent to a text that is not shown", async () => {
     const { state, user } = start({}, { ...privacyNotice, version: "0" });
-    await user.click(await screen.findByRole("button", { name: "Jadikan Kedua 1 model utama" }));
+    await user.click(await screen.findByRole("button", { name: "Jadikan utama: Kedua 1" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByRole("alert")).toHaveTextContent("Pemberitahuan privasinya sudah diperbarui.");
     expect(dialog.queryByRole("button", { name: "Izinkan AI Kedua" })).toBeNull();
@@ -71,15 +71,15 @@ describe("choosing a model", () => {
   it("never keeps one model as both the main one and its backup", async () => {
     const { state, user } = start({ settings: makeSettings({ aiBackupModel: { provider: FIRST_AI.id, id: "contoh-2" } }) });
     expect((await model("Contoh 2")).getByText("Cadangan")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Jadikan Contoh 2 model utama" }));
+    await user.click(screen.getByRole("button", { name: "Jadikan utama: Contoh 2" }));
     await waitFor(() => expect(state.settings).toMatchObject({ aiModel: { id: "contoh-2" }, aiBackupModel: null }));
   });
 
   it("adds a backup and lets go of it", async () => {
     const { state, user } = start();
-    await user.click(await screen.findByRole("button", { name: "Jadikan Contoh 2 model cadangan" }));
+    await user.click(await screen.findByRole("button", { name: "Jadikan cadangan: Contoh 2" }));
     await waitFor(() => expect(state.settings.aiBackupModel).toEqual({ provider: FIRST_AI.id, id: "contoh-2" }));
-    await user.click(await screen.findByRole("button", { name: "Lepas Contoh 2 dari cadangan" }));
+    await user.click(await screen.findByRole("button", { name: "Lepas cadangan: Contoh 2" }));
     await waitFor(() => expect(state.settings.aiBackupModel).toBeNull());
   });
 
@@ -116,7 +116,7 @@ it("lets go of a backup whose key is gone", async () => {
   const { state, user } = start({ settings: makeSettings({ aiBackupModel: { provider: SECOND_AI.id, id: "kedua-1" } }), models: [MODELS[0]!, makeModel({ provider: SECOND_AI, id: "kedua-1", name: "Kedua 1", obstacle: "not_configured" })] });
   const row = await model("Kedua 1");
   expect(row.getAllByRole("button")).toHaveLength(1);
-  await user.click(row.getByRole("button", { name: "Lepas Kedua 1 dari cadangan" }));
+  await user.click(row.getByRole("button", { name: "Lepas cadangan: Kedua 1" }));
   await waitFor(() => expect(state.settings.aiBackupModel).toBeNull());
 });
 

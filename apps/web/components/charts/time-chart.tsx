@@ -6,7 +6,7 @@ import type { ChartLine } from "./chart-lines";
 import { timeTicks } from "./time-ticks";
 import { valueAxis } from "./value-axis";
 
-const axisText = { fill: "var(--color-moon-muted)", fontSize: 12 };
+const axisText = { fill: "var(--color-muted-foreground)", fontSize: 12 };
 const dayAndMonth = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthAndYear = new Intl.DateTimeFormat("id-ID", { month: "short", year: "numeric", timeZone: "UTC" });
 

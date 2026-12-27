@@ -40,7 +40,7 @@ export function IncomeCostsTab({ incomeAndCosts }: { incomeAndCosts: PortfolioSu
       {isEmpty(incomeAndCosts)
         ? <EmptyState icon="journal" title="Belum ada pendapatan atau biaya" description="Dividen, kupon, biaya, dan pajak dari transaksimu akan terkumpul di sini." className="rounded-xl bg-card shadow-lit" />
         : <>
-          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+          <dl className="m-0 grid gap-x-4 gap-y-5 2xs:grid-cols-2 sm:grid-cols-4">
             {kinds.map((kind) => <Figure key={kind} term={`Total ${KINDS[kind].toLowerCase()}`}><Money value={incomeAndCosts[kind]} /></Figure>)}
           </dl>
           <StackedTable label="Pendapatan dan biaya per instrumen" columns={["Instrumen", ...kinds.map((kind) => KINDS[kind])]}>

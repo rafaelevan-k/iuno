@@ -80,7 +80,7 @@ export function Consents({ consents, documents }: { consents: ConsentList; docum
               </div>
               {status === "granted" ? <OnlineButton variant="ghost" className="justify-self-start" aria-label={`Cabut persetujuan ${title}`} onClick={() => setWithdrawing(asked)}>Cabut</OnlineButton>
                 : missing !== null ? <p className="m-0 max-w-52 text-xs leading-relaxed text-muted-foreground sm:py-2.5 sm:text-right">Setujui “{missing}” dulu.</p>
-                : <OnlineButton variant="secondary" className="justify-self-start" aria-label={`Setujui ${title}`} onClick={() => setAsking(asked)}>{status === "withdrawn" ? "Setujui lagi" : "Baca dan setujui"}</OnlineButton>}
+                : <OnlineButton variant="secondary" className="justify-self-start" aria-label={`${status === "withdrawn" ? "Setujui lagi" : "Baca dan setujui"}: ${title}`} onClick={() => setAsking(asked)}>{status === "withdrawn" ? "Setujui lagi" : "Baca dan setujui"}</OnlineButton>}
             </li>
           );
         })}

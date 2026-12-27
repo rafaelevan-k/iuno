@@ -21,13 +21,13 @@ export function StackedTable({ label, columns, children }: { label: string; colu
 
 /** `interactive` when a click anywhere on it does something. */
 export function StackedRow({ interactive = false, className, ...props }: React.ComponentProps<"tr"> & { interactive?: boolean }) {
-  return <tr role="row" className={cn("relative grid grid-cols-2 content-start gap-x-4 gap-y-4 rounded-xl bg-card p-4 shadow-lit xl:table-row xl:bg-transparent xl:p-0 xl:shadow-none xl:bg-[linear-gradient(var(--color-border),var(--color-border))] xl:bg-size-[calc(100%-2rem)_1px] xl:bg-top xl:bg-no-repeat", interactive && "transition-colors hover:bg-crater xl:hover:bg-transparent xl:*:transition-colors xl:hover:*:bg-crater/70", className)} {...props} />;
+  return <tr role="row" className={cn("relative grid content-start gap-x-4 gap-y-4 rounded-xl bg-card p-4 shadow-lit 2xs:grid-cols-2 xl:table-row xl:bg-transparent xl:p-0 xl:shadow-none xl:bg-[linear-gradient(var(--color-border),var(--color-border))] xl:bg-size-[calc(100%-2rem)_1px] xl:bg-top xl:bg-no-repeat", interactive && "transition-colors hover:bg-crater xl:hover:bg-transparent xl:*:transition-colors xl:hover:*:bg-crater/70", className)} {...props} />;
 }
 
 const cell = "min-w-0 xl:table-cell xl:px-4 xl:py-4 xl:align-top xl:first:rounded-l-lg xl:last:rounded-r-lg";
 
 export function StackedRowHeader({ className, ...props }: React.ComponentProps<"th">) {
-  return <th role="rowheader" scope="row" className={cn(cell, "col-span-2 text-left font-normal", className)} {...props} />;
+  return <th role="rowheader" scope="row" className={cn(cell, "col-span-full text-left font-normal", className)} {...props} />;
 }
 
 /** Repeats the column's name on a card, where the header is out of sight. */

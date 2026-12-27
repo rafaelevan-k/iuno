@@ -44,7 +44,7 @@ function RecommendationCard({ item }: { item: RecommendationListItem }) {
         <LastDecision recommendationId={item.id} />
         <Button asChild variant="secondary" className="mt-3 justify-self-start"><Link href={recommendationPage(item.id)}>Buka rekomendasi</Link></Button>
       </div>
-      <dl className="m-0 grid grid-cols-2 content-center gap-5 border-t border-border pt-6 sm:grid-cols-4 xl:grid-cols-2 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-12">
+      <dl className="m-0 grid content-center gap-5 border-t border-border pt-6 2xs:grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-12">
         <Figure term="Untuk">{item.goal === null ? "Semua tujuan aktif" : item.goal.name}</Figure>
         <Figure term="Diajukan"><Amount value={item.amount} /></Figure>
         <Figure term="Sisa kas"><Amount value={item.remainingCash} /></Figure>

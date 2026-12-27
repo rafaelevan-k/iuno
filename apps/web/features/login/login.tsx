@@ -170,7 +170,7 @@ function PasswordForm({ creating, pending, onSubmit }: { creating: boolean; pend
           spellCheck={false}
           {...(creating ? { minLength: MINIMUM_PASSWORD_LENGTH, hint: `Minimal ${MINIMUM_PASSWORD_LENGTH} karakter. Kalimat panjang lebih mudah diingat.` } : {})}
         />
-        <Button variant="link" className="justify-self-start px-0" aria-pressed={visible} onClick={() => setVisible((shown) => !shown)}>{visible ? "Sembunyikan password" : "Tampilkan password"}</Button>
+        <Button variant="link" className="justify-self-start px-0" onClick={() => setVisible((shown) => !shown)}>{visible ? "Sembunyikan password" : "Tampilkan password"}</Button>
       </div>
       <Button type="submit" size="lg" disabled={pending}>{pending ? "Memproses…" : creating ? "Buat akun" : "Masuk"}</Button>
       {!creating && (

@@ -43,5 +43,5 @@ export function NotChecked({ title, about, query: { error, isFetching, refetch }
   );
 }
 
-export const Figures = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">{children}</dl>;
+export const Figures = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid gap-x-6 gap-y-5 2xs:grid-cols-2 sm:grid-cols-4">{children}</dl>;
 export type { Verdict };

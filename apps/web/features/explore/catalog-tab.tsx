@@ -65,12 +65,12 @@ function InstrumentRow({ instrument, gap, comparing, watch, onEdit }: { instrume
           {price.quality !== "valid" && <PriceQualityBadge quality={price.quality} className="mt-1.5" />}
         </>}
       </StackedCell>
-      <StackedCell label="Data instrumen" className="col-span-2 xl:max-w-52">
+      <StackedCell label="Data instrumen" className="col-span-full xl:max-w-52">
         <Badge variant={metadata.status === "complete" ? "positive" : "neutral"}>{METADATA_STATUSES[metadata.status]}</Badge>
         {metadata.status === "partial" && metadata.missing.length > 0 && <span className="mt-1.5 block text-xs text-muted-foreground">{describeMissing(metadata.missing)}</span>}
         <Button id={editButtonId(instrument.id)} variant="link" className="relative z-10 flex px-0 text-xs xl:ml-auto xl:min-h-8" aria-label={`${metadata.status === "complete" ? "Ubah" : "Lengkapi"} data ${name}`} onClick={onEdit}>{metadata.status === "complete" ? "Ubah data" : "Lengkapi data"}</Button>
       </StackedCell>
-      <StackedCell label="Tindakan" className="col-span-2 xl:py-2.5">
+      <StackedCell label="Tindakan" className="col-span-full xl:py-2.5">
         {/* Above the link that covers the row. */}
         <div className="relative z-10 -mx-2 flex flex-wrap items-center gap-x-1 xl:-mr-3 xl:ml-0 xl:flex-nowrap xl:justify-end">
           <label className="flex min-h-touch cursor-pointer items-center gap-2.5 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground has-disabled:cursor-not-allowed has-disabled:opacity-55">

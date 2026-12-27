@@ -14,6 +14,12 @@ export function initialsOf(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase();
 }
 
+/** Breaks before the @, if it has to. */
+function Email({ address }: { address: string }) {
+  const at = address.lastIndexOf("@");
+  return <>{address.slice(0, at)}<wbr />{address.slice(at)}</>;
+}
+
 export function ProfileMenu({ pathname, onNavigate }: { pathname: string; onNavigate?: (() => void) | undefined }) {
   const { data: account, isPending } = useAccount();
   const signingOut = useSignOut();
@@ -27,7 +33,7 @@ export function ProfileMenu({ pathname, onNavigate }: { pathname: string; onNavi
           <span className={styles.avatar} aria-hidden="true">{name ? initialsOf(name) : <Icon name="shield" />}</span>
           <span>
             <strong>{leaving ? "Keluar…" : name ?? "Akun"}</strong>
-            <small>{account ? account.email : isPending ? "Memuat akun…" : "Akun belum dapat dimuat"}</small>
+            <small>{account ? <Email address={account.email} /> : isPending ? "Memuat akun…" : "Akun belum dapat dimuat"}</small>
           </span>
           <Icon name="chevron" />
         </MenuTrigger>

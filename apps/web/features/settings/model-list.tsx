@@ -130,9 +130,9 @@ function ModelRow({ model, isSaving, onUse, onAllow, onDrop }: { model: Model; i
       {(obstacle === null ? use !== "main" || !hasConsent : use === "backup") && (
         <div className="flex flex-wrap gap-2">
           {use === "main" && <OnlineButton aria-disabled={isSaving} onClick={onAllow}>Izinkan {model.provider.name}</OnlineButton>}
-          {use !== "main" && obstacle === null && <OnlineButton variant="secondary" aria-label={`Jadikan ${name} model utama`} aria-disabled={isSaving} onClick={() => onUse("main")}>Jadikan utama</OnlineButton>}
-          {use === null && <OnlineButton variant="ghost" aria-label={`Jadikan ${name} model cadangan`} aria-disabled={isSaving} onClick={() => onUse("backup")}>Jadikan cadangan</OnlineButton>}
-          {use === "backup" && <OnlineButton variant="ghost" aria-label={`Lepas ${name} dari cadangan`} aria-disabled={isSaving} onClick={onDrop}>Lepas cadangan</OnlineButton>}
+          {use !== "main" && obstacle === null && <OnlineButton variant="secondary" aria-label={`Jadikan utama: ${name}`} aria-disabled={isSaving} onClick={() => onUse("main")}>Jadikan utama</OnlineButton>}
+          {use === null && <OnlineButton variant="ghost" aria-label={`Jadikan cadangan: ${name}`} aria-disabled={isSaving} onClick={() => onUse("backup")}>Jadikan cadangan</OnlineButton>}
+          {use === "backup" && <OnlineButton variant="ghost" aria-label={`Lepas cadangan: ${name}`} aria-disabled={isSaving} onClick={onDrop}>Lepas cadangan</OnlineButton>}
         </div>
       )}
     </li>

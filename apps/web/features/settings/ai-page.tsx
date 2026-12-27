@@ -35,7 +35,7 @@ export function AiSettingsPage({ privacyNotice }: { privacyNotice: LegalDocument
   const usage = useAiUsage();
   return (
     <div className="grid gap-10">
-      <PageHeader back={{ href: SETTINGS_PAGE, label: "Pengaturan" }} title="AI" about={<>AI hanya menulis penjelasan rekomendasi dan jawaban di <Link href="/assistant" className="text-iuno-blue-soft underline-offset-4 hover:underline">Assistant</Link>. Semua angkanya dihitung Iuno sendiri.</>} />
+      <PageHeader back={{ href: SETTINGS_PAGE, label: "Pengaturan" }} title="AI" about={<>AI hanya menulis penjelasan rekomendasi dan jawaban di <Link href="/assistant" className="text-iuno-blue-soft underline underline-offset-4">Assistant</Link>. Semua angkanya dihitung Iuno sendiri.</>} />
       {settings.data === undefined
         ? settings.error === null
           ? <div role="status" aria-busy="true" className="grid max-w-[760px] gap-4"><span className="sr-only">Memuat pengaturan AI…</span><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>

@@ -17,7 +17,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const LINK = "inline-flex min-h-touch items-center justify-self-start text-sm text-iuno-blue-soft underline underline-offset-4";
 
-const Figures = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5">{children}</dl>;
+const Figures = ({ children }: { children: React.ReactNode }) => <dl className="m-0 grid gap-x-4 gap-y-5 2xs:grid-cols-2">{children}</dl>;
 const Note = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-sm leading-relaxed text-muted-foreground">{children}</p>;
 
 /** Every figure of one holding, with where it comes from. */

@@ -20,7 +20,7 @@ function Difference({ driftPercent, driftAmount }: DriftItem) {
 /** The words carry the same figures. */
 export function AllocationBar({ percent, target }: { percent: string; target?: string }) {
   return (
-    <span aria-hidden="true" className="relative block h-2.5 rounded-pill bg-crater">
+    <span aria-hidden="true" className="bar-track relative block h-2.5 rounded-pill bg-crater">
       <i className="block h-full origin-left animate-grow rounded-pill bg-iuno-blue-soft" style={{ width: signOf(percent) < 0 ? 0 : `${percent}%` }} />
       {target !== undefined && <i className="absolute -top-1 h-4.5 w-0.5 -translate-x-1/2 rounded-pill bg-foreground" style={{ left: `${target}%` }} />}
     </span>

@@ -12,6 +12,20 @@
   line-height: var(--text-sm--line-height);
 }
 
+/* Only there for who comes to it with the keyboard. */
+.skip {
+  position: fixed;
+  z-index: 60;
+  top: calc(--spacing(3) + env(safe-area-inset-top));
+  left: --spacing(4);
+  padding: --spacing(2.5) --spacing(4);
+  border-radius: var(--radius-md);
+  color: var(--color-on-moon);
+  background: var(--color-moonlight);
+  font-weight: var(--font-weight-strong);
+}
+.skip:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+
 .side {
   position: fixed;
   z-index: 50;
@@ -87,7 +101,8 @@
 
 .bar .find { display: flex; grid-area: find; width: 100%; align-items: center; gap: --spacing(3); padding: 0 --spacing(3); background: var(--color-night-raised); }
 .find > span { display: flex; flex: 1; align-items: center; justify-content: space-between; }
-.find kbd { color: var(--color-moon-dim); font: inherit; font-size: var(--text-xs); }
+/* `aria-keyshortcuts` says it to a screen reader. */
+.find > span::after { color: var(--color-moon-dim); font-size: var(--text-xs); content: "Ctrl K" / ""; }
 
 .sidebar { display: flex; flex: 1; flex-direction: column; gap: --spacing(6); }
 
@@ -107,7 +122,7 @@
 .pages a svg { width: 20px; flex: none; transition: transform var(--duration-slow) var(--ease-moon), color var(--duration-base) ease; }
 .pages a:hover svg { transform: scale(1.12) rotate(-4deg); }
 .pages a[aria-current] { color: var(--color-moon); background: var(--color-crater); font-weight: var(--font-weight-strong); }
-.pages a[aria-current] svg { color: var(--color-moonlight); }
+@media not (forced-colors: active) { .pages a[aria-current] svg { color: var(--color-moonlight); } }
 
 .account { display: grid; gap: --spacing(2); }
 .status { display: grid; padding: 0 --spacing(3); color: var(--color-moon-muted); font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
@@ -136,7 +151,7 @@
 .profile[data-state="open"] { background: var(--color-night-raised); }
 .profile > span:nth-child(2) { display: grid; min-width: 0; }
 .profile strong,
-.profile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile small { overflow-wrap: anywhere; }
 .profile strong { font-weight: var(--font-weight-strong); }
 .profile small { color: var(--color-moon-muted); font-size: var(--text-xs); }
 .profile > svg { width: 16px; color: var(--color-moon-dim); transform: rotate(-90deg); }
@@ -183,6 +198,9 @@
 }
 
 @media (width < theme(--breakpoint-lg)) {
+  /* Whatever the keyboard goes to stops short of the bars over and under the page. */
+  :root:has(.shell) { scroll-padding: calc(4.5rem + env(safe-area-inset-top)) 0 calc(5.5rem + env(safe-area-inset-bottom)); }
+
   .side { display: contents; }
   .sidebar,
   .add { display: none; }
@@ -229,7 +247,8 @@
     border-radius: var(--radius-md);
     color: var(--color-moon-muted);
     background: transparent;
-    font-size: var(--text-tick);
+    /* Five of them share the width of a phone. The menu has the same pages in larger text. */
+    font-size: min(var(--text-tick), max(12px, 3.4vw));
     font-weight: 500;
     line-height: 1.4;
     cursor: pointer;

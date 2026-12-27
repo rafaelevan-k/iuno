@@ -3,7 +3,7 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex min-h-touch shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-strong whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] duration-(--duration-base) focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring active:not-disabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-(--duration-slow) hover:not-disabled:[&_svg]:scale-112",
+  "inline-flex min-h-touch max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-center text-sm font-strong transition-[color,background-color,border-color,box-shadow,scale] duration-(--duration-base) focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-ring active:not-disabled:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-(--duration-slow) hover:not-disabled:[&_svg]:scale-112",
   {
     variants: {
       variant: {

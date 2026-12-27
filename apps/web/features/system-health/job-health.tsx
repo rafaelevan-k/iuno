@@ -48,7 +48,7 @@ export function JobHealth({ health, verdict, knownAt }: { health: SystemHealth; 
             const isMine = retry.variables === job.id;
             return (
               <FailedJobRow key={job.id} job={job} error={isMine ? retry.error : null}>
-                <OnlineButton variant="secondary" aria-label={`Coba lagi: ${wordsForJob(job.type).name}`} aria-disabled={job.retry !== "available" || retry.isPending} onClick={() => { if (job.retry === "available" && !retry.isPending) start(job); }}>{isMine && retry.isPending ? "Memulai…" : "Coba lagi"}</OnlineButton>
+                <OnlineButton variant="secondary" aria-label={`${isMine && retry.isPending ? "Memulai…" : "Coba lagi"}: ${wordsForJob(job.type).name}`} aria-disabled={job.retry !== "available" || retry.isPending} onClick={() => { if (job.retry === "available" && !retry.isPending) start(job); }}>{isMine && retry.isPending ? "Memulai…" : "Coba lagi"}</OnlineButton>
               </FailedJobRow>
             );
           })}

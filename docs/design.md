@@ -21,7 +21,15 @@ Nama Iuno berasal dari Juno, dewi yang dikaitkan dengan bulan dan uang. Karena i
 | Baris teks | Paling panjang sekitar 70 karakter. |
 | Gerak | Hanya kalau berarti: kemajuan yang bertambah, pilihan yang berpindah, atau sesuatu yang sedang dikerjakan. Setelan "kurangi animasi" di perangkat dipatuhi. |
 | Kontras | Minimal 4,5:1 untuk teks. Di atas langit Dashboard, teks redup dan warna naik turun memakai versi yang lebih terang. |
+| Tautan di dalam kalimat | Digarisbawahi, tidak hanya dibedakan oleh warna. |
+| Nama tombol | `aria-label` diawali tulisan yang terlihat di tombolnya, lalu keterangannya: "Jadikan utama: Contoh 1". |
+| Layar sempit dan huruf besar | Breakpoint memakai `rem`, jadi tata letak ikut menyempit saat huruf diperbesar. Isi tetap muat pada 320 px. |
+| Forced colors | Warna latar hilang. Yang hanya terlihat dari latarnya butuh garis tepi atau warna sistem; aturannya di akhir `globals.css`. Batang grafik memakai `bar-track`. |
 
 ## Komponen yang dipakai bersama
 
-`PageHeader` untuk bagian atas halaman, `Figure` dan `HeroAmount` untuk angka, `Term` untuk kata yang menjelaskan dirinya sendiri ([daftar istilah](glossary.md)), `RisingMoon` dan `Moon` untuk kemajuan, `NightPanel` dan `PhoneSky` untuk halaman di luar aplikasi, `NightPage` untuk halaman berisi satu pesan, `Segmented` untuk pilihan yang langsung mengubah tampilan, serta `EmptyState`, `ErrorState`, dan `PageSkeleton` untuk kondisi halaman.
+`PageHeader` untuk bagian atas halaman, `Figure` dan `HeroAmount` untuk angka, `Term` untuk kata yang menjelaskan dirinya sendiri ([daftar istilah](glossary.md)), `RisingMoon` dan `Moon` untuk kemajuan, `NightPanel` dan `PhoneSky` untuk halaman di luar aplikasi, `NightPage` untuk halaman berisi satu pesan, `Segmented` untuk pilihan yang langsung mengubah tampilan, `ScrollArea` untuk tabel yang bisa lebih lebar dari layar, serta `EmptyState`, `ErrorState`, dan `PageSkeleton` untuk kondisi halaman.
+
+## Aksesibilitas
+
+Sasarannya WCAG 2.2 AA. Hasil audit dan yang belum diuji ada di [accessibility-report.md](accessibility-report.md). Halaman baru didaftarkan di `apps/web/app/accessibility.test.tsx`, yang menjalankan axe saat halamannya terisi, kosong, dan gagal dimuat.

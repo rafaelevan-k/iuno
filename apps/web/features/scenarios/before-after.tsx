@@ -19,8 +19,8 @@ export function BeforeAfter({ label, rows }: { label: string; rows: readonly Com
       </thead>
       <tbody role="rowgroup" className="block sm:table-row-group">
         {rows.map(({ label: name, note, before, after }) => (
-          <tr key={name} role="row" className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border py-3 group-first:first:border-t-0 group-first:first:pt-0 sm:table-row">
-            <th role="rowheader" scope="row" className={cn(cell, "col-span-2 text-left font-normal sm:pl-0 sm:text-left")}>{name}{note && <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{note}</span>}</th>
+          <tr key={name} role="row" className="grid gap-x-4 gap-y-2 border-t border-border py-3 2xs:grid-cols-2 group-first:first:border-t-0 group-first:first:pt-0 sm:table-row">
+            <th role="rowheader" scope="row" className={cn(cell, "col-span-full text-left font-normal sm:pl-0 sm:text-left")}>{name}{note && <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{note}</span>}</th>
             <td role="cell" className={cn(cell, "text-muted-foreground")}><span aria-hidden="true" className="mb-0.5 block text-xs sm:hidden">{COLUMNS.before}</span>{before}</td>
             <td role="cell" className={cn(cell, "font-strong")}><span aria-hidden="true" className="mb-0.5 block text-xs font-normal text-muted-foreground sm:hidden">{COLUMNS.after}</span>{after}</td>
           </tr>

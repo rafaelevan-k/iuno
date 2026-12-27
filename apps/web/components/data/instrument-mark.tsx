@@ -18,7 +18,7 @@ type InstrumentMarkProps = {
 /** Something to recognize an instrument by in a list. Its name and kind stand beside it, so this is only a drawing. */
 export function InstrumentMark({ instrument, className }: InstrumentMarkProps) {
   return (
-    <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center rounded-lg text-[0.6875rem] leading-none font-bold shadow-lit", tintOf(instrument?.assetClass ?? "cash"), className)}>
+    <span aria-hidden="true" className={cn("grid size-[2.75rem] shrink-0 place-items-center rounded-lg text-[0.6875rem] leading-none font-bold shadow-lit", tintOf(instrument?.assetClass ?? "cash"), className)}>
       {instrument === null ? <Icon name="portfolio" className="size-4.5" /> : lettersOf(instrument)}
     </span>
   );
