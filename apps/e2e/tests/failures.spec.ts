@@ -56,7 +56,8 @@ test("a budget that is used up stops the model, but not the recommendations", as
   await page.goto("/settings/ai");
   await page.getByLabel("Paling banyak").fill("1000");
   await page.getByRole("button", { name: "Simpan budget" }).click();
-  await expect(page.getByText("Belum disimpan")).toBeHidden();
+  // Leaving before the answer would stop the request.
+  await expect(page.getByText("Budget AI tersimpan")).toBeVisible();
 
   await page.goto("/assistant");
   await expect(page.getByRole("region", { name: "Budget AI bulan ini habis" })).toContainText("Sisanya Rp 1.000 dari Rp 1.000");
