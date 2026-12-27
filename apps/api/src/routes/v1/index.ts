@@ -32,6 +32,7 @@ import { createPushRouter } from "./push.js";
 import { createSyncRouter, SYNC_BATCH_BODY_LIMIT, SYNC_BATCH_PATH } from "./sync.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
+import { createAccountRouter } from "./account.js";
 import { createPrivacyRouter } from "./privacy.js";
 import { createPriceRouter, PRICE_IMPORT_PATHS } from "./prices.js";
 import { createProfileRouter } from "./profile.js";
@@ -166,6 +167,7 @@ export function createV1Router({
   v1Router.use(createSyncRouter());
   v1Router.use(createPreferencesRouter());
   v1Router.use(createPrivacyRouter());
+  v1Router.use(createAccountRouter());
 
   return v1Router;
 }

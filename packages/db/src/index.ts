@@ -7,8 +7,13 @@ export {
 } from "./client.js";
 export { readDatabaseUrl, type DatabaseUrlName } from "./env.js";
 export {
+  AccountDeletionRepository,
+  listDueAccountDeletions,
+  purgeAccount,
+  type AccountDeletionRow,
   connectAccountToOwner,
   deleteExpiredIdempotencyRecords,
+  deleteExpiredSignIns,
   deleteExpiredImportPreviews,
   findAccountMethods,
   findUserIdByAccount,

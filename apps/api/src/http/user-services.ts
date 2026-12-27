@@ -1,6 +1,7 @@
 import { describeAiProvider } from "@iuno/ai";
 import { PROBLEM_CODES } from "@iuno/contracts";
 import {
+  AccountDeletionRepository,
   BehaviorSignalRepository,
   ConsentRepository,
   CorporateActionRepository,
@@ -53,6 +54,7 @@ import {
   RiskAssessmentService,
   type RiskAssessmentOperations,
 } from "../profile/risk-assessments.js";
+import { AccountDeletionService, type AccountDeletionOperations } from "../profile/account-deletion.js";
 import { ConsentService, type ConsentOperations } from "../profile/consents.js";
 import { OnboardingService, type OnboardingOperations } from "../profile/onboarding.js";
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
@@ -116,6 +118,7 @@ export type UserServices = {
   settings: SettingsOperations;
   onboarding: OnboardingOperations;
   dataExports: DataExportOperations;
+  accountDeletion: AccountDeletionOperations;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -242,6 +245,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       behavior: andDetect(new BehaviorService({ signals, settings: new UserSettingsRepository(db, userId), instruments: new InstrumentRepository(db, userId) }), "confirm", "correct", "dismiss", "remove"),
       outcomeReviews: new OutcomeReviewService(db, userId, ciphers),
       sync: andDetect(new SyncService(db, userId, { priceMaxAge: maxAge, ciphers }), "apply", "resolve"),
+      accountDeletion: new AccountDeletionService(new AccountDeletionRepository(db, userId)),
       dataExports: new DataExportService(new DataExportRepository(db, userId), ciphers?.export, jobs),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };

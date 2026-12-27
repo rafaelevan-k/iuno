@@ -225,6 +225,13 @@
       "when": 1798345386111,
       "tag": "0031_data_exports",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798346846295,
+      "tag": "0032_account_deletions",
+      "breakpoints": true
     }
   ]
 }

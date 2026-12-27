@@ -1,5 +1,6 @@
 import type { ZodType } from "zod";
 
+import { AccountDeletionSchema, CurrentAccountDeletionSchema } from "./account-deletion.js";
 import { CurrentDataExportSchema, DataExportFileSchema, DataExportSchema } from "./data-export.js";
 
 const jsonOf = (name: string) => ({ "application/json": { schema: { $ref: `#/components/schemas/${name}` } } });
@@ -9,9 +10,34 @@ export const privacySchemas: Record<string, ZodType> = {
   DataExport: DataExportSchema,
   CurrentDataExport: CurrentDataExportSchema,
   DataExportFile: DataExportFileSchema,
+  AccountDeletion: AccountDeletionSchema,
+  CurrentAccountDeletion: CurrentAccountDeletionSchema,
 };
 
 export const privacyPaths = {
+  "/v1/account": {
+    delete: {
+      operationId: "deleteAccount",
+      summary: "Have the account and everything about the user removed in 7 days",
+      description: "Needs a sign-in of at most 10 minutes ago. It ends every session, this one included, and with them the exports and the notifications on devices. Whoever signs in again before the time is over can call it off. Asking again does not move the day. Once it is done nothing can be brought back.",
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
+      responses: { "202": { description: "AccountDeletion", content: jsonOf("AccountDeletion") }, "400": { $ref: "#/components/responses/ValidationProblem" }, "409": { $ref: "#/components/responses/ConflictProblem" }, default: problem },
+    },
+  },
+  "/v1/account/deletion": {
+    get: {
+      operationId: "getAccountDeletion",
+      summary: "Get when the account is going to be removed",
+      responses: { "200": { description: "CurrentAccountDeletion", content: jsonOf("CurrentAccountDeletion") }, default: problem },
+    },
+    delete: {
+      operationId: "cancelAccountDeletion",
+      summary: "Keep the account after all",
+      description: "Has the same answer when no deletion is planned.",
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
+      responses: { "204": { description: "No deletion is planned" }, "400": { $ref: "#/components/responses/ValidationProblem" }, "409": { $ref: "#/components/responses/ConflictProblem" }, default: problem },
+    },
+  },
   "/v1/privacy/export": {
     get: {
       operationId: "getDataExport",

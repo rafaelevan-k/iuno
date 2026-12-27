@@ -20,6 +20,10 @@ are selected, only the trusted backend database connection may access these
 tables. Do not add permissive policies merely to silence the informational
 `rls_enabled_no_policy` advisor.
 
+The only policies are for `iuno_purger`, the role that owns the function which
+deletes an account. Nobody can sign in as it or become it; see
+[docs/account-deletion.md](../../docs/account-deletion.md).
+
 The `users` table stores provider-neutral `identity_provider` and
 `identity_subject` values. A later auth migration can bind those identities to
 Supabase Auth or another provider without rewriting the financial foreign keys.
@@ -81,7 +85,9 @@ with another change.
 
 `@iuno/db/testing` starts an in-process PostgreSQL (PGlite), creates the objects
 Supabase normally provides, and applies every migration from scratch. It needs
-no `.env`, Docker, or network:
+no `.env`, Docker, or network. Everything runs as `iuno_owner`, which like
+`postgres` at Supabase owns the database but is no superuser, so a statement that
+lacks a privilege there fails in the tests too:
 
 ```ts
 const database = await createTestDatabase(); // once per test file

@@ -64,6 +64,7 @@ describe("core database schema", () => {
       "job_attempts",
       "data_exports",
       "data_export_parts",
+      "account_deletions",
     ]);
   });
 

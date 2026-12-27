@@ -1,5 +1,5 @@
 import type { JournalKey } from "@iuno/config";
-import { deleteExpiredDataExports, deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredDataExports, deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteExpiredSignIns, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
@@ -17,6 +17,7 @@ import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { JournalCipher } from "../journal/cipher.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
+import { deleteDueAccounts } from "../profile/account-deletion.js";
 import { pushNotification } from "../push/delivery.js";
 import type { SendPush } from "../push/sender.js";
 import { createRecommendation, reportFailedAttempt } from "../recommendations/create.js";
@@ -29,6 +30,7 @@ import type { RecurringJob } from "./jobs.js";
 const NoPayloadSchema = z.strictObject({});
 
 export const DELETE_EXPIRED_RECORDS = "delete_expired_records";
+export const DELETE_DUE_ACCOUNTS = "delete_due_accounts";
 export const REFRESH_PRICES = "refresh_prices";
 export const RECORD_PORTFOLIO_VALUES = "record_portfolio_values";
 export const CHECK_ALERTS = "check_alerts";
@@ -64,6 +66,7 @@ export const createJobDefinitions = (
       await deleteExpiredIdempotencyRecords(db);
       await deleteExpiredImportPreviews(db);
       await deleteExpiredDataExports(db, DEFAULT_SETTINGS.retentionDays.exports);
+      await deleteExpiredSignIns(db);
       await deleteOldDataFetches(db);
       await deleteOldJobs(db);
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
@@ -72,6 +75,13 @@ export const createJobDefinitions = (
       await deleteOldAiUsage(db, DEFAULT_SETTINGS.retentionDays.aiUsageLogs);
       await deleteOldConversations(db, DEFAULT_SETTINGS.retentionDays.assistantConversations);
     },
+  }),
+  defineJob({
+    type: DELETE_DUE_ACCOUNTS,
+    payload: NoPayloadSchema,
+    timeoutMs: 10 * 60_000,
+    // It has no owner: a job of the user would be removed along with them.
+    run: async (_payload, { signal }) => deleteDueAccounts(db, { signal }),
   }),
   defineJob({
     type: REFRESH_PRICES,
@@ -184,6 +194,7 @@ export function pricePeriodOf(now: Date): string | null {
 
 export const recurringJobs: RecurringJob[] = [
   { type: DELETE_EXPIRED_RECORDS, periodOf: hourOf },
+  { type: DELETE_DUE_ACCOUNTS, periodOf: hourOf },
   { type: REFRESH_PRICES, periodOf: pricePeriodOf },
   // Once the day is over in Jakarta, or when the API starts for the first time that day.
   { type: RECORD_PORTFOLIO_VALUES, periodOf: jakartaDateOf },

@@ -11,4 +11,5 @@ export {
   seedTransaction,
   seedUser,
 } from "./seed.js";
+export { seedEverythingOfUser } from "./full-user.js";
 export { listTablesOfUsers } from "./user-tables.js";

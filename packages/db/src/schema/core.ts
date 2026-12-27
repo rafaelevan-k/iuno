@@ -1894,6 +1894,29 @@ export const dataExportParts = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * That an account is going to be deleted, and afterwards the proof that it was.
+ * By then nothing is left that says whose it was: only the user knows the ID.
+ */
+export const accountDeletions = pgTable(
+  "account_deletions",
+  {
+    id: id(),
+    /** Null once everything is gone. */
+    userId: uuid("user_id").references(() => users.id),
+    requestedAt: instant("requested_at").notNull().defaultNow(),
+    /** Until then it can be called off. */
+    scheduledFor: instant("scheduled_for").notNull(),
+    deletedAt: instant("deleted_at"),
+  },
+  (table) => [
+    uniqueIndex("account_deletions_user_uidx").on(table.userId),
+    index("account_deletions_scheduled_idx").on(table.scheduledFor).where(sql`${table.deletedAt} is null`),
+    check("account_deletions_done_check", sql`(${table.userId} is null) = (${table.deletedAt} is not null)`),
+    check("account_deletions_grace_check", sql`${table.scheduledFor} >= ${table.requestedAt} + interval '168 hours'`),
+  ],
+).enableRLS();
+
 export const coreTables = [
   users,
   financialProfiles,
@@ -1943,4 +1966,5 @@ export const coreTables = [
   jobAttempts,
   dataExports,
   dataExportParts,
+  accountDeletions,
 ] as const;
