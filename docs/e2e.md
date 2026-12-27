@@ -34,11 +34,11 @@ pnpm e2e --repeat-each 5 offline  # mencari test yang kadang gagal
 
 | Berkas | Alur |
 |---|---|
-| `main-flow.spec.ts` | Daftar, onboarding, impor CSV, isi harga, rekomendasi, keputusan, catat pembelian, jurnal, tinjauan |
+| `main-flow.spec.ts` | Daftar, onboarding, impor CSV, isi harga, rekomendasi, keputusan, catat pembelian, jurnal, tinjauan. Lalu jalan tersingkat: tanpa impor dan tanpa AI, dari katalog kosong sampai keputusan pertama |
 | `offline.spec.ts` | Catat tanpa koneksi, tutup, buka lagi, sambung, terkirim sekali; dan konflik dengan perangkat lain |
 | `failures.spec.ts` | AI mati, harga kedaluwarsa, budget AI habis, sesi habis saat menyimpan |
 | `account.spec.ts` | Unduh ekspor dan periksa isinya; minta hapus akun, batalkan, minta lagi, lalu benar-benar terhapus |
-| `pages.spec.ts` | Setiap halaman dibuka langsung dari alamatnya |
+| `pages.spec.ts` | Setiap halaman dibuka langsung dari alamatnya, dan setiap tautan di dalamnya diikuti sampai tidak ada yang baru |
 
 Setiap test juga gagal kalau halamannya melempar galat, HTML dari server tidak cocok dengan React, atau CSP dilanggar.
 

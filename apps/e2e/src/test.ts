@@ -37,7 +37,11 @@ export const test = base.extend<{ iuno: Iuno }, { databaseServer: TestDatabaseSe
   iuno: [
     async ({ databaseServer }, use) => {
       const database = await databaseServer.copy();
-      const api = await startApi({ databaseUrls: { api: database.connectionStringOf("iuno_api"), worker: database.connectionStringOf("iuno_worker") }, ownerEmail: OWNER.email, port: API_PORT });
+      const api = await startApi({
+        databaseUrls: { api: database.connectionStringOf("iuno_api"), worker: database.connectionStringOf("iuno_worker") }, ownerEmail: OWNER.email, port: API_PORT,
+        // A test opens more pages in a minute than anybody does in a quarter of an hour.
+        environment: { RATE_LIMIT_READ_MAX: "100000", RATE_LIMIT_MUTATION_MAX: "100000" },
+      });
       await use({ tell: api.tell, database: database.connect("iuno_owner") });
       await api.close();
       await database.close();
