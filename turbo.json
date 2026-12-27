@@ -23,7 +23,7 @@
     "@iuno/api#test": {
       "dependsOn": ["^build"],
       "env": ["TEST_REDIS_URL"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.example", "$TURBO_ROOT$/docs/*.md", "$TURBO_ROOT$/packages/*/{src,evals}/**/*.test.ts", "$TURBO_ROOT$/apps/web/{app,components,features,lib}/**/*.test.{ts,tsx}"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.example", "$TURBO_ROOT$/docs/*.md", "$TURBO_ROOT$/packages/*/{src,evals}/**/*.test.ts", "$TURBO_ROOT$/apps/web/*.test.ts", "$TURBO_ROOT$/apps/web/{app,components,features,lib}/**/*.test.{ts,tsx}"],
       "outputs": []
     },
     "@iuno/domain#test": {
@@ -39,6 +39,7 @@
     "@iuno/web#build": {
       "dependsOn": ["^build"],
       "env": ["IUNO_API_URL", "IUNO_RELEASE", "SENTRY_DSN", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA"],
+      "passThroughEnv": ["IUNO_PROXY_SECRET"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/legal/**"],
       "outputs": [".next/**", "!.next/cache/**", "public/sw.js"]
     },

@@ -1,3 +1,5 @@
+import { setTimeout as wait } from "node:timers/promises";
+
 import { readApiConfig } from "@iuno/config";
 import {
   ApiMetadataSchema,
@@ -51,6 +53,19 @@ describe("Iuno API v1", () => {
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
   });
 
+  it("keeps the host awake until a request has been answered", async () => {
+    let work: Promise<string> | undefined;
+    let whileWorking: string | undefined;
+    const awake = createApp({
+      config: baseTestConfig,
+      stayAwake: (promise) => { work = promise.then(() => "may sleep"); },
+      checkReadiness: async () => { whileWorking = await Promise.race([work, wait(20, "awake")]); },
+    });
+    await request(awake).get("/v1/ready").expect(200);
+    expect(whileWorking).toBe("awake");
+    expect(await work).toBe("may sleep");
+  });
+
   it("allows configured origins and rejects other browser origins", async () => {
     const allowedResponse = await request(app)
       .get("/v1")
@@ -80,6 +95,12 @@ describe("Iuno API v1", () => {
       apiVersion: "v1",
       timestamp: expect.any(String),
     });
+  });
+
+  it("says which version runs, when that is known", async () => {
+    expect((await request(app).get("/v1/health")).headers).not.toHaveProperty("x-iuno-release");
+    const released = createApp({ config: { ...baseTestConfig, release: "c".repeat(40) } });
+    await request(released).get("/v1/health").expect(200).expect("X-Iuno-Release", "c".repeat(40));
   });
 
   it("serves the generated OpenAPI 3.1 document", async () => {

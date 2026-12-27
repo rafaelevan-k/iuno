@@ -57,6 +57,23 @@ describe("jobs", () => {
     expect(await stored(id)).toMatchObject({ status: "succeeded", attempts: 1, lockedUntil: null, finishedAt: expect.any(Date) });
   });
 
+  it("stops an attempt before the host would, and tries again", async () => {
+    let lockedForMs = NaN;
+    const stopped = vi.fn();
+    work.mockImplementation(async (_payload, { jobId, signal }) => {
+      signal.addEventListener("abort", stopped);
+      lockedForMs = (await stored(jobId)).lockedUntil!.getTime() - Date.now();
+      await new Promise(() => undefined);
+    });
+    const jobs = createJobs({ definitions: [{ ...definition, timeoutMs: 600_000 }], longestMs: 200 });
+    const { id } = await jobs.enqueue({ type: "greet", payload: { name: "Iuno" } });
+    expect(await jobs.run(id)).toBe("retrying");
+    expect(stopped).toHaveBeenCalledTimes(1);
+    // Whoever takes over from a lost process does not wait for as long as the job itself would allow.
+    expect(lockedForMs).toBeLessThan(60_000);
+    expect(await attemptsOf(id)).toEqual([{ number: 1, status: "failed", errorCode: "TIMEOUT" }]);
+  });
+
   it("accepts the same work once, also after it has run", async () => {
     const jobs = createJobs();
     const work = { type: "greet", payload: { name: "Iuno" }, dedupeKey: "2026-12-23" };

@@ -1,4 +1,5 @@
 import { readApiConfig, type ApiConfig } from "@iuno/config";
+import { flushTelemetry } from "@iuno/telemetry/node";
 import express, { type Express, type Router } from "express";
 
 import type { Auth } from "./auth/auth.js";
@@ -12,6 +13,9 @@ import type { Authenticate } from "./http/session.js";
 import { traceRequests } from "./http/tracing.js";
 import type { CreateUserServices } from "./http/user-services.js";
 import { createV1Router, type ReadinessCheck } from "./routes/v1/index.js";
+
+/** For a host that stops the process between requests, but not before this work is done. */
+export type StayAwake = (work: Promise<unknown>) => void;
 
 export type CreateAppOptions = {
   config?: ApiConfig;
@@ -28,6 +32,7 @@ export type CreateAppOptions = {
   eventStream?: Partial<EventStreamOptions>;
   /** Receives work from outside. It checks who is calling by itself. */
   jobWorkerRouter?: Router;
+  stayAwake?: StayAwake;
 };
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -37,6 +42,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.disable("x-powered-by");
   app.set("json escape", true);
+  const { stayAwake } = options;
+  if (stayAwake) {
+    // What is known about a request is only sent once it has been answered.
+    app.use((_request, response, next) => {
+      stayAwake(new Promise((resolve) => response.once("close", resolve)).then(() => flushTelemetry()));
+      next();
+    });
+  }
   app.use(traceRequests(config));
   configureSecurityMiddleware(app, config);
   app.use(createAuthRouter(limits.signIn, options.auth));
@@ -48,6 +61,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     getSignInOptions: options.getSignInOptions,
     createUserServices: options.createUserServices,
     checkReadiness: options.checkReadiness,
+    release: config.release,
     eventStream: options.eventStream,
   }));
   app.use(notFoundHandler);

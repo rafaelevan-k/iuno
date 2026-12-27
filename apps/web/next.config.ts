@@ -6,6 +6,11 @@ import { FRAME_POLICY } from "./lib/content-security-policy";
 
 // Read when the app is built or `next dev` starts, not on each request.
 const API_URL = (process.env.IUNO_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
+if (process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview") {
+  // It would be built, and then answer nobody.
+  if (!API_URL.startsWith("https://")) throw new Error("IUNO_API_URL must be the HTTPS address of the API on Vercel");
+  if ((process.env.IUNO_PROXY_SECRET ?? "").length < 32) throw new Error("IUNO_PROXY_SECRET must be the same as in the API on Vercel");
+}
 
 /** Changes when the contracts do, so a copy on a device in an older shape is not used. */
 function shapeOfContracts() {
@@ -34,16 +39,22 @@ const SECURITY_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
+const RELEASE = process.env.IUNO_RELEASE ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // The API sets its own.
-  headers: async () => [{ source: "/((?!api/).*)", headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })) }],
+  headers: async () => [
+    // The API sets its own.
+    { source: "/((?!api/).*)", headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })) },
+    // Tells after a release whether the new version is the one that answers. The API says it at `/v1/health`.
+    ...(RELEASE ? [{ source: "/login", headers: [{ key: "X-Iuno-Release", value: RELEASE }] }] : []),
+  ],
   // Everybody who opens Iuno can read these.
   env: {
     CONTRACTS_SHAPE: shapeOfContracts(),
     SENTRY_DSN: process.env.SENTRY_DSN ?? "",
     IUNO_ENVIRONMENT: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
-    IUNO_RELEASE: process.env.IUNO_RELEASE ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "",
+    IUNO_RELEASE: RELEASE,
   },
   // Browsers only talk to this origin, so the session cookie is first-party.
   rewrites: async () => [

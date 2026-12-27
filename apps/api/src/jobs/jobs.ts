@@ -57,6 +57,8 @@ export class Jobs implements JobQueue, FailedJobs {
     definitions: readonly JobDefinition[];
     recurring?: readonly RecurringJob[];
     createDispatcher: CreateJobDispatcher;
+    /** No attempt may take longer than this, whatever its own limit is. */
+    longestMs?: number;
     random?: () => number;
   }) {
     this.definitions = new Map(options.definitions.map((definition) => [definition.type, definition]));
@@ -78,7 +80,7 @@ export class Jobs implements JobQueue, FailedJobs {
   /** Runs one attempt. `skipped` when there is nothing to do, such as for a message that came twice. */
   async run(jobId: string): Promise<JobOutcome> {
     const { repository, random } = this.options;
-    const job = await repository.claim(jobId, (type) => (this.definitions.get(type)?.timeoutMs ?? 0) + LEASE_MARGIN_MS);
+    const job = await repository.claim(jobId, (type) => this.limitOf(this.definitions.get(type)) + LEASE_MARGIN_MS);
     if (job === undefined) return "skipped";
     const about = { jobId: job.id, jobType: job.type, attempt: job.attempt };
     return inTrace(job.traceId, () => withSpan("job", about, async (span) => {
@@ -92,6 +94,10 @@ export class Jobs implements JobQueue, FailedJobs {
       log(outcome === "retrying" ? "job_retried" : outcome === "dead" ? "job_given_up" : "job_completed", { ...about, outcome, durationMs, delayMs: job.waitedMs });
       return outcome;
     }));
+  }
+
+  private limitOf(definition: JobDefinition | undefined): number {
+    return Math.min(definition?.timeoutMs ?? 0, this.options.longestMs ?? Infinity);
   }
 
   private async attempt(job: ClaimedJob, random: (() => number) | undefined): Promise<JobOutcome> {
@@ -151,7 +157,7 @@ export class Jobs implements JobQueue, FailedJobs {
     const definition = this.definitions.get(type);
     if (definition === undefined) throw new JobError("UNKNOWN_TYPE", { retry: false });
     const controller = new AbortController();
-    await withinTime(definition.timeoutMs, () => definition.run(payload, { jobId, traceId, attempt, userId, signal: controller.signal }), (error) => controller.abort(error));
+    await withinTime(this.limitOf(definition), () => definition.run(payload, { jobId, traceId, attempt, userId, signal: controller.signal }), (error) => controller.abort(error));
   }
 
   private async reportFailure({ id: jobId, type, payload, userId, traceId }: LostJob, code: string, willRetry: boolean) {

@@ -18,7 +18,7 @@ import { aiRuntimeWith } from "../ai.js";
 import type { Command } from "./stack.js";
 
 /*
- * The API in a process of its own, put together as `server.ts` does it. Unlike
+ * The API in a process of its own, put together as `start.ts` does it. Unlike
  * that one it never reads `.env`, so it cannot reach a real database, model, or
  * source of prices.
  */

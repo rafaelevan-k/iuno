@@ -28,7 +28,7 @@ Setiap percobaan tercatat di `job_attempts`.
 
 ## Pemulihan (`tick`)
 
-Setiap menit `Jobs.tick()`:
+`Jobs.tick()` dipanggil setiap menit oleh `local`, atau oleh jadwal di QStash:
 
 1. mengembalikan job yang pekerjanya hilang ke antrean, atau ke `dead` kalau percobaannya habis;
 2. mengirim ulang pesan untuk job yang terlambat lebih dari 2 menit;
@@ -49,7 +49,9 @@ Timer di dalam proses API. Cukup untuk pengembangan dan satu server yang selalu 
 [Upstash QStash](https://upstash.com/docs/qstash) memanggil API pada waktunya. Ini untuk hosting serverless, yang prosesnya tidak selalu menyala. **Belum pernah dicoba dengan akun Upstash sungguhan.**
 
 1. Isi `JOB_DRIVER=qstash`, `JOB_WORKER_URL` (alamat publik API), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, dan `QSTASH_NEXT_SIGNING_KEY`.
-2. Di konsol Upstash, buat schedule tiap menit (`* * * * *`) dengan metode POST ke `<JOB_WORKER_URL>/v1/jobs/tick`. Tanpa ini, pemulihan dan pekerjaan berkala tidak berjalan. Periksa dulu kuota paketmu; jadwal yang lebih jarang juga aman, hanya lebih lambat memulihkan.
+2. Di konsol Upstash, buat schedule tiap 5 menit (`*/5 * * * *`) dengan metode POST ke `<JOB_WORKER_URL>/v1/jobs/tick`. Tanpa ini, pemulihan dan pekerjaan berkala tidak berjalan. Paket gratis menerima 1.000 pesan sehari: jadwal ini memakai 288, sedangkan tiap menit memakai 1.440. Job biasa tidak menunggu jadwal, karena punya pesannya sendiri.
+
+Satu percobaan berhenti sendiri setelah paling lama 280 detik, karena fungsi di Vercel dihentikan pada detik ke-300. Percobaan itu dihitung gagal dan diulang seperti biasa.
 
 `POST /v1/jobs/run` dan `POST /v1/jobs/tick` tidak memakai sesi. Keduanya hanya menerima pesan dengan tanda tangan QStash yang berlaku untuk isi dan alamat itu. Pesan yang sama yang diputar ulang tetap tidak berefek, karena database yang memutuskan. Endpoint ini hanya ada kalau driver-nya `qstash`.
 
