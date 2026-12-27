@@ -24,4 +24,4 @@ Nama Iuno berasal dari Juno, dewi yang dikaitkan dengan bulan dan uang. Karena i
 
 ## Komponen yang dipakai bersama
 
-`PageHeader` untuk bagian atas halaman, `Figure` dan `HeroAmount` untuk angka, `RisingMoon` dan `Moon` untuk kemajuan, `NightPanel` dan `PhoneSky` untuk halaman di luar aplikasi, `NightPage` untuk halaman berisi satu pesan, `Segmented` untuk pilihan yang langsung mengubah tampilan, serta `EmptyState`, `ErrorState`, dan `PageSkeleton` untuk kondisi halaman.
+`PageHeader` untuk bagian atas halaman, `Figure` dan `HeroAmount` untuk angka, `Term` untuk kata yang menjelaskan dirinya sendiri ([daftar istilah](glossary.md)), `RisingMoon` dan `Moon` untuk kemajuan, `NightPanel` dan `PhoneSky` untuk halaman di luar aplikasi, `NightPage` untuk halaman berisi satu pesan, `Segmented` untuk pilihan yang langsung mengubah tampilan, serta `EmptyState`, `ErrorState`, dan `PageSkeleton` untuk kondisi halaman.

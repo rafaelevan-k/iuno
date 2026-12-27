@@ -145,7 +145,7 @@ describe("the details of a holding", () => {
     await view.user.click(screen.getByRole("button", { name: new RegExp(`^Rincian ${name}`) }));
     return { ...view, panel: screen.getByRole("dialog", { name }) };
   };
-  const figure = (panel: HTMLElement, term: string) => within(panel).getByText(term, { selector: "dt" }).parentElement;
+  const figure = (panel: HTMLElement, term: string) => within(panel).getByText(term, { selector: "dt, dt > button" }).closest("div");
 
   it("explain why a repaid bond counts at its principal", async () => {
     serve({ holdings: [{ ...held, latestUnitPrice: "1000000", priceAsOf: "2026-12-14T17:00:00.000Z", priceSource: "Kemenkeu", maturedOn: "2026-12-15" }] });
@@ -206,7 +206,7 @@ describe("the allocation", () => {
   it("is shown without a comparison when there is no target", async () => {
     await renderPortfolio();
     expect(item("Kas")).toHaveTextContent(/58,54% Rp\s300\.000/);
-    expect(screen.getByText(/Selisih terhadap target muncul setelah ada tujuan aktif/)).toBeVisible();
+    expect(screen.getByText(/muncul setelah ada tujuan aktif/)).toHaveTextContent("Selisih terhadap target muncul setelah ada tujuan aktif");
     expect(screen.getByRole("link", { name: "Buka Tujuan" })).toHaveAttribute("href", "/goals");
   });
 });

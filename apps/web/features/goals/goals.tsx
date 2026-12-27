@@ -159,7 +159,7 @@ function Totals({ goals }: { goals: Goal[] }) {
         <NotYetCounted pending={pending} />
       </div>
       <dl className="m-0 grid gap-x-4 gap-y-5 border-t border-border pt-5 xs:grid-cols-2">
-        <Figure term="Kontribusi yang dibutuhkan per bulan" note={overdue > 0 ? `Belum termasuk ${overdue} tujuan yang tanggalnya sudah lewat` : `Untuk ${goals.length} tujuan aktif`}><Money value={fromMinor(required)} /></Figure>
+        <Figure term="Kontribusi yang dibutuhkan per bulan" explains="required-contribution" note={overdue > 0 ? `Belum termasuk ${overdue} tujuan yang tanggalnya sudah lewat` : `Untuk ${goals.length} tujuan aktif`}><Money value={fromMinor(required)} /></Figure>
         <Figure term="Budget investasi per bulan" note={isPending ? "Memuat…" : isError ? "Belum dapat dimuat" : describeBudget(baseline, required)}><Money value={baseline?.investableBudget} /></Figure>
       </dl>
     </section>

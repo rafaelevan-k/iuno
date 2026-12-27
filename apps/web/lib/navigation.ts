@@ -22,5 +22,6 @@ export const bottomNavigation = ["/dashboard", "/portfolio", "/explore"].flatMap
 
 export const secondaryNavigation: NavigationItem[] = [
   { label: "Pengaturan", href: "/settings", icon: "settings" },
+  { label: "Belajar istilah", href: "/learn", icon: "book" },
   { label: "Kesehatan sistem", href: "/system-health", icon: "activity" },
 ];

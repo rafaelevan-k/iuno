@@ -1,6 +1,7 @@
 "use client";
 
 import type { Recommendation } from "@iuno/contracts";
+import type { TermId } from "@iuno/domain/glossary";
 import Link from "next/link";
 import { useId } from "react";
 import { IconDisc } from "@/components/data/icon-disc";
@@ -10,6 +11,7 @@ import { Icon } from "@/components/icons";
 import { BackLink } from "@/components/page-header";
 import { PageSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
+import { Term } from "@/components/term";
 import { Button } from "@/components/ui/button";
 import { describeHorizon, listNames } from "@/features/explore/labels";
 import { IunoApiError } from "@/lib/api/client";
@@ -43,19 +45,19 @@ export function RecommendationMissing() {
 }
 
 /** `raised` for the parts to act on. The others explain them. */
-function Section({ title, raised = false, children }: { title: string; raised?: boolean; children: React.ReactNode }) {
+function Section({ title, explains, raised = false, children }: { title: string; explains?: TermId; raised?: boolean; children: React.ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className={cn("grid min-w-0 content-start gap-5", raised && "rounded-xl bg-card p-5 shadow-lit sm:p-7")}>
-      <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
+      <h2 id={id} className="m-0 text-section font-strong tracking-title">{explains ? <Term id={explains}>{title}</Term> : title}</h2>
       {children}
     </section>
   );
 }
 
-const Row = ({ term, children }: { term: string; children: React.ReactNode }) => (
+const Row = ({ term, explains, children }: { term: string; explains?: TermId; children: React.ReactNode }) => (
   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-t border-border py-2.5 first:border-t-0">
-    <dt className="text-xs text-muted-foreground">{term}</dt>
+    <dt className="text-xs text-muted-foreground">{explains ? <Term id={explains}>{term}</Term> : term}</dt>
     <dd className="m-0 min-w-0 text-right text-sm wrap-anywhere">{children}</dd>
   </div>
 );
@@ -123,7 +125,7 @@ function Detail({ recommendation }: { recommendation: Recommendation }) {
         </div>
 
         <div className="grid min-w-0 gap-12">
-          <Section title="Keyakinan">
+          <Section title="Keyakinan" explains="confidence">
             <Confidence level={confidence.level} reason="Seberapa lengkap dan baru datanya, bukan peluang untung." />
             <Claims claims={confidence.reasons} {...claims} />
           </Section>
@@ -162,13 +164,13 @@ function RequestFacts({ request: { amount, confirmedFreeCash, horizonMonths, ass
   return (
     <dl className="m-0">
       <Row term="Nominal">{formatMoney(amount)}</Row>
-      <Row term="Kas bebas">{formatMoney(confirmedFreeCash)}</Row>
+      <Row term="Kas bebas" explains="free-cash">{formatMoney(confirmedFreeCash)}</Row>
       {signOf(committedPurchases) > 0 && <Row term="Pembelian lain">{formatMoney(committedPurchases)}</Row>}
-      <Row term="Jangka waktu">{describeHorizon(horizonMonths)}</Row>
-      <Row term="Kelas aset">{assetClasses === null ? "Semua" : listNames(assetClasses.map((assetClass) => INSTRUMENT_CLASS_LABELS[assetClass]))}</Row>
+      <Row term="Jangka waktu" explains="investment-horizon">{describeHorizon(horizonMonths)}</Row>
+      <Row term="Kelas aset" explains="asset-class">{assetClasses === null ? "Semua" : listNames(assetClasses.map((assetClass) => INSTRUMENT_CLASS_LABELS[assetClass]))}</Row>
       {instrumentIds !== null && <Row term="Hanya menilai">{instrumentIds.length} instrumen pilihanmu</Row>}
       {excludedInstrumentIds.length > 0 && <Row term="Dikecualikan">{excludedInstrumentIds.length} instrumen</Row>}
-      {maxRiskLevel !== null && <Row term="Tingkat risiko">Paling tinggi {maxRiskLevel} dari 7</Row>}
+      {maxRiskLevel !== null && <Row term="Tingkat risiko" explains="risk-level">Paling tinggi {maxRiskLevel} dari 7</Row>}
     </dl>
   );
 }

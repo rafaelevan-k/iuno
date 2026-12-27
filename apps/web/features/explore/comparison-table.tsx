@@ -1,9 +1,11 @@
 import type { Instrument, InstrumentComparison, InstrumentMetric, MetricType } from "@iuno/contracts";
+import type { TermId } from "@iuno/domain/glossary";
 import Link from "next/link";
 import { useId } from "react";
 import { InstrumentMark } from "@/components/data/instrument-mark";
 import { PriceQualityBadge } from "@/components/data/price-quality";
 import { Money, Percent, Quantity } from "@/components/data/values";
+import { Term } from "@/components/term";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { isFund, describeInstrument } from "@/lib/asset-classes";
@@ -13,7 +15,7 @@ import { COUPON_SCHEDULES, describeFee, describeHorizon, describeLockUp, describ
 import { describeGap, formatMetric, METRIC_LABELS } from "./metric-labels";
 
 type Compared = InstrumentComparison["instruments"][number];
-type Row = { label: string; note?: string | undefined; cell: (compared: Compared) => React.ReactNode };
+type Row = { label: string; explains?: TermId | undefined; note?: string | undefined; cell: (compared: Compared) => React.ReactNode };
 type Group = { title: string; note?: string; rows: Row[] };
 
 /** Nothing to show, and why. */
@@ -24,9 +26,9 @@ const Absent = ({ title = "Belum diketahui", reason }: { title?: string; reason:
 const Note = ({ children }: { children: React.ReactNode }) => <span className="mt-1 block text-xs font-normal text-muted-foreground">{children}</span>;
 
 /** A fact that somebody has to look up. `show` gets it when it is known. */
-function fact<Key extends keyof Instrument>(key: Key, label: string, show: (value: NonNullable<Instrument[Key]>, instrument: Instrument) => React.ReactNode, note?: string): Row {
+function fact<Key extends keyof Instrument>(key: Key, label: string, show: (value: NonNullable<Instrument[Key]>, instrument: Instrument) => React.ReactNode, { explains, note }: Pick<Row, "explains" | "note"> = {}): Row {
   return {
-    label, note,
+    label, explains, note,
     cell: ({ instrument }) => {
       const value = instrument[key];
       if (value != null) return show(value as NonNullable<Instrument[Key]>, instrument);
@@ -47,21 +49,21 @@ const metric = (type: MetricType): Row => ({
 
 const ONE_CLASS: Record<"bond" | "fund" | "equity", { purpose: Row[]; risk: MetricType[]; result: MetricType[] }> = {
   fund: {
-    purpose: [fact("category", "Kategori", (category) => category), fact("benchmark", "Tolok ukur", (benchmark) => benchmark), fact("horizonMonthsMinimum", "Jangka waktu minimum", describeHorizon)],
+    purpose: [fact("category", "Kategori", (category) => category), fact("benchmark", "Tolok ukur", (benchmark) => benchmark, { explains: "benchmark" }), fact("horizonMonthsMinimum", "Jangka waktu minimum", describeHorizon, { explains: "investment-horizon" })],
     risk: ["volatility_1y", "volatility_3y", "max_drawdown_1y", "max_drawdown_3y"],
     result: ["return_1y", "return_3y", "return_5y", "positive_months_3y", "excess_return_1y", "excess_return_3y"],
   },
   bond: {
     purpose: [
-      fact("maturityDate", "Jatuh tempo", (date) => <time dateTime={date}>{formatDate(date)}</time>),
-      fact("couponRate", "Kupon per tahun", (rate) => <Percent value={rate} fractionDigits={6} />),
+      fact("maturityDate", "Jatuh tempo", (date) => <time dateTime={date}>{formatDate(date)}</time>, { explains: "maturity" }),
+      fact("couponRate", "Kupon per tahun", (rate) => <Percent value={rate} fractionDigits={6} />, { explains: "coupon" }),
       fact("couponsPerYear", "Kupon dibayar", (times) => COUPON_SCHEDULES[times]),
     ],
     risk: ["duration", "rate_rise_effect"],
     result: ["yield_to_maturity", "current_yield"],
   },
   equity: {
-    purpose: [fact("category", "Sektor", (category) => category), fact("horizonMonthsMinimum", "Jangka waktu minimum", describeHorizon)],
+    purpose: [fact("category", "Sektor", (category) => category), fact("horizonMonthsMinimum", "Jangka waktu minimum", describeHorizon, { explains: "investment-horizon" })],
     risk: ["volatility_1y", "volatility_3y", "max_drawdown_1y", "max_drawdown_3y", "debt_to_equity"],
     result: ["return_1y", "return_3y", "return_5y"],
   },
@@ -75,8 +77,8 @@ function groupsFor(assetClass: Instrument["assetClass"]): Group[] {
   return [
     { title: "Tujuan dan jangka waktu", rows: purpose },
     { title: "Risiko", rows: [
-      fact("riskLevel", "Tingkat risiko", (level) => `${level} dari 7`, "1 paling rendah"),
-      ...(assetClass === "corporate_bond" ? [fact("rating", "Rating", (rating) => rating)] : []),
+      fact("riskLevel", "Tingkat risiko", (level) => `${level} dari 7`, { explains: "risk-level", note: "1 paling rendah" }),
+      ...(assetClass === "corporate_bond" ? [fact("rating", "Rating", (rating) => rating, { explains: "credit-rating" })] : []),
       ...risk.map(metric),
     ] },
     kind === "bond"
@@ -90,8 +92,8 @@ function groupsFor(assetClass: Instrument["assetClass"]): Group[] {
     ] },
     { title: "Likuiditas", rows: [
       fact("liquidity", "Bisa dijual", ({ access, notes }) => <>{LIQUIDITY_ACCESS[access]}{notes && <Note>{notes}</Note>}</>),
-      fact("liquidity", "Uang diterima", describeSettlement),
-      fact("liquidity", "Tidak bisa dijual selama", describeLockUp),
+      fact("liquidity", "Uang diterima", describeSettlement, { explains: "settlement" }),
+      fact("liquidity", "Tidak bisa dijual selama", describeLockUp, { explains: "lock-up" }),
       ...(kind === "equity" ? [metric("daily_traded_value")] : []),
     ] },
     { title: "Pembelian", rows: [
@@ -109,7 +111,7 @@ function groupsFor(assetClass: Instrument["assetClass"]): Group[] {
           {metadata.status === "partial" && <Note>{describeMissing(metadata.missing)}</Note>}
         </>
       ) },
-      { label: isFund(assetClass) ? "NAB terakhir" : "Harga terakhir", cell: ({ instrument: { price } }) => (
+      { label: isFund(assetClass) ? "NAB terakhir" : "Harga terakhir", explains: isFund(assetClass) ? "net-asset-value" : "stale-price", cell: ({ instrument: { price } }) => (
         <>
           {price !== null && <span className="mb-2 block"><Money value={price.unitPrice} fractionDigits={8} /></span>}
           <PriceQualityBadge quality={price?.quality ?? "unavailable"} />
@@ -158,10 +160,10 @@ export function ComparisonTable({ instruments, onRemove }: { instruments: Compar
               {/* The names again for the eye: on a phone the top of the table is long gone. */}
               {instruments.map(({ instrument }) => <td key={instrument.id} className="min-w-44 border-t border-border px-4 pt-9 pb-3 align-bottom text-xs leading-relaxed text-muted-foreground"><span aria-hidden="true" className="line-clamp-2">{index > 0 && instrument.name}</span></td>)}
             </tr>
-            {rows.map(({ label, note: explanation, cell }) => (
+            {rows.map(({ label, explains, note: explanation, cell }) => (
               <tr key={label}>
                 <th scope="row" className={cn(sticky, "border-t py-3.5 align-top text-xs leading-relaxed font-normal text-muted-foreground")}>
-                  <span className="text-sm text-foreground">{label}</span>{explanation && <span className="mt-1 block">{explanation}</span>}
+                  <span className="text-sm text-foreground">{explains ? <Term id={explains}>{label}</Term> : label}</span>{explanation && <span className="mt-1 block">{explanation}</span>}
                 </th>
                 {instruments.map((compared) => <td key={compared.instrument.id} className="min-w-44 border-t border-border px-4 py-3.5 align-top leading-relaxed wrap-anywhere">{cell(compared)}</td>)}
               </tr>

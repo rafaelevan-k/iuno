@@ -1,10 +1,12 @@
 import type { FinancialBaseline } from "@iuno/contracts";
 import { formatDecimal, parseDecimal } from "@iuno/domain/decimal";
 import { DEFAULT_EMERGENCY_FUND_FLOOR_MONTHS, evaluateCashBufferGate, type CashGateResult } from "@iuno/domain/gates";
+import type { TermId } from "@iuno/domain/glossary";
 import { MONEY_FRACTION_DIGITS } from "@iuno/domain/portfolio";
 import Link from "next/link";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
+import { Term } from "@/components/term";
 import { Button } from "@/components/ui/button";
 import { describeApiError } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/format";
@@ -46,10 +48,10 @@ function describe({ reasons, availableCashMinor, missingCashMinor, emergencyFund
   ];
 }
 
-function Row({ term, note, minus = false, className, value }: { term: string; note?: string | undefined; minus?: boolean; className?: string; value: string | null }) {
+function Row({ term, explains, note, minus = false, className, value }: { term: string; explains?: TermId; note?: string | undefined; minus?: boolean; className?: string; value: string | null }) {
   return (
     <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 text-sm", className)}>
-      <dt className="text-muted-foreground">{term}</dt>
+      <dt className="text-muted-foreground">{explains ? <Term id={explains}>{term}</Term> : term}</dt>
       <dd className="m-0 text-right font-strong">{minus && value !== null && <span aria-hidden="true">− </span>}{minus && value !== null && <span className="sr-only">Dikurangi </span>}<Money value={value} /></dd>
       {note && <dd className="col-span-full m-0 text-xs leading-relaxed text-muted-foreground">{note}</dd>}
     </div>
@@ -72,10 +74,10 @@ export function InvestableCash({ amounts, baseline, financesPage, className }: {
       <h2 id="investable-heading" className="m-0 text-section font-strong tracking-title">Dana yang bisa diinvestasikan</h2>
       <dl className="m-0 grid gap-3">
         <Row term="Nominal yang diminta" value={amount || null} />
-        <Row term="Kas bebas" value={usableMinor === null ? null : fromMinor(usableMinor)} note={need > BigInt(0) ? `Sudah dikurangi kebutuhan likuiditas ${rupiah(need)} dari kondisi keuanganmu` : undefined} />
+        <Row term="Kas bebas" explains="free-cash" value={usableMinor === null ? null : fromMinor(usableMinor)} note={need > BigInt(0) ? `Sudah dikurangi kebutuhan likuiditas ${rupiah(need)} dari kondisi keuanganmu` : undefined} />
         <Row className="border-t border-border pt-3" term="Yang lebih kecil dari keduanya" value={amount === "" || usableMinor === null ? null : fromMinor(toMinor(amount) < usableMinor ? toMinor(amount) : usableMinor)} />
         <Row minus term="Pembelian lain" value={committedPurchases || "0"} />
-        <Row minus term="Cadangan kas" value={settings.data?.cashBuffer ?? null} note="Batas dari pengaturanmu" />
+        <Row minus term="Cadangan kas" explains="cash-buffer" value={settings.data?.cashBuffer ?? null} note="Batas dari pengaturanmu" />
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border pt-4">
           <dt className="text-sm font-strong">Bisa diinvestasikan</dt>
           <dd className="m-0 text-[clamp(1.75rem,1.4rem+1.2vw,2.25rem)] leading-tight font-semibold tracking-hero text-moonlight"><Money value={result && fromMinor(result.availableCashMinor)} /></dd>

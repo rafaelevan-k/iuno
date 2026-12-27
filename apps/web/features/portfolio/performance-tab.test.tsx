@@ -45,7 +45,9 @@ async function open(search = "") {
 }
 
 const chart = () => screen.findByRole("img", { name: /^Nilai portofolio dibanding setoran bersih/ });
-const figure = (term: string) => screen.getByText(term, { selector: "dt" }).parentElement?.textContent?.replace(/\s/g, " ");
+/** The name of a figure can be a button that explains it. */
+const NAME = { selector: "dt, dt > button" };
+const figure = (term: string) => screen.getByText(term, NAME).closest("div")?.textContent?.replace(/\s/g, " ");
 const legend = () => within(screen.getByRole("list", { name: "Keterangan garis" })).getAllByRole("listitem").map(({ textContent }) => textContent);
 
 beforeEach(() => { requested = []; });
@@ -126,7 +128,7 @@ describe("the performance tab", () => {
     const { container } = await open();
     expect(screen.getByText("Belum ada kinerja untuk dihitung")).toBeInTheDocument();
     expect(screen.queryByRole("definition", { name: "Return" })).toBeNull();
-    expect(screen.queryByText("Return", { selector: "dt" })).toBeNull();
+    expect(screen.queryByText("Return", NAME)).toBeNull();
     await expectNoAxeViolations(container);
   });
 

@@ -46,9 +46,9 @@ function Totals({ summary, updating }: { summary: PortfolioSummary; updating: bo
       </div>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 xl:grid-cols-4">
         <Figure term="Kas tercatat"><Money value={summary.cashBalance} /></Figure>
-        <Figure term="Modal tercatat" note="Untuk unit yang masih dimiliki"><Money value={summary.investedAmount} /></Figure>
-        <Figure term="Laba/rugi belum terealisasi" note="Memakai harga terakhir"><Money signed value={summary.unrealizedPnl} /></Figure>
-        <Figure term="Laba/rugi terealisasi" note="Dari unit yang sudah dijual"><Money signed value={summary.realizedPnl} /></Figure>
+        <Figure term="Modal tercatat" explains="cost-basis" note="Untuk unit yang masih dimiliki"><Money value={summary.investedAmount} /></Figure>
+        <Figure term="Laba/rugi belum terealisasi" explains="unrealized-gain" note="Memakai harga terakhir"><Money signed value={summary.unrealizedPnl} /></Figure>
+        <Figure term="Laba/rugi terealisasi" explains="realized-gain" note="Dari unit yang sudah dijual"><Money signed value={summary.realizedPnl} /></Figure>
       </dl>
     </section>
   );

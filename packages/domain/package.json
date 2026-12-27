@@ -36,6 +36,10 @@
       "types": "./dist/gates/index.d.ts",
       "import": "./dist/gates/index.js"
     },
+    "./glossary": {
+      "types": "./dist/glossary/index.d.ts",
+      "import": "./dist/glossary/index.js"
+    },
     "./goals": {
       "types": "./dist/goals/index.d.ts",
       "import": "./dist/goals/index.js"

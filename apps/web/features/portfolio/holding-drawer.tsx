@@ -34,10 +34,10 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
         <Figures>
           <Figure term="Nilai sekarang"><Money value={holding.currentValue} /></Figure>
           <Figure term="Porsi portofolio"><Percent value={holding.allocationPercent} /></Figure>
-          <Figure term="Unit"><Quantity value={holding.quantity} /></Figure>
+          <Figure term="Unit" explains="unit"><Quantity value={holding.quantity} /></Figure>
           <Figure term="Harga per unit"><Money value={holding.latestUnitPrice} fractionDigits={8} /></Figure>
-          <Figure term="Modal"><Money value={holding.costBasis} /></Figure>
-          <Figure term="Biaya rata-rata per unit"><Money value={holding.averageUnitCost} fractionDigits={4} /></Figure>
+          <Figure term="Modal" explains="cost-basis"><Money value={holding.costBasis} /></Figure>
+          <Figure term="Biaya rata-rata per unit" explains="average-cost"><Money value={holding.averageUnitCost} fractionDigits={4} /></Figure>
         </Figures>
         <Note>Nilai adalah unit dikali harga per unit. Modal sudah termasuk biaya dan pajak pembelian.</Note>
       </Section>
@@ -54,14 +54,14 @@ export function HoldingDrawer({ holding, incomeAndCosts }: { holding: PortfolioH
       </Section>
       <Section title="Laba/rugi">
         <Figures>
-          <Figure term="Belum terealisasi" note="Nilai sekarang dikurangi modal"><Money signed value={holding.unrealizedPnl} /></Figure>
-          <Figure term="Terealisasi" note="Dari unit yang sudah dijual"><Money signed value={holding.realizedPnl} /></Figure>
+          <Figure term="Belum terealisasi" explains="unrealized-gain" note="Nilai sekarang dikurangi modal"><Money signed value={holding.unrealizedPnl} /></Figure>
+          <Figure term="Terealisasi" explains="realized-gain" note="Dari unit yang sudah dijual"><Money signed value={holding.realizedPnl} /></Figure>
         </Figures>
       </Section>
       <Section title="Pendapatan dan biaya">
         <Figures>
-          <Figure term="Dividen"><Money value={incomeAndCosts.dividends} /></Figure>
-          <Figure term="Kupon"><Money value={incomeAndCosts.coupons} /></Figure>
+          <Figure term="Dividen" explains="dividend"><Money value={incomeAndCosts.dividends} /></Figure>
+          <Figure term="Kupon" explains="coupon"><Money value={incomeAndCosts.coupons} /></Figure>
           <Figure term="Biaya"><Money value={incomeAndCosts.fees} /></Figure>
           <Figure term="Pajak"><Money value={incomeAndCosts.taxes} /></Figure>
         </Figures>
