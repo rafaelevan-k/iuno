@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, max, or, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { jobAttempts, jobs } from "../schema/core.js";
@@ -128,6 +128,97 @@ export class JobRepository {
       .orderBy(asc(jobs.runAfter))
       .limit(limit);
     return rows.map(({ id }) => id);
+  }
+}
+
+export type JobCounts = { waiting: number; running: number; retrying: number; overdue: number; dead: number };
+/** Without the payload: whoever looks at failures does not need to know about what. */
+export type DeadJobRow = Pick<typeof jobs.$inferSelect, "id" | "type" | "errorCode" | "attempts"> & { failedAt: Date; recoveredAt: Date | null };
+
+/** What one user may see of the jobs, and start again: their own, and those for the data that everyone shares. */
+export class JobOverviewRepository {
+  constructor(
+    private readonly db: IunoDatabase,
+    readonly userId: string,
+  ) {}
+
+  async count({ overdueMs }: { overdueMs: number }): Promise<JobCounts> {
+    const isQueued = sql`${jobs.status} = 'queued'`;
+    const countWhere = (condition: ReturnType<typeof sql>) => sql`count(*) filter (where ${condition})`.mapWith(Number);
+    const [row] = await this.db
+      .select({
+        waiting: countWhere(isQueued),
+        running: countWhere(sql`${jobs.status} = 'running'`),
+        retrying: countWhere(sql`${isQueued} and ${jobs.attempts} > 0`),
+        overdue: countWhere(sql`${isQueued} and ${jobs.runAfter} < ${inMs(-overdueMs)}`),
+        dead: countWhere(sql`${jobs.status} = 'dead'`),
+      })
+      .from(jobs)
+      .where(this.isVisible());
+    return row!;
+  }
+
+  /** When a job of this type was last accepted. */
+  async findLastStart(type: string): Promise<Date | null> {
+    const [row] = await this.db.select({ at: max(jobs.createdAt) }).from(jobs).where(and(this.isVisible(), eq(jobs.type, type)));
+    return row?.at ?? null;
+  }
+
+  /** The newest first. Work in `recurring` makes up for an earlier failure when it succeeds later for everything. */
+  async listDead({ limit, recurring }: { limit: number; recurring: readonly string[] }): Promise<DeadJobRow[]> {
+    const rows = await this.db
+      .select({
+        id: jobs.id, type: jobs.type, errorCode: jobs.errorCode, attempts: jobs.attempts, failedAt: jobs.finishedAt,
+        // Written out: Drizzle leaves the table out of a column here, which would then be one of `later`.
+        recoveredAt: sql<string | null>`(
+          select min(later.finished_at) from ${jobs} as later
+          where later.type = jobs.type and later.status = 'succeeded' and later.finished_at > jobs.finished_at
+            and later.payload = '{}'::jsonb and (later.user_id is null or later.user_id = jobs.user_id)
+        )`,
+      })
+      .from(jobs)
+      .where(and(this.isVisible(), eq(jobs.status, "dead")))
+      .orderBy(desc(jobs.finishedAt), desc(jobs.id))
+      .limit(limit);
+    return rows.map(({ failedAt, recoveredAt, ...row }) => ({ ...row, failedAt: failedAt!, recoveredAt: recoveredAt === null || !recurring.includes(row.type) ? null : new Date(recoveredAt) }));
+  }
+
+  async find(id: string): Promise<(Pick<typeof jobs.$inferSelect, "id" | "type" | "status" | "errorCode" | "finishedAt">) | undefined> {
+    const [row] = await this.db
+      .select({ id: jobs.id, type: jobs.type, status: jobs.status, errorCode: jobs.errorCode, finishedAt: jobs.finishedAt })
+      .from(jobs)
+      .where(and(this.isVisible(), eq(jobs.id, id)));
+    return row;
+  }
+
+  /** The newest job of a type: whether it is still going on, and when it was accepted and ended. */
+  async findLatest(type: string): Promise<{ isUnderWay: boolean; createdAt: Date; finishedAt: Date | null } | undefined> {
+    const [row] = await this.db
+      .select({
+        // One that failed and waits for its next try keeps nobody from asking now.
+        isUnderWay: sql<boolean>`${jobs.status} = 'running' or (${jobs.status} = 'queued' and ${jobs.attempts} = 0)`,
+        createdAt: jobs.createdAt,
+        finishedAt: jobs.finishedAt,
+      })
+      .from(jobs)
+      .where(and(this.isVisible(), eq(jobs.type, type)))
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+      .limit(1);
+    return row;
+  }
+
+  /** Allows a job that was given up one more attempt. False when it is not given up any more. */
+  async revive(id: string): Promise<boolean> {
+    const revived = await this.db
+      .update(jobs)
+      .set({ status: "queued", maxAttempts: sql`${jobs.attempts} + 1`, runAfter: sql`now()`, finishedAt: null })
+      .where(and(this.isVisible(), eq(jobs.id, id), eq(jobs.status, "dead")))
+      .returning({ id: jobs.id });
+    return revived.length > 0;
+  }
+
+  private isVisible() {
+    return or(isNull(jobs.userId), eq(jobs.userId, this.userId));
   }
 }
 

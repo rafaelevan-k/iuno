@@ -138,16 +138,20 @@ const problemDefinitions = {
 export class ApiError extends Error {
   readonly code: ProblemCode;
   readonly issues: ValidationIssue[] | undefined;
+  /** Sent as `Retry-After`. */
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(
     code: ProblemCode,
     detail?: string,
     issues?: ValidationIssue[],
+    { retryAfterSeconds }: { retryAfterSeconds?: number } = {},
   ) {
     super(detail ?? problemDefinitions[code].defaultDetail);
     this.name = "ApiError";
     this.code = code;
     this.issues = issues;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -210,6 +214,7 @@ export const errorHandler: ErrorRequestHandler = (
     ...(apiError.issues === undefined ? {} : { errors: apiError.issues }),
   };
 
+  if (apiError.retryAfterSeconds !== undefined) response.set("Retry-After", String(apiError.retryAfterSeconds));
   response
     .status(definition.status)
     .type("application/problem+json")

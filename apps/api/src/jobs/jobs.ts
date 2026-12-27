@@ -23,6 +23,18 @@ export interface JobQueue {
   enqueue(job: EnqueueJob): Promise<{ id: string; created: boolean }>;
 }
 
+/** Whether trying a job again by hand can help. `ask_again`: whoever waited for it was told, and starts it anew. */
+export type JobRetry = "available" | "ask_again" | "pointless";
+
+export interface FailedJobs {
+  retryOf(type: string, errorCode: string | null): JobRetry;
+  /** Starts a job that was made ready again. */
+  startAgain(jobId: string): Promise<void>;
+}
+
+/** The job itself is wrong, so the same one fails again. */
+const LASTING_FAILURES: ReadonlySet<string | null> = new Set(["INVALID_PAYLOAD", "NO_OWNER", "UNKNOWN_TYPE"]);
+
 export type JobOutcome = "succeeded" | "retrying" | "dead" | "superseded" | "skipped";
 
 /** Time after its deadline in which a worker can still report. */
@@ -35,7 +47,7 @@ const OVERDUE_MS = 120_000;
  * makes a message that arrives twice harmless, and `tick` makes up for one that
  * never arrives.
  */
-export class Jobs implements JobQueue {
+export class Jobs implements JobQueue, FailedJobs {
   private readonly dispatcher: JobDispatcher;
   private readonly definitions: ReadonlyMap<string, JobDefinition>;
 
@@ -81,6 +93,16 @@ export class Jobs implements JobQueue {
       return "retrying";
     }
     return await repository.succeed(job.id, job.attempt) ? "succeeded" : "superseded";
+  }
+
+  retryOf(type: string, errorCode: string | null): JobRetry {
+    const definition = this.definitions.get(type);
+    if (definition === undefined || LASTING_FAILURES.has(errorCode)) return "pointless";
+    return definition.onFailure === undefined ? "available" : "ask_again";
+  }
+
+  async startAgain(jobId: string): Promise<void> {
+    await this.dispatch(jobId, 0);
   }
 
   /** Picks up what got stuck and starts what is due. Call it regularly; calling it twice does no harm. */

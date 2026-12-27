@@ -56,6 +56,7 @@ Harga yang terlambat disimpan untuk tanggalnya sendiri dan tidak menggantikan ha
 - **Batas waktu** 10 detik per permintaan, dengan satu percobaan ulang untuk gangguan sesaat.
 - **Jeda (circuit breaker):** setelah tiga kegagalan berturut-turut, sumber itu dibiarkan satu jam. Setelahnya satu kegagalan cukup untuk memulai jeda berikutnya. Hitungannya ada di database, jadi tetap benar setelah server dinyalakan ulang.
 - **Arsip:** setiap jawaban disimpan apa adanya di `data_fetches` selama 90 hari, bersama hasilnya.
+- **`GET /v1/data-health`** merangkum umur dan kualitasnya per sumber, dan `POST /v1/data-health/refresh` meminta harga sekarang ([health.md](health.md)).
 - **`GET /v1/data-sources`** menampilkan keadaan tiap sumber, harga yang usang atau belum ada, dan harga yang ditahan. Harga yang ditahan hilang dari daftar setelah kamu mencatat harganya sendiri.
 
 ### Isi dari luar adalah data

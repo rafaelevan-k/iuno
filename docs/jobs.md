@@ -16,7 +16,7 @@ Pekerjaan yang lama atau berkala tidak dijalankan saat pengguna menunggu jawaban
 | `queued` | Menunggu waktunya, termasuk menunggu percobaan ulang |
 | `running` | Sedang dikerjakan sampai paling lambat `locked_until` |
 | `succeeded` | Selesai. Dihapus setelah 7 hari |
-| `dead` | Menyerah (dead letter). Disimpan 90 hari supaya bisa diperiksa |
+| `dead` | Menyerah (dead letter). Disimpan 90 hari supaya bisa diperiksa dan [dicoba lagi](health.md) |
 
 Setiap percobaan tercatat di `job_attempts`.
 
