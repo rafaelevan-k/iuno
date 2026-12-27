@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
+import { formatMoneyInput } from "@/lib/money-input";
 import { MoneyInput } from "./money-input";
 
 function open(initial = "") {
@@ -75,6 +76,14 @@ describe("typing", () => {
     await user.keyboard("{Delete}");
     expect(input).toHaveValue("23.467");
     expect(input.selectionStart).toBe(4); // 23.4|67
+  });
+
+  // As autofill, dictation, and keyboards with suggestions do.
+  it.each(["325000", "350000"])("takes %s whole when it replaces an amount at once", (text) => {
+    const { input, value } = open("350000");
+    fireEvent.input(input, { target: { value: text }, inputType: "insertText" });
+    expect(input).toHaveValue(formatMoneyInput(text));
+    expect(value()).toBe(text);
   });
 
   it("drops a comma without digits when leaving", async () => {
