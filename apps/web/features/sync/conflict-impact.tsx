@@ -1,4 +1,5 @@
 import type { SyncConflictPreview } from "@iuno/contracts";
+import { ScrollArea } from "@/components/data/scroll-area";
 import { Money, Quantity } from "@/components/data/values";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,7 +30,7 @@ function Impact({ preview: { cashBefore, cashAfter, holdings } }: { preview: Syn
   ];
   if (rows.length === 0) return <p className="m-0 max-w-[68ch] text-sm leading-relaxed">Kas dan unitmu tetap sama, versi mana pun yang kamu pilih.</p>;
   return (
-    <table aria-label="Dampak versi perangkat" className="w-full border-separate border-spacing-0 text-sm">
+    <ScrollArea label="Dampak versi perangkat"><table aria-label="Dampak versi perangkat" className="w-full border-separate border-spacing-0 text-sm">
       <thead><tr>{["Yang berubah", "Sekarang", "Dengan versi perangkat"].map((column) => <th key={column} scope="col" className="px-2 py-2 text-right text-xs font-normal text-muted-foreground first:pl-0 first:text-left last:pr-0">{column}</th>)}</tr></thead>
       <tbody>
         {rows.map(({ label, before, after }) => (
@@ -40,6 +41,6 @@ function Impact({ preview: { cashBefore, cashAfter, holdings } }: { preview: Syn
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></ScrollArea>
   );
 }

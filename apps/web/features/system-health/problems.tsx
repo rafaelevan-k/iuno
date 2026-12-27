@@ -9,7 +9,7 @@ import type { Pending } from "@/lib/offline/pending";
 import { AI_SETTINGS_PAGE, DATA_SOURCES_PAGE } from "@/lib/settings-address";
 import { reasonForAiFailure, wordsForJob } from "./job-words";
 
-export const LINK = "text-iuno-blue-soft underline-offset-4 hover:underline";
+export const LINK = "text-iuno-blue-soft underline underline-offset-4";
 export const FAILED_JOBS = "failed-jobs";
 
 export type Area = "prices" | "jobs" | "sync" | "ai";

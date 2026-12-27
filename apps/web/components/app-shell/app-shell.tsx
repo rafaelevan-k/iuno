@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Moon } from "@/components/data/moon";
 import { Icon } from "@/components/icons";
 import { Stars, useDayPart } from "@/components/sky";
@@ -42,27 +42,41 @@ function BottomLink({ item: { href, icon, label, shortLabel }, pathname }: { ite
   return <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined}><Icon name={icon} />{shortLabel ?? label}</Link>;
 }
 
+/** The link that opened this page may have gone with the page before it. The focus then starts at the new page, not at the menu. */
+function KeepFocus({ main, pathname }: { main: React.RefObject<HTMLElement | null>; pathname: string }) {
+  const opened = useRef(pathname);
+  useEffect(() => {
+    if (opened.current === pathname) return;
+    opened.current = pathname;
+    if (document.activeElement === document.body) main.current?.focus({ preventScroll: true });
+  }, [main, pathname]);
+  return null;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const dayPart = useDayPart();
+  const main = useRef<HTMLElement>(null);
   const [firstHalf, secondHalf] = [bottomNavigation.slice(0, 2), bottomNavigation.slice(2)];
 
   return (
     <div className={styles.shell} data-part={dayPart}>
+      <a href="#main" className={styles.skip} onClick={(event) => { event.preventDefault(); main.current?.focus(); }}>Lewati ke isi halaman</a>
+      <KeepFocus main={main} pathname={pathname} />
       <div className={styles.side}>
         <header className={styles.bar}>
           <Link className={styles.brand} href="/dashboard" aria-label="Iuno, ke Ringkasan"><Moon share={0.3} />Iuno</Link>
           <AddTransaction className={styles.add}><Icon name="plus" />Catat transaksi</AddTransaction>
           <CommandPalette>
-            <button type="button" className={styles.find} aria-label="Cari" aria-keyshortcuts="Control+K Meta+K"><Icon name="search" /><span aria-hidden="true">Cari<kbd>Ctrl K</kbd></span></button>
+            <button type="button" className={styles.find} aria-label="Cari" aria-keyshortcuts="Control+K Meta+K"><Icon name="search" /><span aria-hidden="true">Cari</span></button>
           </CommandPalette>
           <Notifications />
         </header>
         <aside className={styles.sidebar}><Navigation pathname={pathname} /></aside>
       </div>
 
-      <main className={styles.main}>
+      <main ref={main} id="main" tabIndex={-1} className={styles.main}>
         {/* The same sky as over the Dashboard, only fainter. */}
         <div aria-hidden="true" className={styles.sky}><Stars className="opacity-40!" /></div>
         <ConnectionNote className={styles.connection} />

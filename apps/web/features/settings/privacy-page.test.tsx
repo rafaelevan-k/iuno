@@ -59,7 +59,7 @@ describe("consents", () => {
     const { state, user } = start({ consents: ["disclaimer"] });
     const privacy = await consent("Pemberitahuan privasi");
     expect(privacy.getByText("Belum diberikan")).toBeVisible();
-    await user.click(privacy.getByRole("button", { name: "Setujui Pemberitahuan privasi" }));
+    await user.click(privacy.getByRole("button", { name: "Baca dan setujui: Pemberitahuan privasi" }));
     const asking = await dialog("Setujui pemberitahuan privasi?");
     expect(await asking.findByText("Teks privasi untuk test.")).toBeVisible();
     await user.click(asking.getByRole("button", { name: "Setujui" }));
@@ -72,7 +72,7 @@ describe("consents", () => {
     const privacy = await consent("Pemberitahuan privasi");
     expect(privacy.getByText("Teksnya berubah")).toBeVisible();
     expect(privacy.getByText("Teksnya berubah sejak itu, jadi persetujuanmu belum berlaku lagi.")).toBeVisible();
-    expect(privacy.getByRole("button", { name: "Setujui Pemberitahuan privasi" })).toHaveTextContent("Baca dan setujui");
+    expect(privacy.getByRole("button", { name: "Baca dan setujui: Pemberitahuan privasi" })).toHaveTextContent("Baca dan setujui");
   });
 
   it("shows whom the user agreed to earlier under the name that the server knows", async () => {

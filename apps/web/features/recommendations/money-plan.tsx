@@ -8,7 +8,7 @@ import { isFund, describeInstrument } from "@/lib/asset-classes";
 import { formatNumber } from "@/lib/format";
 import { sum, toMinor } from "./purchase-amounts";
 
-const figures = "m-0 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4";
+const figures = "m-0 grid gap-x-4 gap-y-5 2xs:grid-cols-2 md:grid-cols-4";
 
 /** How many whole lots, for what is not bought by amount. */
 function lotsOf({ quantity, lotSize }: RecommendedPurchase): string | null {
@@ -55,7 +55,7 @@ export function MoneyPlan({ recommendation: { request, investableCash, remaining
       {saving !== null && (
         <div className="grid gap-4 rounded-lg bg-crater/50 p-4 xs:p-5">
           <h3 className="m-0 text-lg font-strong wrap-anywhere">{saving.instrument === null ? "Untuk dana darurat" : `Untuk ${saving.instrument.name}`}</h3>
-          <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3">
+          <dl className="m-0 grid gap-x-4 gap-y-5 2xs:grid-cols-2 md:grid-cols-3">
             <Figure term="Harus tersedia"><Money value={saving.requiredAmount} /></Figure>
             <Figure term="Masih kurang"><Money value={saving.missingAmount} /></Figure>
             <Figure term="Perkiraan waktu">{saving.months === null ? "Belum bisa diperkirakan" : describeMonths(saving.months)}</Figure>

@@ -63,7 +63,7 @@ export function RiskResult({ assessment, focusTitle }: RiskResultProps) {
                 <p className="m-0 ml-auto text-sm tabular-nums">{scores[dimension]} <span className="text-muted-foreground">dari 100</span></p>
               </div>
               {/* The number next to the label says the same. */}
-              <div aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-iuno-blue-soft/15">
+              <div aria-hidden="true" className="bar-track h-2 overflow-hidden rounded-pill bg-crater">
                 <div className={cn("h-full rounded-pill", setsLimit(dimension) ? "bg-iuno-blue-soft" : "bg-iuno-blue-soft/50")} style={{ width: `${scores[dimension]}%` }} />
               </div>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{DIMENSIONS[dimension].meaning}</p>

@@ -8,7 +8,7 @@ export function PasswordInput({ id, ...props }: Omit<React.ComponentProps<typeof
   return (
     <div className="flex gap-2">
       <Input id={id} {...props} type={isVisible ? "text" : "password"} autoCapitalize="none" spellCheck={false} />
-      <Button variant="ghost" className="shrink-0" aria-controls={id} aria-pressed={isVisible} aria-label="Tampilkan password" onClick={() => setIsVisible(!isVisible)}>{isVisible ? "Sembunyikan" : "Lihat"}</Button>
+      <Button variant="ghost" className="shrink-0" aria-controls={id} aria-label={isVisible ? "Sembunyikan password" : "Lihat password"} onClick={() => setIsVisible(!isVisible)}>{isVisible ? "Sembunyikan" : "Lihat"}</Button>
     </div>
   );
 }

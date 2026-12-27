@@ -44,7 +44,7 @@ function Totals({ summary, updating }: { summary: PortfolioSummary; updating: bo
         <p className="m-0 text-xs text-muted-foreground">Per <DateTime value={summary.asOf} />, dari {summary.transactionCount} transaksi aktif</p>
         <NotYetCounted pending={pending} />
       </div>
-      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 xl:grid-cols-4">
+      <dl className="m-0 grid gap-x-4 gap-y-5 border-t border-border pt-5 2xs:grid-cols-2 xl:grid-cols-4">
         <Figure term="Kas tercatat"><Money value={summary.cashBalance} /></Figure>
         <Figure term="Modal tercatat" explains="cost-basis" note="Untuk unit yang masih dimiliki"><Money value={summary.investedAmount} /></Figure>
         <Figure term="Laba/rugi belum terealisasi" explains="unrealized-gain" note="Memakai harga terakhir"><Money signed value={summary.unrealizedPnl} /></Figure>

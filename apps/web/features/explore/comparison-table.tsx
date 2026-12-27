@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId } from "react";
 import { InstrumentMark } from "@/components/data/instrument-mark";
 import { PriceQualityBadge } from "@/components/data/price-quality";
+import { ScrollArea } from "@/components/data/scroll-area";
 import { Money, Percent, Quantity } from "@/components/data/values";
 import { Term } from "@/components/term";
 import { Badge } from "@/components/ui/badge";
@@ -130,7 +131,7 @@ export function ComparisonTable({ instruments, onRemove }: { instruments: Compar
   const caption = useId();
   const groups = groupsFor(instruments[0]!.instrument.assetClass);
   return (
-    <div role="region" aria-labelledby={caption} tabIndex={0} className="overflow-x-auto rounded-xl bg-card shadow-lit focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+    <ScrollArea aria-labelledby={caption} className="rounded-xl bg-card shadow-lit">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption id={caption} className="sr-only">Perbandingan instrumen</caption>
         <thead>
@@ -171,6 +172,6 @@ export function ComparisonTable({ instruments, onRemove }: { instruments: Compar
           </tbody>
         ))}
       </table>
-    </div>
+    </ScrollArea>
   );
 }

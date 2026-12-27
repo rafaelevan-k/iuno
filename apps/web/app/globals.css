@@ -9,7 +9,9 @@
  * - In a CSS Module, add `@reference` to this file, then use var(--color-*),
  *   var(--text-*), --spacing(n) and --alpha(var(--color-*) / n%).
  * - Breakpoints: `@media (width < theme(--breakpoint-md))` for narrower
- *   screens, matching Tailwind's `max-md:`. Do not write other widths.
+ *   screens, matching Tailwind's `max-md:`. Do not write other widths. They are
+ *   in rem, so a larger font size in the browser gets the layout of a narrower
+ *   screen. Every screen is wider than `2xs`, unless its text is enlarged.
  */
 @theme static {
   /* Moonlit night: every product screen */
@@ -137,12 +139,13 @@
   }
 
   --breakpoint-*: initial;
-  --breakpoint-xs: 420px;
-  --breakpoint-sm: 600px;
-  --breakpoint-md: 720px;
-  --breakpoint-lg: 860px;
-  --breakpoint-xl: 1040px;
-  --breakpoint-2xl: 1180px;
+  --breakpoint-2xs: 17rem;
+  --breakpoint-xs: 26.25rem;
+  --breakpoint-sm: 37.5rem;
+  --breakpoint-md: 45rem;
+  --breakpoint-lg: 53.75rem;
+  --breakpoint-xl: 65rem;
+  --breakpoint-2xl: 73.75rem;
 }
 
 /* Registered, so that the sky can change gradually. */
@@ -250,6 +253,14 @@
   }
 }
 
+/* What a bar is drawn in. A contrast theme would leave nothing of it. */
+@utility bar-track {
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
 /*
  * Touch screens get 44px targets. Components in components/ui carry data-slot
  * and size their own target. Links inside running text stay inline, so the
@@ -281,5 +292,56 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * A contrast theme of the system replaces every color and drops backgrounds
+ * and shadows. What only those say here is said with a line, or in the colors
+ * of that theme. Drawings keep their own colors, so charts and bars get those
+ * of the theme through the tokens.
+ */
+@media (forced-colors: active) {
+  :root {
+    --color-foreground: CanvasText;
+    --color-moon-muted: CanvasText;
+    --color-moon-muted-bright: CanvasText;
+    --color-moon-dim: CanvasText;
+    --color-iuno-blue: Highlight;
+    --color-iuno-blue-soft: Highlight;
+    --color-crater: Canvas;
+    --color-line: GrayText;
+  }
+
+  [data-slot="button"] {
+    border: 1px solid ButtonBorder;
+  }
+
+  :is([role="tab"][data-state="active"], [aria-pressed="true"], nav [aria-current="page"]) {
+    border: 2px solid Highlight;
+  }
+
+  :is([role="menuitem"], [role="option"]):is([data-highlighted], [data-selected="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  :is([data-slot="unread"], [data-slot="checkbox"][data-state="checked"]) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  [data-slot="radio-group-item"] > span {
+    background: Highlight;
+  }
+
+  [data-slot="switch"] > span {
+    background: ButtonText;
+  }
+  [data-slot="switch"][data-state="checked"] {
+    background: Highlight;
+  }
+  [data-slot="switch"][data-state="checked"] > span {
+    background: HighlightText;
   }
 }

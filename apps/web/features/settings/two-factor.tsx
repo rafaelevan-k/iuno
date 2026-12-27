@@ -144,7 +144,7 @@ function BackupCodes({ title, codes, onDone }: { title: string; codes: readonly 
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>Simpan kode cadangan ini di tempat aman, misalnya pengelola password. Tiap kode bisa dipakai sekali kalau HP-mu hilang, dan tidak ditampilkan lagi setelah ini.</DialogDescription>
       </DialogHeader>
-      <ul aria-label="Kode cadangan" className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-2 rounded-md bg-crater p-4 font-mono text-sm">{codes.map((code) => <li key={code}>{code}</li>)}</ul>
+      <ul aria-label="Kode cadangan" className="m-0 grid list-none gap-x-6 gap-y-2 rounded-md bg-crater p-4 font-mono text-sm 2xs:grid-cols-2">{codes.map((code) => <li key={code}>{code}</li>)}</ul>
       <p role="status" className="m-0 text-sm text-muted-foreground empty:hidden">{message}</p>
       <DialogFooter>
         <Button variant="secondary" onClick={() => void copy()}>Salin semua</Button>
@@ -160,5 +160,5 @@ function QrCode({ text, label }: { text: string; label: string }) {
     const { size, data } = encode(text, { border: 3 });
     return { size, path: data.flatMap((row, y) => row.flatMap((isDark, x) => isDark ? [`M${x} ${y}h1v1h-1z`] : [])).join("") };
   }, [text]);
-  return <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="size-52 rounded-md bg-foreground text-night"><path fill="currentColor" d={path} /></svg>;
+  return <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="size-52 rounded-md bg-moon text-night forced-color-adjust-none"><path fill="currentColor" d={path} /></svg>;
 }

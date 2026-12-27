@@ -36,7 +36,7 @@ function HoldingRow({ holding, incomeAndCosts }: { holding: PortfolioHolding; in
           <HoldingDrawer holding={holding} incomeAndCosts={incomeAndCosts} />
         </Drawer>
       </StackedRowHeader>
-      <StackedCell label="Unit dan harga" className="col-span-2">
+      <StackedCell label="Unit dan harga" className="col-span-full">
         <Quantity value={holding.quantity} />
         <span className="mt-1 block text-xs text-muted-foreground">× <Money value={holding.latestUnitPrice} fractionDigits={8} />, {priceNote(holding)}</span>
       </StackedCell>

@@ -21,19 +21,19 @@ export function VersionTable<Fields>({ label, fields, versions: { device, server
   const row = (field: VersionField<Fields>) => {
     const differs = isCompared && !isSame(field);
     return (
-      <tr key={field.label} role="row" className={cn("grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border py-4 md:table-row md:py-0 md:*:border-t md:*:border-border", differs && "md:bg-warning/6")}>
-        <th role="rowheader" scope="row" className={cn(cell, "col-span-2 font-strong")}>
+      <tr key={field.label} role="row" className={cn("grid gap-x-4 gap-y-2 border-t border-border py-4 2xs:grid-cols-2 md:table-row md:py-0 md:*:border-t md:*:border-border", differs && "md:bg-warning/6")}>
+        <th role="rowheader" scope="row" className={cn(cell, "col-span-full font-strong")}>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{field.label}{differs && <Badge variant="warning">Berbeda</Badge>}</span>
         </th>
         {sides.map(({ name, version }) => (
-          <td key={name} role="cell" className={cn(cell, !isCompared && "max-md:col-span-2")}>
+          <td key={name} role="cell" className={cn(cell, !isCompared && "max-md:col-span-full")}>
             <span aria-hidden="true" className="mb-0.5 block text-xs text-muted-foreground md:hidden">{name}</span>
             <FieldValue field={field} fields={version} />
             {base !== null && field.text(version) !== field.text(base) && <span className="mt-0.5 block text-xs text-warning">Diubah di sini</span>}
           </td>
         ))}
         {base !== null && (
-          <td role="cell" className={cn(cell, "text-muted-foreground max-md:col-span-2")}>
+          <td role="cell" className={cn(cell, "text-muted-foreground max-md:col-span-full")}>
             <span aria-hidden="true" className="text-xs md:hidden">Semula: </span><FieldValue field={field} fields={base} />
           </td>
         )}

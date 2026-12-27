@@ -162,6 +162,11 @@ Ancaman, mitigasi, test yang membuktikannya, dan risiko yang tersisa ada di
 [docs/threat-model.md](docs/threat-model.md). Cara mengganti setiap kunci dan password
 ada di [docs/secrets.md](docs/secrets.md).
 
+## Aksesibilitas
+
+Hasil audit WCAG 2.2 AA, yang diperbaiki, dan yang belum diuji ada di
+[docs/accessibility-report.md](docs/accessibility-report.md).
+
 ## Pemeriksaan otomatis
 
 GitHub Actions (`.github/workflows/ci.yml`) memeriksa setiap push dan pull

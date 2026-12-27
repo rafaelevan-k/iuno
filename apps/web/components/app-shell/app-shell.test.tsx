@@ -67,6 +67,24 @@ describe("navigation", () => {
     expect(address()).toBe(path === "/portfolio" ? `/portfolio?${kept}add=transaction#transactions` : path);
   });
 
+  it("lets the keyboard skip the menu", async () => {
+    const { user } = await renderShell();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Lewati ke isi halaman" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+
+  it("starts at the new page when the link that opened it is gone, and leaves the focus alone otherwise", async () => {
+    await renderShell();
+    act(() => { window.history.pushState(null, "", "/goals"); });
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+    sidebar().getByRole("link", { name: "Portofolio" }).focus();
+    act(() => { window.history.pushState(null, "", "/portfolio"); });
+    await waitFor(() => expect(sidebar().getByRole("link", { name: "Portofolio" })).toHaveAttribute("aria-current", "page"));
+    expect(sidebar().getByRole("link", { name: "Portofolio" })).toHaveFocus();
+  });
+
   it("has no detectable accessibility problems", async () => {
     const { container } = await renderShell();
     await expectNoAxeViolations(container);

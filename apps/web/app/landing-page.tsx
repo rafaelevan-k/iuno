@@ -130,10 +130,10 @@ function Hero() {
       <div className="relative isolate">
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--horizon),var(--color-night)_25%),var(--color-night)_85%)]"><Sea /></div>
         <Glints className="absolute top-3 right-[max(1.25rem,calc(50%-34rem))] -z-10 hidden w-72 lg:block" style={{ opacity: 0.12 + 0.45 * share }} />
-        <div className={cn(inside, "grid gap-8 py-14 sm:py-20")}>
+        <div className={cn(inside, "grid grid-cols-1 gap-8 py-14 sm:py-20")}>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
             <p id="example" className="m-0 text-lg font-medium">Misalnya bulan ini kamu punya</p>
-            <div role="group" aria-labelledby="example" className="slide-mark flex gap-1 rounded-lg bg-night/45 p-1 [--mark:var(--color-moon)]">
+            <div role="group" aria-labelledby="example" className="slide-mark flex flex-wrap gap-1 rounded-lg bg-night/45 p-1 [--mark:var(--color-moon)]">
               {AMOUNTS.map((option) => <button key={option} type="button" aria-pressed={option === amount} onClick={() => setAmount(option)} className="min-h-touch cursor-pointer rounded-md px-3 text-sm font-strong text-moon-muted-bright tabular-nums transition-colors duration-(--duration-slow) hover:text-foreground aria-pressed:bg-moon aria-pressed:text-night xs:px-4">{rupiah(option)}</button>)}
             </div>
           </div>
@@ -144,7 +144,7 @@ function Hero() {
                 ? `Satu lot saham contoh ini harganya ${rupiah(LOT_PRICE)}. Uangmu belum sampai, jadi Iuno menyarankan menyimpannya, bukan mencari yang lebih murah.`
                 : `Satu lot saham contoh ini harganya ${rupiah(LOT_PRICE)}. Uangmu cukup, dan sisanya tetap menjadi kas. Kamu yang memutuskan dan membelinya sendiri.`}</p>
             </div>
-            <dl className="m-0 flex gap-10">
+            <dl className="m-0 flex flex-wrap gap-x-10 gap-y-4">
               <div className="grid gap-1"><dt className="text-sm text-moon-muted-bright">{missing > 0 ? "Masih kurang" : "Sisa kas"}</dt><dd className="m-0 text-2xl font-semibold tabular-nums">{rupiah(Math.abs(missing))}</dd></div>
               {missing > 0 && <div className="grid gap-1"><dt className="text-sm text-moon-muted-bright">Terkumpul</dt><dd className="m-0 text-2xl font-semibold text-moonlight tabular-nums">{Math.round(share * 100)}%</dd></div>}
             </dl>

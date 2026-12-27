@@ -75,7 +75,7 @@ function Shares({ settings }: { settings: Settings }) {
   }
 
   return (
-    <Section title="Batas porsi" about={<>Bagian terbesar dari seluruh portofoliomu yang boleh dicapai lewat pembelian baru. Batas dari <Link href={RISK_PROFILE_PAGE} className="text-iuno-blue-soft underline-offset-4 hover:underline">profil risikomu</Link> tetap berlaku; yang dipakai selalu yang lebih ketat. Kas tidak dibatasi.</>}>
+    <Section title="Batas porsi" about={<>Bagian terbesar dari seluruh portofoliomu yang boleh dicapai lewat pembelian baru. Batas dari <Link href={RISK_PROFILE_PAGE} className="text-iuno-blue-soft underline underline-offset-4">profil risikomu</Link> tetap berlaku; yang dipakai selalu yang lebih ketat. Kas tidak dibatasi.</>}>
       <form noValidate className={CARD} onSubmit={submit}>
         <fieldset className="m-0 grid min-w-0 gap-6 border-0 p-0">
           <legend className="float-left w-full p-0 text-sm font-strong">Per kelas aset</legend>

@@ -24,7 +24,7 @@ export function AiObstacle(props: ObstacleProps) {
     case null: return null;
     case "no_consent": return <MissingConsent {...props} />;
     case "turned_off": return <TurnedOff onSolved={props.onSolved} />;
-    case "budget_used_up": return <Notice title="Budget AI bulan ini habis">Sisanya <Money value={budget.remaining} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} />, kurang untuk satu pertanyaan lagi. Budget dihitung ulang mulai tanggal 1 bulan depan, atau <Link href={AI_SETTINGS_PAGE} className="text-iuno-blue-soft underline-offset-4 hover:underline">naikkan budgetnya di pengaturan</Link>. Percakapan sebelumnya tetap bisa dibaca.</Notice>;
+    case "budget_used_up": return <Notice title="Budget AI bulan ini habis">Sisanya <Money value={budget.remaining} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} />, kurang untuk satu pertanyaan lagi. Budget dihitung ulang mulai tanggal 1 bulan depan, atau <Link href={AI_SETTINGS_PAGE} className="text-iuno-blue-soft underline underline-offset-4">naikkan budgetnya di pengaturan</Link>. Percakapan sebelumnya tetap bisa dibaca.</Notice>;
     default: return <Notice title="Assistant belum bisa menjawab">{AI_SERVER_PROBLEMS[obstacle]}</Notice>;
   }
 }

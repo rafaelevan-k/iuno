@@ -21,7 +21,7 @@ export function Outcomes({ outcomes }: { outcomes: readonly TradeOutcome[] }) {
             <h3 className="m-0 text-sm font-strong wrap-anywhere">{side === "buy" ? "Beli" : "Jual"} {instrument.name}</h3>
             <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground"><span>{to === null ? `Sejak ${formatDate(from)}` : `${formatDate(from)} sampai ${formatDate(to)}`}</span>{isShortPeriod && to !== null && <Badge variant="neutral">Periode pendek</Badge>}</p>
           </div>
-          <dl className="m-0 grid grid-cols-2 gap-4">
+          <dl className="m-0 grid gap-4 2xs:grid-cols-2">
             <Value term={HEADLINES[side]} percent={returnPercent} />
             {benchmark !== null && <Value term={`${benchmark.name} (pembanding)`} percent={benchmark.returnPercent} />}
           </dl>

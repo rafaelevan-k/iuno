@@ -59,7 +59,7 @@ function FilterFields({ filters, onChange, monthlyBudget }: FilterProps) {
 /** Next to the list on a wide screen; on a phone they open over it. */
 export function CatalogFilterBar(props: FilterProps) {
   const { filters, onChange } = props;
-  const wide = useMediaQuery("(min-width: 720px)");
+  const wide = useMediaQuery("(min-width: 45rem)");
   const count = countCatalogFilters(filters);
   // Without the search field, which is always in view.
   const hidden = count - (filters.search === undefined ? 0 : 1);

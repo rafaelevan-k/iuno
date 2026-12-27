@@ -33,7 +33,7 @@ export function PriceSection({ instrument, onRecord }: { instrument: Instrument;
     );
   }
   return (
-    <div className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-5">
       <div className="grid gap-2">
         <p className="m-0 text-sm text-muted-foreground">{term}</p>
         <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-2"><Money value={price.unitPrice} fractionDigits={8} className="text-[clamp(2rem,1.5rem+2vw,3.25rem)] leading-none font-semibold tracking-hero wrap-anywhere" /><PriceQualityBadge quality={price.quality} /></p>

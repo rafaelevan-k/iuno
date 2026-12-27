@@ -17,7 +17,7 @@ type SectionProps = {
 export function Section({ id, title, link, className, children }: SectionProps) {
   return (
     <section aria-labelledby={id} className={cn("grid min-w-0 content-start gap-3", className)}>
-      <div className="flex min-h-touch items-center justify-between gap-4">
+      <div className="flex min-h-touch flex-wrap items-center justify-between gap-x-4">
         <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
         {link && <Link href={link.href} className="inline-flex min-h-touch shrink-0 items-center text-sm font-medium text-iuno-blue-soft underline-offset-4 hover:underline">{link.label}</Link>}
       </div>

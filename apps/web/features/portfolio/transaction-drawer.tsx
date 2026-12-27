@@ -49,7 +49,7 @@ export function TransactionDetails({ transaction, pending, onEdit, onVoid }: Tra
       {isVoided && <Badge variant="negative">Dibatalkan <DateTime value={transaction.voidedAt} /></Badge>}
       {pending && <PendingNotice item={pending} />}
       <Section title="Rincian">
-        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5">
+        <dl className="m-0 grid gap-x-4 gap-y-5 2xs:grid-cols-2">
           <Figure className="text-base" term={AMOUNT_LABELS[type]}><Money value={transaction.grossAmount} /></Figure>
           <Figure className="text-base" term="Pengaruh ke kas" note={isVoided ? "Tidak lagi dihitung" : undefined}><Money signed value={transaction.cashAmount} /></Figure>
           {UNIT_TRANSACTION_TYPES.has(type) && <>

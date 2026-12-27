@@ -154,7 +154,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] PWA manifest lengkap dan memenuhi kriteria pemasangan Chrome/Edge.
 - [x] PNG 192x192, 512x512, maskable 512x512, dan apple-touch-icon 180x180 tersedia.
 - [~] Responsive styling tersedia, tetapi belum diuji pada matriks perangkat Android/iOS yang lengkap.
-- [~] Accessibility dasar tersedia, tetapi belum melalui audit WCAG 2.2 AA.
+- [~] Audit WCAG 2.2 AA selesai dengan axe, keyboard, zoom, dan forced colors (FE39); belum dengan pembaca layar sungguhan.
 
 ---
 
@@ -354,14 +354,14 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C15. Accessibility, Performance, dan UX Quality — P0
 
-- [ ] Audit WCAG 2.2 AA menggunakan keyboard dan screen reader.
-- [ ] Verifikasi contrast seluruh token dan state.
-- [~] Verifikasi focus order dan focus trap pada dialog/drawer. Drawer navigasi, menu profil, dan pencarian selesai (FE06); sisanya di FE39.
-- [ ] Tambahkan live region untuk progress AI, toast, sync, dan error.
-- [ ] Tambahkan accessible name untuk seluruh chart dan action.
-- [ ] Sediakan data table alternatif untuk visualisasi.
-- [ ] Uji reduced motion.
-- [ ] Uji zoom 200% dan text resizing.
+- [~] Audit WCAG 2.2 AA menggunakan keyboard dan screen reader. Keyboard selesai (FE39); pembaca layar sungguhan belum, langkahnya ada di `docs/accessibility-report.md`.
+- [x] Verifikasi contrast seluruh token dan state.
+- [x] Verifikasi focus order dan focus trap pada dialog/drawer.
+- [x] Tambahkan live region untuk progress AI, toast, sync, dan error.
+- [x] Tambahkan accessible name untuk seluruh chart dan action.
+- [x] Sediakan data table alternatif untuk visualisasi. Grafik di Ringkasan memakai tabel di tab Kinerja.
+- [x] Uji reduced motion.
+- [x] Uji zoom 200% dan text resizing.
 - [ ] Uji viewport Android dan iOS utama.
 - [ ] Audit Lighthouse performance/accessibility/PWA.
 - [ ] Tetapkan dan pantau dashboard p75 < 2,5 detik.

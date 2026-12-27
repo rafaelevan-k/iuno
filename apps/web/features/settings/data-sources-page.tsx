@@ -27,7 +27,7 @@ type Current = IndicatorOverview["items"][number];
 
 const LIST = "m-0 grid list-none gap-0 rounded-xl bg-card px-5 py-1 shadow-lit sm:px-7";
 const ROW = "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border py-4 first:border-t-0";
-const LINK = "text-iuno-blue-soft underline-offset-4 hover:underline";
+const LINK = "text-iuno-blue-soft underline underline-offset-4";
 const PERCENT_FRACTION_DIGITS = 4;
 
 /** Each of them finishes "Ditahan karena …". */
