@@ -1,6 +1,7 @@
 import {
   CreateRiskAssessmentSchema,
   PROBLEM_CODES,
+  RiskAssessmentPageSchema,
   RiskAssessmentSchema,
   RiskQuestionnaireSchema,
   type CreateRiskAssessment,
@@ -10,7 +11,7 @@ import {
 import { findAnswerProblems, maxInstrumentRiskLevel, RISK_QUESTIONNAIRE, riskLimitOf, scoreRiskAnswers } from "@iuno/domain/profile";
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { fixture } from "./fixtures";
-import { invalid, problem, readMutation } from "./problems";
+import { invalid, pageOf, problem, readMutation } from "./problems";
 
 const assessedAt = "2026-12-21T20:00:00.000Z";
 
@@ -49,10 +50,12 @@ export function assess(answers: Record<string, string>, overrides: Partial<RiskA
 }
 
 /** The risk profile as the API keeps it, scored by the same rules from `@iuno/domain`. */
-export function riskProfileHandlers(current: RiskAssessment | null = null) {
+export function riskProfileHandlers(current: RiskAssessment | null = null, earlier: RiskAssessment[] = []) {
   const state = {
     questionnaire: riskQuestionnaire,
     assessment: current,
+    /** The ones before it, newest first. */
+    earlier,
     /** Every assessment that was added, in order. */
     assessments: [] as CreateRiskAssessment[],
   };
@@ -61,6 +64,7 @@ export function riskProfileHandlers(current: RiskAssessment | null = null) {
     http.get("*/v1/risk-assessments/current", ({ request }) => state.assessment === null
       ? problem(request, 404, PROBLEM_CODES.resourceNotFound, "Profil risiko belum dinilai.")
       : HttpResponse.json(state.assessment)),
+    http.get("*/v1/risk-assessments", ({ request }) => HttpResponse.json(fixture(RiskAssessmentPageSchema, pageOf(request, state.assessment === null ? [] : [state.assessment, ...state.earlier])))),
     http.post("*/v1/risk-assessments", async ({ request }) => {
       const input = await readMutation(request, CreateRiskAssessmentSchema);
       if (input instanceof Response) return input;
@@ -72,7 +76,8 @@ export function riskProfileHandlers(current: RiskAssessment | null = null) {
       const version = state.assessment?.version ?? 0;
       if (request.headers.get("If-Match") !== `"${version}"`) return problem(request, 412, PROBLEM_CODES.preconditionFailed, "Data ini sudah diubah dari tempat lain.");
       state.assessments.push(input);
-      state.assessment = assess(input.answers, { version: version + 1 });
+      if (state.assessment !== null) state.earlier = [{ ...state.assessment, effectiveTo: assessedAt }, ...state.earlier];
+      state.assessment = assess(input.answers, { id: crypto.randomUUID(), version: version + 1 });
       return HttpResponse.json(state.assessment, { status: 201 });
     }),
   ];

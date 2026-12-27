@@ -38,6 +38,11 @@ describe("signing in", () => {
     expect(screen.getByRole("button", { name: "Memproses…" })).toBeDisabled();
   });
 
+  it("says why a recent sign-in is needed", async () => {
+    open({}, { again: true });
+    expect(await screen.findByText("Demi keamanan, masuk lagi dulu. Setelah itu kamu kembali ke halaman tadi.")).toBeVisible();
+  });
+
   it("explains a wrong password and keeps the email", async () => {
     const { user } = open();
     await fill(user, { password: "wrong password" });

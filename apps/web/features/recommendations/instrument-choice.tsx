@@ -10,6 +10,8 @@ import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 type InstrumentChoiceProps = {
   label: string;
   hint: string;
+  /** Says so next to the label, as a field of a form does. */
+  optional?: boolean;
   /** Undefined until the catalog has loaded. */
   instruments: readonly Instrument[] | undefined;
   /** These cannot be chosen here. */
@@ -21,7 +23,7 @@ type InstrumentChoiceProps = {
 };
 
 /** Any number of instruments from the catalog. */
-export function InstrumentChoice({ label, hint, instruments, unavailable, selected, max, disabled, onChange }: InstrumentChoiceProps) {
+export function InstrumentChoice({ label, hint, optional = true, instruments, unavailable, selected, max, disabled, onChange }: InstrumentChoiceProps) {
   const id = useId();
   const [searching, setSearching] = useState(false);
   const add = useRef<HTMLButtonElement>(null);
@@ -31,7 +33,7 @@ export function InstrumentChoice({ label, hint, instruments, unavailable, select
   return (
     <div role="group" aria-labelledby={id} aria-describedby={`${id}-hint`} className="grid gap-3">
       <div className="grid gap-1">
-        <p id={id} className="m-0 text-sm font-strong">{label}<span className="font-normal text-muted-foreground"> (opsional)</span></p>
+        <p id={id} className="m-0 text-sm font-strong">{label}{optional && <span className="font-normal text-muted-foreground"> (opsional)</span>}</p>
         <p id={`${id}-hint`} className="m-0 text-xs leading-relaxed text-muted-foreground">{hint}</p>
       </div>
       {selected.length > 0 && (

@@ -20,7 +20,9 @@ import { IunoApiError } from "@/lib/api/client";
 import { askPermission, findPushSupport, usePushPermission } from "@/lib/push";
 import { useDevices, useNotificationSettings, useSaveNotificationSettings, useTurnOffDevice, useTurnOnDevice, type Devices } from "@/lib/queries/push";
 import { useHydrated } from "@/lib/use-hydrated";
+import { SETTINGS_PAGE } from "@/lib/settings-address";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { Section } from "./section";
 
 const TYPES: Record<NotificationType, { name: string; about: string }> = {
   price_target: { name: "Target harga tercapai", about: "Harga yang kamu pantau mencapai targetmu." },
@@ -48,7 +50,7 @@ export function NotificationSettingsPage() {
   const failed = [settings, devices].filter(({ isError, data }) => isError && data === undefined);
   return (
     <div className="grid gap-10">
-      <PageHeader back={{ href: "/settings", label: "Pengaturan" }} title="Notifikasi" about="Setiap pengingat selalu tercatat di Iuno. Di sini kamu memilih mana yang juga sampai ke perangkatmu." headingRef={heading} />
+      <PageHeader back={{ href: SETTINGS_PAGE, label: "Pengaturan" }} title="Notifikasi" about="Setiap pengingat selalu tercatat di Iuno. Di sini kamu memilih mana yang juga sampai ke perangkatmu." headingRef={heading} />
       <div className="grid max-w-[760px] gap-12">
         {failed[0]
           ? <ErrorState title="Pengaturan notifikasi belum dapat dimuat" description={describeApiError(failed[0].error)} retrying={failed.some(({ isFetching }) => isFetching)} onRetry={() => failed.forEach(({ refetch }) => void refetch())} />
@@ -59,19 +61,6 @@ export function NotificationSettingsPage() {
           </>}
       </div>
     </div>
-  );
-}
-
-function Section({ title, about, children }: { title: string; about?: React.ReactNode; children: React.ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="grid gap-5">
-      <div className="grid gap-1.5">
-        <h2 id={id} className="m-0 text-section font-strong tracking-title">{title}</h2>
-        {about && <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">{about}</p>}
-      </div>
-      {children}
-    </section>
   );
 }
 

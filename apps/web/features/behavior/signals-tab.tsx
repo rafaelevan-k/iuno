@@ -8,7 +8,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { toast } from "@/components/ui/toast";
 import { describeApiError } from "@/lib/api/errors";
 import { useAnswerSignal, useCorrectSignal, useCurrentSignals, useEarlierSignals, useRemoveSignal } from "@/lib/queries/behavior";
-import { useSettings, useSwitchSignal } from "@/lib/queries/settings";
+import { useSaveSettings, useSettings } from "@/lib/queries/settings";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { CorrectionForm } from "./correction-form";
 import { PatternSwitches } from "./pattern-switches";
@@ -33,7 +33,7 @@ export function SignalsTab() {
   const [removing, setRemoving] = useState<BehaviorSignal | null>(null);
   const answer = useAnswerSignal();
   const restore = useCorrectSignal();
-  const change = useSwitchSignal();
+  const change = useSaveSettings();
   const keyFor = useIdempotencyKey();
 
   const failed = [settings, current].filter(({ isError }) => isError);
@@ -48,7 +48,7 @@ export function SignalsTab() {
   }
   function switchTo(type: BehaviorSignalType, on: boolean, done: () => void) {
     if (settings.data === undefined) return;
-    run(change.mutateAsync({ settings: settings.data, type, on, idempotencyKey: keyFor([settings.data.version, type, on]) }), done);
+    run(change.mutateAsync({ settings: settings.data, changes: { behaviorSignals: { ...settings.data.behaviorSignals, [type]: on } }, idempotencyKey: keyFor([settings.data.version, type, on]) }), done);
   }
 
   const actionsFor = (signal: BehaviorSignal): SignalActions => ({
@@ -88,7 +88,7 @@ export function SignalsTab() {
           <h2 id={SWITCHES} tabIndex={-1} className={heading}>Pola yang dicari</h2>
           <p className={text}>Yang kamu matikan tidak dicari dan tidak memengaruhi rekomendasi. Perubahan langsung tersimpan. Setelah dinyalakan, hasilnya bisa muncul beberapa saat kemudian.</p>
         </div>
-        {settings.data ? <PatternSwitches settings={settings.data} changing={change.isPending ? change.variables : null} onChange={(type, on) => switchTo(type, on, () => undefined)} /> : !settings.isError && <ContentSkeleton shape="rows" />}
+        {settings.data ? <PatternSwitches settings={settings.data} changing={change.isPending ? change.variables.changes.behaviorSignals ?? null : null} onChange={(type, on) => switchTo(type, on, () => undefined)} /> : !settings.isError && <ContentSkeleton shape="rows" />}
       </section>
 
       <section aria-label="Pola sebelumnya" className="grid justify-items-start gap-5">

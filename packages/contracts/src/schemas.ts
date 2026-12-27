@@ -857,6 +857,19 @@ export type ConsentForm = z.infer<typeof ConsentFormSchema>;
 const PortfolioShareSchema = PercentSchema
   .refine((percent) => hundredths(percent) <= 10_000, "Isi persentase dari 0 sampai 100.");
 
+const ShareFieldSchema = z.string()
+  .min(1, "Isi persentasenya, atau 0 kalau tidak boleh sama sekali.")
+  .refine((percent) => Number(percent) <= 100, "Isi persentase dari 0 sampai 100.")
+  .pipe(PortfolioShareSchema);
+
+/** The form for the two limits of the settings below. */
+export const ExposureLimitsFormSchema = z.strictObject({
+  maxAssetClassExposure: z.record(AssetClassSchema.exclude(["cash"]), ShareFieldSchema),
+  maxIssuerExposure: ShareFieldSchema,
+});
+
+export type ExposureLimitsForm = z.infer<typeof ExposureLimitsFormSchema>;
+
 const retentionDays = (minimum = 1) => z.number().int().min(minimum).max(3_650);
 
 export const BehaviorSignalTypeSchema = z.enum(["fomo", "loss_aversion", "recency_bias", "risk_drift", "budget_drift"]);

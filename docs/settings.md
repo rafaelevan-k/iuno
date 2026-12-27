@@ -2,6 +2,25 @@
 
 Dokumen ini menjelaskan arti setiap preferensi di `/v1/settings` dan nilai yang berlaku sebelum kamu mengubahnya. Sumbernya ada di `packages/domain/src/profile/settings.ts`, dan test memastikan tabel di bawah sama dengan kodenya. Nilainya adalah keputusan produk Iuno, bukan standar regulator, dan belum ditinjau ahli keuangan.
 
+## Di mana mengubahnya
+
+| Halaman | Isinya |
+|---|---|
+| `/settings/finances` | Kondisi keuangan: versi yang berlaku, versi baru, dan riwayat dengan perbandingannya |
+| `/settings/risk-profile` | Kuesioner profil risiko dan riwayat hasilnya |
+| `/settings/limits` | Batas porsi, cadangan kas, dan daftar larangan |
+| `/settings/ai` | Saklar AI, model, budget, dan pemakaian per penyedia. API key hanya bisa diisi di server. |
+| `/settings/data-sources` | Keadaan sumber harga, harga yang perlu dilihat, dan indikator ekonomi |
+| `/settings/security` | Passkey, password, verifikasi dua langkah, dan perangkat yang sedang masuk |
+| `/settings/notifications` | [Notifikasi](notifications.md) dan jam tenang |
+| `/behavior?tab=patterns` | [Sinyal perilaku](behavior.md) |
+
+Masa simpan belum punya halaman, jadi sementara diubah lewat `PUT /v1/settings`.
+
+Setiap bagian disimpan sendiri. Kalau bagian yang sama ternyata sudah diubah dari tempat lain, isianmu tidak disimpan dulu: halaman memberi tahu, dan baru menggantinya kalau kamu menyimpan sekali lagi. Pindah halaman dengan isian yang belum disimpan selalu ditanya dulu.
+
+Daftar perangkat dan pendaftaran passkey hanya terbuka dalam 24 jam setelah masuk. Lewat dari itu, halamannya meminta kamu masuk lagi.
+
 ## Batas porsi per kelas aset
 
 Porsi terbesar dari seluruh portofolio yang boleh dicapai lewat pembelian baru. Batas ini tidak menyuruhmu menjual saat harga naik. Kas tidak dibatasi, karena uang yang belum diinvestasikan harus selalu boleh disimpan.

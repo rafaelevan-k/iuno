@@ -18,6 +18,11 @@ const MESSAGES: Record<string, string> = {
   INVALID_BACKUP_CODE: "Kode cadangan salah atau sudah pernah dipakai.",
   INVALID_TWO_FACTOR_COOKIE: TWO_FACTOR_EXPIRED,
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: TWO_FACTOR_EXPIRED,
+  INVALID_PASSWORD: "Passwordnya salah.",
+  CREDENTIAL_ACCOUNT_NOT_FOUND: "Akun ini belum punya password.",
+  TOTP_ALREADY_ENABLED: "Verifikasi dua langkah sudah menyala. Muat ulang halaman ini.",
+  SESSION_NOT_FRESH: "Demi keamanan, masuk lagi dulu untuk melanjutkan tindakan ini.",
+  ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: "Perangkat ini sudah punya passkey untuk Iuno.",
   AUTH_CANCELLED: "Masuk dengan passkey dibatalkan.",
   ERROR_CEREMONY_ABORTED: "Masuk dengan passkey dibatalkan.",
   PASSKEY_NOT_FOUND: "Passkey ini tidak terdaftar. Masuk dengan password.",
@@ -26,12 +31,22 @@ const MESSAGES: Record<string, string> = {
 
 const SHARED: readonly string[] = ["NETWORK", "RATE_LIMIT_EXCEEDED", "SERVICE_UNAVAILABLE", "INTERNAL_SERVER_ERROR", "CORS_ORIGIN_DENIED"] satisfies ApiErrorCode[];
 
-/** Why signing in failed and what to do about it, in Indonesian. */
-export function describeAuthError(error: unknown): string {
-  if (!(error instanceof AuthError)) return describeApiError(error);
-  const code = (SHARED.includes(error.code) ? error.code : "UNKNOWN") as ApiErrorCode;
-  return MESSAGES[error.code] ?? describeApiError(new IunoApiError(code, error.status, error.retryAfter === undefined ? {} : { retryAfter: error.retryAfter }));
+/** What the rest of the app knows too: the query client tries it again, or leaves for the login page. */
+export function toApiError(error: unknown): unknown {
+  if (!(error instanceof AuthError)) return error;
+  const { code, status, retryAfter } = error;
+  if (code === "UNAUTHORIZED") return new IunoApiError("AUTHENTICATION_REQUIRED", status);
+  return SHARED.includes(code) ? new IunoApiError(code as ApiErrorCode, status, retryAfter === undefined ? {} : { retryAfter }) : error;
 }
+
+/** Why it failed and what to do about it, in Indonesian. */
+export function describeAuthError(error: unknown): string {
+  const known = toApiError(error);
+  return known instanceof AuthError ? MESSAGES[known.code] ?? describeApiError(new IunoApiError("UNKNOWN", known.status)) : describeApiError(known);
+}
+
+/** The API only does this shortly after signing in. */
+export const needsSignIn = (error: unknown) => error instanceof AuthError ? error.code === "SESSION_NOT_FRESH" : error instanceof IunoApiError && error.code === "REAUTHENTICATION_REQUIRED";
 
 /** For the `?error=` that a failed Google sign-in comes back with. */
 export const describeReturnedError = (code: string) =>
