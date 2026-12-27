@@ -7,8 +7,8 @@ import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import EmbeddedPostgres from "embedded-postgres";
 
-import { createDatabaseClient } from "../client.js";
-import { migrationsFolder, SUPABASE_PREREQUISITES } from "./database.js";
+import { createDatabaseClient, type DatabaseClient } from "../client.js";
+import { DATABASE_OWNER, migrationsFolder, supabasePrerequisites } from "./database.js";
 
 export type TestDatabaseServer = {
   connectionString: string;
@@ -55,7 +55,8 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
     onLog: () => undefined,
     onError: () => undefined,
   });
-  const connectionString = `postgresql://postgres:test@127.0.0.1:${port}/postgres`;
+  const addressFor = (user: string) => `postgresql://${user}:test@127.0.0.1:${port}/postgres`;
+  const connectionString = addressFor(DATABASE_OWNER);
   const close = async () => {
     await server.stop();
     await rm(directory, { recursive: true, force: true, maxRetries: 10 });
@@ -64,13 +65,16 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
   try {
     await server.initialise();
     await server.start();
-    const client = createDatabaseClient({ connectionString });
-    try {
-      await client.db.execute(sql.raw(SUPABASE_PREREQUISITES));
-      await migrate(client.db, { migrationsFolder });
-    } finally {
-      await client.close();
-    }
+    const run = async (user: string, work: (db: DatabaseClient["db"]) => Promise<unknown>) => {
+      const client = createDatabaseClient({ connectionString: addressFor(user) });
+      try {
+        await work(client.db);
+      } finally {
+        await client.close();
+      }
+    };
+    await run("postgres", (db) => db.execute(sql.raw(supabasePrerequisites("postgres"))));
+    await run(DATABASE_OWNER, (db) => migrate(db, { migrationsFolder }));
     return { connectionString, close };
   } catch (error) {
     await close().catch(() => undefined);

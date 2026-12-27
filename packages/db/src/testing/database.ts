@@ -13,18 +13,29 @@ export const migrationsFolder = fileURLToPath(
 );
 
 /**
+ * The user that owns the database. Like `postgres` of a Supabase project it is no
+ * superuser, so a migration or query that would be refused there fails here too.
+ */
+export const DATABASE_OWNER = "iuno_owner";
+
+/**
  * Objects a Supabase project provides before the first migration runs. The
  * default privileges mirror Supabase, so a migration that forgets to revoke
  * browser-role access leaves a table exposed here as well.
  */
-export const SUPABASE_PREREQUISITES = `
-  CREATE SCHEMA IF NOT EXISTS extensions;
+export const supabasePrerequisites = (databaseName: string) => `
   CREATE ROLE anon NOLOGIN;
   CREATE ROLE authenticated NOLOGIN;
   CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  CREATE ROLE ${DATABASE_OWNER} LOGIN PASSWORD 'test' CREATEROLE CREATEDB BYPASSRLS;
+  GRANT anon, authenticated, service_role TO ${DATABASE_OWNER};
+  ALTER DATABASE ${databaseName} OWNER TO ${DATABASE_OWNER};
+  CREATE SCHEMA IF NOT EXISTS extensions AUTHORIZATION ${DATABASE_OWNER};
   GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  ALTER DEFAULT PRIVILEGES FOR ROLE ${DATABASE_OWNER} IN SCHEMA public
     GRANT ALL ON TABLES TO anon, authenticated, service_role;
+  ALTER DEFAULT PRIVILEGES FOR ROLE ${DATABASE_OWNER} IN SCHEMA public
+    GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
 `;
 
 export type TestDatabase = {
@@ -47,7 +58,9 @@ export async function createTestDatabase(
   const client = await PGlite.create({ extensions: { pgcrypto } });
 
   try {
-    await client.exec(SUPABASE_PREREQUISITES);
+    const { rows } = await client.query<{ name: string }>("select current_database() as name");
+    await client.exec(supabasePrerequisites(rows[0]?.name ?? ""));
+    await client.exec(`SET SESSION AUTHORIZATION ${DATABASE_OWNER}`);
     const db = drizzle({ client });
     await migrate(db, { migrationsFolder: initialMigrationsFolder });
 
