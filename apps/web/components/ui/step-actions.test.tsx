@@ -13,3 +13,9 @@ it("says that saving needs a connection before the user finds out", () => {
   act(reportAnswer);
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+it("says that what can wait on this device is saved all the same", () => {
+  render(<StepActions pending={false} savesOffline><button type="button">Simpan</button></StepActions>);
+  act(reportNoAnswer);
+  expect(screen.getByRole("status")).toHaveTextContent("Kamu tetap bisa menyimpan");
+});

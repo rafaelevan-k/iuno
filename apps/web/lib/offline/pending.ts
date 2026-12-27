@@ -14,15 +14,15 @@ let shown: Pending[] | undefined;
 /** Being sent by a form that is on screen and says so itself. */
 const hidden = new Set<string>();
 const listeners = new Set<() => void>();
-const goneListeners = new Set<(operations: Queued[]) => void>();
+const newsListeners = new Set<(operations: Queued[]) => void>();
 let stopWatching: (() => void) | null = null;
 
 function publish() {
   const before = visible;
   visible = queue.filter(({ id }) => !hidden.has(id));
-  const left = new Set(queue.map(({ id }) => id));
-  const gone = before.filter(({ id }) => !left.has(id));
-  if (gone.length > 0) for (const listener of goneListeners) listener(gone);
+  const left = new Map(queue.map(({ id, status }) => [id, status]));
+  const news = before.filter(({ id, status }) => !left.has(id) || (status !== "conflict" && left.get(id) === "conflict"));
+  if (news.length > 0) for (const listener of newsListeners) listener(news);
   if (visible.length === 0 && shown?.length === 0) return;
   shown = visible.length === 0 ? NONE : pendingOf(visible);
   for (const listener of listeners) listener();
@@ -62,11 +62,14 @@ export async function lookNow() {
   publish();
 }
 
-/** Tells which operations left the queue, whoever sent them: the server has something new. */
-export function watchGone(listener: (operations: Queued[]) => void) {
-  goneListeners.add(listener);
+/**
+ * Tells which operations show that the server has something new, whoever sent
+ * them: they left the queue, or it turned out to have another version.
+ */
+export function watchNews(listener: (operations: Queued[]) => void) {
+  newsListeners.add(listener);
   const stop = watchPending(() => undefined);
-  return () => { goneListeners.delete(listener); stop(); };
+  return () => { newsListeners.delete(listener); stop(); };
 }
 
 export async function whileHidden<Result>(id: string, work: () => Promise<Result>): Promise<Result> {

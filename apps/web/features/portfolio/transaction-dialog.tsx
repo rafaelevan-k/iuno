@@ -347,7 +347,7 @@ function TransactionFields({ editing, pending, settles, instruments, initialType
       </div>
 
       <div ref={outcome}>
-        <StepActions pending={busy} error={generalFailure}>
+        <StepActions pending={busy} savesOffline={!settles} error={generalFailure}>
           <DialogClose asChild><Button variant="ghost" disabled={busy}>Batal</Button></DialogClose>
           <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : settles ? "Pakai versi ini" : isNew ? "Simpan transaksi" : "Simpan koreksi"}</Button>
         </StepActions>

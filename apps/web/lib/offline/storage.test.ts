@@ -11,8 +11,24 @@ async function openPage({ isBroken = false } = {}) {
   return import("./storage");
 }
 
+it("starts everything in the order in which it was asked for, whichever file arrives first", async () => {
+  const order: string[] = [];
+  let arrive = () => {};
+  const isUnderWay = new Promise<void>((resolve) => { arrive = resolve; });
+  const queueLoaded = vi.fn();
+  const { claim, writeOperation } = await openPage();
+  vi.doMock("./store", async () => { await isUnderWay; return { claim: async () => { order.push("claim"); } }; });
+  vi.doMock("./queue", () => { queueLoaded(); return { writeOperation: async () => { order.push("write"); return null; } }; });
+  const done = Promise.all([claim("account"), writeOperation("account", "entry", () => ({ remove: [], add: null }))]);
+  await vi.waitFor(() => expect(queueLoaded).toHaveBeenCalled());
+  await vi.advanceTimersByTimeAsync(100);
+  arrive();
+  await done;
+  expect(order).toEqual(["claim", "write"]);
+});
+
 beforeEach(() => { vi.useFakeTimers(); loaded.mockClear(); });
-afterEach(() => { vi.useRealTimers(); vi.doUnmock("./store"); });
+afterEach(() => { vi.useRealTimers(); vi.doUnmock("./store"); vi.doUnmock("./queue"); });
 
 it("keeps copies only once the first page had its time", async () => {
   const { keepSnapshot } = await openPage();

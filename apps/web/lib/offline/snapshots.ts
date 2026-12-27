@@ -55,6 +55,8 @@ type Pages = { pages: unknown[]; pageParams: unknown[] };
 const isPages = (data: unknown): data is Pages => typeof data === "object" && data !== null && "pages" in data && "pageParams" in data;
 /** Of a list, the first page. */
 const partToKeep = (data: unknown) => isPages(data) ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) } : data;
+/** A stored `undefined` comes back as null, and with that as its place in the list the page would be asked for in vain. */
+const asKept = (data: unknown, { options }: Query) => isPages(data) ? { ...data, pageParams: [(options as { initialPageParam?: unknown }).initialPageParam] } : data;
 
 /** The queries that show a copy: when it was made, and when Iuno was last asked for something newer. */
 const copies = new WeakMap<object, { savedAt: number; askedAt: number }>();
@@ -82,7 +84,7 @@ export async function withSnapshot<Data>(ask: (context: QueryFunctionContext) =>
     if (copy === null) throw error;
     copies.set(query, { savedAt: copy.savedAt, askedAt: Date.now() });
     checkService(context.client);
-    return copy.data as Data;
+    return (data === undefined ? asKept(copy.data, query) : copy.data) as Data;
   }
 }
 

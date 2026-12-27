@@ -20,9 +20,20 @@ export const isPageOpen = typeof document === "undefined" || document.readyState
   setTimeout(resolve, PAGE_FIRST_MS);
 });
 
-/** Everything goes through here, so it happens in the order in which it was asked for. */
+/**
+ * Everything goes through here and starts in the order in which it was asked
+ * for, whichever file arrives first: a change can only be kept once it is
+ * known whose device this is.
+ */
+let lastStart: Promise<unknown> = Promise.resolve();
 const whenOpen = <Args extends unknown[], Result>(find: () => Promise<(...args: Args) => Promise<Result>>, otherwise: Result) =>
-  (...args: Args): Promise<Result> => isPageOpen.then(find).then((work) => work(...args), () => otherwise);
+  (...args: Args): Promise<Result> => {
+    const found = isPageOpen.then(find);
+    const start = Promise.allSettled([found, lastStart]).then(() => found);
+    const result = start.then((work) => work(...args), () => otherwise);
+    lastStart = start;
+    return result;
+  };
 const now = <Args extends unknown[], Result>(find: () => Promise<(...args: Args) => Promise<Result>>, otherwise: Result) => {
   const work = whenOpen(find, otherwise);
   return (...args: Args) => { openStorage(); return work(...args); };

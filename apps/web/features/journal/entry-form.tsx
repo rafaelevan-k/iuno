@@ -124,7 +124,7 @@ export function EntryForm({ accountId, entry, pending, draft: restored, onSaved,
       <Controller control={control} name="aiAllowed" render={({ field: { value, onChange, onBlur, ref } }) => <AiPermission ref={ref} checked={value} onChange={onChange} onBlur={onBlur} disabled={busy} />} />
 
       <div ref={outcome}>
-        <StepActions pending={busy} error={generalFailure}>
+        <StepActions pending={busy} savesOffline error={generalFailure}>
           <DialogClose asChild><Button variant="ghost" disabled={busy}>Tutup</Button></DialogClose>
           <Button type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : isNew ? "Simpan ke jurnal" : "Simpan perubahan"}</Button>
         </StepActions>

@@ -3,6 +3,7 @@ import { cancelAccountDeletion, deleteAccount, getAccountDeletion, getDataExport
 import { forgetDevice } from "@/lib/auth/forget-device";
 import { leaveFor } from "@/lib/auth/leave";
 import { DELETION_PLANNED_PAGE, rememberDeletion } from "@/lib/planned-deletion";
+import { usePageQuery } from "./use-page-query";
 
 const EXPORT = ["privacy", "export"] as const;
 const DELETION = ["privacy", "deletion"] as const;
@@ -20,7 +21,7 @@ export function useRequestDataExport() {
   });
 }
 
-export const useAccountDeletion = () => useQuery({ queryKey: DELETION, queryFn: getAccountDeletion });
+export const useAccountDeletion = () => usePageQuery({ queryKey: DELETION, queryFn: getAccountDeletion });
 
 /** The user is signed out everywhere after this, so it also clears this device and leaves. */
 export function useDeleteAccount() {

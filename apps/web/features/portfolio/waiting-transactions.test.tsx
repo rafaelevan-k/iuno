@@ -2,18 +2,21 @@ import "fake-indexeddb/auto";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "@/components/ui/toast";
+import { leaveFor } from "@/lib/auth/leave";
 import { countUnsent } from "@/lib/offline/queue";
 import { expectNoAxeViolations } from "@/test/axe";
 import { deposit, moneyMarketFund, subscription, summary } from "@/test/fixtures";
 import { ledgerHandlers, scenarios } from "@/test/handlers";
+import { problem } from "@/test/problems";
 import { depositOf, leaveChange, prepareDevice } from "@/test/queue";
 import { choose, dialog, openNewTransaction, renderPortfolio } from "@/test/render-portfolio";
 import { recordRequests } from "@/test/requests";
 import { server } from "@/test/server";
 import { refuseBatch } from "@/test/sync-server";
 
+vi.mock("@/lib/auth/leave");
 const requests = recordRequests();
 beforeEach(async () => {
   window.history.replaceState(null, "", "/portfolio?tab=transactions");
@@ -61,6 +64,17 @@ describe("without a connection", () => {
     await waitFor(() => expect(rowOf("Setoran awal")).toHaveTextContent(/Rp\s222\.000/));
     expect(screen.queryByRole("region", { name: /^Belum terkirim/ })).toBeNull();
     expect(screen.queryByText(/^Belum termasuk/)).toBeNull();
+  });
+
+  it("comes back without an empty form when the session was over", async () => {
+    window.history.replaceState(null, "", "/portfolio?tab=transactions&add=transaction");
+    const { user } = await renderPortfolio();
+    const form = within(await screen.findByRole("dialog"));
+    server.use(http.get("*/api/auth/get-session", () => HttpResponse.json(null)), refuseBatch((request) => problem(request, 401, "AUTHENTICATION_REQUIRED", "Sign in to use this resource.")));
+    await user.type(form.getByLabelText("Nominal setoran"), "750000");
+    await user.click(form.getByRole("button", { name: "Simpan transaksi" }));
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith("/login?next=%2Fportfolio%3Ftab%3Dtransactions&expired=1"));
+    expect(await countUnsent()).toBe(1);
   });
 
   it("shows that a cancellation is still to come, and offers no second one", async () => {
