@@ -205,7 +205,18 @@ Sebelum Iuno dipakai orang lain, kamu juga perlu kajian hukum tentang izin Penas
 | `[x]` | [FE41](#fe41) | Uji end-to-end | Must | FE40 |
 | `[x]` | [BE47](#be47) | Siapkan deployment | Must | BE46, BE06, FE05 |
 | `[x]` | [BE48](#be48) | Backup, pemulihan, dan runbook | Must | BE47 |
-| `[ ]` | [FE42](#fe42) | Verifikasi akhir MVP | Must | FE41, BE48, BE45 |
+| `[x]` | [FE42](#fe42) | Verifikasi akhir MVP | Must | FE41, BE48, BE45 |
+
+### Fase 7 — Dari komputer uji ke pemakaian sungguhan
+
+Kekurangan yang ditemukan [verifikasi MVP](docs/mvp-verification.md) dan tidak bisa ditutup tanpa akun, kunci, atau perangkat darimu.
+
+| Status | ID | Task | Prioritas | Butuh |
+|---|---|---|---|---|
+| `[ ]` | [BE51](#be51) | Jalankan di Supabase dan Vercel | Must | FE42 |
+| `[ ]` | [BE52](#be52) | Nilai model AI sungguhan | Must | FE42 |
+| `[ ]` | [FE44](#fe44) | Uji di ponsel, Safari, dan pembaca layar sungguhan | Must | BE51 |
+| `[ ]` | [BE53](#be53) | Ukur pemakaian sungguhan | Should | BE51 |
 
 ## Catatan pengerjaan
 
@@ -213,6 +224,7 @@ Satu baris per task. Yang terbaru di atas.
 
 | Tanggal | ID | Hasil | Belum selesai atau temuan |
 |---|---|---|---|
+| 2026-12-27 | FE42 | Setiap FR, user story, dan Definition of Done punya status dan bukti di `docs/mvp-verification.md`; test menolak persyaratan yang tidak ada di sana, dan bukti yang tidak ada lagi. 34 dari 39 terbukti, termasuk semua Must kecuali FR-014. Pengguna baru dicoba dari daftar sampai keputusan pertama di ponsel dan desktop, setiap tautan diikuti, dan setiap tombol ditekan. Yang diperbaiki: katalog kosong baru diberitahukan setelah analisis; pembelian terkecil dan waktu harga tidak tampil per kandidat (US-01); umur harga tidak tampil di kartu riwayat dan Ringkasan; "Ubah data" di Assistant tidak menunjukkan apa-apa di layar lebar; dan test halaman menerima 404. Alur pengguna baru dan tautan mati sekarang diperiksa e2e. README web ditulis ulang | Sebagian: FR-014, US-02, dan DoD-4 menunggu model AI sungguhan (BE52); FR-024 dan DoD-6 menunggu ponsel dan pembaca layar sungguhan (FE44). Belum pernah berjalan di produksi (BE51), jadi sesi tanpa crash dan kecepatan sebenarnya belum terukur (BE53). Teks hukum serta batas risiko belum ditinjau ahli. Asumsi rekomendasi tampil, tetapi tidak bisa dikonfirmasi langsung di sana |
 | 2026-12-27 | BE48 | `pnpm db:backup` menyimpan seluruh database pada satu saat ke satu file terenkripsi (AES-256-GCM), dan menghapus cadangan yang lebih lama dari 30 hari. `pnpm db:restore` hanya mau mengisi database kosong, membandingkan setiap baris, dan membatalkan semuanya kalau ada yang berbeda. `pnpm db:rehearse-restore` melatihnya di PostgreSQL sementara, dengan akun contoh atau file sungguhan. Hasil dengan 379.420 baris: jumlah dan isi ke-56 tabel, total portofolio, 12 rekomendasi yang dihitung ulang, 150 jurnal, dan 24 jawaban API sama persis. Cadangan sekitar 3 detik, pemulihan sekitar 12 detik. Versi kecilnya berjalan di setiap `pnpm check`. Tujuh runbook ada di `docs/runbooks/`; SQL, tautan, dan nama perintahnya diperiksa test, dan perintah `pnpm`-nya dicoba dari awal sampai akhir pada database lokal, termasuk memulihkan lalu masuk dengan password lama. Latihan itu menemukan bug di driver `postgres`: membaca tabel besar bisa berhenti selamanya. Sudah diakali, dengan test | **Paket Supabase tidak diketahui**, karena perlu dilihat di dashboard; kemampuan tiap paket ada di `docs/backup.md`. Paket Free tidak punya cadangan otomatis, jadi sampai `pnpm db:backup` dijadwalkan, data produksi mungkin tidak punya cadangan sama sekali. Belum dicoba: memulihkan ke Supabase sungguhan, jadwal harian di Windows dan cron, dan perintah `vercel` (hanya dicocokkan dengan bantuan CLI). RPO 24 jam dan RTO 2 jam adalah sasaran; pekerjaan tangan di Supabase dan Vercel belum diukur |
 | 2026-12-27 | BE47 | Web dan API siap untuk dua project Vercel di Singapura: `vercel.json` masing-masing, titik masuk API yang terpisah dari `listen`, dan batas job 280 detik di bawah batas fungsi 300 detik. API menolak menyala di Vercel kalau ada pengaturan yang tidak aman, termasuk preview yang memakai database produksi. Web memberi tahu API alamat pengunjung dengan rahasia bersama, karena Vercel menyembunyikannya; tanpa itu orang asing bisa menghabiskan jatah percobaan masuk. Alur rilis (`release.yml`) hanya bisa dijalankan dengan tangan: migration, API, web, lalu `pnpm smoke`. `pnpm release:rehearse` menjalankan kedua build dengan HTTPS, PostgreSQL, dan tiruan QStash serta Redis; uji asap, login, job, dan progres lulus terhadap hasil `vercel build` sungguhan, dan gagal saat sengaja dirusak. Variabel, langkah, dan rollback ada di `docs/deployment.md` | **Belum ada yang dirilis atau diubah di layanan luar; menunggu persetujuanmu.** Dibutuhkan: akun dan token Vercel, dua project, Supabase untuk preview, Upstash Redis dan QStash, serta secret di GitHub. Region, batas waktu, pengaliran di Vercel, dan alur rilisnya sendiri baru bisa dibuktikan saat itu. Setelah rollback di Vercel, rilis berikutnya tidak otomatis tayang; uji asap memeriksa versinya. Satu uji end-to-end kadang gagal karena pindah halaman sebelum penyimpanan selesai, dan sudah diperbaiki |
 | 2026-12-27 | FE41 | `pnpm e2e` membuka Iuno di layar desktop, Pixel 7 (Chromium), dan iPhone 15 (WebKit), dengan web hasil build, API, dan PostgreSQL sungguhan; hanya model AI yang palsu. Yang diuji: daftar sampai tinjauan keputusan, catat tanpa koneksi lalu tutup, buka, dan terkirim sekali, konflik dengan perangkat lain, AI mati, harga usang, budget AI habis, sesi habis saat menyimpan, ekspor, hapus akun, dan setiap halaman dibuka dari alamatnya. Seluruhnya 30 test, lulus tiga kali berturut-turut tanpa percobaan ulang. Lima bug di Iuno ditemukan dan diperbaiki, masing-masing dengan test: daftar transaksi yang dibaca tanpa koneksi tidak pernah diperbarui setelah tersambung; perubahan yang disimpan tepat setelah halaman dibuka bisa ditolak saat tanpa koneksi; daftar tidak menampilkan versi server setelah konflik; formulir kosong terbuka lagi setelah sesi habis, padahal isinya sudah tersimpan; dan halaman Hapus akun kadang tidak cocok dengan HTML dari server. Formulir yang bisa disimpan tanpa koneksi sekarang juga mengatakannya. CI menjalankan suite ini di job sendiri dan menyimpan laporan, trace, dan screenshot saat gagal. Cara kerjanya ada di `docs/e2e.md`. | Job CI-nya belum pernah berjalan, karena commit belum bisa di-push. WebKit di Linux bukan Safari, dan ponsel sungguhan belum dicoba; begitu juga login Google, passkey, dan notifikasi sistem. `actions/upload-artifact` memakai v4.6.2, bukan versi terbaru, karena hanya commit versi itu yang bisa dipastikan dari sini; Dependabot akan mengusulkan yang baru. |
@@ -2380,6 +2392,93 @@ Kerjakan:
 
 Selesai jika:
 - Semua syarat Must berstatus terbukti, atau tercatat jelas sebagai belum terpenuhi beserta alasannya.
+```
+
+---
+
+# Fase 7 — Dari komputer uji ke pemakaian sungguhan
+
+<a id="be51"></a>
+
+## BE51 — Jalankan di Supabase dan Vercel
+
+**Butuh:** FE42 · **PRD:** §12, §18, §24
+
+```text
+Kerjakan BE51 (Jalankan di Supabase dan Vercel) di TASK.md. Baca dan ikuti bagian Aturan Kerja.
+
+Tujuan: Iuno berjalan di alamatnya sendiri, dengan database yang terlindungi dan cadangan yang bisa dipulihkan.
+
+Kerjakan:
+- Ikuti `docs/deployment.md`. Minta satu persetujuan beserta daftar tindakan dan kredensial sebelum mengubah layanan luar apa pun.
+- Buat cadangan dulu (`pnpm db:create-backup-key`, `pnpm db:backup`), lalu terapkan migration yang menunggu dan alihkan API serta job ke login database mereka (`docs/database-roles.md`).
+- Siapkan project Vercel untuk web dan API, project Supabase terpisah untuk preview, Redis, QStash, dan secret di environment GitHub.
+- Rilis ke preview, jalankan uji asap, lalu rilis ke produksi. Pastikan workflow GitHub benar-benar berjalan.
+- Pulihkan satu cadangan ke project Supabase kosong dan catat lamanya di `docs/backup.md`.
+
+Selesai jika:
+- Uji asap lulus di produksi, dan pemilik bisa masuk serta mencatat satu transaksi di sana.
+- Status `[~]` yang hanya menunggu migration diperbarui.
+```
+
+<a id="be52"></a>
+
+## BE52 — Nilai model AI sungguhan
+
+**Butuh:** FE42 · **PRD:** FR-014, §16, §22, US-02
+
+```text
+Kerjakan BE52 (Nilai model AI sungguhan) di TASK.md. Baca dan ikuti bagian Aturan Kerja.
+
+Tujuan: Setidaknya satu model terbukti cukup baik untuk menulis penjelasan dan menjawab Assistant.
+
+Kerjakan:
+- Butuh key salah satu penyedia di `.env`. Hitung dan laporkan perkiraan biayanya, lalu minta persetujuan sebelum menjalankan `pnpm ai:eval:live`.
+- Jalankan evaluasi untuk rekomendasi dan Assistant. Kalau gagal, perbaiki prompt atau validatornya, bukan batas kelulusannya.
+- Ukur p75 lamanya sebuah analisis dan bandingkan dengan 20 detik.
+- Baca sendiri beberapa jawaban: apakah US-02 terjawab, dan apakah bahasanya bisa dipahami pemula?
+
+Selesai jika:
+- Satu model lulus gerbang, hasilnya disimpan di repository, dan FR-014, US-02, serta DoD-4 di `docs/mvp-verification.md` diperbarui.
+```
+
+<a id="fe44"></a>
+
+## FE44 — Uji di ponsel, Safari, dan pembaca layar sungguhan
+
+**Butuh:** BE51 · **PRD:** §17, §18, §26
+
+```text
+Kerjakan FE44 (Uji di ponsel, Safari, dan pembaca layar sungguhan) di TASK.md. Baca dan ikuti bagian Aturan Kerja.
+
+Tujuan: Yang hanya terbukti di simulasi juga terbukti di perangkat yang dipakai orang.
+
+Kerjakan:
+- Buat lembar uji singkat yang bisa diikuti pemilik di Android dan iPhone: pasang ke layar utama, masuk dengan passkey, catat transaksi dalam mode pesawat lalu sambungkan, terima notifikasi, dan baca rekomendasi dengan huruf besar.
+- Ikuti urutan pembaca layar di `docs/accessibility-report.md` dengan TalkBack dan VoiceOver.
+- Perbaiki yang ditemukan, dan tambahkan test bila bisa ditiru.
+
+Selesai jika:
+- Hasil per perangkat tercatat, dan FR-024 serta DoD-6 di `docs/mvp-verification.md` diperbarui.
+```
+
+<a id="be53"></a>
+
+## BE53 — Ukur pemakaian sungguhan
+
+**Butuh:** BE51 · **PRD:** §3.2, §23
+
+```text
+Kerjakan BE53 (Ukur pemakaian sungguhan) di TASK.md. Baca dan ikuti bagian Aturan Kerja.
+
+Tujuan: Sasaran PRD 3.2 yang butuh pengguna punya angka dari pemakaian, bukan dari simulasi.
+
+Kerjakan:
+- Setelah dipakai minimal dua minggu, hitung sesi tanpa crash, p75 Ringkasan, dan lama analisis AI dari telemetry yang sudah ada (`docs/observability.md`).
+- Bandingkan dengan sasarannya. Perbaiki penyebab terbesar kalau ada yang belum tercapai.
+
+Selesai jika:
+- Tabel "Sasaran enam bulan" di `docs/mvp-verification.md` berisi angka dari produksi.
 ```
 
 ---

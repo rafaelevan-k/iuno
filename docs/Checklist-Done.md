@@ -140,7 +140,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 
 Bagian ini tidak boleh dianggap production-ready.
 
-- [~] Landing page sudah tersedia, tetapi CTA/auth state belum terhubung ke akun nyata.
+- [x] Landing page terhubung ke akun: pengunjung ditawari masuk, pemilik langsung ke Ringkasan.
 - [x] Dashboard sepenuhnya memakai data nyata; setiap bagian punya state memuat, gagal, dan kosong sendiri (FE25).
 - [x] Grafik portofolio interaktif memakai data kinerja harian dari API dan Recharts.
 - [x] Onboarding tersimpan di server, dapat dilanjutkan, dan dapat diselesaikan; semua langkahnya memakai data nyata (FE07–FE10).
@@ -148,9 +148,9 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Risk profile di onboarding dihitung dari jawaban pengguna (BE10, FE09).
 - [x] CSV import: preview, mapping, validation, deduplication, commit, dan rollback (BE14, BE15), beserta halamannya (FE14).
 - [x] Assistant menjawab lewat API dengan bukti yang bisa dibuka; simulasinya sudah dihapus (BE35, FE26). Belum dicoba dengan penyedia AI sungguhan karena belum ada API key.
-- [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
+- [x] Recommendation detail berasal dari pipeline yang tervalidasi (BE28, FE22).
 - [x] Semua halaman memakai data nyata, termasuk Kesehatan sistem (FE37).
-- [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
+- [x] Setiap tombol berfungsi dan setiap tautan ada tujuannya; hasil pemeriksaannya di `docs/mvp-verification.md` (FE42).
 - [x] PWA manifest lengkap dan memenuhi kriteria pemasangan Chrome/Edge.
 - [x] PNG 192x192, 512x512, maskable 512x512, dan apple-touch-icon 180x180 tersedia.
 - [~] Responsive styling tersedia, tetapi belum diuji pada matriks perangkat Android/iOS yang lengkap.
@@ -162,11 +162,11 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C0. Housekeeping Sebelum Melanjutkan
 
-- [ ] Periksa `git status` dan pastikan perubahan foundation tidak menimpa pekerjaan lain.
+- [x] Periksa `git status` dan pastikan perubahan foundation tidak menimpa pekerjaan lain.
 - [ ] Review visual bersama pemilik produk dan catat revisi yang diinginkan.
-- [ ] Commit frontend foundation secara terpisah dan terarah.
+- [x] Commit frontend foundation secara terpisah dan terarah.
 - [x] Pindahkan `iuno-interface/` menjadi `apps/web` saat scaffold monorepo dibuat.
-- [ ] Tambahkan `.env.example` untuk konfigurasi frontend yang aman.
+- [x] Tambahkan `.env.example` untuk konfigurasi frontend yang aman. Satu berkas di root untuk web dan API.
 
 ### C1. Design System dan Shared UI — P0
 
@@ -176,7 +176,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat reusable currency, percentage, date/time, confidence, dan source/freshness display.
 - [x] Buat skeleton/loading state per route.
 - [x] Buat error boundary dan retry UI per route.
-- [~] Buat empty state yang memberikan action jelas. Komponennya ada; tombol aksi dipasang saat tiap halaman dikerjakan.
+- [x] Buat empty state yang memberikan action jelas.
 - [x] Buat global not-found page sesuai identitas Iuno.
 - [~] Hilangkan duplikasi CSS dan tetapkan aturan responsive breakpoint yang konsisten. Breakpoint sudah satu aturan; duplikasi antar halaman hilang saat halaman memakai komponen dasar.
 - [x] Tentukan apakah shadcn/ui akan digunakan sesuai rekomendasi PRD. Digunakan, dengan tema dari token global.
@@ -184,10 +184,10 @@ Bagian ini tidak boleh dianggap production-ready.
 ### C2. Data Layer Frontend — P0
 
 - [x] Tambahkan TanStack Query untuk server state.
-- [ ] Tambahkan Zustand hanya untuk state UI lokal yang benar-benar lintas komponen.
+- [x] Tambahkan Zustand hanya untuk state UI lokal yang benar-benar lintas komponen. Ternyata tidak dibutuhkan, jadi tidak dipasang.
 - [x] Buat typed REST client.
 - [x] Buat query key factory per domain.
-- [ ] Buat adapter dari API DTO ke view model.
+- [x] Buat adapter dari API DTO ke view model. Tidak dibutuhkan: web memakai bentuk dari `packages/contracts` langsung.
 - [x] Implementasikan problem+json error mapping.
 - [x] Implementasikan cursor pagination helper.
 - [x] Implementasikan Idempotency-Key pada seluruh mutasi.
@@ -208,9 +208,9 @@ Bagian ini tidak boleh dianggap production-ready.
 ### C4. Onboarding Production Flow — P0
 
 - [x] Buat state machine/form flow yang dapat dipulihkan (BE12, FE07).
-- [ ] Tambahkan validasi field dan error message spesifik.
+- [x] Tambahkan validasi field dan error message spesifik (FE08–FE10).
 - [x] Wajibkan privacy notice dan disclaimer sebelum lanjut (BE12, FE07).
-- [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
+- [~] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta. Keduanya tetap dan tidak bisa dipilih; pilihan lain belum dibutuhkan.
 - [x] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need (BE09, FE08).
 - [x] Tampilkan effective date dan histori perubahan baseline. Ada di `/settings/finances` (FE08, FE35).
 - [x] Implementasikan risk questionnaire lengkap (BE10, FE09).
@@ -245,7 +245,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tampilkan progress versus plan: dana terkumpul terhadap target, dan kontribusi yang masih dibutuhkan sampai tanggalnya (FE11).
 - [x] Tampilkan goal risk mismatch. API (BE11), onboarding (FE10), dan halaman Tujuan (FE11) selesai.
 - [x] Tampilkan dampak perubahan kontribusi atau target date. API simulasi (BE11) dan dialog simulasi (FE11) selesai.
-- [ ] Hubungkan goal ke recommendation request.
+- [x] Hubungkan goal ke recommendation request (FE20).
 
 ### C7. Explore dan Watchlist — P0/P1
 
@@ -268,7 +268,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tampilkan AI synthesis dan validator progress (FE21).
 - [x] Implementasikan SSE client dengan polling fallback (FE21).
 - [x] Buat retry, timeout, cancel, failed-job, dan degraded-mode UI (FE21, FE37).
-- [ ] Pastikan no-buy state terlihat sebagai hasil valid, bukan error.
+- [x] Pastikan no-buy state terlihat sebagai hasil valid, bukan error (FE22).
 
 ### C9. Recommendation Detail Production — P0
 
@@ -276,7 +276,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Render nominal allocation, units/lots, fee, dan remaining cash.
 - [x] Render reasons dan risks beserta evidence fact IDs.
 - [x] Render confidence beserta alasan completeness/freshness.
-- [ ] Render assumptions yang dapat dikonfirmasi pengguna.
+- [~] Render assumptions yang dapat dikonfirmasi pengguna. Asumsinya tampil dan menyebut asalnya; mengubahnya lewat pengaturan atau permintaan baru, tidak langsung di sana.
 - [x] Render maksimal tiga alternatives yang lolos eligibility.
 - [x] Render invalidation triggers.
 - [x] Render sumber dan data-as-of terlengkap.
@@ -372,7 +372,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Tambahkan Vitest dan React Testing Library.
 - [x] Tambahkan MSW untuk API mocks.
 - [x] Unit test currency/date/percentage formatting.
-- [ ] Unit test allocation dan recommendation presentation states.
+- [x] Unit test allocation dan recommendation presentation states.
 - [x] Component test form validation dan error states.
 - [x] Component test navigation desktop/mobile.
 - [x] Tambahkan Playwright E2E.
@@ -380,7 +380,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] E2E online → offline → draft → resync.
 - [x] E2E stale data dan insufficient data.
 - [x] E2E Android/iOS viewport.
-- [ ] Tambahkan accessibility regression tests.
+- [x] Tambahkan accessibility regression tests: `apps/web/app/accessibility.test.tsx` (FE39).
 - [ ] Tambahkan screenshot/visual regression baseline.
 
 ---
@@ -409,7 +409,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Provision PostgreSQL dan Drizzle migrations.
 - [x] Implementasikan seluruh core entities dari PRD.
 - [x] Simpan uang sebagai decimal/NUMERIC, bukan floating point.
-- [~] Simpan timestamp UTC dan tampilkan Asia/Jakarta. Seluruh timestamp database sudah `timestamptz` dan default profil `Asia/Jakarta`; rendering data nyata menunggu integrasi API/frontend.
+- [x] Simpan timestamp UTC dan tampilkan Asia/Jakarta. E2E berjalan di zona waktu New York untuk membuktikannya.
 - [x] Buat immutable facts dan point-in-time snapshots.
 - [x] Buat audit trail.
 - [ ] Provision Redis/QStash/Workflow. Driver QStash dan Redis sudah siap di kode; akunnya belum ada.
@@ -494,15 +494,15 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ## F. Definition of Done MVP
 
-- [ ] Onboarding, risk profile, goal, transaction, dan portfolio summary dapat diselesaikan dengan data nyata.
+- [x] Onboarding, risk profile, goal, transaction, dan portfolio summary dapat diselesaikan dengan data nyata (FE42).
 - [x] Semua kandidat memiliki source, freshness, quality status, min order, dan point-in-time snapshot.
 - [x] Pipeline hanya menghasilkan rekomendasi feasible atau explicit no-buy state. Aturannya di `docs/recommendations.md`.
-- [ ] Seluruh output AI schema-valid dan lulus numeric/evidence validation.
+- [~] Seluruh output AI schema-valid dan lulus numeric/evidence validation. Yang tidak lulus tidak pernah terbit; belum dibuktikan dengan model sungguhan (BE52).
 - [x] Recommendation dapat direkonstruksi dari snapshot dan version metadata.
 - [x] Decision accept/reject/defer tercatat dan dapat ditinjau.
 - [x] Offline read, draft, sync, retry, dan conflict lulus pengujian.
-- [ ] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus.
-- [ ] Tidak ada auto-trading.
+- [~] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus. Semua kecuali AI: belum ada model yang dinilai (BE52). Pembaca layar dan ponsel sungguhan menunggu FE44.
+- [x] Tidak ada auto-trading. Test menjaga daftar layanan luar yang boleh dihubungi.
 - [x] Disclaimer dan data limitation terlihat pada titik keputusan.
 - [x] Runbook provider failure, stale data, OpenAI outage, retry, dan account deletion tersedia di `docs/runbooks/`.
 
@@ -510,19 +510,17 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ## G. Urutan Kerja yang Disarankan untuk Sesi Berikutnya
 
-1. Baca dokumen ini, PRD, dan `iuno-interface/AGENTS.md`.
-2. Jalankan `git status` di repository yang relevan dan jangan menimpa perubahan pengguna.
-3. Jalankan `npm run lint` dan `npm run build` sebagai baseline.
-4. Ambil satu kelompok pekerjaan P0 yang paling kecil tetapi lengkap.
+1. Baca `TASK.md`, PRD, dan `apps/web/AGENTS.md`.
+2. Jalankan `git status` dan jangan menimpa perubahan pengguna.
+3. Jalankan `pnpm check` sebagai baseline.
+4. Ambil satu task, sesuai urutannya.
 5. Implementasikan sampai state loading, success, empty, error, offline, dan accessibility-nya sesuai risiko fitur.
 6. Verifikasi dengan lint, type-check/build, test, dan QA visual responsif.
 7. Perbarui checkbox dan catatan sesi di dokumen ini.
 
-### Rekomendasi Fokus Sesi Berikutnya
+### Fokus berikutnya
 
-- [ ] **Pilihan utama:** rapikan design system/shared UI dan buat MSW/API contract mock sebagai fondasi integrasi.
-- [ ] **Setelah itu:** ubah onboarding prototype menjadi form tervalidasi yang dapat disimpan/resume.
-- [ ] **Berikutnya:** bangun Portfolio Core dan CSV import sebelum menghubungkan recommendation pipeline.
+Lihat task yang belum selesai di `TASK.md`, terutama Fase 7. Yang belum terbukti dari PRD ada di `docs/mvp-verification.md`.
 
 ---
 
