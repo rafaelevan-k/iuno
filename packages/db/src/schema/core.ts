@@ -495,6 +495,8 @@ export const marketSnapshots = pgTable(
 const alertTypes = sql.raw("('price_target', 'stale_price', 'review_due')");
 const notificationTypes = sql.raw("('price_target', 'stale_price', 'review_due', 'decision_review_due')");
 
+const timeOfDay = sql.raw("'^([01][0-9]|2[0-3]):[0-5][0-9]$'");
+
 /** An instrument that the user follows, and why. */
 export const watchlistItems = pgTable(
   "watchlist_items",
@@ -580,6 +582,58 @@ export const notifications = pgTable(
     index("notifications_user_created_idx").on(table.userId, table.createdAt),
     index("notifications_user_unread_idx").on(table.userId).where(sql`${table.readAt} is null`),
     check("notifications_type_check", sql`${table.type} in ${notificationTypes}`),
+  ],
+).enableRLS();
+
+/** Which notifications also reach the devices of the user, and when not. Every type is off without a row. */
+export const notificationSettings = pgTable(
+  "notification_settings",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Increases with every change; clients send it back to detect conflicts. */
+    version: integer("version").notNull().default(1),
+    push: jsonb("push").$type<Record<string, boolean>>().notNull(),
+    /** Times of day in Jakarta, such as 22:00. Both null for no quiet hours. */
+    quietStart: text("quiet_start"),
+    quietEnd: text("quiet_end"),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    updatedAt: instant("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("notification_settings_user_uidx").on(table.userId),
+    check("notification_settings_version_check", sql`${table.version} > 0`),
+    check("notification_settings_push_check", sql`jsonb_typeof(${table.push}) = 'object'`),
+    check(
+      "notification_settings_quiet_check",
+      sql`num_nonnulls(${table.quietStart}, ${table.quietEnd}) in (0, 2) and coalesce(${table.quietStart} <> ${table.quietEnd} and ${table.quietStart} ~ ${timeOfDay} and ${table.quietEnd} ~ ${timeOfDay}, true)`,
+    ),
+  ],
+).enableRLS();
+
+/** A browser that agreed to receive notifications, as its push service knows it. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The address at the push service. Only this server can send there, because it was made for its key. */
+    endpoint: text("endpoint").notNull(),
+    /** What a message is encrypted with, so that the push service cannot read it. */
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    lastSentAt: instant("last_sent_at"),
+  },
+  (table) => [
+    // A browser belongs to whoever signed in there last.
+    uniqueIndex("push_subscriptions_endpoint_uidx").on(table.endpoint),
+    index("push_subscriptions_user_idx").on(table.userId),
+    check("push_subscriptions_endpoint_check", sql`${table.endpoint} like 'https://%'`),
   ],
 ).enableRLS();
 
@@ -1800,6 +1854,8 @@ export const coreTables = [
   watchlistItems,
   alerts,
   notifications,
+  notificationSettings,
+  pushSubscriptions,
   importBatches,
   importRows,
   importMappings,

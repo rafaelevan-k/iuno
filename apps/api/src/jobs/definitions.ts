@@ -1,5 +1,5 @@
 import type { JournalKey } from "@iuno/config";
-import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
@@ -15,6 +15,8 @@ import { calculateEveryMetric } from "../instruments/metrics.js";
 import { jakartaDateOf } from "../jakarta-time.js";
 import { JournalCipher } from "../journal/cipher.js";
 import { recordDailyValues } from "../portfolio/snapshots.js";
+import { pushNotification } from "../push/delivery.js";
+import type { SendPush } from "../push/sender.js";
 import { createRecommendation, reportFailedAttempt } from "../recommendations/create.js";
 import { CREATE_RECOMMENDATION } from "../recommendations/service.js";
 import { announceDueReviews } from "../reviews/reminders.js";
@@ -39,6 +41,7 @@ const MetricsPayloadSchema = z.strictObject({ instrumentIds: z.array(z.uuid()).o
 
 const RecommendationPayloadSchema = z.strictObject({ requestId: z.uuid() });
 const QuestionPayloadSchema = z.strictObject({ messageId: z.uuid() });
+const PushPayloadSchema = z.strictObject({ notificationId: z.uuid(), subscriptionId: z.uuid().optional() });
 
 function ownerOf(userId: string | null): string {
   if (userId === null) throw new JobError("NO_OWNER", { retry: false });
@@ -48,7 +51,7 @@ function ownerOf(userId: string | null): string {
 /** Every kind of job this API knows. */
 export const createJobDefinitions = (
   db: IunoDatabase,
-  { priceSources = [], priceMaxAge, ai, journalKeys }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined; ai?: AiRuntime | undefined; journalKeys?: readonly JournalKey[] | undefined } = {},
+  { priceSources = [], priceMaxAge, ai, journalKeys, sendPush }: { priceSources?: readonly PriceSource[]; priceMaxAge?: PriceMaxAge | undefined; ai?: AiRuntime | undefined; journalKeys?: readonly JournalKey[] | undefined; sendPush?: SendPush | undefined } = {},
 ): JobDefinition[] => [
   defineJob({
     type: DELETE_EXPIRED_RECORDS,
@@ -127,6 +130,15 @@ export const createJobDefinitions = (
     type: ANNOUNCE_REVIEWS,
     payload: NoPayloadSchema,
     run: async (_payload, { jobId, signal }) => announceDueReviews(db, { traceId: `job:${jobId}`, signal }),
+  }),
+  defineJob({
+    type: PUSH_NOTIFICATION,
+    payload: PushPayloadSchema,
+    timeoutMs: 3 * 60_000,
+    run: async (work, { jobId, userId, signal }) => {
+      // Nobody can have subscribed without a key, so there is nobody to tell.
+      if (sendPush !== undefined) await pushNotification(db, work, { userId: ownerOf(userId), traceId: `job:${jobId}`, send: sendPush, signal });
+    },
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,

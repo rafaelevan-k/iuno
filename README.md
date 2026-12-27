@@ -94,6 +94,12 @@ Isi jurnal dan percakapan dengan Assistant dienkripsi dengan
 `JOURNAL_ENCRYPTION_KEYS` di `.env`; tanpa itu keduanya tidak aktif. Cara membuat,
 menyimpan, dan mengganti kuncinya ada di [docs/journal.md](docs/journal.md).
 
+## Notifikasi ke perangkat
+
+`pnpm push:create-key` membuat kunci pengirimnya dan menyimpannya di `.env` tanpa
+menampilkannya; tanpa itu tidak ada yang dikirim ke perangkat. Apa yang dikirim,
+jam tenang, dan aturannya ada di [docs/notifications.md](docs/notifications.md).
+
 ## Sinyal perilaku
 
 Iuno mencari lima pola di keputusanmu, misalnya membeli setelah harga naik tajam,

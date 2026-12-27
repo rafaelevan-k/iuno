@@ -5,6 +5,7 @@ import { alerts, notifications, watchlistItems } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
 import { findActiveCorporateActions } from "./corporate-action-queries.js";
 import { InstrumentRepository } from "./instruments.js";
+import { JobRepository } from "./jobs.js";
 
 export type WatchlistItemRow = typeof watchlistItems.$inferSelect;
 export type WatchlistItemRecord = Pick<WatchlistItemRow, "reason" | "note" | "targetDirection" | "targetPrice" | "targetSetAt" | "targetYield" | "reviewOn">;
@@ -16,6 +17,9 @@ export type NotificationRow = typeof notifications.$inferSelect;
 export type NotificationRecord = Pick<NotificationRow, "type" | "title" | "message" | "instrumentId" | "createdAt">;
 /** Place of a notification in the list, which is ordered by these two values. */
 export type NotificationPosition = { createdAt: Date; id: string };
+
+/** The job that sends a notification to the devices of its user. */
+export const PUSH_NOTIFICATION = "push_notification";
 
 /** Whose alerts have to be checked. */
 export async function listWatchingUserIds(db: IunoDatabase): Promise<string[]> {
@@ -103,8 +107,16 @@ export class NotificationRepository {
     readonly ownerUserId: string,
   ) {}
 
+  /** The job that tells the devices is stored with it, so neither exists without the other. Call this in a transaction. */
   async add(record: NotificationRecord): Promise<void> {
-    await this.db.insert(notifications).values({ ...record, userId: this.ownerUserId });
+    const [added] = await this.db.insert(notifications).values({ ...record, userId: this.ownerUserId }).returning({ id: notifications.id });
+    if (added === undefined) throw new Error("The notification was not returned");
+    await new JobRepository(this.db).enqueue({ type: PUSH_NOTIFICATION, payload: { notificationId: added.id }, userId: this.ownerUserId, maxAttempts: 5 });
+  }
+
+  async get(id: string): Promise<NotificationRow | undefined> {
+    const [notification] = await this.db.select().from(notifications).where(and(eq(notifications.id, id), eq(notifications.userId, this.ownerUserId)));
+    return notification;
   }
 
   /** The newest first. */

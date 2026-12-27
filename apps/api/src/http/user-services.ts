@@ -15,9 +15,11 @@ import {
   JournalRepository,
   MetricRepository,
   NotificationRepository,
+  NotificationSettingsRepository,
   OnboardingRepository,
   PortfolioRepository,
   PriceRepository,
+  PushSubscriptionRepository,
   RecommendationRepository,
   RiskAssessmentRepository,
   UserSettingsRepository,
@@ -25,7 +27,7 @@ import {
   type IunoDatabase,
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
-import type { JournalKey } from "@iuno/config";
+import type { JournalKey, VapidConfig } from "@iuno/config";
 import type { RequestHandler, Response } from "express";
 
 import { AiModelService, type AiModelOperations } from "../ai/models.js";
@@ -55,6 +57,8 @@ import { GoalService, type GoalOperations } from "../goals/service.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
 import { JournalCipher } from "../journal/cipher.js";
 import { JournalService, type JournalOperations } from "../journal/service.js";
+import { NotificationSettingsService, type NotificationSettingsOperations } from "../push/settings.js";
+import { PushSubscriptionService, type PushSubscriptionOperations } from "../push/subscriptions.js";
 import { DecisionService, type DecisionOperations } from "../recommendations/decisions.js";
 import { RecommendationService, type RecommendationOperations } from "../recommendations/service.js";
 import { ReviewCipher } from "../reviews/cipher.js";
@@ -90,6 +94,8 @@ export type UserServices = {
   indicators: IndicatorOperations;
   watchlist: WatchlistOperations;
   notifications: NotificationOperations;
+  notificationSettings: NotificationSettingsOperations;
+  pushSubscriptions: PushSubscriptionOperations;
   financialBaselines: FinancialBaselineOperations;
   riskAssessments: RiskAssessmentOperations;
   goals: GoalOperations;
@@ -122,6 +128,8 @@ export type UserServiceOptions = {
   journalKeys?: readonly JournalKey[] | undefined;
   /** The default model without it, which nobody can ask anything. */
   ai?: AiRuntime | undefined;
+  /** No browser can subscribe without it. */
+  vapid?: Pick<VapidConfig, "publicKey"> | undefined;
 };
 
 /** The same service, which has `follow` done after each of these changes. */
@@ -140,7 +148,7 @@ function withFollowUp<Service extends object>(service: Service, changes: readonl
   return followed;
 }
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime() }: UserServiceOptions = {}): CreateUserServices {
+export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime(), vapid }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys), review: new ReviewCipher(journalKeys), sync: new SyncCipher(journalKeys) };
   const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
@@ -192,6 +200,8 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       indicators: new IndicatorService(new IndicatorRepository(db, userId)),
       watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),
       notifications: new NotificationService(new NotificationRepository(db, userId)),
+      notificationSettings: new NotificationSettingsService(new NotificationSettingsRepository(db, userId)),
+      pushSubscriptions: new PushSubscriptionService(new PushSubscriptionRepository(db, userId), vapid?.publicKey),
       financialBaselines: andDetect(new FinancialBaselineService(new FinancialProfileRepository(db, userId)), "create"),
       riskAssessments: andDetect(riskAssessments, "create"),
       goals: new GoalService(

@@ -69,7 +69,7 @@ pemeriksaan berikutnya menyusul.
 
 Setiap alert yang diberitahukan menjadi satu notifikasi di `GET /v1/notifications`,
 dengan status sudah dibaca atau belum. Isinya menyebut nama instrumen dan harga,
-jadi hanya boleh tampil di dalam aplikasi. Web Push nanti memakai teks tersendiri
-tanpa data finansial.
+jadi hanya boleh tampil di dalam aplikasi. Yang sampai ke layar kunci adalah kalimat
+umum tanpa data finansial ([notifications.md](notifications.md)).
 
 Jeda 7 hari dan syarat harga `valid` adalah keputusan bawaan Iuno.

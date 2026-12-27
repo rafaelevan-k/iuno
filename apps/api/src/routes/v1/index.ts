@@ -28,6 +28,7 @@ import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } fr
 import { createInstrumentRouter } from "./instruments.js";
 import { createJournalRouter } from "./journal.js";
 import { createOutcomeReviewRouter } from "./outcome-reviews.js";
+import { createPushRouter } from "./push.js";
 import { createSyncRouter, SYNC_BATCH_BODY_LIMIT, SYNC_BATCH_PATH } from "./sync.js";
 import { createPortfolioRouter } from "./portfolio.js";
 import { createPreferencesRouter } from "./preferences.js";
@@ -151,6 +152,7 @@ export function createV1Router({
   v1Router.use(createCorporateActionRouter());
   v1Router.use(createDataSourceRouter());
   v1Router.use(createWatchlistRouter());
+  v1Router.use(createPushRouter());
   v1Router.use(createProfileRouter());
   v1Router.use(createGoalRouter());
   v1Router.use(createScenarioRouter());

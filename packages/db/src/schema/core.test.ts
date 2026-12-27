@@ -29,6 +29,8 @@ describe("core database schema", () => {
       "watchlist_items",
       "alerts",
       "notifications",
+      "notification_settings",
+      "push_subscriptions",
       "import_batches",
       "import_rows",
       "import_mappings",
