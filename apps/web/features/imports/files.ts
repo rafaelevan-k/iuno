@@ -1,5 +1,6 @@
 import { MAX_IMPORT_BYTES } from "@iuno/contracts";
 import { detectDelimiter, readImportHeader, type CsvDelimiter } from "@iuno/domain/imports";
+import { download } from "@/lib/download";
 
 /** A file whose columns can be read. */
 export type CsvFile = Readonly<{ name: string; content: string; delimiter: CsvDelimiter; headers: readonly string[]; samples: readonly (readonly string[])[] }>;
@@ -35,8 +36,7 @@ export async function openCsvFile(file: File): Promise<CsvFile | { problem: stri
 /** Lets the browser save text as a file. The mark at the start makes Excel read it as UTF-8. */
 export function saveCsv(name: string, content: string) {
   const url = URL.createObjectURL(new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" }));
-  const link = Object.assign(document.createElement("a"), { href: url, download: name });
-  link.click();
+  download(url, name);
   // The download has started by then, and the text is not kept in memory.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

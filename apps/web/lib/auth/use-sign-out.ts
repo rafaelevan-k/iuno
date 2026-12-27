@@ -1,12 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { countUnsent, retryOperations } from "@/lib/offline/queue";
-import { forgetEverything } from "@/lib/offline/store";
-import { unsubscribeFromPush } from "@/lib/push";
 import { synchronize } from "@/lib/queries/changes";
-import { clearCaches } from "@/lib/service-worker";
 import { signOut } from "./client";
 import { describeAuthError } from "./errors";
+import { forgetDevice } from "./forget-device";
 import { leaveFor } from "./leave";
 
 /**
@@ -24,8 +22,7 @@ export function useSignOut() {
     setError(null);
     try {
       await signOut();
-      // The user is signed out by now, whatever the browser does with its storage.
-      await Promise.all([forgetEverything(), clearCaches().catch(() => undefined), unsubscribeFromPush()]);
+      await forgetDevice();
       leaveFor("/login");
     } catch (failure) {
       setUnsent(0);

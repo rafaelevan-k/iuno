@@ -312,13 +312,13 @@ Bagian ini tidak boleh dianggap production-ready.
 ### C12. Settings, Privacy, dan Account Control — P0/P1
 
 - [x] Implementasikan profile settings dan histori versi (FE35).
-- [~] Implementasikan privacy consent settings. API selesai (BE12); halaman di FE36.
+- [x] Implementasikan privacy consent settings. Ada di `/settings/privacy` (BE12, FE36).
 - [x] Implementasikan data-source settings. Ada di `/settings/data-sources` (FE35).
 - [x] Implementasikan AI monthly budget dan usage limit UI. Ada di `/settings/ai` (FE35).
 - [x] Implementasikan notification preferences. Ada di `/settings/notifications`; aturannya di `docs/notifications.md`.
-- [~] Implementasikan JSON/CSV export request flow. API selesai (BE40, `docs/export.md`); halaman di FE36.
-- [~] Implementasikan account deletion dengan re-auth dan grace period. API selesai (BE41, `docs/account-deletion.md`); halaman di FE36.
-- [ ] Buat sensitive-action confirmation dialog yang jelas.
+- [x] Implementasikan JSON/CSV export request flow. Ada di `/settings/privacy` (BE40, FE36, `docs/export.md`).
+- [x] Implementasikan account deletion dengan re-auth dan grace period. Ada di `/settings/privacy/delete-account` (BE41, FE36, `docs/account-deletion.md`).
+- [x] Buat sensitive-action confirmation dialog yang jelas. Mencabut izin dan mengeluarkan perangkat dikonfirmasi dulu; hapus akun meminta kata yang diketik (FE35, FE36).
 
 ### C13. System Health — P1
 

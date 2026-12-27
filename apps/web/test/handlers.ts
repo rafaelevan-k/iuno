@@ -21,6 +21,7 @@ import { conflictHandlers } from "./conflict-handlers";
 import { corporateActionHandlers } from "./corporate-action-handlers";
 import { catalogInstrument, contributions, deposit, emptyContributions, emptyPerformance, emptySummary, fixture, moneyMarketFund, performance, subscription, summary } from "./fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "./onboarding-handlers";
+import { privacyHandlers } from "./privacy-handlers";
 import { problem } from "./problems";
 import { batchHandler, failure } from "./sync-server";
 import { watchlistHandlers } from "./watchlist-handlers";
@@ -129,6 +130,7 @@ const every = (respond: (request: Request) => Response): HttpHandler[] => [http.
 export const handlers = () => [
   ...authHandlers({ signedIn: true }).handlers,
   ...conflictHandlers().handlers,
+  ...privacyHandlers().handlers,
   ...corporateActionHandlers().handlers,
   ...watchlistHandlers().handlers,
   ...onboardingHandlers({ consents: ["privacy_notice", "disclaimer"], profile: COMPLETE_PROFILE, step: "confirmation", completed: true }).handlers,

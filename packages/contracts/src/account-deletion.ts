@@ -12,5 +12,9 @@ export const AccountDeletionSchema = z.strictObject({
 });
 export type AccountDeletion = z.infer<typeof AccountDeletionSchema>;
 
-export const CurrentAccountDeletionSchema = z.strictObject({ deletion: AccountDeletionSchema.nullable() });
+export const CurrentAccountDeletionSchema = z.strictObject({
+  deletion: AccountDeletionSchema.nullable(),
+  /** The sign-in is too long ago to ask for a deletion. */
+  needsSignIn: z.boolean(),
+});
 export type CurrentAccountDeletion = z.infer<typeof CurrentAccountDeletionSchema>;

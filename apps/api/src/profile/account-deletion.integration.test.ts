@@ -54,6 +54,7 @@ describe("account deletion API", () => {
       post: (path: string, body: object) => change("post", path).send(body),
       remove: (key?: string) => change("delete", "/v1/account", key),
       cancel: () => change("delete", "/v1/account/deletion"),
+      needsSignIn: async () => CurrentAccountDeletionSchema.parse((await agent.get("/v1/account/deletion").expect(200)).body).needsSignIn,
       planned: async () => CurrentAccountDeletionSchema.parse((await agent.get("/v1/account/deletion").expect(200)).body).deletion,
     };
   }
@@ -124,7 +125,9 @@ describe("account deletion API", () => {
     const owner = device();
     await owner.signUp();
     const age = () => db.update(authSessions).set({ createdAt: new Date(Date.now() - 11 * 60_000) });
+    expect(await owner.needsSignIn()).toBe(false);
     await age();
+    expect(await owner.needsSignIn()).toBe(true);
     expect((await owner.remove().expect(403)).body).toMatchObject({ code: PROBLEM_CODES.reauthenticationRequired });
     expect(await owner.planned()).toBeNull();
     await owner.signIn();

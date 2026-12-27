@@ -27,6 +27,7 @@ import {
   missingPrerequisite,
   ONBOARDING_STEPS,
   resumeOnboardingAt,
+  withdrawnTogether,
   type ConsentRecord,
   type ConsentType,
   type OnboardingStep,
@@ -129,6 +130,8 @@ export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outda
         return invalid(request, [{ path: ["body", "type"], code: "custom", message: "Setujui pemberitahuan privasi lebih dulu." }]);
       }
       state.recorded.push(input);
+      const ended = input.granted ? [] : withdrawnTogether(state.consents, input.type, provider);
+      state.consents = state.consents.map((entry) => ended.includes(entry) ? { ...entry, granted: false } : entry);
       state.consents = state.consents.filter((entry) => entry.type !== input.type || entry.provider !== provider);
       state.consents.push({ type: input.type, provider, granted: input.granted, documentVersion: input.granted ? input.documentVersion : CONSENT_DOCUMENT_VERSIONS[input.type] });
       return HttpResponse.json(consentList());

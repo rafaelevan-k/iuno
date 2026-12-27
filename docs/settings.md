@@ -13,9 +13,8 @@ Dokumen ini menjelaskan arti setiap preferensi di `/v1/settings` dan nilai yang 
 | `/settings/data-sources` | Keadaan sumber harga, harga yang perlu dilihat, dan indikator ekonomi |
 | `/settings/security` | Passkey, password, verifikasi dua langkah, dan perangkat yang sedang masuk |
 | `/settings/notifications` | [Notifikasi](notifications.md) dan jam tenang |
+| `/settings/privacy` | Persetujuan, masa simpan, [ekspor](export.md), dan [hapus akun](account-deletion.md) |
 | `/behavior?tab=patterns` | [Sinyal perilaku](behavior.md) |
-
-Masa simpan belum punya halaman, jadi sementara diubah lewat `PUT /v1/settings`.
 
 Setiap bagian disimpan sendiri. Kalau bagian yang sama ternyata sudah diubah dari tempat lain, isianmu tidak disimpan dulu: halaman memberi tahu, dan baru menggantinya kalau kamu menyimpan sekali lagi. Pindah halaman dengan isian yang belum disimpan selalu ditanya dulu.
 

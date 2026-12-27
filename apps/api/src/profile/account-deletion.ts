@@ -1,4 +1,4 @@
-import { ACCOUNT_DELETION_GRACE_DAYS, type AccountDeletion, type CurrentAccountDeletion } from "@iuno/contracts";
+import { ACCOUNT_DELETION_GRACE_DAYS, type AccountDeletion } from "@iuno/contracts";
 import { listDueAccountDeletions, purgeAccount, type AccountDeletionRepository, type AccountDeletionRow, type IunoDatabase } from "@iuno/db";
 
 import type { MutationContext } from "../http/idempotency.js";
@@ -13,9 +13,9 @@ export class AccountDeletionService {
     return toAccountDeletion(await this.deletions.request(ACCOUNT_DELETION_GRACE_DAYS, { traceId }));
   }
 
-  async current(): Promise<CurrentAccountDeletion> {
+  async current(): Promise<AccountDeletion | null> {
     const row = await this.deletions.find();
-    return { deletion: row === undefined ? null : toAccountDeletion(row) };
+    return row === undefined ? null : toAccountDeletion(row);
   }
 
   async cancel({ traceId }: Trace): Promise<void> {

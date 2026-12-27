@@ -15,6 +15,7 @@ export type IconName =
   | "minus"
   | "arrow"
   | "shield"
+  | "lock"
   | "clock"
   | "wallet"
   | "trend"
@@ -52,6 +53,7 @@ export function Icon({ name, ...props }: IconProps) {
     minus: <><path d="M5 12h14" /></>,
     arrow: <><path d="M5 12h14M14 7l5 5-5 5" /></>,
     shield: <><path d="M12 3 4.5 6v5.5c0 4.8 3.2 8 7.5 9.5 4.3-1.5 7.5-4.7 7.5-9.5V6L12 3Z" /><path d="m8.5 12 2.2 2.2 4.8-5" /></>,
+    lock: <><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     wallet: <><path d="M4 6.5h15a2 2 0 0 1 2 2V19H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12v3.5" /><path d="M16 11h5v4h-5a2 2 0 0 1 0-4Z" /></>,
     trend: <><path d="m4 17 5-5 4 3 7-8" /><path d="M15 7h5v5" /></>,

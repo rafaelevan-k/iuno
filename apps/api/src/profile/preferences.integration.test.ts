@@ -97,7 +97,7 @@ describe("consents, settings, and onboarding API", () => {
   describe("consents", () => {
     it("starts with nothing agreed to and AI turned off", async () => {
       expect(await readConsents()).toEqual({
-        documentVersions: { privacy_notice: "6", disclaimer: "1", ai_processing: "6", ai_journal_processing: "6" },
+        documentVersions: { privacy_notice: "7", disclaimer: "1", ai_processing: "7", ai_journal_processing: "7" },
         // Whoever the server is set up to use.
         aiProvider: { id: "openai", name: "OpenAI", notice: null },
         items: ["privacy_notice", "disclaimer"].map((type) => ({ type, provider: null, status: "not_given", documentVersion: null, recordedAt: null })),

@@ -1,23 +1,18 @@
 import type { AiModelChoice, AiModelList, Settings } from "@iuno/contracts";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
-import { LegalText } from "@/components/legal-text";
 import { OnlineButton } from "@/components/online-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate, formatNumber } from "@/lib/format";
 import type { LegalDocument } from "@/lib/legal-documents";
-import { showsItself, useRecordConsent } from "@/lib/queries/ai";
-import { useConsents } from "@/lib/queries/onboarding";
 import { useSaveSettings } from "@/lib/queries/settings";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
+import { ConsentDialog, type Asked } from "./consent-dialog";
 
 type Model = AiModelList["items"][number];
-type Provider = Model["provider"];
 type Role = "main" | "backup";
 /** What to do once the provider may receive data. Null when the model is in use already. */
 type Wish = { model: Model; role: Role | null };
@@ -70,6 +65,15 @@ export function ModelList({ models, settings, privacyNotice }: ModelListProps) {
   function assign(wish: { model: Model; role: Role }) {
     void change(changesFor(wish, settings), wish.role === "main" ? `${wish.model.name} jadi model utama` : `${wish.model.name} jadi cadangan`);
   }
+  // The dialog compares it with the one before.
+  const asked = useMemo<Asked | null>(() => asking && { type: "ai_processing", provider: asking.model.provider }, [asking]);
+  function agreed() {
+    if (asking === null) return;
+    const { model, role } = asking;
+    setAsking(null);
+    if (role !== null) assign({ model, role });
+    else toast.success(`${model.provider.name} sekarang boleh dipakai`);
+  }
   const wantToUse = (model: Model, role: Role) => model.hasConsent ? assign({ model, role }) : setAsking({ model, role });
 
   return (
@@ -90,7 +94,7 @@ export function ModelList({ models, settings, privacyNotice }: ModelListProps) {
           );
         })}
       </div>
-      <ConsentDialog wish={asking} privacyNotice={privacyNotice} onClose={() => setAsking(null)} onAllowed={({ model, role }) => { setAsking(null); if (role !== null) assign({ model, role }); else toast.success(`${model.provider.name} sekarang boleh dipakai`); }} />
+      <ConsentDialog asked={asked} document={privacyNotice} onClose={() => setAsking(null)} onAgreed={agreed} />
     </>
   );
 }
@@ -132,49 +136,5 @@ function ModelRow({ model, isSaving, onUse, onAllow, onDrop }: { model: Model; i
         </div>
       )}
     </li>
-  );
-}
-
-function ConsentDialog({ wish, privacyNotice, onAllowed, onClose }: { wish: Wish | null; privacyNotice: LegalDocument; onAllowed: (wish: Wish) => void; onClose: () => void }) {
-  // It keeps its text while it closes.
-  const [shown, setShown] = useState(wish);
-  if (wish !== null && wish !== shown) setShown(wish);
-  return (
-    <Dialog open={wish !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      {shown && <DialogContent><Consent key={shown.model.provider.id} provider={shown.model.provider} privacyNotice={privacyNotice} onAllowed={() => onAllowed(shown)} /></DialogContent>}
-    </Dialog>
-  );
-}
-
-function Consent({ provider: { id, name, notice }, privacyNotice, onAllowed }: { provider: Provider; privacyNotice: LegalDocument; onAllowed: () => void }) {
-  const { data: consents, error, isFetching, refetch } = useConsents();
-  const record = useRecordConsent();
-  // Never record consent to a text that this page does not show.
-  const isCurrent = consents?.documentVersions.ai_processing === privacyNotice.version;
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Izinkan {name} memproses datamu?</DialogTitle>
-        <DialogDescription>Izin untuk penyedia lain tidak berlaku di sini, jadi {name} butuh izinnya sendiri.</DialogDescription>
-      </DialogHeader>
-      <div className="grid gap-3 text-sm leading-relaxed">
-        <p className="m-0">Saat kamu meminta rekomendasi atau bertanya di Assistant, Iuno mengirim data yang diperlukan ke {name}, termasuk nominal dan nama tujuanmu. Nama akun, email, dan transaksi satu per satu tidak ikut. Izin ini bisa dicabut kapan saja.</p>
-        {notice !== null && <p className="m-0 flex items-start gap-3 rounded-md bg-warning/10 px-4 py-3"><Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warning" /><span>{notice}</span></p>}
-        {consents !== undefined && isCurrent && (
-          <details>
-            <summary className="flex min-h-touch cursor-pointer items-center text-iuno-blue-soft underline-offset-4 hover:underline">Baca pemberitahuan privasi versi {privacyNotice.version}</summary>
-            <LegalText label="Isi pemberitahuan privasi" className="max-h-60">{privacyNotice.content}</LegalText>
-          </details>
-        )}
-        {consents !== undefined && !isCurrent && <p role="alert" className="m-0">Pemberitahuan privasinya sudah diperbarui. Muat ulang halaman ini untuk membaca versi yang berlaku.</p>}
-        {(record.error ?? (consents === undefined ? error : null)) !== null && <p role="alert" className="m-0 text-negative">{describeApiError(record.error ?? error)}</p>}
-      </div>
-      <DialogFooter>
-        <DialogClose asChild><Button variant="ghost">Batal</Button></DialogClose>
-        {consents === undefined && error !== null ? <Button disabled={isFetching} onClick={() => void refetch()}>{isFetching ? "Memuat…" : "Coba lagi"}</Button>
-          : consents !== undefined && !isCurrent ? <Button onClick={() => window.location.reload()}>Muat ulang</Button>
-          : <OnlineButton disabled={consents === undefined || record.isPending} onClick={() => void record.mutateAsync({ type: "ai_processing", provider: id, granted: true, documentVersion: privacyNotice.version }).then(onAllowed, showsItself)}>{record.isPending ? "Menyimpan…" : `Izinkan ${name}`}</OnlineButton>}
-      </DialogFooter>
-    </>
   );
 }
