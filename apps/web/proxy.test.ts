@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { unstable_doesMiddlewareMatch as doesProxyMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "./next.config";
 import { config, proxy } from "./proxy";
 
@@ -21,7 +21,7 @@ describe("proxy", () => {
     expect(matches(`${path}/detail`)).toBe(true);
   });
 
-  it.each(["/", "/account-deletion", "/api/auth/get-session", "/api/v1/portfolio/summary", "/icon.svg", "/manifest.webmanifest", "/offline", "/sw.js", "/unknown"])("leaves %s alone", (path) => {
+  it.each(["/", "/account-deletion", "/icon.svg", "/manifest.webmanifest", "/offline", "/sw.js", "/unknown"])("leaves %s alone", (path) => {
     expect(matches(path)).toBe(false);
   });
 
@@ -49,6 +49,28 @@ describe("proxy", () => {
 
   it("leaves a page that was written while building alone: it names its own scripts", () => {
     expect(visit("/dashboard", "iuno.session_token=x").headers.get("content-security-policy")).toBeNull();
+  });
+
+  describe("in front of the API", () => {
+    afterEach(() => vi.unstubAllEnvs());
+    const ask = (headers: Record<string, string>) => proxy(new NextRequest("http://localhost:3000/api/v1/portfolio/summary", { headers })).headers;
+
+    it.each(["/api/auth/get-session", "/api/v1/portfolio/summary"])("sees %s, which has its own checks", (path) => {
+      expect(matches(path)).toBe(true);
+      expect(visit(path).headers.get("x-middleware-next")).toBe("1");
+    });
+
+    it("says who is visiting, and proves that it is the web app", () => {
+      vi.stubEnv("IUNO_PROXY_SECRET", "the secret");
+      const headers = ask({ "X-Forwarded-For": "198.51.100.9, 203.0.113.7", "X-Iuno-Visitor": "198.51.100.9", "X-Iuno-Proxy-Secret": "a guess", "X-Request-Id": "kept" });
+      expect(headers.get("x-middleware-request-x-iuno-visitor")).toBe("203.0.113.7");
+      expect(headers.get("x-middleware-request-x-iuno-proxy-secret")).toBe("the secret");
+      expect(headers.get("x-middleware-request-x-request-id")).toBe("kept");
+    });
+
+    it("adds nothing where the API runs next to it", () => {
+      expect([...ask({ "X-Forwarded-For": "203.0.113.7" }).keys()]).toEqual(["x-middleware-next"]);
+    });
   });
 
   it("lets a visitor sign in", () => {

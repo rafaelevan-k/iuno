@@ -55,6 +55,7 @@ describe(".env.example", () => {
     const source = read("packages/config/src/api.ts");
     const names = [...source.matchAll(/^ {2}([A-Z][A-Z0-9_]+): /gm)].map(([, name = ""]) => name);
     expect(names.length).toBeGreaterThan(30);
-    expect(names.filter((name) => !known.has(name) && name !== "NODE_ENV")).toEqual([]);
+    const setByTheHost = ["NODE_ENV", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA"];
+    expect(names.filter((name) => !known.has(name) && !setByTheHost.includes(name))).toEqual([]);
   });
 });

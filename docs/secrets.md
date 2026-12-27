@@ -22,6 +22,7 @@ Semua rahasia Iuno ada di environment server. Di komputermu tempatnya `.env`, ya
 | `GOOGLE_CLIENT_SECRET` | Orang lain bisa menyamar sebagai Iuno di depan Google | Tidak ada |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AI_COMPATIBLE_API_KEY` | Tagihan, dan isi permintaan yang disimpan penyedia | Tidak ada |
 | `EODHD_API_KEY` | Jatah panggilan habis | Tidak ada |
+| `IUNO_PROXY_SECRET` | Batas percobaan masuk bisa diakali dengan alamat palsu | Tidak ada, kalau langkahnya diikuti |
 | `QSTASH_TOKEN` | Orang lain bisa menjadwalkan pesan ke API | Pesan yang sudah dijadwalkan tetap datang |
 | `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Pesan ke endpoint job bisa dipalsukan | Tidak ada, kalau keduanya diperbarui |
 | `REDIS_URL`, `UPSTASH_REDIS_REST_TOKEN` | Batas permintaan bisa dihapus | Hitungannya mulai dari nol |
@@ -80,6 +81,14 @@ Berlaku untuk `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AI_COMPA
 
 Kalau penyedianya tidak punya tombol untuk mengganti kunci, minta lewat dukungan mereka.
 
+### `IUNO_PROXY_SECRET`
+
+Hanya dipakai di hosting, dan nilainya harus sama di web dan API.
+
+1. Buat nilai baru dengan perintah di `.env.example`, lalu ganti di kedua project.
+2. Rilis API, lalu web. Di antara keduanya semua orang dihitung sebagai satu pengunjung sampai mereka masuk, jadi batasnya lebih cepat habis, tetapi tidak ada yang terbuka.
+3. Jalankan [uji asap](deployment.md#uji-asap). Pemeriksaan "Every visitor is counted alone" gagal kalau nilainya berbeda.
+
 ### QStash
 
 - **`QSTASH_TOKEN`:** setel ulang di konsol Upstash, pasang, lalu jalankan ulang API.
@@ -98,7 +107,7 @@ Buat DSN baru di pengaturan proyek Sentry, pasang di API dan di environment yang
 `sslmode=require` mengenkripsi koneksi, tetapi percaya pada server mana pun yang menjawab. Untuk memeriksa identitasnya juga:
 
 1. Unduh sertifikat CA dari pengaturan database di Supabase.
-2. Jalankan API dengan `NODE_EXTRA_CA_CERTS` berisi letak file itu. Variabel ini dibaca saat Node.js mulai, jadi tidak bisa ditulis di `.env`.
+2. Jalankan API dengan `NODE_EXTRA_CA_CERTS` berisi letak file itu. Variabel ini dibaca saat Node.js mulai, jadi tidak bisa ditulis di `.env`. Di Vercel cara ini belum dicoba.
 3. Ganti `sslmode=require` menjadi `sslmode=verify-full` di setiap alamat database.
 
 Kalau sertifikatnya tidak cocok, API tidak bisa terhubung dan `GET /v1/ready` menjawab 503. Ini sudah dicoba dengan server tiruan, belum dengan Supabase.

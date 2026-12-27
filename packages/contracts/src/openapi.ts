@@ -123,6 +123,7 @@ export function createOpenApiDocument() {
           responses: {
             "200": {
               description: "The API process is healthy",
+              headers: { "X-Iuno-Release": { description: "The commit that runs, where the API knows it", schema: { type: "string", pattern: "^[0-9a-f]{40}$" } } },
               content: {
                 "application/json": {
                   schema: { $ref: "#/components/schemas/HealthResponse" },

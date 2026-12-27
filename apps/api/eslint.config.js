@@ -9,7 +9,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ["src/**/*.ts"],
-    ignores: ["src/scripts/**", "src/server.ts", "**/*.test.ts"],
+    ignores: ["src/scripts/**", "src/start.ts", "**/*.test.ts"],
     // Everything that is logged goes through the filter of @iuno/telemetry.
     rules: {
       "no-console": "error",

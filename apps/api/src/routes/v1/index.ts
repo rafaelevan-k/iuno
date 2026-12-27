@@ -67,6 +67,8 @@ export type V1RouterOptions = {
   createUserServices?: CreateUserServices | undefined;
   checkReadiness?: ReadinessCheck | undefined;
   eventStream?: Partial<EventStreamOptions> | undefined;
+  /** The commit that runs. */
+  release?: string | undefined;
 };
 
 export function createV1Router({
@@ -77,6 +79,7 @@ export function createV1Router({
   createUserServices,
   checkReadiness,
   eventStream,
+  release,
 }: V1RouterOptions) {
   const v1Router = Router();
 
@@ -98,6 +101,7 @@ export function createV1Router({
       timestamp: new Date().toISOString(),
     };
 
+    if (release !== undefined) response.set("X-Iuno-Release", release);
     response.status(200).json(body);
   });
 

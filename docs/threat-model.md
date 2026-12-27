@@ -23,7 +23,7 @@ Data yang melewati batas ini diperiksa di sisi penerimanya.
 
 | Dari | Ke | Pemeriksaannya |
 |---|---|---|
-| Browser | Web (Next.js) | Hanya meneruskan `/api/*` ke API |
+| Browser | Web (Next.js) | Hanya meneruskan `/api/auth` dan `/api/v1` ke API, dengan alamat pengunjung yang dilihat hosting |
 | Web | API | Sesi, asal permintaan, batas permintaan, ukuran isi, lalu skema Zod |
 | API dan job | Database | Role masing-masing dan policy RLS, lihat [role database](database-roles.md) |
 | QStash | API | Tanda tangan untuk isi dan alamat itu |
@@ -44,7 +44,7 @@ Tingkatnya dinilai dari dampak dan kemungkinan sebelum ada mitigasi. **Tinggi** 
 
 **Mitigasi:**
 
-- Percobaan masuk dibatasi per alamat IP, dan alamat yang diaku pengirim tidak dipercaya.
+- Percobaan masuk dibatasi per alamat IP, dan alamat yang diaku pengirim tidak dipercaya. Di Vercel, API hanya percaya pada alamat yang disebut web bersama rahasia keduanya.
 - Password minimal 12 karakter. Kode TOTP bisa dinyalakan, dan passkey wajib memakai PIN atau biometrik.
 - Email yang salah dan password yang salah mendapat jawaban yang sama.
 - Kalau Redis untuk batas permintaan mati, percobaan masuk ditolak.
@@ -52,6 +52,8 @@ Tingkatnya dinilai dari dampak dan kemungkinan sebelum ada mitigasi. **Tinggi** 
 **Test:**
 
 - `apps/api/src/auth/auth.integration.test.ts`: "limits password guesses per address, whatever address the client claims", "asks for a code after the password once TOTP is on", "refuses passkeys from another website or without a PIN or biometric check", "answers a wrong password and an unknown email alike"
+- `apps/web/proxy.test.ts`: "says who is visiting, and proves that it is the web app"
+- `apps/api/src/http/security.test.ts`: "comes from the web app, so a stranger cannot use up the sign-in attempts of the owner", "is not believed from anybody else"
 - `apps/api/src/http/rate-limits.test.ts`: "counts reads, changes, and sign-in attempts separately", "keeps data readable but refuses sign-in attempts while Redis is down"
 
 ### 2. Mencuri atau memakai ulang sesi
@@ -359,7 +361,7 @@ tidak pernah berjalan. Firefox dan Safari belum diperiksa.
 | Risiko | Tingkat | Kenapa diterima, atau apa yang harus dilakukan |
 |---|---|---|
 | Orang yang tahu email pemilik bisa mendaftar lebih dulu, karena kepemilikan email tidak diperiksa | Sedang | Buat akunmu sebelum API dibuka ke internet. Sesudahnya pendaftaran tertutup |
-| `TRUST_PROXY` yang salah membuat batas percobaan masuk bisa diakali dengan alamat palsu | Sedang | Diperiksa saat menyiapkan hosting |
+| `TRUST_PROXY` yang salah membuat batas percobaan masuk bisa diakali dengan alamat palsu | Rendah | Di Vercel, API menolak menyala dengan nilai lain, dan [uji asap](deployment.md#uji-asap) mencobanya setelah setiap rilis. Di hosting lain, periksa sendiri |
 | `sslmode=require` mengenkripsi tetapi tidak memeriksa identitas server | Sedang | Pakai `verify-full` di produksi |
 | Gaya sisipan (`style`) masih diizinkan di halaman web, jadi isi yang berhasil masuk bisa mengubah tampilan walaupun tidak bisa menjalankan skrip | Rendah | React dan komponen dialog menulis gaya di dalam halaman |
 | Penyerang yang bisa menjalankan SQL sendiri sebagai role API bisa mengaku sebagai pengguna mana pun. RLS melindungi dari query yang lupa menyebut pengguna, bukan dari ini | Sedang | Tidak ada jalan yang diketahui untuk menjalankan SQL sendiri. Untuk satu pemilik, dampaknya sama dengan menguasai API |

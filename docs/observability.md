@@ -27,7 +27,7 @@ Job berkala tidak diminta siapa pun, jadi trace ID-nya sama dengan ID job-nya.
 Tanpa DSN tidak ada yang dikirim, dan SDK-nya tidak dimuat. Log tetap berjalan.
 
 1. Isi `SENTRY_DSN` di environment API, dan `IUNO_RELEASE` dengan ID lengkap commit yang berjalan.
-2. Isi nama yang sama saat **membangun** web. Nilainya ikut tersimpan di file JavaScript, karena browser mengirim laporannya langsung. DSN memang boleh diketahui umum. Di Vercel, `IUNO_RELEASE` boleh kosong.
+2. Isi nama yang sama saat **membangun** web. Nilainya ikut tersimpan di file JavaScript, karena browser mengirim laporannya langsung. DSN memang boleh diketahui umum. Alur rilis di [deployment](deployment.md) mengisi `IUNO_RELEASE` sendiri.
 
 Sampai sekarang ini baru diuji dengan server tiruan, belum dengan akun Sentry sungguhan. Source map belum diunggah, jadi letak galat di browser menunjuk ke file yang sudah dipadatkan.
 

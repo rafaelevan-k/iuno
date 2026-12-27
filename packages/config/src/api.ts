@@ -122,6 +122,8 @@ const VapidKeySchema = z.string().transform((privateKey, context) => {
   }
 });
 
+const CommitSchema = z.string().regex(/^[0-9a-f]{40}$/, "Must be the full ID of a commit");
+
 const ApiEnvironmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: integerFromEnvironment(1, 65_535).default(3001),
@@ -152,7 +154,7 @@ const ApiEnvironmentSchema = z.object({
   EODHD_API_KEY: optional(z.string().min(8)),
   EODHD_CALLS_PER_DAY: integerFromEnvironment(1, 1_000_000).default(20),
   SENTRY_DSN: optional(SentryDsnSchema),
-  IUNO_RELEASE: optional(z.string().regex(/^[0-9a-f]{40}$/, "Must be the full ID of a commit")),
+  IUNO_RELEASE: optional(CommitSchema),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -180,6 +182,11 @@ const ApiEnvironmentSchema = z.object({
   VAPID_SUBJECT: optional(z.string().regex(/^(?:mailto:[^\s@]+@[^\s@]+|https:\/\/\S+)$/, "Must start with mailto: or https://")),
   GOOGLE_CLIENT_ID: optional(z.string()),
   GOOGLE_CLIENT_SECRET: optional(z.string()),
+  IUNO_PROXY_SECRET: optional(z.string().min(32, "Must have at least 32 characters")),
+  PRODUCTION_DATABASE_REF: optional(z.string().min(8)),
+  NODEJS_HELPERS: optional(z.enum(["0", "1"])),
+  VERCEL_ENV: optional(z.enum(["production", "preview", "development"])),
+  VERCEL_GIT_COMMIT_SHA: optional(CommitSchema),
 }).superRefine((environment, context) => {
   const require = (name: keyof typeof environment, message: string) => {
     if (environment[name] === undefined) {
@@ -220,6 +227,26 @@ const ApiEnvironmentSchema = z.object({
     const message = "Google sign-in needs both the client ID and the secret";
     require("GOOGLE_CLIENT_ID", message);
     require("GOOGLE_CLIENT_SECRET", message);
+  }
+  if (environment.VERCEL_ENV === "production" || environment.VERCEL_ENV === "preview") {
+    // Many short-lived processes behind two proxies, where everybody can reach them. What is only
+    // inconvenient on one computer is unsafe there, so nothing starts until all of it is right.
+    const isProduction = environment.VERCEL_ENV === "production";
+    for (const name of ["DATABASE_API_URL", "DATABASE_WORKER_URL", "IUNO_PROXY_SECRET", "PRODUCTION_DATABASE_REF"] as const) require(name, "Required on Vercel");
+    if (environment.REDIS_URL === undefined) require("UPSTASH_REDIS_REST_URL", "Vercel needs shared counts: set the Upstash REST API or REDIS_URL");
+    const refuse = (name: keyof typeof environment, message: string) => context.addIssue({ code: "custom", path: [name], message });
+    if (environment.NODE_ENV !== "production") refuse("NODE_ENV", "Must be production on Vercel");
+    if (environment.JOB_DRIVER !== "qstash") refuse("JOB_DRIVER", "Must be qstash on Vercel, where no timer keeps running");
+    if (environment.NODEJS_HELPERS !== "0") refuse("NODEJS_HELPERS", "Must be 0 on Vercel, which otherwise may read a request before Express does");
+    if (environment.TRUST_PROXY !== 1) refuse("TRUST_PROXY", "Must be 1 on Vercel");
+    if (environment.CORS_ALLOWED_ORIGINS[0] !== environment.BETTER_AUTH_URL) refuse("CORS_ALLOWED_ORIGINS", "Must begin with BETTER_AUTH_URL on Vercel");
+    for (const name of ["DATABASE_API_URL", "DATABASE_WORKER_URL"] as const) {
+      const [url, ref] = [environment[name], environment.PRODUCTION_DATABASE_REF];
+      if (url === undefined || ref === undefined) continue;
+      // Supabase writes it in the user name for its pooler, and in the host name for a direct connection.
+      const { username, hostname } = new URL(url);
+      if (`${decodeURIComponent(username)}@${hostname}`.includes(ref) !== isProduction) refuse(name, isProduction ? "Must be the production database" : "A preview must not use the production database");
+    }
   }
 });
 
@@ -277,9 +304,13 @@ export type ApiConfig = {
   eodhd?: { apiKey: string; callsPerDay: number };
   /** Errors, spans, and metrics are sent there; nothing is sent without it. */
   sentry?: { dsn: string; environment: string; release?: string };
+  /** The commit that runs, where that is known. */
+  release?: string;
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   requestLogging: boolean;
   trustProxy: false | "loopback" | 1;
+  /** Whoever sends it is the web app, and says where the visitor really is. */
+  proxySecret?: string;
   /** Names the ledger that the first sign-in takes over; not used per request. */
   ownerIdentityProvider: string;
   ownerSubject: string;
@@ -323,6 +354,7 @@ export function readApiConfig(
     QSTASH_TOKEN: token,
     QSTASH_CURRENT_SIGNING_KEY: current,
     QSTASH_NEXT_SIGNING_KEY: next,
+    IUNO_RELEASE: release = result.data.VERCEL_GIT_COMMIT_SHA,
     VAPID_PRIVATE_KEY: vapidKeys,
     // An address that nobody can write to, for a computer without one of its own.
     VAPID_SUBJECT: subject = url.startsWith("https:") ? url : "mailto:iuno@localhost.invalid",
@@ -348,10 +380,12 @@ export function readApiConfig(
       : { driver: "local" },
     priceMaxAgeDays: result.data.PRICE_MAX_AGE_DAYS,
     ...(result.data.EODHD_API_KEY ? { eodhd: { apiKey: result.data.EODHD_API_KEY, callsPerDay: result.data.EODHD_CALLS_PER_DAY } } : {}),
-    ...(result.data.SENTRY_DSN ? { sentry: { dsn: result.data.SENTRY_DSN, environment: result.data.NODE_ENV, ...(result.data.IUNO_RELEASE && { release: result.data.IUNO_RELEASE }) } } : {}),
+    ...(result.data.SENTRY_DSN ? { sentry: { dsn: result.data.SENTRY_DSN, environment: result.data.VERCEL_ENV ?? result.data.NODE_ENV, ...(release && { release }) } } : {}),
+    ...(release && { release }),
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,
     trustProxy: result.data.TRUST_PROXY,
+    ...(result.data.IUNO_PROXY_SECRET ? { proxySecret: result.data.IUNO_PROXY_SECRET } : {}),
     ownerIdentityProvider: result.data.IUNO_OWNER_IDENTITY_PROVIDER,
     ownerSubject: result.data.IUNO_OWNER_SUBJECT,
     ai: ai.data,

@@ -160,6 +160,44 @@ describe("API configuration", () => {
     });
   });
 
+  describe("on Vercel", () => {
+    const address = (role: string, ref: string) => `postgresql://${role}.${ref}:hunter2@pooler.example.com:6543/postgres?sslmode=require`;
+    const production = {
+      NODE_ENV: "production", VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: "c".repeat(40), TRUST_PROXY: "1", ...authEnvironment,
+      BETTER_AUTH_URL: "https://iuno.example", CORS_ALLOWED_ORIGINS: "https://iuno.example", JOURNAL_ENCRYPTION_KEYS: `1:${"A".repeat(43)}`,
+      JOB_DRIVER: "qstash", JOB_WORKER_URL: "https://api.iuno.example", QSTASH_TOKEN: "token", QSTASH_CURRENT_SIGNING_KEY: "current", QSTASH_NEXT_SIGNING_KEY: "next",
+      UPSTASH_REDIS_REST_URL: "https://redis.example", UPSTASH_REDIS_REST_TOKEN: "token", IUNO_PROXY_SECRET: "p".repeat(32), PRODUCTION_DATABASE_REF: "liveliveliveliveli", NODEJS_HELPERS: "0",
+      DATABASE_API_URL: address("iuno_api", "liveliveliveliveli"), DATABASE_WORKER_URL: address("iuno_worker", "liveliveliveliveli"), SENTRY_DSN: `https://${"a".repeat(32)}@sentry.example/1`,
+    };
+    const preview = { ...production, VERCEL_ENV: "preview", DATABASE_API_URL: address("iuno_api", "trytrytrytrytrytry"), DATABASE_WORKER_URL: address("iuno_worker", "trytrytrytrytrytry") };
+
+    it("knows which version runs where", () => {
+      expect(readApiConfig(production)).toMatchObject({ proxySecret: production.IUNO_PROXY_SECRET, release: "c".repeat(40), sentry: { environment: "production", release: "c".repeat(40) } });
+      expect(readApiConfig({ ...preview, IUNO_RELEASE: "d".repeat(40) }).sentry).toMatchObject({ environment: "preview", release: "d".repeat(40) });
+    });
+
+    it("never lets a preview reach the production database", () => {
+      for (const name of ["DATABASE_API_URL", "DATABASE_WORKER_URL"] as const) {
+        const read = () => readApiConfig({ ...preview, [name]: production[name] });
+        expect(read).toThrow(`${name}: A preview must not use the production database`);
+        expect(read).not.toThrow(/hunter2/);
+        expect(() => readApiConfig({ ...production, [name]: preview[name] })).toThrow(`${name}: Must be the production database`);
+      }
+      const direct = (user: string) => `postgresql://${user}:hunter2@db.liveliveliveliveli.supabase.co:5432/postgres`;
+      expect(() => readApiConfig({ ...preview, DATABASE_API_URL: direct("iuno_api") })).toThrow("DATABASE_API_URL");
+    });
+
+    it.each([
+      "BETTER_AUTH_URL", "CORS_ALLOWED_ORIGINS", "DATABASE_API_URL", "DATABASE_WORKER_URL", "IUNO_PROXY_SECRET", "JOB_DRIVER", "NODEJS_HELPERS", "NODE_ENV", "PRODUCTION_DATABASE_REF", "TRUST_PROXY", "UPSTASH_REDIS_REST_URL",
+    ])("does not start without %s", (name) => {
+      for (const environment of [production, preview]) expect(() => readApiConfig({ ...environment, [name]: undefined })).toThrow(`${name}: `);
+    });
+
+    it("asks nothing more of a computer on which `vercel dev` runs", () => {
+      expect(() => readApiConfig({ VERCEL_ENV: "development" })).not.toThrow();
+    });
+  });
+
   it("reads the age limits that differ from the default", () => {
     expect(readApiConfig({ PRICE_MAX_AGE_DAYS: "equity=3, corporate_bond = 45," }).priceMaxAgeDays).toEqual({ equity: 3, corporate_bond: 45 });
     for (const value of ["cash=3", "equity", "equity=-1", "equity=1.5", "toString=3"]) {
