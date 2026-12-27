@@ -11,7 +11,7 @@ import { KEPT_AT, OFFLINE_PAGE, SEND_CHANGES, STAND_INS, type PageMessage, type 
  * event streams, and whatever belongs to the user.
  *
  * It also sends the changes that were made without a connection, in case no
- * page is open by the time there is one.
+ * page is open by the time there is one. Notifications are in `push.ts`.
  */
 
 export type Build = {

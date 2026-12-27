@@ -323,6 +323,16 @@ describe("watchlist API", () => {
       expect(body.code).toBe(PROBLEM_CODES.invalidCursor);
     });
 
+    it("can be opened by their ID, by nobody else", async () => {
+      await seedReviews(1);
+      const [notification] = (await notifications()).items;
+      const path = `/v1/notifications/${notification?.id}`;
+      const { body, headers } = await browser(app).get(path).expect(200);
+      expect([body, headers["cache-control"]]).toEqual([notification, "no-store"]);
+      await browser(appFor((await seedUser(database.db)).id)).get(path).expect(404);
+      await browser(app).get("/v1/notifications/bukan-id").expect(400);
+    });
+
     it("can be read one by one, or up to the newest that was seen", async () => {
       await seedReviews(4);
       const seen = (await notifications()).items;

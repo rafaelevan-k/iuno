@@ -82,6 +82,14 @@ export const watchlistPaths = {
       responses: { "200": { description: "Notifications", content: jsonOf("NotificationPage") }, "400": validationProblem, default: problem },
     },
   },
+  "/v1/notifications/{notificationId}": {
+    parameters: [{ name: "notificationId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+    get: {
+      operationId: "getNotification",
+      summary: "Get one notification, for a device that only knows its ID",
+      responses: { "200": { description: "Notification", content: jsonOf("Notification") }, "400": validationProblem, "404": problem, default: problem },
+    },
+  },
   "/v1/notifications/read": {
     post: {
       operationId: "readNotifications",

@@ -9,31 +9,24 @@ import { OnlineButton } from "@/components/online-button";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { describeApiError } from "@/lib/api/errors";
-import { behaviorTab } from "@/lib/behavior-address";
+import { NOTIFICATION_SETTINGS_PAGE, sourceOf } from "@/lib/notification-address";
 import { useNotifications, useReadNotifications } from "@/lib/queries/watchlist";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
-import { cn } from "@/lib/utils";
 
-const ITEM = "grid min-w-0 gap-1 rounded-md p-3 text-sm";
+const ITEM = "grid min-w-0 gap-1 rounded-md p-3 text-sm hover:bg-accent focus-visible:-outline-offset-3";
 
 function Item({ notification, onOpen }: { notification: Notification; onOpen: () => void }) {
-  const { type, title, message, instrumentId, createdAt, readAt } = notification;
-  const href = type === "decision_review_due" ? behaviorTab("reviews") : instrumentId === null ? null : `/explore/${instrumentId}`;
-  const content = (
-    <>
-      <span className="flex items-center gap-2 font-strong text-foreground">
-        {title}
-        {readAt === null && <><span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-iuno-blue" /><span className="sr-only">, belum dibaca</span></>}
-      </span>
-      <span className="leading-relaxed text-muted-foreground wrap-anywhere">{message}</span>
-      <DateTime value={createdAt} className="text-xs text-muted-foreground" />
-    </>
-  );
+  const { title, message, createdAt, readAt } = notification;
   return (
     <li>
-      {href === null
-        ? <div className={ITEM}>{content}</div>
-        : <Link href={href} onClick={onOpen} className={cn(ITEM, "hover:bg-accent focus-visible:-outline-offset-3")}>{content}</Link>}
+      <Link href={sourceOf(notification)} onClick={onOpen} className={ITEM}>
+        <span className="flex items-center gap-2 font-strong text-foreground">
+          {title}
+          {readAt === null && <><span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-iuno-blue" /><span className="sr-only">, belum dibaca</span></>}
+        </span>
+        <span className="leading-relaxed text-muted-foreground wrap-anywhere">{message}</span>
+        <DateTime value={createdAt} className="text-xs text-muted-foreground" />
+      </Link>
     </li>
   );
 }
@@ -72,6 +65,7 @@ export function Notifications() {
             : <ul aria-label="Terbaru lebih dulu" className="m-0 grid list-none gap-1 p-0">{items.map((notification) => <Item key={notification.id} notification={notification} onOpen={() => openNotification(notification)} />)}</ul>}
           {hasNextPage && !error && <OnlineButton variant="ghost" className="w-full" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>{isFetchingNextPage ? "Memuat…" : "Muat yang lebih lama"}</OnlineButton>}
         </div>
+        <Link href={NOTIFICATION_SETTINGS_PAGE} onClick={() => setOpen(false)} className="flex min-h-touch items-center rounded-md px-3 text-sm text-iuno-blue-soft hover:bg-accent focus-visible:-outline-offset-3">Atur notifikasi ke perangkat</Link>
       </PopoverContent>
     </Popover>
   );

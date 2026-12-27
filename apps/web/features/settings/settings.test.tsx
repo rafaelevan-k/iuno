@@ -9,6 +9,7 @@ import { expectNoAxeViolations } from "@/test/axe";
 import { baseline } from "@/test/fixtures";
 import { COMPLETE_PROFILE, onboardingHandlers } from "@/test/onboarding-handlers";
 import { problem } from "@/test/problems";
+import { pushHandlers } from "@/test/push";
 import { makeSettings } from "@/test/recommendation-handlers";
 import { renderPage } from "@/test/render";
 import { answerAll, assess } from "@/test/risk-profile-handlers";
@@ -19,7 +20,7 @@ type Profile = Parameters<typeof onboardingHandlers>[0];
 
 function start(profile: Profile = { profile: COMPLETE_PROFILE }, assistant: Parameters<typeof assistantHandlers>[0] = {}, exceptions: HttpHandler[] = []) {
   // The first handler that fits is used, so what is special about a test comes first.
-  server.use(...exceptions, ...onboardingHandlers(profile).handlers, ...assistantHandlers(assistant).handlers, ...authHandlers({ signedIn: true }).handlers);
+  server.use(...exceptions, ...onboardingHandlers(profile).handlers, ...assistantHandlers(assistant).handlers, ...authHandlers({ signedIn: true }).handlers, ...pushHandlers().handlers);
   return { user: userEvent.setup(), ...renderPage(<Settings />) };
 }
 const row = (name: string) => within(screen.getByRole("link", { name }).closest("li")!);
@@ -29,12 +30,14 @@ it("shows how everything stands now, and leads to where it is changed", async ()
   expect(await row("Kondisi keuangan").findByText(/^Budget investasi/)).toHaveTextContent(/Rp\s750\.000 per bulan, dana darurat Rp\s4\.000\.000 dari Rp\s9\.000\.000/);
   expect(await row("Profil risiko").findByText(/^Batas risiko \d+ dari 100, dinilai 22 Des 2026$/)).toBeVisible();
   expect(await row("Iuno Assistant").findByText(/^AI menyala/)).toBeVisible();
+  expect(await row("Notifikasi").findByText(/^Semua jenis masih mati/)).toBeVisible();
   expect(await screen.findByText(`Masuk sebagai ${OWNER.name}, ${OWNER.email}`)).toBeVisible();
   expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
     ["Kondisi keuangan", "/settings/finances"],
     ["Profil risiko", "/settings/risk-profile"],
     ["Iuno Assistant", "/assistant"],
     ["Pola di keputusanmu", "/behavior?tab=patterns"],
+    ["Notifikasi", "/settings/notifications"],
   ]);
   await expectNoAxeViolations(container);
 });

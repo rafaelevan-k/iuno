@@ -315,7 +315,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [~] Implementasikan privacy consent settings. API selesai (BE12); halaman di FE36.
 - [ ] Implementasikan data-source settings.
 - [ ] Implementasikan AI monthly budget dan usage limit UI.
-- [ ] Implementasikan notification preferences.
+- [x] Implementasikan notification preferences. Ada di `/settings/notifications`; aturannya di `docs/notifications.md`.
 - [ ] Implementasikan JSON/CSV export request flow.
 - [ ] Implementasikan account deletion dengan re-auth dan grace period.
 - [ ] Buat sensitive-action confirmation dialog yang jelas.
@@ -350,7 +350,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat service-worker update prompt.
 - [x] Buat IndexedDB schema migration strategy dan tests.
 - [x] Buat iOS Add to Home Screen guidance.
-- [ ] Pastikan push notification tidak menampilkan data finansial sensitif.
+- [x] Pastikan push notification tidak menampilkan data finansial sensitif. Test memeriksa kalimatnya dan yang ditampilkan service worker.
 
 ### C15. Accessibility, Performance, dan UX Quality — P0
 

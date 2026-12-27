@@ -30,6 +30,27 @@ Pesan dienkripsi untuk browser penerimanya. Layanan notifikasi browser (Google, 
 - Browser yang sama tidak tercatat dua kali. Kalau akun lain masuk di browser itu dan mendaftar, browser itu menjadi miliknya.
 - Kunci enkripsi browser tidak pernah ditampilkan lagi.
 
+Semuanya diatur di **Pengaturan > Notifikasi** (`/settings/notifications`). Browser baru meminta izin setelah tombol "Aktifkan di sini" ditekan.
+
+| Keadaan perangkat | Yang tampil |
+|---|---|
+| Belum ditanya, atau pertanyaannya ditutup | Tombol untuk mengaktifkan |
+| Izin ditolak | Cara membukanya lagi. Halaman menyadarinya begitu kamu kembali dari setelan browser |
+| iPhone atau iPad tanpa Iuno di Layar Utama | Cara memasangnya. Safari baru menawarkan notifikasi setelah itu |
+| Browser tidak mendukung | Browser atau versi iOS yang bisa |
+| Server tanpa kunci | Perintah untuk membuatnya |
+| Terdaftar dengan kunci server yang lama | Dianggap belum aktif, lalu didaftarkan ulang saat tombolnya ditekan |
+
+**Keluar dari akun** juga menghentikan notifikasi di browser itu. Server baru tahu pada kiriman berikutnya, karena layanan notifikasi menjawab 410. Sesi yang habis dengan sendirinya tidak menghentikannya.
+
+## Saat pesan sampai
+
+Service worker (`apps/web/service-worker/push.ts`) menampilkan kalimat dari `PUSH_TEXTS`. Pesan yang tidak dikenali tampil sebagai "Ada pemberitahuan baru"; isinya tidak pernah ikut tampil.
+
+- Kiriman ulang dari notifikasi yang sama tidak berbunyi dua kali.
+- Beberapa notifikasi sejenis digabung menjadi satu, dan kliknya membuka daftarnya.
+- Klik membuka `/notifications/<id>` di jendela baru, supaya isian yang belum disimpan di jendela lain tidak hilang. Halaman itu menandainya sudah dibaca, lalu pindah ke sumbernya. Kalau sesinya sudah habis, kamu masuk dulu dan kembali ke tujuan yang sama.
+
 ## Pengiriman
 
 Job `push_notification` disimpan bersama notifikasinya dalam satu transaksi, jadi yang satu tidak pernah ada tanpa yang lain. Job itu dijalankan oleh `tick`, jadi notifikasi sampai kira-kira 2 sampai 3 menit kemudian.
@@ -59,4 +80,7 @@ Perintah ini membuat `VAPID_PRIVATE_KEY` dan menyimpannya di `.env` tanpa menamp
 
 ## Yang belum dicoba
 
-Pengiriman ke layanan notifikasi sungguhan. Test memakai jawaban tiruan, karena pendaftaran browser hanya bisa dibuat di browser yang terhubung ke layanannya.
+- Pengiriman ke layanan notifikasi sungguhan. Test memakai jawaban tiruan, karena pendaftaran browser hanya bisa dibuat di browser yang terhubung ke layanannya. Service worker-nya sudah dicoba di Chromium dengan pesan yang dimasukkan lewat alat pengembang.
+- iPhone, iPad, dan Android sungguhan.
+
+Browser kadang mengganti alamat pendaftarannya sendiri. Iuno tidak mendaftarkannya ulang di belakang layar; halaman pengaturan menampilkannya sebagai belum aktif.

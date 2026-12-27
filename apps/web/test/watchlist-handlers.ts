@@ -78,6 +78,10 @@ export function watchlistHandlers({ instruments = [], items = [], notifications 
         unreadCount: state.notifications.filter(({ readAt }) => readAt === null).length,
       }));
     }),
+    http.get("*/v1/notifications/:id", ({ request, params }) => {
+      const notification = state.notifications.find(({ id }) => id === params.id);
+      return notification ? HttpResponse.json(notification) : problem(request, 404, PROBLEM_CODES.resourceNotFound, "Notifikasi ini tidak ditemukan.");
+    }),
     http.post("*/v1/notifications/read", async ({ request }) => {
       const input = await readMutation(request, ReadNotificationsSchema);
       if (input instanceof Response) return input;

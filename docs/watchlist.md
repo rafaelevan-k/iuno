@@ -28,7 +28,8 @@ Rp9.000 menjadi Rp1.800.
   semua isian, juga kalau tanggal tinjaunya sudah lewat.
 - **Panel notifikasi** diperbarui tiap 5 menit dan setelah kamu mencatat harga.
   Membuka notifikasi menandainya sudah dibaca. "Tandai semua dibaca" tidak
-  menyentuh notifikasi yang datang setelah daftarnya dimuat.
+  menyentuh notifikasi yang datang setelah daftarnya dimuat. Setiap notifikasi
+  menuju sumbernya: instrumennya, atau tab Tinjauan.
 
 ## Kapan alert muncul
 

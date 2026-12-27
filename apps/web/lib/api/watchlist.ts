@@ -1,5 +1,6 @@
 import {
   NotificationPageSchema,
+  NotificationSchema,
   UnreadNotificationsSchema,
   WatchlistItemSchema,
   WatchlistSchema,
@@ -25,6 +26,8 @@ export const removeWatchlistItem = ({ id, version }: WatchlistItem, idempotencyK
   apiRequest<void>(`${WATCHLIST}/${id}`, null, { method: "DELETE", headers: mutationHeaders(idempotencyKey, version) });
 
 export const getNotifications = (cursor: string | null) => apiRequest(pagePath(NOTIFICATIONS, { cursor, limit: 10 }), NotificationPageSchema);
+
+export const getNotification = (id: string) => apiRequest(`${NOTIFICATIONS}/${id}`, NotificationSchema);
 
 export const readNotifications = (input: ReadNotifications, idempotencyKey: string) =>
   apiRequest(`${NOTIFICATIONS}/read`, UnreadNotificationsSchema, { method: "POST", headers: mutationHeaders(idempotencyKey), body: JSON.stringify(input) });
