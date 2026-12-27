@@ -4,8 +4,8 @@ import { jakartaDay } from "./dates.js";
 
 const save = (page: Page) => page.getByRole("button", { name: "Simpan dan lanjutkan" }).click();
 
-export async function giveConsents(page: Page): Promise<void> {
-  for (const name of [/Saya sudah membaca pemberitahuan privasi/, /Saya memahami batasan Iuno/, /Saya mengizinkan pemrosesan oleh/]) await page.getByRole("checkbox", { name }).check();
+export async function giveConsents(page: Page, { ai = true } = {}): Promise<void> {
+  for (const name of [/Saya sudah membaca pemberitahuan privasi/, /Saya memahami batasan Iuno/, ...(ai ? [/Saya mengizinkan pemrosesan oleh/] : [])]) await page.getByRole("checkbox", { name }).check();
   await save(page);
 }
 

@@ -1,7 +1,8 @@
 import { transactions } from "@iuno/db/schema";
 import { asc } from "drizzle-orm";
 
-import { jakartaDay, lastTradingDay, written } from "../src/dates.js";
+import { jakartaDay, written } from "../src/dates.js";
+import { describeFund, recordNav } from "../src/instrument.js";
 import { addGoal, answerRiskQuestions, describeFinances, giveConsents, importTransactions } from "../src/onboarding.js";
 import { askForRecommendation } from "../src/recommendation.js";
 import { signUp } from "../src/sign-in.js";
@@ -37,25 +38,8 @@ test("from a new account to a reviewed decision", async ({ page, iuno }) => {
     await page.goto("/explore");
     await page.getByRole("link", { name: FUND }).click();
     await page.getByRole("button", { name: "Lengkapi data" }).click();
-    const facts = {
-      "Minimum pembelian": "10000", "Kelipatan unit": "0,0001",
-      "Biaya beli (%)": "0", "Biaya beli tetap": "0", "Biaya beli paling sedikit": "0", "Biaya jual (%)": "0", "Biaya jual tetap": "0", "Biaya jual paling sedikit": "0", "Biaya pengelolaan per tahun (%)": "1",
-      "Jangka waktu minimum (bulan)": "12", "Uang diterima setelah (hari kerja)": "3", "Kategori": "Obligasi", "Tolok ukur": "Indeks obligasi", "Sumber": "Prospektus", "Diperiksa tanggal": jakartaDay(),
-    };
-    for (const [label, value] of Object.entries(facts)) await dialog.getByRole("textbox", { name: `${label} (opsional)`, exact: true }).fill(value);
-    for (const [label, option] of [["Tingkat risiko", "3 dari 7"], ["Bisa dijual", "Setiap hari bursa"]] as const) {
-      await dialog.getByRole("combobox", { name: label }).click();
-      await page.getByRole("option", { name: option }).click();
-    }
-    await dialog.getByRole("button", { name: "Simpan instrumen" }).click();
-    await expect(dialog).toBeHidden();
-
-    await page.getByRole("button", { name: "Catat NAB" }).click();
-    await dialog.getByLabel("NAB per unit").fill("1560");
-    await dialog.getByLabel("Tanggal harga").fill(lastTradingDay());
-    await dialog.getByLabel("Sumber").fill("Situs manajer investasi");
-    await dialog.getByRole("button", { name: "Simpan harga" }).click();
-    await expect(dialog).toBeHidden();
+    await describeFund(page);
+    await recordNav(page, "1560");
     await expect(page.getByRole("region", { name: "NAB", exact: true })).toContainText("Rp 1.560");
   });
 
@@ -110,4 +94,51 @@ test("from a new account to a reviewed decision", async ({ page, iuno }) => {
 
   const stored = await iuno.database.db.select({ type: transactions.type, quantity: transactions.quantity, amount: transactions.grossAmount }).from(transactions).orderBy(asc(transactions.occurredAt));
   expect(stored.map(({ type, quantity, amount }) => [type, Number(quantity), Number(amount)])).toEqual([["cash_deposit", 0, 5_000_000], ["subscription", 1_000, 1_500_000], ["subscription", 450, 702_000]]);
+});
+
+test("from nothing at all to a first decision, without the help of AI", async ({ page }) => {
+  test.slow();
+  const dialog = page.getByRole("dialog");
+
+  await test.step("skip what is optional", async () => {
+    await signUp(page);
+    await giveConsents(page, { ai: false });
+    await describeFinances(page);
+    await answerRiskQuestions(page);
+    await addGoal(page, "Rumah pertama");
+    await page.getByRole("button", { name: "Lewati langkah ini" }).click();
+    await page.getByRole("button", { name: "Selesai dan buka Dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Portofoliomu masih kosong" })).toBeVisible();
+  });
+
+  await test.step("hear what is missing before filling in a form", async () => {
+    await page.getByRole("link", { name: "Minta yang pertama" }).click();
+    await expect(page.getByText("Katalogmu masih kosong, jadi belum ada yang bisa dinilai.")).toBeVisible();
+    await page.getByRole("link", { name: "Buka katalog" }).click();
+  });
+
+  await test.step("add a fund with its price", async () => {
+    await page.getByRole("button", { name: "Tambah instrumen pertama" }).click();
+    await dialog.getByRole("combobox", { name: "Kelas aset" }).click();
+    await page.getByRole("option", { name: "Reksa dana obligasi" }).click();
+    await dialog.getByLabel("Nama", { exact: true }).fill(FUND);
+    await dialog.getByLabel("Manajer investasi").fill("Manajer Contoh");
+    await describeFund(page);
+    await page.getByRole("link", { name: FUND }).click();
+    await recordNav(page, "1560");
+  });
+
+  await test.step("ask, and put the decision off", async () => {
+    await page.getByRole("link", { name: "Minta rekomendasi" }).click();
+    await expect(page.getByRole("textbox", { name: "Kas bebas", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Buka katalog" })).toBeHidden();
+    await askForRecommendation(page);
+    await expect(page.getByRole("heading", { level: 1, name: `Pertimbangkan membeli ${FUND}` })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Kandidat yang diperiksa" })).toContainText("Pembelian terkecil Rp 10.000, kelipatan 0,0001 unit. Harga Rp 1.560 per");
+    await page.getByRole("radio", { name: /^Tunda/ }).check();
+    await page.getByRole("textbox", { name: "Alasan" }).fill("Menunggu gajian.");
+    await page.getByLabel("Lihat lagi pada").fill(jakartaDay(7));
+    await page.getByRole("button", { name: "Simpan keputusan" }).click();
+    await expect(page.getByRole("region", { name: "Keputusanmu" })).toContainText("Ditunda");
+  });
 });
