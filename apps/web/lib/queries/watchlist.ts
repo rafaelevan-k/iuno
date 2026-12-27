@@ -1,7 +1,7 @@
 import type { CreateWatchlistItem, ReadNotifications, WatchlistItem } from "@iuno/contracts";
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { nextCursor } from "@/lib/api/client";
-import { createWatchlistItem, getNotifications, getWatchlist, readNotifications, removeWatchlistItem, replaceWatchlistItem } from "@/lib/api/watchlist";
+import { createWatchlistItem, getNotification, getNotifications, getWatchlist, readNotifications, removeWatchlistItem, replaceWatchlistItem } from "@/lib/api/watchlist";
 
 const WATCHLIST = ["watchlist"] as const;
 const NOTIFICATIONS = ["notifications"] as const;
@@ -50,6 +50,8 @@ export const useNotifications = () =>
     getNextPageParam: nextCursor,
     refetchInterval: NOTIFICATIONS_EVERY_MS,
   });
+
+export const useNotification = (id: string) => useQuery({ queryKey: [...NOTIFICATIONS, id], queryFn: () => getNotification(id) });
 
 export function useReadNotifications() {
   const queryClient = useQueryClient();

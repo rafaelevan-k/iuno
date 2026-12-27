@@ -33,10 +33,16 @@ export class NotificationService {
     };
   }
 
+  async get(id: string): Promise<Notification> {
+    const notification = await this.notifications.get(id);
+    if (notification === undefined) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Notifikasi ini tidak ditemukan.");
+    return toNotification(notification);
+  }
+
   async markRead(input: ReadNotifications): Promise<UnreadNotifications> {
     await this.notifications.markRead("ids" in input ? input : { through: new Date(input.through) });
     return { unreadCount: await this.notifications.countUnread() };
   }
 }
 
-export type NotificationOperations = Pick<NotificationService, "list" | "markRead">;
+export type NotificationOperations = Pick<NotificationService, "list" | "get" | "markRead">;

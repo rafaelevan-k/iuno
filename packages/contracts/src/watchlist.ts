@@ -84,6 +84,8 @@ export const NotificationSchema = z.strictObject({
 });
 export type Notification = z.infer<typeof NotificationSchema>;
 
+export const NotificationParamsSchema = z.strictObject({ notificationId: z.uuid() });
+
 export const NotificationQuerySchema = CursorPaginationQuerySchema.extend({ status: z.enum(["all", "unread"]).default("all") });
 export type NotificationQuery = z.infer<typeof NotificationQuerySchema>;
 

@@ -274,19 +274,27 @@ describe("notifications", () => {
     expect(second).toHaveTextContent(/^Saatnya meninjauHarga/);
     await expectNoAxeViolations(screen.getByRole("dialog"));
 
-    await user.click(list().getByRole("link"));
+    await user.click(list().getByRole("link", { name: /^Target harga/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(button("Notifikasi").querySelector("[data-slot='unread']")).toBeNull());
   });
 
-  it("links to the instrument it is about", async () => {
+  it("links to the instrument it is about, or to all that are watched", async () => {
     await openPanel([makeNotification({ instrumentId }), makeNotification({ createdAt: minutesAgo(5) })]);
-    expect(list().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/explore/${instrumentId}`]);
+    expect(list().getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/explore/${instrumentId}`, "/explore?tab=watchlist"]);
   });
 
   it("leads from a decision that is due to where it is reviewed", async () => {
     await openPanel([makeNotification({ type: "decision_review_due", title: "Saatnya meninjau keputusanmu", instrumentId })]);
     expect(list().getByRole("link")).toHaveAttribute("href", "/behavior?tab=reviews");
+  });
+
+  it("leads to what is sent to the devices", async () => {
+    const { user } = await openPanel([]);
+    const link = screen.getByRole("link", { name: "Atur notifikasi ke perangkat" });
+    expect(link).toHaveAttribute("href", "/settings/notifications");
+    await user.click(link);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("marks everything up to the newest one on screen as read", async () => {

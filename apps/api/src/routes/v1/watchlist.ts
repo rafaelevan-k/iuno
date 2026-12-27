@@ -1,5 +1,6 @@
 import {
   CreateWatchlistItemSchema,
+  NotificationParamsSchema,
   NotificationQuerySchema,
   ReadNotificationsSchema,
   ReplaceWatchlistItemSchema,
@@ -65,6 +66,11 @@ export function createWatchlistRouter() {
   router.get("/notifications", validateRequest({ query: NotificationQuerySchema }), async (_request, response) => {
     const { query } = getValidatedRequest<{ query: NotificationQuery }>(response);
     response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).notifications.list(query));
+  });
+
+  router.get("/notifications/:notificationId", validateRequest({ params: NotificationParamsSchema }), async (_request, response) => {
+    const { params } = getValidatedRequest<{ params: { notificationId: string } }>(response);
+    response.status(200).set("Cache-Control", "no-store").json(await getUserServices(response).notifications.get(params.notificationId));
   });
 
   router.post(

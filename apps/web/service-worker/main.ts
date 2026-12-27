@@ -1,5 +1,6 @@
 import type { SyncOperationResult } from "@iuno/contracts";
 import { postBatch, sendQueue } from "@/lib/offline/send";
+import { setUpPush } from "./push";
 import { setUp, type Build } from "./worker";
 
 /** Filled in by `scripts/build-service-worker.mjs`, after Next.js has built the app. */
@@ -11,4 +12,6 @@ const readResults = (body: unknown) => {
   return Array.isArray(results) ? results as SyncOperationResult[] : null;
 };
 
-setUp(self as unknown as ServiceWorkerGlobalScope, __BUILD__, () => sendQueue((operations) => postBatch(operations, readResults)));
+const worker = self as unknown as ServiceWorkerGlobalScope;
+setUp(worker, __BUILD__, () => sendQueue((operations) => postBatch(operations, readResults)));
+setUpPush(worker);

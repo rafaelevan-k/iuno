@@ -18,9 +18,12 @@ import { useInstallWay } from "@/lib/install";
 import { useAiUsage } from "@/lib/queries/ai";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
+import { NOTIFICATION_SETTINGS_PAGE } from "@/lib/notification-address";
+import { useNotificationSettings } from "@/lib/queries/push";
 import { useAccount } from "@/lib/queries/session";
 import { useSettings } from "@/lib/queries/settings";
 import { useHydrated } from "@/lib/use-hydrated";
+import { describeNotifications } from "./notifications-page";
 import { FINANCES_PAGE, RISK_PROFILE_PAGE } from "./profile-page";
 
 /** What can be changed, each with how it stands now. */
@@ -31,6 +34,7 @@ export function Settings() {
   const baseline = useFinancialBaseline();
   const risk = useRiskAssessment();
   const settings = useSettings();
+  const notifications = useNotificationSettings();
   return (
     <div className="grid gap-12">
       <PageHeader title="Pengaturan" about={isHydrated && account.data && <>Masuk sebagai {account.data.name}, {account.data.email}</>} />
@@ -59,11 +63,15 @@ export function Settings() {
             <Row icon="journal" title="Pola di keputusanmu" href={behaviorTab("patterns")}>Pilih pola mana yang boleh dicari, dan koreksi yang keliru.</Row>
           </Group>
 
+          <Group title="Pengingat" about="Selalu tercatat di Iuno. Yang sampai ke perangkatmu kamu pilih sendiri.">
+            <Row icon="bell" title="Notifikasi" href={NOTIFICATION_SETTINGS_PAGE}><Current query={notifications}>{describeNotifications}</Current></Row>
+          </Group>
+
           <ThisDevice />
         </div>
         <div className="grid gap-12">
           <MonthlyBudget />
-          <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">Mengubah budget dan model AI, notifikasi, masa simpan data, ekspor, dan menghapus akun belum bisa dilakukan dari halaman ini.</p>
+          <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">Mengubah budget dan model AI, masa simpan data, ekspor, dan menghapus akun belum bisa dilakukan dari halaman ini.</p>
         </div>
       </div>
     </div>
