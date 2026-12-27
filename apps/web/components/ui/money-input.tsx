@@ -52,9 +52,11 @@ function DecimalInput({ value, onChange, onBlur, className, ref, fractionDigits,
     const caret = selectionStart ?? text.length;
     let before = text.slice(0, caret);
     let after = text.slice(caret);
+    const { inputType = "" } = event.nativeEvent as InputEvent;
     // Only a separator was deleted, and it would come right back: delete the digit next to it.
-    if (text.length === edit.text.length - 1 && countCharacters(text) === countCharacters(edit.text)) {
-      if ((event.nativeEvent as InputEvent).inputType === "deleteContentForward") after = after.slice(1);
+    // Another amount can have one character less too, when it replaces everything at once.
+    if (inputType.startsWith("delete") && text.length === edit.text.length - 1 && countCharacters(text) === countCharacters(edit.text)) {
+      if (inputType === "deleteContentForward") after = after.slice(1);
       else before = before.slice(0, -1);
     }
     setPasteFailed(false);
