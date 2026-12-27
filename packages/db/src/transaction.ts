@@ -25,15 +25,21 @@ export function withUserTransaction<Result>(
   context: UserTransactionContext,
   work: (transaction: IunoDatabase) => Promise<Result>,
 ): Promise<Result> {
+  return begin(db, context, null, work);
+}
+
+/** Any text as a part of a statement, in letters and digits only. */
+const literal = (text: string) => `convert_from(decode('${Buffer.from(text).toString("hex")}', 'hex'), 'UTF8')`;
+
+function begin<Result>(db: IunoDatabase, { actorType, userId, traceId }: UserTransactionContext, lock: string | null, work: (transaction: IunoDatabase) => Promise<Result>): Promise<Result> {
+  // Only a user acts as themselves; other actors are identified by type.
+  const settings = { "app.actor_type": actorType, "app.actor_id": actorType === "user" ? userId : "", "app.trace_id": traceId };
+  const steps = Object.entries(settings).map(([name, value]) => `set_config('${name}', ${literal(value)}, true)`);
+  if (lock !== null) steps.push(`pg_advisory_xact_lock(hashtextextended(${literal(lock)}, 0))`);
   return db.transaction(async (transaction) => {
-    // Only a user acts as themselves; other actors are identified by type.
-    const actorId = context.actorType === "user" ? context.userId : "";
-    await transaction.execute(sql`
-      select
-        set_config('app.actor_type', ${context.actorType}, true),
-        set_config('app.actor_id', ${actorId}, true),
-        set_config('app.trace_id', ${context.traceId}, true)
-    `);
+    // Without parameters it takes one round trip instead of two. It has to be
+    // over before `work` begins: queries may overtake one that nobody waits for.
+    await transaction.execute(sql.raw(`select ${steps.join(", ")}`));
     return work(transaction);
   });
 }
@@ -50,14 +56,9 @@ export function withLockedUserTransaction<Result>(
   scope: "ledger" | "financial-profile" | "risk-assessment" | "goals" | "consents" | "settings" | "onboarding" | "watchlist" | "notification-settings" | "journal" | "behavior" | "assistant" | "ai-usage" | "sync" | "data-export" | "account-deletion",
   work: (transaction: IunoDatabase) => Promise<Result>,
 ): Promise<Result> {
-  return withUserTransaction(db, context, async (transaction) => {
-    // A separate statement: queries that follow must see what the previous
-    // lock holder committed.
-    await transaction.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`iuno:${scope}:${context.userId}`}, 0))`,
-    );
-    return work(transaction);
-  });
+  // Not a part of the first query of `work`: that one must see what the previous
+  // lock holder committed.
+  return begin(db, context, `iuno:${scope}:${context.userId}`, work);
 }
 
 /** Everything that `work` reads is from one moment, whatever others change meanwhile. */

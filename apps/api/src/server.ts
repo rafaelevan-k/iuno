@@ -6,6 +6,7 @@ import {
   createDatabaseClient,
   JobRepository,
   pingDatabase,
+  WHILE_SOMEBODY_WAITS,
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS } from "@iuno/domain/prices";
 import { flushTelemetry, log, reportCrashes, startTelemetry } from "@iuno/telemetry/node";
@@ -30,8 +31,9 @@ const config = readApiConfig();
 await startTelemetry({ logLevel: config.logLevel, sentry: config.sentry });
 reportCrashes();
 // Each with the few rights that it needs, once docs/database-roles.md is followed.
-const database = createDatabaseClient({ connectionString: config.databaseUrls?.api });
-const worker = config.databaseUrls ? createDatabaseClient({ connectionString: config.databaseUrls.worker }) : database;
+const database = createDatabaseClient({ connectionString: config.databaseUrls?.api, ...WHILE_SOMEBODY_WAITS });
+// Its own connection in any case: a job may take its time, and nobody waits behind it.
+const worker = createDatabaseClient({ connectionString: config.databaseUrls?.worker });
 const authConfig = config.auth;
 if (authConfig === undefined) {
   console.warn("Sign-in is disabled, so no data can be opened: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");

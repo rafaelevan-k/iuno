@@ -9,7 +9,7 @@ Dua endpoint menjawab "apakah Iuno berjalan dengan baik?" untuk pengguna yang se
 | `GET /v1/system-health` | Yang gagal, yang menunggu, dan yang bekerja kurang dari seharusnya |
 | `POST /v1/system-health/jobs/:id/retry` | Mencoba lagi satu [job](jobs.md) yang sudah menyerah |
 
-Kalau databasenya mati, keempatnya ikut gagal. Untuk itu ada `GET /v1/ready`.
+Kalau databasenya mati, keempatnya menjawab 503. Untuk memeriksanya ada `GET /v1/ready`, dan yang terjadi di web dijelaskan di [api-performance.md](api-performance.md#saat-ada-yang-terganggu).
 
 Halaman **Kesehatan sistem** (`/system-health`) menampilkan keduanya, ditambah perubahan yang masih menunggu di perangkat. Setiap masalah disertai dampak dan yang bisa dilakukan. Fitur yang belum diatur di server dipisah dan tidak dihitung sebagai masalah. Kalau salah satu pemeriksaan gagal, bagian itu tertulis "Belum bisa dicek", bukan "Baik".
 

@@ -101,8 +101,8 @@ export class CorporateActionService implements CorporateActionOperations {
 
       const added = await actions.add(toRecord(instrument.id, input));
       assertSalesCovered(
-        await ledger.listActiveLedger(),
-        toUnitActions(await ledger.listCorporateActions()),
+        await ledger.listActiveLedgerOf([instrument.id]),
+        toUnitActions(await ledger.listCorporateActions([instrument.id])),
         "Dengan rasio ini, unit yang sudah tercatat terjual melebihi unit yang dimiliki. Periksa rasio, tanggal, dan penjualan sesudahnya.",
       );
       return mapAction(added);
@@ -117,8 +117,8 @@ export class CorporateActionService implements CorporateActionOperations {
       if (action.cancelledAt !== null) return;
       await actions.cancel(action);
       assertSalesCovered(
-        await ledger.listActiveLedger(),
-        toUnitActions(await ledger.listCorporateActions()),
+        await ledger.listActiveLedgerOf([instrument.id]),
+        toUnitActions(await ledger.listCorporateActions([instrument.id])),
         "Penjualan sesudah tanggal ini memakai unit dari aksi ini. Koreksi penjualannya dulu.",
       );
     });

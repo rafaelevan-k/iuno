@@ -1,4 +1,4 @@
-import type { AssetClass, RecommendationConstraints } from "@iuno/contracts";
+import type { AssetClass, InstrumentMetrics, RecommendationConstraints } from "@iuno/contracts";
 import {
   BehaviorSignalRepository,
   FinancialProfileRepository,
@@ -141,10 +141,8 @@ export async function takeSnapshot(request: RecommendationRequestRow, { db, user
 
   // Working out metrics takes time, and only matters for what may be bought at all.
   const eligible = findEligible(withoutMetrics, policy);
-  const metrics = new MetricService(new MetricRepository(db), () => new Date(withoutMetrics.evaluatedAt));
-  const candidates: SnapshotCandidate[] = [];
-  for (const candidate of withoutMetrics.candidates) candidates.push({ ...candidate, metrics: eligible.has(candidate.id) ? await measure(metrics, candidate.id) : {} });
-  return { ...withoutMetrics, candidates };
+  const metrics = await new MetricService(new MetricRepository(db), () => new Date(withoutMetrics.evaluatedAt)).getAll([...eligible]);
+  return { ...withoutMetrics, candidates: withoutMetrics.candidates.map((candidate) => ({ ...candidate, metrics: toScoringMetrics(metrics.get(candidate.id)) })) };
 }
 
 function findEligible(snapshot: DecisionSnapshot, policy: RecommendationPolicy): ReadonlySet<string> {
@@ -152,9 +150,8 @@ function findEligible(snapshot: DecisionSnapshot, policy: RecommendationPolicy):
   return new Set(evaluateEligibility(context, candidates, policy.eligibility).candidates.filter(({ eligible }) => eligible).map(({ id }) => id));
 }
 
-async function measure(service: MetricService, instrumentId: string): Promise<Partial<Record<MetricType, ScoringMetric>>> {
-  const { metrics } = await service.get(instrumentId);
-  return Object.fromEntries(metrics.map((metric) => [metric.type, metric.status === "available" ? { value: metric.value, factId: metric.factId } : { gap: metric.reason.code }]));
+function toScoringMetrics(measured: InstrumentMetrics | undefined): Partial<Record<MetricType, ScoringMetric>> {
+  return Object.fromEntries((measured?.metrics ?? []).map((metric) => [metric.type, metric.status === "available" ? { value: metric.value, factId: metric.factId } : { gap: metric.reason.code }]));
 }
 
 type Gathered = {

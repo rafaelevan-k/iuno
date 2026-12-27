@@ -4,7 +4,7 @@ Transaksi dan jurnal bisa diubah tanpa koneksi. Perangkat mengirim perubahannya 
 
 ## Mengirim perubahan
 
-`POST /v1/sync/batch` menerima 1 sampai 50 operasi, sebaiknya dalam urutan dibuatnya. Jawabannya selalu satu hasil per operasi, dan satu operasi yang gagal tidak menahan yang lain.
+`POST /v1/sync/batch` menerima 1 sampai 10 operasi, sebaiknya dalam urutan dibuatnya. Jawabannya selalu satu hasil per operasi, dan satu operasi yang gagal tidak menahan yang lain.
 
 | Bagian operasi | Isi |
 | --- | --- |

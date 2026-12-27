@@ -40,7 +40,7 @@ import type { MutationContext } from "../http/idempotency.js";
 import { toUnitActions } from "../instruments/corporate-actions.js";
 import { endOfJakartaDate, jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import { formatShare, formatUnitPrice, moneyFromMinor, moneyToMinor, parseUnitPrice, quantityFromMicros, quantityToMicros } from "./amounts.js";
-import { assertSalesCovered } from "./sales-covered.js";
+import { asCostBasisTransaction, assertSalesCovered } from "./sales-covered.js";
 import { valueLedger } from "./value-ledger.js";
 
 const PERCENT_FRACTION_DIGITS = 2;
@@ -257,6 +257,7 @@ type LedgerPort = Pick<
   | "findInstrumentId"
   | "listTransactions"
   | "listActiveLedger"
+  | "listActiveLedgerOf"
   | "listActiveGoalTargets"
   | "getTransaction"
   | "listTransactionAudit"
@@ -274,6 +275,8 @@ export type PortfolioRepositoryPort = LedgerPort & {
     work: (ledger: LedgerPort) => Promise<Result>,
   ): Promise<Result>;
 };
+
+const OVERSOLD = "Jumlah penjualan atau pencairan melebihi unit yang tercatat.";
 
 export class PortfolioService implements PortfolioOperations {
   constructor(
@@ -381,13 +384,16 @@ export class PortfolioService implements PortfolioOperations {
     };
   }
 
-  private async assertLedgerValid(ledger: LedgerPort, write: TransactionWriteRecord, replacingId?: string) {
-    const rows = await ledger.listActiveLedger();
+  /** Only units can run short, so only the entries of the instruments that this touches are read. */
+  private async assertUnitsLast(ledger: LedgerPort, message: string, { replaced, write }: { replaced?: PortfolioTransactionRow; write?: TransactionWriteRecord }) {
+    const touched = [replaced, write].flatMap((entry) => entry === undefined ? [] : asCostBasisTransaction(entry, "touched")?.instrumentId ?? []);
+    if (touched.length === 0) return;
+    const instrumentIds = [...new Set(touched)];
     assertSalesCovered(
-      rows.filter(({ id }) => id !== replacingId),
-      toUnitActions(await ledger.listCorporateActions()),
-      "Jumlah penjualan atau pencairan melebihi unit yang tercatat.",
-      { id: replacingId ?? "pending-transaction", write },
+      (await ledger.listActiveLedgerOf(instrumentIds)).filter(({ id }) => id !== replaced?.id),
+      toUnitActions(await ledger.listCorporateActions(instrumentIds)),
+      message,
+      write && { id: replaced?.id ?? "pending-transaction", write },
     );
   }
 
@@ -408,7 +414,7 @@ export class PortfolioService implements PortfolioOperations {
 
       await this.assertLinkable(ledger, write.goalId);
       await this.assertAccepted(ledger, write.recommendationId);
-      await this.assertLedgerValid(ledger, write);
+      await this.assertUnitsLast(ledger, OVERSOLD, { write });
       const id = await ledger.createTransaction(write, newId);
       const stored = id === null
         ? await ledger.findByIdempotencyKey(context.idempotencyKey)
@@ -439,7 +445,7 @@ export class PortfolioService implements PortfolioOperations {
       // a recommendation about which the user changed their mind.
       if (write.goalId !== existing.goalId) await this.assertLinkable(ledger, write.goalId);
       if (write.recommendationId !== existing.recommendationId) await this.assertAccepted(ledger, write.recommendationId);
-      await this.assertLedgerValid(ledger, write, id);
+      await this.assertUnitsLast(ledger, OVERSOLD, { replaced: existing, write });
       if (!(await ledger.replaceTransaction(id, write))) {
         throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang disunting. Muat ulang lalu coba lagi.");
       }
@@ -455,11 +461,7 @@ export class PortfolioService implements PortfolioOperations {
       if (existing === null) throw new ApiError(PROBLEM_CODES.resourceNotFound, "Transaksi tidak ditemukan.");
       if (existing.voidedAt !== null) return;
       assertIfMatch(context.ifMatch, existing);
-      assertSalesCovered(
-        (await ledger.listActiveLedger()).filter((row) => row.id !== id),
-        toUnitActions(await ledger.listCorporateActions()),
-        "Transaksi ini masih menjadi dasar untuk penjualan atau pencairan setelahnya. Koreksi transaksi terkait terlebih dahulu.",
-      );
+      await this.assertUnitsLast(ledger, "Transaksi ini masih menjadi dasar untuk penjualan atau pencairan setelahnya. Koreksi transaksi terkait terlebih dahulu.", { replaced: existing });
       if (!(await ledger.voidTransaction(id))) {
         throw new ApiError(PROBLEM_CODES.portfolioConflict, "Transaksi berubah saat sedang dibatalkan. Muat ulang lalu coba lagi.");
       }

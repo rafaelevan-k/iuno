@@ -173,6 +173,9 @@ Hasil audit WCAG 2.2 AA, yang diperbaiki, dan yang belum diuji ada di
 Cara mengukur Ringkasan, hasilnya, dan batas ukuran JavaScript per halaman ada di
 [docs/web-performance.md](docs/web-performance.md). `pnpm build` gagal kalau batasnya terlewati.
 
+`pnpm perf:api` mengukur setiap rute API dengan data lima tahun. Hasilnya, dan apa yang terjadi saat
+database, sumber harga, atau AI terganggu, ada di [docs/api-performance.md](docs/api-performance.md).
+
 ## Backtest
 
 `pnpm backtest` menguji bobot rekomendasi di pasar buatan, dan `pnpm backtest:recorded` dengan

@@ -66,6 +66,8 @@ describe("behavior signals", () => {
 
   const queued = async (type: string) => (await database.db.execute(sql`select id, user_id from jobs where type = ${type} and status = 'queued' order by created_at`) as { rows: { id: string; user_id: string | null }[] }).rows;
   async function work(type: string) {
+    // As if the time was over in which changes are collected.
+    await database.db.execute(sql`update jobs set run_after = now(), dedupe_key = null where type = ${type} and status = 'queued'`);
     for (const { id } of await queued(type)) expect(await jobs.run(id)).toBe("succeeded");
   }
   /** Looks again, also when nothing asked for it. */
@@ -163,7 +165,7 @@ describe("behavior signals", () => {
 
   it("looks again after each change of what it looks at", async () => {
     await completeProfile(app);
-    expect((await queued(DETECT_BEHAVIOR)).map(({ user_id }) => user_id)).toEqual([userId, userId]);
+    expect(new Set((await queued(DETECT_BEHAVIOR)).map(({ user_id }) => user_id))).toEqual(new Set([userId]));
     await work(DETECT_BEHAVIOR);
     const isAskedFor = async () => { const { length } = await queued(DETECT_BEHAVIOR); await work(DETECT_BEHAVIOR); return length === 1; };
 
@@ -201,6 +203,22 @@ describe("behavior signals", () => {
     // Refused, so nothing changed.
     await send("post", LEDGER, { ...deposit, grossAmount: "-1" }).expect(400);
     expect(await isAskedFor()).toBe(false);
+  });
+
+  it("looks once at changes that follow each other, after the last of them", async () => {
+    const period = Math.ceil(Date.now() / 10_000) * 10_000;
+    const deposit = { type: "cash_deposit", grossAmount: "150000", occurredAt: "2026-08-01T03:00:00.000Z" };
+    const clock = vi.spyOn(Date, "now");
+    for (const moment of [period, period + 4_000, period + 9_999]) {
+      clock.mockReturnValue(moment);
+      await send("post", LEDGER, deposit).expect(201);
+    }
+    const [job, ...others] = await queued(DETECT_BEHAVIOR);
+    expect(others).toEqual([]);
+    expect(await jobs.run(job!.id)).toBe("skipped");
+    clock.mockReturnValue(period + 10_000);
+    await send("post", LEDGER, deposit).expect(201);
+    expect(await queued(DETECT_BEHAVIOR)).toHaveLength(2);
   });
 
   it("keeps a change although looking again could not be planned", async () => {

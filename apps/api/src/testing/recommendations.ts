@@ -36,12 +36,12 @@ export async function completeProfile(app: Express, { baseline = {}, goal = {} }
   return (await post(app, "/v1/goals", { name: "Rumah", targetAmount: "500000000", targetDate: inMonths(120), priority: 1, targetAllocation: { bond_fund: "100" }, ...goal }).expect(201)).body.id as string;
 }
 
-/** A bond fund with prices of more than three years, so everything about it is known. */
-export async function seedFund(db: IunoDatabase, name: string, changes: Partial<typeof instruments.$inferInsert> = {}, { weeks = 170, lastPrice = 1_500 } = {}) {
+/** A bond fund with prices of more than three years, so everything about it is known. The last one is from `weeksAgo`. */
+export async function seedFund(db: IunoDatabase, name: string, changes: Partial<typeof instruments.$inferInsert> = {}, { weeks = 170, weeksAgo = 0, lastPrice = 1_500 } = {}) {
   const fund = await seedInstrument(db, { ...FUND, assetClass: "bond_fund", name, issuerOrManager: `Manajer ${name}`, ...changes });
   if (weeks > 0) {
     await db.insert(marketSnapshots).values(Array.from({ length: weeks }, (_, week) => {
-      const asOf = new Date(Date.now() - week * 7 * DAY_MS - 60_000);
+      const asOf = new Date(Date.now() - (weeksAgo + week) * 7 * DAY_MS - 60_000);
       return { instrumentId: fund.id, source: "test", asOf, receivedAt: asOf, qualityStatus: "valid" as const, qualityIssues: [], rawPayload: {}, unitPrice: String(lastPrice - week - (week % 5) * 4), normalizedValues: {}, normalizationVersion: "test-v1" };
     }));
   }

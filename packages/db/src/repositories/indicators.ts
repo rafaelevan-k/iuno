@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, inArray } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { indicatorValues } from "../schema/core.js";
@@ -40,19 +40,18 @@ export class IndicatorRepository {
       .orderBy(indicatorValues.indicator, desc(indicatorValues.asOf), desc(indicatorValues.version));
   }
 
-  async findCurrent(indicator: string, asOf: string): Promise<IndicatorRow | undefined> {
-    const [row] = await this.db
-      .select()
+  /** The value that counts, for each of these indicators on each of these days. */
+  async findCurrent(indicators: string[], days: string[]): Promise<IndicatorRow[]> {
+    if (indicators.length === 0 || days.length === 0) return [];
+    return this.db
+      .selectDistinctOn([indicatorValues.indicator, indicatorValues.asOf])
       .from(indicatorValues)
-      .where(and(eq(indicatorValues.indicator, indicator), eq(indicatorValues.asOf, asOf)))
-      .orderBy(desc(indicatorValues.version))
-      .limit(1);
-    return row;
+      .where(and(inArray(indicatorValues.indicator, indicators), inArray(indicatorValues.asOf, days)))
+      .orderBy(indicatorValues.indicator, indicatorValues.asOf, desc(indicatorValues.version));
   }
 
-  async add(record: IndicatorRecord): Promise<IndicatorRow> {
-    const [row] = await this.db.insert(indicatorValues).values(record).returning();
-    if (row === undefined) throw new Error("The stored value was not returned");
-    return row;
+  /** Gives them back in no particular order. */
+  async add(records: IndicatorRecord[]): Promise<IndicatorRow[]> {
+    return records.length === 0 ? [] : this.db.insert(indicatorValues).values(records).returning();
   }
 }

@@ -234,12 +234,14 @@ export class ImportService implements ImportOperations {
       // An entry that was already voided by hand is no longer in the way.
       const own = (await ledger.listImported(id)).filter(({ voidedAt }) => voidedAt === null);
       const ownIds = new Set(own.map((row) => row.id));
-      const remaining = (await ledger.listActiveLedger()).filter((row) => !ownIds.has(row.id));
+      const instrumentIds = [...new Set(own.flatMap(({ instrumentId }) => instrumentId ?? []))];
+      // Entries of other instruments can't depend on these units.
+      const remaining = (await ledger.listActiveLedgerOf(instrumentIds)).filter((row) => !ownIds.has(row.id));
       const movements = remaining.flatMap(asMovement);
       const uncovered = findUncoveredSales(
         movements.filter(({ side }) => side === "buy"),
         movements.filter(({ side }) => side === "sell"),
-        toUnitActions(await ledger.listCorporateActions()),
+        toUnitActions(await ledger.listCorporateActions(instrumentIds)),
       );
       const blockers = [
         ...own.filter(({ version }) => version > 1).map((row) => ({ row, code: "corrected", message: `${describe(row)}: sudah dikoreksi setelah diimpor.` })),

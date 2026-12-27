@@ -212,9 +212,21 @@ describe("metrics of an instrument", () => {
     it("goes on with the others when one instrument fails, and then reports it", async () => {
       const ids = [await create(bond), await create({ ...bond, name: "Obligasi Kedua" })];
       for (const id of ids) await priceOn(id, TODAY, 985_000);
-      vi.spyOn(MetricRepository.prototype, "listPrices").mockRejectedValueOnce(new Error("unreadable"));
+      const { listPrices } = MetricRepository.prototype;
+      const spy = vi.spyOn(MetricRepository.prototype, "listPrices").mockImplementation(function (this: MetricRepository, asked) {
+        return asked.includes(ids[0]!) ? Promise.reject(new Error("unreadable")) : listPrices.call(this, asked);
+      });
       await expect(run({})).rejects.toThrow("unreadable");
+      spy.mockRestore();
       expect(await countFacts()).toBe(4);
+    });
+
+    it("asks once for the prices of several instruments", async () => {
+      const spy = vi.spyOn(MetricRepository.prototype, "listPrices");
+      for (let count = 0; count < 3; count += 1) await create({ ...bond, name: `Obligasi ${count}` });
+      await run({});
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockRestore();
     });
   });
 

@@ -37,7 +37,7 @@ function combineCoverage(days: readonly { priceCoverage: PriceCoverage }[]): Pri
 export class PerformanceService implements PerformanceOperations {
   constructor(
     private readonly ledger: Pick<PortfolioRepository, "listActiveLedger" | "listCorporateActions" | "getLatestMarketSnapshots">,
-    private readonly prices: Pick<PriceRepository, "listAll">,
+    private readonly prices: Pick<PriceRepository, "listUnitPrices">,
     private readonly priceMaxAge?: PriceMaxAge,
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -131,7 +131,7 @@ export class PerformanceService implements PerformanceOperations {
     const [corporateActions, before, after] = await Promise.all([
       this.ledger.listCorporateActions(),
       this.ledger.getLatestMarketSnapshots(instrumentIds, firstClose),
-      this.prices.listAll(instrumentIds, firstClose),
+      this.prices.listUnitPrices(instrumentIds, firstClose),
     ]);
     return valueDays({ rows, corporateActions, prices: [...before, ...after], dates, now, priceMaxAge: this.priceMaxAge });
   }

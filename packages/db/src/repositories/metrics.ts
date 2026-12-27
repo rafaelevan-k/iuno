@@ -1,4 +1,5 @@
-import { and, asc, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { IunoDatabase } from "../client.js";
 import { calculatedFacts, instruments } from "../schema/core.js";
@@ -31,21 +32,28 @@ export class MetricRepository {
   }
 
   /** An instrument that was merged answers as the one that replaced it. */
-  async getInstrument(id: string) {
-    const [row] = await this.db.select().from(instruments)
-      .where(sql`${instruments.id} = (select coalesce(asked.merged_into_id, asked.id) from ${instruments} as asked where asked.id = ${id})`)
-      .limit(1);
-    return row;
+  async listInstruments(ids: readonly string[]) {
+    if (ids.length === 0) return [];
+    const asked = alias(instruments, "asked");
+    return this.db.select({ askedId: asked.id, instrument: instruments }).from(asked)
+      .innerJoin(instruments, eq(instruments.id, sql`coalesce(${asked.mergedIntoId}, ${asked.id})`))
+      .where(inArray(asked.id, [...ids]));
   }
 
-  /** The other instrument with this code or, failing that, this name. */
-  async findBenchmark(codeOrName: string, exceptId: string): Promise<string | undefined> {
-    const hasCode = sql`lower(${instruments.symbol}) = lower(${codeOrName})`;
-    const [row] = await this.db.select({ id: instruments.id }).from(instruments)
-      .where(and(isNull(instruments.mergedIntoId), ne(instruments.id, exceptId), sql`(${hasCode} or lower(${instruments.name}) = lower(${codeOrName}))`))
-      .orderBy(sql`coalesce(${hasCode}, false) desc`, asc(instruments.createdAt), asc(instruments.id))
-      .limit(1);
-    return row?.id;
+  /** Per instrument with a benchmark: the other instrument that has it as its code or, failing that, as its name. */
+  async findBenchmarks(wanted: readonly { instrumentId: string; benchmark: string }[]): Promise<Map<string, string>> {
+    if (wanted.length === 0) return new Map();
+    const names = sql.join([...new Set(wanted.map(({ benchmark }) => benchmark))].map((name) => sql`(${name}::text)`), sql`, `);
+    const name = sql<string>`wanted.name`;
+    const hasCode = sql`lower(${instruments.symbol}) = lower(${name})`;
+    const found = await this.db.select({ name, id: instruments.id }).from(instruments)
+      .innerJoin(sql`(values ${names}) as wanted (name)`, sql`(${hasCode} or lower(${instruments.name}) = lower(${name}))`)
+      .where(isNull(instruments.mergedIntoId))
+      .orderBy(sql`coalesce(${hasCode}, false) desc`, asc(instruments.createdAt), asc(instruments.id));
+    return new Map(wanted.flatMap(({ instrumentId, benchmark }) => {
+      const match = found.find((row) => row.name === benchmark && row.id !== instrumentId);
+      return match === undefined ? [] : [[instrumentId, match.id] as const];
+    }));
   }
 
   listPrices(instrumentIds: string[]) {

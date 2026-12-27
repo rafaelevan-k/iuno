@@ -4,6 +4,7 @@ import {
   type ProblemDetails,
   type ValidationIssue,
 } from "@iuno/contracts";
+import { isDatabaseUnavailable } from "@iuno/db";
 import { reportError } from "@iuno/telemetry/node";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 
@@ -194,6 +195,11 @@ function getApiError(error: unknown): ApiError {
 
   if (isUnreadableError(error)) {
     return new ApiError(PROBLEM_CODES.validationError, "The request body cannot be read. Send UTF-8 without compression.");
+  }
+
+  // The web then shows the last answer that it kept, with its age, and holds on to what was to be saved.
+  if (isDatabaseUnavailable(error)) {
+    return new ApiError(PROBLEM_CODES.serviceUnavailable, "The database does not answer right now. Send the same request again in a moment.", undefined, { retryAfterSeconds: 5 });
   }
 
   return new ApiError(PROBLEM_CODES.internalServerError);

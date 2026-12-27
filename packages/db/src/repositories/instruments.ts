@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
-import { instruments, journalEntries, marketSnapshots, transactions, userSettings, watchlistItems } from "../schema/core.js";
+import { instruments, journalEntries, transactions, userSettings, watchlistItems } from "../schema/core.js";
 import { withLockedUserTransaction } from "../transaction.js";
-import { findActiveCorporateActions, todaysUnitPrice } from "./corporate-action-queries.js";
+import { findActiveCorporateActions } from "./corporate-action-queries.js";
+import { selectLatestPrice } from "./price-queries.js";
 
 type InstrumentRow = typeof instruments.$inferSelect;
 
@@ -55,9 +56,6 @@ export type InstrumentListOptions = {
   after?: InstrumentPosition | undefined;
   limit: number;
 };
-
-/** A price of a duplicate that was merged belongs to the instrument that remains. */
-export const pricedInstrumentId = sql<string>`(select coalesce(priced.merged_into_id, priced.id) from ${instruments} as priced where priced.id = ${marketSnapshots.instrumentId})`;
 
 /** Matches the text itself, also when it has a wildcard in it. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
@@ -210,21 +208,7 @@ export class InstrumentRepository {
   }
 
   private catalog() {
-    const price = this.db
-      .select({
-        marketSnapshotId: marketSnapshots.id,
-        // The minimum for a lot has to be in the units that can be bought today.
-        unitPrice: todaysUnitPrice.as("todays_unit_price"),
-        asOf: marketSnapshots.asOf,
-        receivedAt: marketSnapshots.receivedAt,
-        source: marketSnapshots.source,
-        qualityStatus: marketSnapshots.qualityStatus,
-      })
-      .from(marketSnapshots)
-      .where(and(sql`${pricedInstrumentId} = ${instruments.id}`, ne(marketSnapshots.qualityStatus, "invalid"), isNotNull(marketSnapshots.unitPrice)))
-      .orderBy(desc(marketSnapshots.asOf), desc(marketSnapshots.receivedAt), desc(marketSnapshots.version), desc(marketSnapshots.id))
-      .limit(1)
-      .as("latest_price");
+    const price = selectLatestPrice(this.db);
     const minimumOrder = this.verified(instruments.minimumOrder);
     const lotValue = sql`${this.verified(instruments.lotSize)} * ${price.unitPrice}`;
     // Shares are bought by the lot, so without a price their minimum is unknown.
@@ -234,7 +218,7 @@ export class InstrumentRepository {
       else ceil(greatest(${minimumOrder}, coalesce(${lotValue}, 0)) * 100) / 100
     end`;
     const select = <Extra extends Record<string, SQL>>(extra: Extra) => this.db
-      .select({ instrument: instruments, price: { marketSnapshotId: price.marketSnapshotId, unitPrice: price.unitPrice, asOf: price.asOf, receivedAt: price.receivedAt, source: price.source, qualityStatus: price.qualityStatus }, minimumPurchase, ...extra })
+      .select({ instrument: instruments, price: { marketSnapshotId: price.id, unitPrice: price.unitPrice, asOf: price.asOf, receivedAt: price.receivedAt, source: price.source, qualityStatus: price.qualityStatus }, minimumPurchase, ...extra })
       .from(instruments)
       .leftJoinLateral(price, sql`true`);
     return { price, minimumPurchase, select };
@@ -254,27 +238,4 @@ function toCatalogRow({ instrument, minimumPurchase, price }: SelectedRow): Cata
     minimumPurchase,
     price: marketSnapshotId === null || unitPrice === null || asOf === null || receivedAt === null || source === null || qualityStatus === null ? null : { marketSnapshotId, unitPrice, asOf, receivedAt, source, qualityStatus },
   };
-}
-
-/** Newest usable price per instrument, optionally as far as `until`; invalid data never sets a value. */
-export async function findLatestPrices(db: IunoDatabase, instrumentIds: string[], until?: Date) {
-  if (instrumentIds.length === 0) return [];
-  const ids = sql.join(instrumentIds.map((id) => sql`${id}::uuid`), sql`, `);
-  return db
-    .selectDistinctOn([pricedInstrumentId], {
-      id: marketSnapshots.id,
-      instrumentId: pricedInstrumentId,
-      source: marketSnapshots.source,
-      asOf: marketSnapshots.asOf,
-      qualityStatus: marketSnapshots.qualityStatus,
-      unitPrice: sql<string>`${marketSnapshots.unitPrice}`,
-    })
-    .from(marketSnapshots)
-    .where(and(
-      sql`${pricedInstrumentId} in (${ids})`,
-      ne(marketSnapshots.qualityStatus, "invalid"),
-      isNotNull(marketSnapshots.unitPrice),
-      until && lte(marketSnapshots.asOf, until),
-    ))
-    .orderBy(pricedInstrumentId, desc(marketSnapshots.asOf), desc(marketSnapshots.receivedAt), desc(marketSnapshots.version), desc(marketSnapshots.id));
 }

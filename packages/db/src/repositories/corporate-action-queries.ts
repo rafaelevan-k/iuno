@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql, type AnyColumn } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { IunoDatabase } from "../client.js";
-import { corporateActions } from "../schema/core.js";
+import { corporateActions, instruments } from "../schema/core.js";
 
 type ActionRow = typeof corporateActions.$inferSelect;
 
@@ -43,14 +43,14 @@ export async function findActiveCorporateActions(db: IunoDatabase, instrumentIds
     .orderBy(asc(corporateActions.effectiveDate), asc(corporateActions.createdAt), asc(corporateActions.id));
 }
 
-/** For a query over `market_snapshots` that joins its `instruments`: the price in the units of today. */
-export const todaysUnitPrice = sql<string>`(
-  select round(market_snapshots.unit_price * public.iuno_product(split.units_before) / public.iuno_product(split.units_after), 8)
+/** That price of a moment in the units of today. For a query over `instruments`. */
+export const inUnitsOfToday = (price: { unitPrice: AnyColumn; asOf: AnyColumn }) => sql<string>`(
+  select round(${price.unitPrice} * public.iuno_product(split.units_before) / public.iuno_product(split.units_after), 8)
   from ${corporateActions} as split
-  where split.instrument_id = instruments.id
+  where split.instrument_id = ${instruments.id}
     and split.units_before is not null
     and split.cancels_id is null
     and not exists (select 1 from ${corporateActions} as cancelled where cancelled.cancels_id = split.id)
-    and split.effective_date > (market_snapshots.as_of at time zone 'Asia/Jakarta')::date
+    and split.effective_date > (${price.asOf} at time zone 'Asia/Jakarta')::date
     and split.effective_date <= (now() at time zone 'Asia/Jakarta')::date
 )`;

@@ -23,6 +23,7 @@
     "db:migrate": "pnpm --filter @iuno/db db:migrate",
     "db:studio": "pnpm --filter @iuno/db db:studio",
     "journal:replace-key": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api journal:replace-key",
+    "perf:api": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api perf:api",
     "policy": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api policy",
     "push:create-key": "turbo run build --filter=@iuno/api^... --output-logs=errors-only && pnpm --filter @iuno/api push:create-key",
     "build": "turbo run build",

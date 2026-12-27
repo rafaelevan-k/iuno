@@ -1,6 +1,8 @@
 export {
   createDatabaseClient,
+  isDatabaseUnavailable,
   pingDatabase,
+  WHILE_SOMEBODY_WAITS,
   type DatabaseClient,
   type DatabaseClientOptions,
   type IunoDatabase,
@@ -195,6 +197,7 @@ export {
   type PricePosition,
   type PriceRecord,
   type PriceRow,
+  type UnitPriceRow,
   type RepositoryContext,
   type RiskAssessmentRecord,
   type RiskAssessmentRow,

@@ -17,7 +17,7 @@ import { monthlySurplus } from "@iuno/domain/profile";
 
 import { canonicalJson } from "../canonical-json.js";
 import { toUnitActions } from "../instruments/corporate-actions.js";
-import { toDailyPrices } from "../instruments/metrics.js";
+import { byInstrument, toDailyPrices } from "../instruments/metrics.js";
 import { factsOf } from "../instruments/service.js";
 import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import type { JournalCipher } from "../journal/cipher.js";
@@ -83,9 +83,11 @@ async function readBehaviorData(transaction: IunoDatabase, userId: string, { jou
     return trade === null ? [] : [{ ...trade, date: jakartaDateOf(row.occurredAt), recommendationId: row.recommendationId }];
   });
 
+  const instruments = new Map(rows.flatMap(({ instrument }) => instrument === null ? [] : [[instrument.id, instrument]]));
+
   const since = new Date(now.getTime() - BEHAVIOR_RULES.recency_bias.windowDays * DAY_MS);
   const recentIds = [...new Set(trades.filter(({ occurredAt }) => Date.parse(occurredAt) >= since.getTime() - DAY_MS).map(({ instrumentId }) => instrumentId))];
-  const priceRows = await new PriceRepository(transaction, userId).listAll(recentIds, new Date(now.getTime() - PRICE_HISTORY_DAYS * DAY_MS));
+  const priceRows = byInstrument(await new PriceRepository(transaction, userId).listUnitPrices(recentIds, new Date(now.getTime() - PRICE_HISTORY_DAYS * DAY_MS)));
 
   const entries = journalCipher === undefined ? [] : await new JournalRepository(transaction, userId).listEmotions();
   const decisions = await new DecisionRepository(transaction, userId).listAcceptedWithEmotion();
@@ -96,8 +98,8 @@ async function readBehaviorData(transaction: IunoDatabase, userId: string, { jou
     today: jakartaDateOf(now),
     trades,
     unitActions,
-    instruments: new Map(rows.flatMap(({ instrument }) => instrument === null ? [] : [[instrument.id, { assetClass: instrument.assetClass as AssetClass, riskLevel: factsOf(instrument).riskLevel }]])),
-    prices: new Map(recentIds.map((id) => [id, toDailyPrices(id, priceRows.filter(({ asOf }) => asOf <= now), unitActions, now)])),
+    instruments: new Map([...instruments].map(([id, instrument]) => [id, { assetClass: instrument.assetClass as AssetClass, riskLevel: factsOf(instrument).riskLevel }])),
+    prices: new Map(recentIds.map((id) => [id, toDailyPrices(id, (priceRows.get(id) ?? []).filter(({ asOf }) => asOf <= now), unitActions, now)])),
     // Without a key nothing can be written down either, so a missing thesis would tell nothing.
     journal: journalCipher === undefined ? null : entries.map(({ id, instrumentId, transactionId, createdAt, ...sealed }) =>
       ({ id, instrumentId, transactionId, date: jakartaDateOf(createdAt), emotion: openEmotion(journalCipher, { id, userId, ...sealed }) })),
