@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
 import type { SyncChangePage, SyncOperationResult } from "@iuno/contracts";
-import { createDatabaseClient, type DatabaseClient } from "@iuno/db";
+import { type DatabaseClient } from "@iuno/db";
 import { journalEntries, transactions } from "@iuno/db/schema";
 import { seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
@@ -21,24 +21,25 @@ const newEntry = (thesis: string) => ({ id: randomUUID(), entity: "journal_entry
 /** Two API processes, each with its own connections to one real PostgreSQL. */
 describe("synchronisation while others write", () => {
   let server: TestDatabaseServer;
+  let owner: DatabaseClient;
   let clients: DatabaseClient[] = [];
   let apps: ReturnType<typeof createApp>[] = [];
   let userId: string;
 
   beforeAll(async () => {
     server = await createTestDatabaseServer();
-    clients = [0, 1].map(() => createDatabaseClient({ connectionString: server.connectionString }));
+    owner = server.connect("iuno_owner");
+    clients = [server.connect("iuno_api"), server.connect("iuno_api")];
   }, 180_000);
   beforeEach(async () => {
-    userId = (await seedUser(clients[0]!.db)).id;
-    apps = clients.map(({ db }) => createApp({
+    userId = (await seedUser(owner.db)).id;
+    apps = clients.map(({ forUser }) => createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MUTATION_MAX: "10000", RATE_LIMIT_READ_MAX: "10000" }),
       authenticate: signedInAs(userId),
-      createUserServices: createUserServices(db, { journalKeys }),
+      createUserServices: createUserServices(forUser, { journalKeys }),
     }));
   });
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.close()));
     await server?.close();
   }, 30_000);
 
@@ -53,7 +54,7 @@ describe("synchronisation while others write", () => {
     const batch = Array.from({ length: 10 }, (_, index) => index % 2 === 0 ? newDeposit(1000 + index) : newEntry(`Catatan ${index}`));
     const answers = await Promise.all([0, 1, 0, 1].map((app) => sync(app, batch)));
     for (const answer of answers) expect(answer).toEqual(batch.map(({ id, entityId }) => ({ id, status: "completed", outcome: "applied", entityId, version: 1 })));
-    const { db } = clients[0]!;
+    const { db } = owner;
     expect(await db.select().from(transactions).where(eq(transactions.userId, userId))).toHaveLength(5);
     expect(await db.select().from(journalEntries).where(eq(journalEntries.userId, userId))).toHaveLength(5);
   });

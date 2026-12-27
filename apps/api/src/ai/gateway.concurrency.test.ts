@@ -2,7 +2,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { buildExplanationContext, EXPLANATION_TASK, prepareTask, type AiProvider, type PreparedTask } from "@iuno/ai";
 import { answerTruthfully, contextOf, createFakeProvider, EXAMPLE_INPUT } from "@iuno/ai/testing";
-import { createDatabaseClient, UserSettingsRepository, type DatabaseClient } from "@iuno/db";
+import { UserSettingsRepository, type DatabaseClient } from "@iuno/db";
 import { aiUsageEvents, consents } from "@iuno/db/schema";
 import { seedRecommendation, seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
@@ -30,15 +30,14 @@ describe("two requests for the last of a budget", () => {
 
   beforeAll(async () => {
     server = await createTestDatabaseServer();
-    clients = [0, 1].map(() => createDatabaseClient({ connectionString: server.connectionString }));
+    clients = [server.connect("iuno_worker"), server.connect("iuno_worker")];
   }, 180_000);
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.close()));
     await server?.close();
   }, 30_000);
 
   it("spend it once", { timeout: 30_000 }, async () => {
-    const { db } = clients[0]!;
+    const { db } = server.connect("iuno_owner");
     const model = createFakeProvider((request) => ({ output: answerTruthfully(contextOf(request)) }));
     // An answer only comes once both have either asked or been refused, so neither has paid yet when the other one looks.
     let gate = createGate();

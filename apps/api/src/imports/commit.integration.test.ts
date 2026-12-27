@@ -26,7 +26,7 @@ describe("committing and taking back imports on PostgreSQL", () => {
   const appFor = (user: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(user),
-    createUserServices: createUserServices(database.db),
+    createUserServices: createUserServices(database.forUser),
   });
   const post = (path: string, body: object = {}, key: string = randomUUID(), from = app) => browser(from).post(path).set("Idempotency-Key", key).send(body);
   const preview = async (...lines: string[]) =>

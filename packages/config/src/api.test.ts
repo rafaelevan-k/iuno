@@ -88,6 +88,8 @@ describe("API configuration", () => {
     ["a URL with a path", { ...authEnvironment, BETTER_AUTH_URL: "http://localhost:3001/api" }, "without a path"],
     ["a Redis URL of another kind", { ...authEnvironment, REDIS_URL: "https://user:hunter2@cache.example" }, "redis://"],
     ["QStash without its keys", { ...authEnvironment, JOB_DRIVER: "qstash", QSTASH_TOKEN: "hunter2-token" }, "QSTASH_CURRENT_SIGNING_KEY: Required when JOB_DRIVER is qstash"],
+    ["a login for the API without one for the jobs", { ...authEnvironment, DATABASE_API_URL: "postgresql://iuno_api:hunter2-token@db.example:5432/postgres" }, "DATABASE_WORKER_URL: Set both"],
+    ["a database address that is none", { ...authEnvironment, DATABASE_API_URL: "https://hunter2-token@db.example", DATABASE_WORKER_URL: "https://db.example" }, "DATABASE_API_URL: Must be a postgres"],
     ["half of the Upstash credentials", { ...authEnvironment, UPSTASH_REDIS_REST_TOKEN: "hunter2-token" }, "UPSTASH_REDIS_REST_URL"],
     ["two places for the rate limits", { ...authEnvironment, REDIS_URL: "redis://cache.example", UPSTASH_REDIS_REST_URL: "https://cache.example", UPSTASH_REDIS_REST_TOKEN: "hunter2-token" }, "not both"],
     ["a key for notifications that is too short", { VAPID_PRIVATE_KEY: "hunter2" }, "VAPID_PRIVATE_KEY: Must be a VAPID private key"],

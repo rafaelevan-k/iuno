@@ -31,7 +31,7 @@ describe("jobs", () => {
   afterAll(() => database.close());
 
   const createJobs = (options: Partial<ConstructorParameters<typeof Jobs>[0]> = {}) => new Jobs({
-    repository: new JobRepository(database.db),
+    repository: new JobRepository(database.worker),
     definitions: [definition],
     createDispatcher: () => ({ dispatch: (...call) => dispatch(...call) }),
     random: () => 1,
@@ -217,7 +217,7 @@ describe("jobs", () => {
 
   it("starts recurring work once per period", async () => {
     const jobs = createJobs({
-      definitions: createJobDefinitions(database.db),
+      definitions: createJobDefinitions(database.worker),
       recurring: [...recurringJobs, { type: "never", periodOf: () => null }],
     });
     const started = async () => {
@@ -237,7 +237,7 @@ describe("jobs", () => {
   it("records the daily values of everybody", async () => {
     for (const user of [await seedUser(database.db), await seedUser(database.db)]) await seedTransaction(database.db, user.id, { occurredAt: new Date(Date.now() - 2 * 86_400_000) });
     await seedUser(database.db);
-    const jobs = createJobs({ definitions: createJobDefinitions(database.db) });
+    const jobs = createJobs({ definitions: createJobDefinitions(database.worker) });
     const { id } = await jobs.enqueue({ type: RECORD_PORTFOLIO_VALUES });
     expect(await jobs.run(id)).toBe("succeeded");
     const values = await database.db.select({ userId: holdingSnapshots.userId, totalValue: holdingSnapshots.totalValue }).from(holdingSnapshots);
@@ -246,7 +246,7 @@ describe("jobs", () => {
   });
 
   it("deletes finished jobs after a while, dead letters last", async () => {
-    const jobs = createJobs({ definitions: [definition, ...createJobDefinitions(database.db)] });
+    const jobs = createJobs({ definitions: [definition, ...createJobDefinitions(database.worker)] });
     const add = async (status: string, days: number) => {
       const { id } = await jobs.enqueue({ type: "greet", payload: { name: "Iuno" } });
       await change(id, { status, finishedAt: sql`now() - ${days} * interval '1 day'` });

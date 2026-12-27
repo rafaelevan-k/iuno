@@ -48,7 +48,7 @@ describe("behavior signals", () => {
   let provider: FakeProvider;
 
   const appFor = (id: string, options: Parameters<typeof createUserServices>[1] = {}) =>
-    createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.db, { jobs, journalKeys: [journalKey], ...options }) });
+    createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.forUser, { jobs, journalKeys: [journalKey], ...options }) });
   beforeAll(async () => {
     database = await createTestDatabase();
   }, 60_000);
@@ -57,7 +57,7 @@ describe("behavior signals", () => {
     provider = createFakeProvider((request) => ({ output: answerTruthfully(contextOf(request)) }));
     const ai = aiRuntimeWith([provider]);
     // Nothing runs by itself, so a test decides when the work is done.
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai, journalKeys: [journalKey] }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { ai, journalKeys: [journalKey] }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId, { ai });
   });
@@ -370,10 +370,10 @@ describe("behavior signals", () => {
     await buyInAHurry();
     // The entries are still there, but their key is not.
     const otherKey = { version: 2, key: randomBytes(32).toString("base64url") };
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { journalKeys: [otherKey] }), createDispatcher: () => ({ dispatch: async () => undefined }) });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { journalKeys: [otherKey] }), createDispatcher: () => ({ dispatch: async () => undefined }) });
     await detect();
     expect((await list()).items).toEqual([]);
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }) });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }) });
     await detect();
     expect((await list()).items).toEqual([]);
     expect(readProblems()).toEqual([]);
@@ -386,7 +386,7 @@ describe("behavior signals", () => {
       await trade("buy", stock.id, days, { unitPrice: 1_000 });
       await trade("sell", stock.id, days - 5, { unitPrice: 900 });
     }
-    const withoutKey = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }) });
+    const withoutKey = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }) });
     expect(await withoutKey.run((await withoutKey.enqueue({ type: DETECT_BEHAVIOR, userId })).id)).toBe("succeeded");
     expect((await list()).items).toEqual([]);
 

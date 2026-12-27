@@ -26,7 +26,7 @@ describe("ledger pages on PostgreSQL", () => {
   const appFor = (userId: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(userId),
-    createUserServices: createUserServices(database.db),
+    createUserServices: createUserServices(database.forUser),
   });
 
   beforeAll(async () => {

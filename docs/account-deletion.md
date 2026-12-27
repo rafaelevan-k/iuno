@@ -25,17 +25,17 @@ Halamannya `/settings/privacy/delete-account`: menjelaskan yang hilang dan yang 
 
 ## Fungsi penghapusnya
 
-Beberapa tabel tidak bisa diubah atau dihapus karena dijaga trigger, misalnya rekomendasi, keputusan, dan jejak audit. Karena itu penghapusan akun berjalan lewat satu fungsi database, `iuno_purge_account`, dengan dua role yang tidak bisa dipakai login:
+Beberapa tabel tidak bisa diubah atau dihapus karena dijaga trigger, misalnya rekomendasi, keputusan, dan jejak audit. Karena itu penghapusan akun berjalan lewat satu fungsi database, `iuno_purge_account`, dengan dua role:
 
 | Role | Boleh |
 |---|---|
 | `iuno_purger` | Memiliki fungsinya. Trigger hanya membiarkan role ini lewat. Tidak ada yang bisa menjadi role ini, jadi hanya kode di dalam fungsi itu yang lolos |
-| `iuno_worker` | Memanggil fungsi itu, dan tidak ada lagi. Job memakainya dengan `SET LOCAL ROLE` |
+| `iuno_worker` | Memanggil fungsi itu, di samping [pekerjaan job lainnya](database-roles.md) |
 
 - Fungsi menolak permintaan yang belum lewat masa tenggangnya, siapa pun yang memanggil. Masa tenggang yang lebih pendek ditolak database.
-- API dan job masih memakai koneksi yang sama, jadi untuk memakai `iuno_worker` cukup satu langkah yang disengaja. Koneksi terpisah untuk keduanya dikerjakan di BE44.
+- API tidak bisa memanggilnya setelah [memakai role-nya sendiri](database-roles.md#peralihan). Sebelum itu API dan job berbagi satu koneksi, dan job memakai `iuno_worker` dengan `SET LOCAL ROLE`.
 
-**Menambah tabel milik pengguna.** Test `account-deletion.integration.test.ts` gagal sampai tabelnya punya baris di `seedEverythingOfUser`.
+**Menambah tabel milik pengguna.** Ikuti juga [hak dan policy tabel baru](database-roles.md#menambah-tabel). Test `account-deletion.integration.test.ts` gagal sampai tabelnya punya baris di `seedEverythingOfUser`.
 
 - Tabel biasa dengan `ON DELETE CASCADE` ke `users` ikut terhapus tanpa perubahan lain.
 - Tabel yang tidak bisa diubah, atau yang dirujuk tanpa cascade, perlu migration yang menambahkannya ke `iuno_purge_account`, dengan `GRANT SELECT, DELETE` dan policy `iuno_purge` untuk `iuno_purger`. Fungsinya milik `iuno_purger`, jadi untuk menggantinya ikuti urutan `GRANT` dan `REVOKE` di akhir migration 0032.

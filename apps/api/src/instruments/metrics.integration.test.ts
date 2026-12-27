@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { createApp } from "../app.js";
 import { createUserServices } from "../http/user-services.js";
-import { CALCULATE_METRICS, createJobDefinitions } from "../jobs/definitions.js";
+import { CALCULATE_METRICS, CHECK_ALERTS, createJobDefinitions } from "../jobs/definitions.js";
 import { browser, signedInAs } from "../testing/browser.js";
 
 const INSTRUMENTS = "/v1/instruments";
@@ -41,7 +41,7 @@ describe("metrics of an instrument", () => {
   const appFor = (userId: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(userId),
-    createUserServices: createUserServices(database.db, { jobs: { enqueue } }),
+    createUserServices: createUserServices(database.forUser, { jobs: { enqueue } }),
   });
   const send = (method: "post" | "patch", path: string, body: object, headers: Record<string, string> = {}) =>
     browser(app)[method](path).set("Idempotency-Key", randomUUID()).set(headers).send(body);
@@ -175,7 +175,7 @@ describe("metrics of an instrument", () => {
 
   describe("in the background", () => {
     const run = async (payload: object) => {
-      const job = createJobDefinitions(database.db).find(({ type }) => type === CALCULATE_METRICS);
+      const job = createJobDefinitions(database.worker).find(({ type }) => type === CALCULATE_METRICS);
       await job?.run(payload as Record<string, unknown>, { jobId: randomUUID(), traceId: randomUUID(), attempt: 1, userId: null, signal: new AbortController().signal });
     };
 
@@ -183,10 +183,11 @@ describe("metrics of an instrument", () => {
       const id = await create(bond);
       const price = { instrumentId: id, date: TODAY, unitPrice: "985000", source: "Bursa" };
       await send("post", "/v1/market-snapshots", price).expect(201);
-      expect(enqueue).toHaveBeenCalledExactlyOnceWith({ type: CALCULATE_METRICS, payload: { instrumentIds: [id] } });
+      // The alerts of other accounts are for a job as well.
+      expect(enqueue.mock.calls).toEqual([[{ type: CHECK_ALERTS }], [{ type: CALCULATE_METRICS, payload: { instrumentIds: [id] } }]]);
       // The same price again changes nothing.
       await send("post", "/v1/market-snapshots", price);
-      expect(enqueue).toHaveBeenCalledOnce();
+      expect(enqueue).toHaveBeenCalledTimes(2);
     });
 
     it("keeps the price when the work cannot be scheduled", async () => {

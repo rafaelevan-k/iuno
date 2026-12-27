@@ -31,7 +31,7 @@ describe("consents, settings, and onboarding API", () => {
   const appFor = (id: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db),
+    createUserServices: createUserServices(database.forUser),
   });
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -62,7 +62,7 @@ describe("consents, settings, and onboarding API", () => {
   const statuses = ({ items }: ConsentList) =>
     Object.fromEntries(items.map(({ type, provider, status }) => [provider === null ? type : `${type}:${provider}`, status]));
   const mayUseAi = (use = analysis) =>
-    createUserServices(database.db)(userId).consents.assertAiProcessingAllowed(use).then(() => true, (error: { code: string }) => {
+    createUserServices(database.forUser)(userId).consents.assertAiProcessingAllowed(use).then(() => true, (error: { code: string }) => {
       expect(error.code).toBe(PROBLEM_CODES.consentRequired);
       return false;
     });

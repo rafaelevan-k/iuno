@@ -20,6 +20,12 @@
       "env": ["TEST_REDIS_URL"],
       "outputs": []
     },
+    "@iuno/api#test": {
+      "dependsOn": ["^build"],
+      "env": ["TEST_REDIS_URL"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.example", "$TURBO_ROOT$/docs/*.md", "$TURBO_ROOT$/packages/*/{src,evals}/**/*.test.ts", "$TURBO_ROOT$/apps/web/{app,components,features,lib}/**/*.test.{ts,tsx}"],
+      "outputs": []
+    },
     "@iuno/domain#test": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/*.md", "$TURBO_ROOT$/docs/legal/**"],

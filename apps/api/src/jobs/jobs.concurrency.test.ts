@@ -1,4 +1,4 @@
-import { createDatabaseClient, JobRepository, type DatabaseClient } from "@iuno/db";
+import { JobRepository, type DatabaseClient } from "@iuno/db";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -14,10 +14,9 @@ describe("jobs in several processes", () => {
 
   beforeAll(async () => {
     server = await createTestDatabaseServer();
-    clients = [0, 1, 2].map(() => createDatabaseClient({ connectionString: server.connectionString }));
+    clients = [0, 1, 2].map(() => server.connect("iuno_worker"));
   }, 180_000);
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.close()));
     await server?.close();
   }, 30_000);
 

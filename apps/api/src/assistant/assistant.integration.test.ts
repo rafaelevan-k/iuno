@@ -61,14 +61,14 @@ describe("the assistant", () => {
 
   const appFor = (id: string, options: { ai?: AiRuntime; journalKeys?: (typeof firstKey)[] | undefined; queue?: JobQueue } = {}) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), eventStream: { pollMs: 5 },
-    createUserServices: createUserServices(database.db, { jobs: options.queue ?? jobs, ai: options.ai ?? aiRuntimeWith([provider]), journalKeys: "journalKeys" in options ? options.journalKeys : [firstKey] }),
+    createUserServices: createUserServices(database.forUser, { jobs: options.queue ?? jobs, ai: options.ai ?? aiRuntimeWith([provider]), journalKeys: "journalKeys" in options ? options.journalKeys : [firstKey] }),
   });
   /** From now on this is what the model answers. */
   function use(answer: Parameters<typeof createFakeProvider>[0], changes: Partial<AiRuntime> = {}, wrap = (given: FakeProvider): FakeProvider => given) {
     provider = wrap(createFakeProvider(answer));
     const ai = aiRuntimeWith([provider], changes);
     // Nothing runs by itself, so a test decides when the work is done.
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai, journalKeys: [firstKey] }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { ai, journalKeys: [firstKey] }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     app = appFor(userId, { ai });
   }
   const agree = (type: ConsentType, of: string | null = "openai", granted = true) =>

@@ -18,6 +18,18 @@ type ValidatedRequest = Partial<Record<RequestPart, unknown>>;
 
 const requestParts = ["params", "query", "body"] as const;
 
+/** PostgreSQL cannot store the character with the number 0 or half of a pair, and nobody can type either. */
+function hasBrokenText(value: unknown): boolean {
+  // Not recursive, because a body can be nested deeper than the stack.
+  const waiting = [value];
+  while (waiting.length > 0) {
+    const next = waiting.pop();
+    if (typeof next === "string" && (next.includes("\0") || /\p{Surrogate}/u.test(next))) return true;
+    if (typeof next === "object" && next !== null) for (const part of Object.values(next)) waiting.push(part);
+  }
+  return false;
+}
+
 export function validateRequest(contract: RequestContract): RequestHandler {
   return (request, response, next) => {
     const validated: ValidatedRequest = {};
@@ -27,6 +39,11 @@ export function validateRequest(contract: RequestContract): RequestHandler {
       const schema = contract[part];
 
       if (schema === undefined) {
+        continue;
+      }
+
+      if (hasBrokenText(request[part])) {
+        issues.push({ path: [part], code: "custom", message: "A text has a character that does not exist" });
         continue;
       }
 

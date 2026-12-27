@@ -6,6 +6,7 @@
   "scripts": {
     "auth:reset-password": "tsx src/scripts/reset-password.ts",
     "build": "tsc -p tsconfig.build.json",
+    "db:create-logins": "tsx src/scripts/create-database-logins.ts",
     "dev": "tsx watch src/server.ts",
     "journal:replace-key": "tsx src/scripts/replace-journal-key.ts",
     "push:create-key": "tsx src/scripts/create-push-key.ts",

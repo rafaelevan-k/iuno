@@ -37,7 +37,7 @@ describe("portfolio API on PostgreSQL", () => {
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(ownerUserId),
-      createUserServices: createUserServices(database.db),
+      createUserServices: createUserServices(database.forUser),
     });
     instrumentId = (await seedInstrument(database.db)).id;
   });

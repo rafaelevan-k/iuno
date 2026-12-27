@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { readApiConfig } from "@iuno/config";
 import type { ConsentList, FinancialBaseline, RiskQuestionnaire } from "@iuno/contracts";
-import { createDatabaseClient, type DatabaseClient } from "@iuno/db";
+import { type DatabaseClient } from "@iuno/db";
 import { seedUser } from "@iuno/db/testing";
 import { createTestDatabaseServer, type TestDatabaseServer } from "@iuno/db/testing/server";
 import { CONSENT_DOCUMENT_VERSIONS, DEFAULT_SETTINGS } from "@iuno/domain/profile";
@@ -18,23 +18,24 @@ const ROUNDS = 15;
 /** Two API processes, each with its own connection to one real PostgreSQL. */
 describe("profile versions under concurrent writes", () => {
   let server: TestDatabaseServer;
+  let owner: DatabaseClient;
   let clients: DatabaseClient[] = [];
   let apps: ReturnType<typeof createApp>[] = [];
 
   beforeAll(async () => {
     server = await createTestDatabaseServer();
-    clients = [0, 1].map(() => createDatabaseClient({ connectionString: server.connectionString }));
+    owner = server.connect("iuno_owner");
+    clients = [server.connect("iuno_api"), server.connect("iuno_api")];
   }, 180_000);
   beforeEach(async () => {
-    const user = await seedUser(clients[0]!.db);
-    apps = clients.map(({ db }) => createApp({
+    const user = await seedUser(owner.db);
+    apps = clients.map(({ forUser }) => createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MUTATION_MAX: "10000" }),
       authenticate: signedInAs(user.id),
-      createUserServices: createUserServices(db),
+      createUserServices: createUserServices(forUser),
     }));
   });
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.close()));
     await server?.close();
   }, 30_000);
 

@@ -38,7 +38,7 @@ export function createJobWorkerRouter({ signingKeys, workerUrl }: QStashConfig, 
     if (!genuine) throw new ApiError(PROBLEM_CODES.authenticationRequired, "The signature of this message is missing or not valid.");
     next();
   };
-  const rawBody = text({ type: () => true, limit: "16kb" });
+  const rawBody = text({ type: () => true, limit: "16kb", inflate: false });
 
   // Any answer but 2xx makes QStash deliver again. A job that failed is not a
   // failed delivery: its next attempt is already planned.

@@ -61,10 +61,10 @@ describe("what can be followed, and what never leaves", () => {
     await database.reset();
     userId = (await seedUser(database.db)).id;
     const ai = aiRuntimeWith([createFakeProvider((asked) => ({ output: answerTruthfully(contextOf(asked)) }))]);
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai, journalKeys }), createDispatcher: () => ({ dispatch: async () => undefined }), recurring: recurringJobs, random: () => 0 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { ai, journalKeys }), createDispatcher: () => ({ dispatch: async () => undefined }), recurring: recurringJobs, random: () => 0 });
     app = createApp({
-      config, auth: createAuth({ config: { ...config, auth: config.auth! }, db: database.db, rateLimit: false }), authenticate: signedInAs(userId), eventStream: { pollMs: 5 },
-      createUserServices: createUserServices(database.db, { jobs, ai, journalKeys }),
+      config, auth: createAuth({ config: { ...config, auth: config.auth! }, db: database.api, rateLimit: false }), authenticate: signedInAs(userId), eventStream: { pollMs: 5 },
+      createUserServices: createUserServices(database.forUser, { jobs, ai, journalKeys }),
     });
   });
   afterEach(() => vi.restoreAllMocks());
@@ -126,7 +126,7 @@ describe("what can be followed, and what never leaves", () => {
     await seedTransaction(database.db, userId, { type: "subscription", instrumentId: held.id, quantity: "10", unitPrice: "1000", grossAmount: "10000", cashAmount: "-10000" });
     const now = new Date();
     for (const { id } of [held, other]) await seedMarketSnapshot(database.db, id, { asOf: new Date(now.getTime() - 30 * 3_600_000) });
-    await measurePriceAges(database.db, now);
+    await measurePriceAges(database.worker, now);
     const operation = { id: randomUUID(), entity: "journal_entry", entityId: randomUUID(), operation: "create", data: { thesis: "Setoran pertama" } };
     await browser(app).post("/v1/sync/batch").send({ operations: [operation] }).expect(200);
     await flushTelemetry();
@@ -232,7 +232,7 @@ describe("what can be followed, and what never leaves", () => {
       await post(app, "/v1/consents", { type: "ai_processing", provider: "openai", granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }).expect(200);
       await seedFund(database.db, "Obligasi Prima");
       const { body } = await post(app, "/v1/recommendation-requests", { amount: "200000", confirmedFreeCash: "200000" }).expect(202);
-      jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai: failing, journalKeys }), createDispatcher: () => ({ dispatch: () => Promise.reject(quoting()) }) });
+      jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { ai: failing, journalKeys }), createDispatcher: () => ({ dispatch: () => Promise.reject(quoting()) }) });
       await runJobs();
       vi.spyOn(RecommendationRepository.prototype, "listEvents").mockResolvedValueOnce([]).mockRejectedValue(quoting());
       await browser(app).get(`/v1/recommendation-jobs/${String(body.id)}/events`).expect(200);

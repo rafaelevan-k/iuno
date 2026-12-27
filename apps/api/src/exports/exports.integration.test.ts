@@ -30,13 +30,13 @@ describe("data export API", () => {
   let jobs: Jobs;
   let app: ReturnType<typeof createApp>;
 
-  const createJobs = (db = database.db, journalKeys: JournalKey[] | null = [journalKey]) =>
+  const createJobs = (of = database, journalKeys: JournalKey[] | null = [journalKey]) =>
     // Nothing runs by itself, so a test decides when the work is done.
-    new Jobs({ repository: new JobRepository(db), definitions: createJobDefinitions(db, { journalKeys: journalKeys ?? undefined }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 0 });
-  const appFor = (user: string, session: string = randomUUID(), { db = database.db, signedInAt, journalKeys = [journalKey] }: { db?: TestDatabase["db"]; signedInAt?: Date; journalKeys?: JournalKey[] | null } = {}) => createApp({
+    new Jobs({ repository: new JobRepository(of.worker), definitions: createJobDefinitions(of.worker, { journalKeys: journalKeys ?? undefined }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 0 });
+  const appFor = (user: string, session: string = randomUUID(), { of = database, signedInAt, journalKeys = [journalKey] }: { of?: TestDatabase; signedInAt?: Date; journalKeys?: JournalKey[] | null } = {}) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(user, signedInAt, session),
-    createUserServices: createUserServices(db, { jobs: db === database.db ? jobs : createJobs(db), journalKeys: journalKeys ?? undefined }),
+    createUserServices: createUserServices(of.forUser, { jobs: of === database ? jobs : createJobs(of), journalKeys: journalKeys ?? undefined }),
   });
 
   beforeAll(async () => {
@@ -174,7 +174,7 @@ describe("data export API", () => {
 
     it("tells when it failed, and can be asked for again", async () => {
       const { id } = await request();
-      await work("dead", createJobs(database.db, null));
+      await work("dead", createJobs(database, null));
       expect(await current()).toMatchObject({ id, status: "failed", sizeBytes: null });
       await download(id).expect(404);
       await take();
@@ -281,7 +281,7 @@ describe("data export API", () => {
       const file = files["impor/transaksi.csv"] ?? "";
       const elsewhere = await createTestDatabase();
       try {
-        const target = appFor((await seedUser(elsewhere.db)).id, undefined, { db: elsewhere.db });
+        const target = appFor((await seedUser(elsewhere.db)).id, undefined, { of: elsewhere });
         // The sale after the split needs more units than there were before it.
         expect(await importInto(target, file)).toMatchObject({ valid: 9, error: 1 });
         const { items } = (await browser(target).get("/v1/instruments").query({ search: share.symbol ?? "" }).expect(200)).body as { items: { id: string; symbol: string | null }[] };

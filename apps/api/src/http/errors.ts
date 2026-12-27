@@ -169,8 +169,12 @@ function isMalformedJsonError(error: unknown): boolean {
 const isTooLargeError = (error: unknown): boolean =>
   error instanceof Error && "type" in error && error.type === "entity.too.large";
 
+/** Any complaint about the body by whoever reads it, such as an encoding that it does not know. */
+const isUnreadableError = (error: unknown): boolean =>
+  error instanceof Error && "type" in error && "status" in error && typeof error.status === "number" && error.status < 500;
+
 /** Whether it was thrown to be answered like this, by us or by whoever reads a body. */
-const isKnown = (error: unknown): boolean => error instanceof ApiError || isMalformedJsonError(error) || isTooLargeError(error);
+const isKnown = (error: unknown): boolean => error instanceof ApiError || isUnreadableError(error);
 
 /** The client closed the connection before it had everything. */
 const hasLeft = (error: unknown): boolean => error instanceof Error && "code" in error && error.code === "ERR_STREAM_PREMATURE_CLOSE";
@@ -186,6 +190,10 @@ function getApiError(error: unknown): ApiError {
 
   if (isTooLargeError(error)) {
     return new ApiError(PROBLEM_CODES.payloadTooLarge);
+  }
+
+  if (isUnreadableError(error)) {
+    return new ApiError(PROBLEM_CODES.validationError, "The request body cannot be read. Send UTF-8 without compression.");
   }
 
   return new ApiError(PROBLEM_CODES.internalServerError);

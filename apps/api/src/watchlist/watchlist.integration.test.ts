@@ -26,7 +26,7 @@ describe("watchlist API", () => {
   const appFor = (id: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db),
+    createUserServices: createUserServices(database.forUser),
   });
   /** A day in December 2026, by default at 18.00 in Jakarta. The 21st is a Monday. */
   const setClock = (day: number, hour = 18) => vi.setSystemTime(new Date(Date.UTC(2026, 11, day, hour - 7)));
@@ -57,7 +57,7 @@ describe("watchlist API", () => {
   const active = async () => (await list()).flatMap(({ alerts }) => alerts.map(({ type }) => type));
   const priced = (date: number, unitPrice: string, change: object = {}) =>
     send("post", "/v1/market-snapshots", { instrumentId: shareId, date: `2026-12-${date}`, unitPrice, source: "Bursa", ...change }).expect(201);
-  const check = () => checkEveryAlert(database.db, { traceId: "job:test" });
+  const check = () => checkEveryAlert(database.worker, { traceId: "job:test" });
 
   describe("watched instruments", () => {
     it("keeps why the instrument is followed, and says how far its target is", async () => {
@@ -264,10 +264,12 @@ describe("watchlist API", () => {
       expect(await active()).toEqual([]);
     });
 
-    it("also tells the other accounts that watch the instrument", async () => {
+    it("tells the other accounts that watch the instrument a moment later", async () => {
       const other = appFor((await seedUser(database.db)).id);
       await send("post", WATCHLIST, { instrumentId: shareId, reason: REASON, ...waitFor("9000") }, other).expect(201);
       await priced(21, "8900");
+      expect(await notifications("", other)).toMatchObject({ unreadCount: 0 });
+      await check();
       expect(await notifications("", other)).toMatchObject({ unreadCount: 1 });
       expect(await told()).toEqual([]);
     });
@@ -282,7 +284,7 @@ describe("watchlist API", () => {
 
       await watch({ instrumentId: fundId, reviewOn: "2026-12-22" });
       setClock(22);
-      const job = createJobDefinitions(database.db).find(({ type }) => type === CHECK_ALERTS);
+      const job = createJobDefinitions(database.worker).find(({ type }) => type === CHECK_ALERTS);
       await job?.run({}, { jobId: "test", traceId: "test", attempt: 1, userId: null, signal: new AbortController().signal });
       expect(await told()).toEqual(["review_due", "price_target"]);
     });

@@ -40,7 +40,7 @@ describe("prices API", () => {
   const appFor = (id: string, options?: UserServiceOptions) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db, options),
+    createUserServices: createUserServices(database.forUser, options),
   });
   beforeAll(async () => {
     database = await createTestDatabase();

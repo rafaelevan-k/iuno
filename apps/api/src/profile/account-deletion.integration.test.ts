@@ -35,10 +35,10 @@ describe("account deletion API", () => {
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    jobs = new Jobs({ repository: new JobRepository(db), definitions: createJobDefinitions(db, { journalKeys }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 0 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { journalKeys }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 0 });
     const config = readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_AUTH_MAX: "1000", IUNO_OWNER_EMAIL: EMAIL, BETTER_AUTH_SECRET: "test-secret-with-at-least-32-characters" });
-    const auth = createAuth({ config: { ...config, auth: config.auth! }, db, rateLimit: false });
-    app = createApp({ config, auth, authenticate: createAuthenticator({ auth, db, ownerEmail: EMAIL }), getSignInOptions: createSignInOptions(config.auth!, db), createUserServices: createUserServices(db, { jobs, journalKeys }) });
+    const auth = createAuth({ config: { ...config, auth: config.auth! }, db: database.api, rateLimit: false });
+    app = createApp({ config, auth, authenticate: createAuthenticator({ auth, db: database.api, ownerEmail: EMAIL }), getSignInOptions: createSignInOptions(config.auth!, database.api), createUserServices: createUserServices(database.forUser, { jobs, journalKeys }) });
   });
   afterAll(() => database?.close());
 

@@ -93,7 +93,7 @@ describe("deleting an account", () => {
     const { userId } = await seedEverythingOfUser(db);
     await waitAWeek(userId);
     const { id } = await planned(userId);
-    // The first one is the connection of the API and the jobs itself.
+    // The first one is the owner of the tables. That the API cannot either is in roles.integration.test.ts.
     for (const role of [undefined, "anon", "authenticated", "service_role"]) {
       await expect(db.transaction(async (transaction) => {
         if (role !== undefined) await transaction.execute(sql`set local role ${sql.identifier(role)}`);

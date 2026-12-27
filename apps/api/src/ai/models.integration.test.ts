@@ -53,8 +53,8 @@ describe("the choice of a model", () => {
     providers = { openai: fake("openai"), anthropic: fake("anthropic"), google: fake("google") };
     const active = [providers.openai, providers.anthropic, createFakeProvider(truthful, LOCAL.provider as AiProviderId), ...(answers.google === undefined ? [] : [providers.google])];
     const ai = aiRuntimeWith(active, { models, defaultModel, ...changes });
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
-    app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db, { jobs, ai }) });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { ai }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.forUser, { jobs, ai }) });
   }
   const agree = (provider: string, granted = true) => post(app, "/v1/consents", { type: "ai_processing", provider, granted, ...(granted && { documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }) }).expect(200);
   const readSettings = async () => SettingsSchema.parse((await browser(app).get("/v1/settings").expect(200)).body);

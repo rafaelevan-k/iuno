@@ -239,6 +239,13 @@
       "when": 1798361752131,
       "tag": "0033_observability",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798363971516,
+      "tag": "0034_least_privilege_roles",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ export {
   type IunoDatabase,
 } from "./client.js";
 export { readDatabaseUrl, type DatabaseUrlName } from "./env.js";
+export { createLogins } from "./logins.js";
 export {
   AccountDeletionRepository,
   listDueAccountDeletions,

@@ -40,13 +40,13 @@ describe("outcome reviews", () => {
   let userId: string;
 
   const appFor = (id: string, journalKeys: { version: number; key: string }[] | undefined = [journalKey]) =>
-    createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.db, { journalKeys: journalKeys.length === 0 ? undefined : journalKeys }) });
+    createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.forUser, { journalKeys: journalKeys.length === 0 ? undefined : journalKeys }) });
   beforeAll(async () => {
     database = await createTestDatabase();
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId);
   });

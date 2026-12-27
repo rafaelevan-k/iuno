@@ -10,8 +10,13 @@ import EmbeddedPostgres from "embedded-postgres";
 import { createDatabaseClient, type DatabaseClient } from "../client.js";
 import { DATABASE_OWNER, migrationsFolder, supabasePrerequisites } from "./database.js";
 
+/** Who connects: the user that owns the database, or one of those that Iuno runs as. */
+export type TestDatabaseUser = typeof DATABASE_OWNER | "iuno_api" | "iuno_worker";
+
 export type TestDatabaseServer = {
-  connectionString: string;
+  connectionStringOf: (user: TestDatabaseUser) => string;
+  /** A new connection. It is closed together with the server. */
+  connect: (user: TestDatabaseUser) => DatabaseClient;
   close: () => Promise<void>;
 };
 
@@ -56,8 +61,14 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
     onError: () => undefined,
   });
   const addressFor = (user: string) => `postgresql://${user}:test@127.0.0.1:${port}/postgres`;
-  const connectionString = addressFor(DATABASE_OWNER);
+  const clients: DatabaseClient[] = [];
+  const connect = (user: string) => {
+    const client = createDatabaseClient({ connectionString: addressFor(user) });
+    clients.push(client);
+    return client;
+  };
   const close = async () => {
+    await Promise.all(clients.map((client) => client.close()));
     await server.stop();
     await rm(directory, { recursive: true, force: true, maxRetries: 10 });
   };
@@ -65,17 +76,11 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
   try {
     await server.initialise();
     await server.start();
-    const run = async (user: string, work: (db: DatabaseClient["db"]) => Promise<unknown>) => {
-      const client = createDatabaseClient({ connectionString: addressFor(user) });
-      try {
-        await work(client.db);
-      } finally {
-        await client.close();
-      }
-    };
-    await run("postgres", (db) => db.execute(sql.raw(supabasePrerequisites("postgres"))));
-    await run(DATABASE_OWNER, (db) => migrate(db, { migrationsFolder }));
-    return { connectionString, close };
+    await connect("postgres").db.execute(sql.raw(supabasePrerequisites("postgres")));
+    const { db } = connect(DATABASE_OWNER);
+    await migrate(db, { migrationsFolder });
+    for (const role of ["iuno_api", "iuno_worker"]) await db.execute(sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD 'test'`));
+    return { connectionStringOf: addressFor, connect, close };
   } catch (error) {
     await close().catch(() => undefined);
     throw error;

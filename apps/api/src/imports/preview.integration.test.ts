@@ -31,7 +31,7 @@ describe("import previews on PostgreSQL", () => {
   const appFor = (user: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(user),
-    createUserServices: createUserServices(database.db),
+    createUserServices: createUserServices(database.forUser),
   });
   const send = (body: object, from = app, key: string = randomUUID()) => browser(from).post(PREVIEW).set("Idempotency-Key", key).send(body);
   const preview = async (...lines: string[]) =>
@@ -135,11 +135,11 @@ describe("import previews on PostgreSQL", () => {
   it("forgets a preview after its last hour", async () => {
     const { id } = await preview("01/08/2026;Setoran;;;;;;;5;;;;");
     const kept = await preview("01/08/2026;Setoran;;;;;;;5;;;;");
-    expect(await deleteExpiredImportPreviews(database.db)).toBe(0);
+    expect(await deleteExpiredImportPreviews(database.worker)).toBe(0);
     await database.db.update(importBatches).set({ expiresAt: new Date(Date.now() - 1_000) });
     await browser(app).get(`/v1/imports/${id}`).expect(404);
     await browser(app).get(`/v1/imports/${id}/rows`).expect(404);
-    expect(await deleteExpiredImportPreviews(database.db)).toBe(2);
+    expect(await deleteExpiredImportPreviews(database.worker)).toBe(2);
     expect(await database.db.$count(importRows)).toBe(0);
     await browser(app).get(`/v1/imports/${kept.id}`).expect(404);
   });

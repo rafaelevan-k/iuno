@@ -164,12 +164,11 @@ export class InstrumentRepository {
       .where(and(eq(instruments.id, id), isNull(instruments.mergedIntoId)));
   }
 
-  /** Whether an entry of somebody else refers to the instrument. */
+  /** Whether somebody else has it in their ledger, watches it, or wrote about it. */
   async isUsedByOthers(id: string): Promise<boolean> {
-    const rows = await this.db.select({ id: transactions.id }).from(transactions)
-      .where(and(eq(transactions.instrumentId, id), ne(transactions.userId, this.ownerUserId)))
-      .limit(1);
-    return rows.length > 0;
+    // Only the database knows about the other users.
+    const [answer] = await this.db.select({ isUsed: sql<boolean>`public.iuno_is_instrument_used_by_others(${id}, ${this.ownerUserId})` }).from(sql`(select 1) as one`);
+    return answer?.isUsed ?? true;
   }
 
   /** Splits and the like of these instruments, or of every one. */
@@ -189,15 +188,15 @@ export class InstrumentRepository {
         version: sql`${userSettings.version} + 1`,
       })
       .where(and(eq(userSettings.userId, this.ownerUserId), sql`${userSettings.excludedInstrumentIds} @> to_jsonb(${sourceId}::text)`));
-    // Whoever watches both keeps the entry of the instrument that remains.
+    // Whoever watches both keeps the entry of the instrument that remains. Nobody else has the source.
     const watched = sql`exists (select 1 from ${watchlistItems} as kept where kept.user_id = ${watchlistItems.userId} and kept.instrument_id = ${targetId})`;
-    await this.db.delete(watchlistItems).where(and(eq(watchlistItems.instrumentId, sourceId), watched));
+    await this.db.delete(watchlistItems).where(and(eq(watchlistItems.userId, this.ownerUserId), eq(watchlistItems.instrumentId, sourceId), watched));
     await this.db.update(watchlistItems)
       .set({ instrumentId: targetId, version: sql`${watchlistItems.version} + 1` })
-      .where(eq(watchlistItems.instrumentId, sourceId));
+      .where(and(eq(watchlistItems.userId, this.ownerUserId), eq(watchlistItems.instrumentId, sourceId)));
     await this.db.update(journalEntries)
       .set({ instrumentId: targetId, version: sql`${journalEntries.version} + 1` })
-      .where(eq(journalEntries.instrumentId, sourceId));
+      .where(and(eq(journalEntries.userId, this.ownerUserId), eq(journalEntries.instrumentId, sourceId)));
     // Earlier duplicates of the source follow it, so one step always finds the instrument that remains.
     await this.db.update(instruments)
       .set({ mergedIntoId: targetId, version: sql`${instruments.version} + 1` })

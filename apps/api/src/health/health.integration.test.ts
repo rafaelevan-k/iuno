@@ -8,7 +8,7 @@ import { aiUsageEvents, consents, dataFetches, jobAttempts, jobs as jobTable, sy
 import { createTestDatabase, seedInstrument, seedMarketSnapshot, seedUser, type TestDatabase } from "@iuno/db/testing";
 import { createFakeProvider } from "@iuno/ai/testing";
 import { CONSENT_DOCUMENT_VERSIONS, DEFAULT_SETTINGS } from "@iuno/domain/profile";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
@@ -63,14 +63,14 @@ describe("health", () => {
 
   function use(changes: Partial<UserServiceOptions> = {}, id = userId) {
     jobs = new Jobs({
-      repository: new JobRepository(database.db),
-      definitions: createJobDefinitions(database.db, { ai, priceSources: [{ provider }] }).map((definition) => definition.type === CHECK_ALERTS ? { ...definition, run: checkAlerts } : definition),
+      repository: new JobRepository(database.worker),
+      definitions: createJobDefinitions(database.worker, { ai, priceSources: [{ provider }] }).map((definition) => definition.type === CHECK_ALERTS ? { ...definition, run: checkAlerts } : definition),
       createDispatcher: () => ({ dispatch: async (jobId) => { dispatched.push(jobId); } }),
     });
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(id),
-      createUserServices: createUserServices(database.db, { ...configured, jobs, ...changes }),
+      createUserServices: createUserServices(database.forUser, { ...configured, jobs, ...changes }),
     });
   }
   const readData = async () => DataHealthSchema.parse((await browser(app).get("/v1/data-health").expect(200)).body);
@@ -130,7 +130,7 @@ describe("health", () => {
 
       fetchPrice = async () => { throw new ProviderFetchError("UNAVAILABLE"); };
       for (let round = 0; round < 3; round += 1) {
-        await refreshPrices({ db: database.db, sources: [{ provider }], policy: { ...DEFAULT_FETCH_POLICY, attempts: 1 } }, { traceId: "job:test", signal: new AbortController().signal });
+        await refreshPrices({ db: database.worker, sources: [{ provider }], policy: { ...DEFAULT_FETCH_POLICY, attempts: 1 } }, { traceId: "job:test", signal: new AbortController().signal });
       }
       const { providers, refresh: state } = await readData();
       expect(providers).toEqual([expect.objectContaining({ name: "fund-feed", status: "paused", lastFailure: "UNAVAILABLE", lastWeek: { used: 4, held: 1, failed: 3 }, quota: null })]);
@@ -354,10 +354,14 @@ describe("health", () => {
     expect(text).not.toContain(SECRET);
     expect(text).not.toMatch(/select |https?:|payload|api_token/i);
 
-    vi.spyOn(database.db, "select").mockImplementation(() => { throw new Error(`connection to ${SECRET} failed`); });
-    for (const path of ["/v1/data-health", "/v1/system-health"]) {
-      const { body } = await browser(app).get(path).expect(500);
-      expect(body).toEqual({ type: "urn:iuno:problem:internal_server_error", title: "Internal server error", status: 500, detail: "The API could not complete the request.", instance: path, code: PROBLEM_CODES.internalServerError });
+    await database.db.execute(sql`alter table data_fetches rename to data_fetches_away`);
+    try {
+      for (const path of ["/v1/data-health", "/v1/system-health"]) {
+        const { body } = await browser(app).get(path).expect(500);
+        expect(body).toEqual({ type: "urn:iuno:problem:internal_server_error", title: "Internal server error", status: 500, detail: "The API could not complete the request.", instance: path, code: PROBLEM_CODES.internalServerError });
+      }
+    } finally {
+      await database.db.execute(sql`alter table data_fetches_away rename to data_fetches`);
     }
   });
 });

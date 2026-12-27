@@ -137,10 +137,10 @@ export function createV1Router({
     requireTrustedOrigin(trustedOrigins),
     provideUserServices(createUserServices),
   );
-  // The first one that reads a body wins.
-  v1Router.use([IMPORT_PREVIEW_PATH, ...PRICE_IMPORT_PATHS], json({ limit: IMPORT_PREVIEW_BODY_LIMIT }));
-  v1Router.use(SYNC_BATCH_PATH, json({ limit: SYNC_BATCH_BODY_LIMIT }));
-  v1Router.use(json({ limit: "1mb" }));
+  // The first one that reads a body wins. Nothing of ours is compressed.
+  v1Router.use([IMPORT_PREVIEW_PATH, ...PRICE_IMPORT_PATHS], json({ limit: IMPORT_PREVIEW_BODY_LIMIT, inflate: false }));
+  v1Router.use(SYNC_BATCH_PATH, json({ limit: SYNC_BATCH_BODY_LIMIT, inflate: false }));
+  v1Router.use(json({ limit: "1mb", inflate: false }));
 
   v1Router.get("/openapi.json", (_request, response) => {
     response
