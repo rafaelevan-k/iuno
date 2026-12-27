@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { dataFetches, instruments, marketSnapshots } from "../schema/core.js";
@@ -42,6 +42,15 @@ export class DataFetchRepository {
       .from(dataFetches)
       .where(and(eq(dataFetches.provider, provider), ne(dataFetches.outcome, "failed"), gte(dataFetches.receivedAt, since)));
     return rows.flatMap(({ id }) => (id === null ? [] : [id]));
+  }
+
+  /** What came of asking each source since then. */
+  async countOutcomesSince(since: Date): Promise<{ provider: string; outcome: string; count: number }[]> {
+    return this.db
+      .select({ provider: dataFetches.provider, outcome: dataFetches.outcome, count: count() })
+      .from(dataFetches)
+      .where(gte(dataFetches.receivedAt, since))
+      .groupBy(dataFetches.provider, dataFetches.outcome);
   }
 
   async listProviderStates(): Promise<ProviderStateRow[]> {

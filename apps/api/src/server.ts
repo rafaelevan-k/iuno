@@ -64,7 +64,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider }) => provider.name), jobs, journalKeys: config.journalKeys, ai, vapid: config.vapid }),
+  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider, callsPerDay }) => ({ name: provider.name, callsPerDay })), jobs, journalKeys: config.journalKeys, ai, vapid: config.vapid }),
   checkReadiness: () => pingDatabase(database.db),
   eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),

@@ -66,7 +66,7 @@ export {
   type PriceRecord,
   type PriceRow,
 } from "./prices.js";
-export { deleteOldJobs, JobRepository, WORKER_LOST, type ClaimedJob, type LostJob, type NewJob } from "./jobs.js";
+export { deleteOldJobs, JobOverviewRepository, JobRepository, WORKER_LOST, type ClaimedJob, type DeadJobRow, type JobCounts, type LostJob, type NewJob } from "./jobs.js";
 export {
   DataFetchRepository,
   deleteOldDataFetches,

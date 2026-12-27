@@ -24,6 +24,7 @@ import { createBehaviorRouter } from "./behavior.js";
 import { createCorporateActionRouter } from "./corporate-actions.js";
 import { createDataSourceRouter } from "./data-sources.js";
 import { createGoalRouter } from "./goals.js";
+import { createHealthRouter } from "./health.js";
 import { createImportRouter, IMPORT_PREVIEW_BODY_LIMIT, IMPORT_PREVIEW_PATH } from "./imports.js";
 import { createInstrumentRouter } from "./instruments.js";
 import { createJournalRouter } from "./journal.js";
@@ -153,6 +154,7 @@ export function createV1Router({
   v1Router.use(createInstrumentRouter());
   v1Router.use(createCorporateActionRouter());
   v1Router.use(createDataSourceRouter());
+  v1Router.use(createHealthRouter());
   v1Router.use(createWatchlistRouter());
   v1Router.use(createPushRouter());
   v1Router.use(createProfileRouter());

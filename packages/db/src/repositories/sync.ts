@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNotNull, lt, max, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNotNull, lt, max, min, ne, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { syncChanges, syncOperations, userSettings } from "../schema/core.js";
@@ -121,6 +121,18 @@ export class SyncRepository {
     const rows = await this.db.select().from(syncOperations).where(isOpen).orderBy(asc(syncOperations.createdAt), asc(syncOperations.id)).limit(limit);
     const [counted] = await this.db.select({ total: count() }).from(syncOperations).where(isOpen);
     return { rows, total: counted?.total ?? 0 };
+  }
+
+  /** How many conflicts wait for the user, since when, and why changes were refused. */
+  async summarize(): Promise<{ conflictCount: number; oldestConflictAt: Date | null; rejected: { code: string | null; count: number; latestAt: Date }[] }> {
+    const withStatus = (status: string) => and(eq(syncOperations.userId, this.ownerUserId), eq(syncOperations.status, status));
+    const [conflicts] = await this.db.select({ conflictCount: count(), oldestConflictAt: min(syncOperations.createdAt) }).from(syncOperations).where(withStatus("conflict"));
+    const latestAt = max(syncOperations.updatedAt);
+    const rejected = await this.db.select({ code: syncOperations.lastErrorCode, count: count(), latestAt }).from(syncOperations)
+      .where(withStatus("failed"))
+      .groupBy(syncOperations.lastErrorCode)
+      .orderBy(desc(latestAt));
+    return { conflictCount: conflicts?.conflictCount ?? 0, oldestConflictAt: conflicts?.oldestConflictAt ?? null, rejected: rejected.map((row) => ({ ...row, latestAt: row.latestAt! })) };
   }
 
   /** Whether anything, of any user, was ever stored under this ID. */

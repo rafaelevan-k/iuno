@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNotNull, max, notInArray, sql } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { aiUsageEvents, userSettings } from "../schema/core.js";
@@ -72,6 +72,25 @@ export class AiUsageRepository {
     }).from(aiUsageEvents).where(and(this.isOwn(), isThisMonth))
       .groupBy(aiUsageEvents.provider, aiUsageEvents.model)
       .orderBy(desc(sql`sum(${charged})`), aiUsageEvents.provider, aiUsageEvents.model);
+  }
+
+  /** Why requests since then gave nothing that could be used, the latest reason first. */
+  async countFailuresSince(since: Date): Promise<{ code: string; count: number; latestAt: Date }[]> {
+    const latestAt = max(aiUsageEvents.createdAt);
+    const rows = await this.db.select({ code: aiUsageEvents.outcome, count: count(), latestAt }).from(aiUsageEvents)
+      .where(and(this.isOwn(), gte(aiUsageEvents.createdAt, since), notInArray(aiUsageEvents.outcome, ["succeeded", "running", "cancelled"])))
+      .groupBy(aiUsageEvents.outcome)
+      .orderBy(desc(latestAt));
+    return rows.map((row) => ({ ...row, latestAt: row.latestAt! }));
+  }
+
+  /** How the last request ended, leaving out what the user called off. */
+  async findLastOutcome(): Promise<{ provider: string; outcome: string; at: Date } | undefined> {
+    const [row] = await this.db.select({ provider: aiUsageEvents.provider, outcome: aiUsageEvents.outcome, at: aiUsageEvents.createdAt }).from(aiUsageEvents)
+      .where(and(this.isOwn(), notInArray(aiUsageEvents.outcome, ["running", "cancelled"])))
+      .orderBy(desc(aiUsageEvents.createdAt), desc(aiUsageEvents.id))
+      .limit(1);
+    return row;
   }
 
   /** What each of the latest answers of one kind by this model cost, all of its requests together. */

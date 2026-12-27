@@ -59,6 +59,8 @@ import { ConsentService, type ConsentOperations } from "../profile/consents.js";
 import { OnboardingService, type OnboardingOperations } from "../profile/onboarding.js";
 import { SettingsService, type SettingsOperations } from "../profile/settings.js";
 import { GoalService, type GoalOperations } from "../goals/service.js";
+import { DataHealthService, type AskedSource, type DataHealthOperations } from "../health/data-health.js";
+import { SystemHealthService, type SystemHealthOperations } from "../health/system-health.js";
 import { ImportService, type ImportOperations } from "../imports/service.js";
 import { JournalCipher } from "../journal/cipher.js";
 import { JournalService, type JournalOperations } from "../journal/service.js";
@@ -76,7 +78,7 @@ import { ComparisonService, type ComparisonOperations } from "../instruments/com
 import { MetricService, type MetricOperations } from "../instruments/metrics.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
 import { CALCULATE_METRICS, DETECT_BEHAVIOR } from "../jobs/definitions.js";
-import type { JobQueue } from "../jobs/jobs.js";
+import type { FailedJobs, JobQueue } from "../jobs/jobs.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
 import { NotificationService, type NotificationOperations } from "../watchlist/notifications.js";
 import { WatchlistService, type WatchlistOperations } from "../watchlist/service.js";
@@ -96,6 +98,8 @@ export type UserServices = {
   corporateActions: CorporateActionOperations;
   prices: PriceOperations;
   dataSources: DataSourceOperations;
+  dataHealth: DataHealthOperations;
+  systemHealth: SystemHealthOperations;
   indicators: IndicatorOperations;
   watchlist: WatchlistOperations;
   notifications: NotificationOperations;
@@ -127,10 +131,10 @@ export type CreateUserServices = (userId: string) => UserServices;
 export type UserServiceOptions = {
   /** Days after which a price is stale; what is left out keeps its default. */
   priceMaxAgeDays?: Partial<PriceMaxAge> | undefined;
-  /** Names of the sources that are asked automatically. */
-  priceProviders?: readonly string[] | undefined;
-  /** Does the work that nobody has to wait for. */
-  jobs?: JobQueue | undefined;
+  /** The sources that are asked automatically. */
+  priceProviders?: readonly AskedSource[] | undefined;
+  /** Does the work that nobody has to wait for. What failed can only be started again by one that knows how. */
+  jobs?: (JobQueue & Partial<FailedJobs>) | undefined;
   /** The journal and the assistant are not available without them. */
   journalKeys?: readonly JournalKey[] | undefined;
   /** The default model without it, which nobody can ask anything. */
@@ -180,6 +184,9 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
     }
   };
   return (userId) => {
+    const dataSources = new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders.map(({ name }) => name));
+    const indicators = new IndicatorService(new IndicatorRepository(db, userId));
+    const aiUsage = new AiUsageService(db, userId, ai);
     const signals = new BehaviorSignalRepository(db, userId);
     /** For everything that signals are found in, or that decides whether they count. */
     const andDetect = <Service extends object>(service: Service, ...changes: (keyof Service)[]) => withFollowUp(service, changes, () => detectBehavior(userId));
@@ -203,8 +210,10 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       comparison: new ComparisonService(new InstrumentRepository(db, userId), new MetricService(new MetricRepository(db)), maxAge),
       corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
       prices: new PriceService(new PriceRepository(db, userId), updateAfterPrices),
-      dataSources: new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders),
-      indicators: new IndicatorService(new IndicatorRepository(db, userId)),
+      dataSources,
+      indicators,
+      dataHealth: new DataHealthService(db, userId, { dataSources, indicators, priceMaxAge: maxAge, priceProviders, jobs }),
+      systemHealth: new SystemHealthService(db, userId, { dataSources, aiUsage, jobs, hasJournalKeys: ciphers !== undefined, hasPushKey: vapid !== undefined }),
       watchlist: new WatchlistService(new WatchlistRepository(db, userId), new InstrumentRepository(db, userId), maxAge),
       notifications: new NotificationService(new NotificationRepository(db, userId)),
       notificationSettings: new NotificationSettingsService(new NotificationSettingsRepository(db, userId)),
@@ -225,7 +234,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       consents: new ConsentService(new ConsentRepository(db, userId), async () => describeAiProvider(chooseModels(ai, await settings.get()).main.provider)),
       assistant: new AssistantService(db, userId, { ai, priceMaxAge: maxAge, ciphers, jobs }),
       aiModels: new AiModelService(db, userId, ai),
-      aiUsage: new AiUsageService(db, userId, ai),
+      aiUsage,
       settings: andDetect(settings, "replace"),
       onboarding,
       recommendations: new RecommendationService({

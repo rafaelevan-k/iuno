@@ -148,6 +148,7 @@ export * from "./push.js";
 export * from "./scenarios.js";
 export * from "./recommendation-terms.js";
 export * from "./ai.js";
+export * from "./health.js";
 export * from "./recommendations.js";
 export * from "./decisions.js";
 export * from "./behavior.js";
