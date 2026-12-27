@@ -25,6 +25,7 @@ import {
 } from "@iuno/contracts";
 import { JournalRepository, PortfolioRepository, SyncRepository, type IunoDatabase, type SyncOperationRow, type SyncPayload } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
+import { recordMetric, reportError } from "@iuno/telemetry/node";
 import { z, type ZodType } from "zod";
 
 import { canonicalJson } from "../canonical-json.js";
@@ -147,6 +148,7 @@ export class SyncService {
       }
       open = left;
     }
+    for (const { status } of results.values()) recordMetric("sync.change", 1, { outcome: status });
     return { results: operations.flatMap(({ id }) => results.get(id) ?? []) };
   }
 
@@ -256,7 +258,7 @@ export class SyncService {
     } catch (error) {
       // One change that Iuno cannot handle must not hold up the others. When the
       // database is what fails, so does this note, and with it the whole batch.
-      console.error(`A change from a device failed (${traceId}): ${error instanceof Error ? error.name : typeof error}`);
+      reportError("sync_change_failed", error);
       await this.sync.withOperation(context, (sync) => sync.record(identity, { status: "failed", errorCode: PROBLEM_CODES.internalServerError }));
       return failed(id, new ApiError(PROBLEM_CODES.internalServerError));
     }

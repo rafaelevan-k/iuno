@@ -1,4 +1,5 @@
-import { WORKER_LOST, type JobRepository, type LostJob, type NewJob } from "@iuno/db";
+import { WORKER_LOST, type ClaimedJob, type JobRepository, type LostJob, type NewJob } from "@iuno/db";
+import { currentTraceId, inTrace, log, recordMetric, reportError, withSpan } from "@iuno/telemetry/node";
 
 import { JobError, retryDelayMs, withinTime, type JobDefinition } from "./job.js";
 
@@ -16,7 +17,7 @@ export type RecurringJob = {
   periodOf: (now: Date) => string | null;
 };
 
-export type EnqueueJob = Omit<NewJob, "maxAttempts" | "payload"> & { payload?: Record<string, unknown> };
+export type EnqueueJob = Omit<NewJob, "maxAttempts" | "payload" | "traceId"> & { payload?: Record<string, unknown> };
 
 export interface JobQueue {
   /** Stores the job first, so it runs even when starting it fails now. */
@@ -62,10 +63,14 @@ export class Jobs implements JobQueue, FailedJobs {
     this.dispatcher = options.createDispatcher((jobId) => this.run(jobId));
   }
 
-  async enqueue({ payload = {}, ...job }: EnqueueJob) {
+  async enqueue(job: EnqueueJob) {
+    return this.store(job, currentTraceId());
+  }
+
+  private async store({ payload = {}, ...job }: EnqueueJob, traceId: string | undefined) {
     const definition = this.definitions.get(job.type);
     if (definition === undefined) throw new Error(`Unknown job type: ${job.type}`);
-    const added = await this.options.repository.enqueue({ ...job, payload, maxAttempts: definition.maxAttempts });
+    const added = await this.options.repository.enqueue({ ...job, payload, maxAttempts: definition.maxAttempts, traceId });
     if (added.created) await this.dispatch(added.id, job.delayMs ?? 0);
     return added;
   }
@@ -75,20 +80,34 @@ export class Jobs implements JobQueue, FailedJobs {
     const { repository, random } = this.options;
     const job = await repository.claim(jobId, (type) => (this.definitions.get(type)?.timeoutMs ?? 0) + LEASE_MARGIN_MS);
     if (job === undefined) return "skipped";
+    const about = { jobId: job.id, jobType: job.type, attempt: job.attempt };
+    return inTrace(job.traceId, () => withSpan("job", about, async (span) => {
+      const startedAt = performance.now();
+      const outcome = await this.attempt(job, random);
+      const durationMs = Math.round(performance.now() - startedAt);
+      span.add({ outcome });
+      if (outcome === "retrying" || outcome === "dead") span.fail();
+      recordMetric("job.duration", durationMs, { jobType: job.type, outcome });
+      recordMetric("job.delay", job.waitedMs, { jobType: job.type });
+      log(outcome === "retrying" ? "job_retried" : outcome === "dead" ? "job_given_up" : "job_completed", { ...about, outcome, durationMs, delayMs: job.waitedMs });
+      return outcome;
+    }));
+  }
+
+  private async attempt(job: ClaimedJob, random: (() => number) | undefined): Promise<JobOutcome> {
+    const { repository } = this.options;
     try {
       await this.perform(job);
     } catch (error) {
       const known = error instanceof JobError;
-      // The cause may quote data, so only its kind is logged.
-      if (!known) console.error(`Job ${job.type} ${job.id} failed unexpectedly: ${error instanceof Error ? error.name : typeof error}`);
+      const about = { jobId: job.id, jobType: job.type, attempt: job.attempt };
+      if (known) log("job_failed", about, error);
+      else reportError("job_failed", error, about);
       const code = known ? error.code : "UNEXPECTED";
       const retryInMs = (!known || error.retry) && job.attempt < job.maxAttempts ? retryDelayMs(job.attempt, random) : undefined;
       if (!await repository.fail(job.id, job.attempt, code, retryInMs)) return "superseded";
       await this.reportFailure(job, code, retryInMs !== undefined);
-      if (retryInMs === undefined) {
-        console.error(`Job ${job.type} ${job.id} is given up after ${job.attempt} attempts`);
-        return "dead";
-      }
+      if (retryInMs === undefined) return "dead";
       await this.dispatch(job.id, retryInMs);
       return "retrying";
     }
@@ -109,12 +128,18 @@ export class Jobs implements JobQueue, FailedJobs {
   async tick(now = new Date()): Promise<void> {
     const { repository, recurring = [] } = this.options;
     const { queued, dead } = await repository.recoverLost();
-    for (const job of queued) await this.reportFailure(job, WORKER_LOST, true);
-    for (const job of dead) await this.reportFailure(job, WORKER_LOST, false);
+    for (const job of [...queued, ...dead]) {
+      const willRetry = queued.includes(job);
+      await inTrace(job.traceId, async () => {
+        log(willRetry ? "job_retried" : "job_given_up", { jobId: job.id, jobType: job.type, errorCode: WORKER_LOST });
+        await this.reportFailure(job, WORKER_LOST, willRetry);
+      });
+    }
     for (const id of new Set([...queued.map((job) => job.id), ...await repository.findOverdue(OVERDUE_MS)])) await this.dispatch(id, 0);
     for (const { type, periodOf } of recurring) {
       const period = periodOf(now);
-      if (period !== null) await this.enqueue({ type, dedupeKey: period });
+      // Nobody asked for it, also when this very look was asked for from outside.
+      if (period !== null) await this.store({ type, dedupeKey: period }, undefined);
     }
   }
 
@@ -122,18 +147,18 @@ export class Jobs implements JobQueue, FailedJobs {
     await this.dispatcher.close?.();
   }
 
-  private async perform({ id: jobId, type, payload, attempt, userId }: { id: string; type: string; payload: Record<string, unknown>; attempt: number; userId: string | null }) {
+  private async perform({ id: jobId, type, payload, attempt, userId, traceId }: ClaimedJob) {
     const definition = this.definitions.get(type);
     if (definition === undefined) throw new JobError("UNKNOWN_TYPE", { retry: false });
     const controller = new AbortController();
-    await withinTime(definition.timeoutMs, () => definition.run(payload, { jobId, attempt, userId, signal: controller.signal }), (error) => controller.abort(error));
+    await withinTime(definition.timeoutMs, () => definition.run(payload, { jobId, traceId, attempt, userId, signal: controller.signal }), (error) => controller.abort(error));
   }
 
-  private async reportFailure({ id: jobId, type, payload, userId }: LostJob, code: string, willRetry: boolean) {
+  private async reportFailure({ id: jobId, type, payload, userId, traceId }: LostJob, code: string, willRetry: boolean) {
     try {
-      await this.definitions.get(type)?.onFailure?.(payload, { jobId, userId, code, willRetry });
+      await this.definitions.get(type)?.onFailure?.(payload, { jobId, traceId, userId, code, willRetry });
     } catch (error) {
-      console.error(`The failure of job ${type} ${jobId} could not be reported: ${error instanceof Error ? error.name : typeof error}`);
+      reportError("job_failure_not_reported", error, { jobId, jobType: type });
     }
   }
 
@@ -141,8 +166,8 @@ export class Jobs implements JobQueue, FailedJobs {
   private async dispatch(jobId: string, delayMs: number) {
     try {
       await this.dispatcher.dispatch(jobId, delayMs);
-    } catch {
-      console.error(`Job ${jobId} could not be dispatched; it is retried later`);
+    } catch (error) {
+      reportError("job_not_dispatched", error, { jobId });
     }
   }
 }

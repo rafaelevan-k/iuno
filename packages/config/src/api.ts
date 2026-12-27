@@ -67,6 +67,13 @@ const OriginSchema = z.string().refine(
   { message: "Must be an absolute HTTP(S) origin without a path" },
 );
 
+/** The address of a project at Sentry, or at a server of one's own that speaks the same. */
+const SentryDsnSchema = z.string().refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const { protocol, username, password, pathname } = new URL(value);
+  return /^https?:$/.test(protocol) && /^[0-9a-f]{32}$/.test(username) && password === "" && /\/\d+$/.test(pathname);
+}, { message: "Must be the DSN of a Sentry project" });
+
 const pricedAssetClasses = ["money_market_fund", "bond_fund", "equity_fund", "government_bond", "corporate_bond", "equity"] as const;
 type PricedAssetClass = (typeof pricedAssetClasses)[number];
 
@@ -140,6 +147,8 @@ const ApiEnvironmentSchema = z.object({
   PRICE_MAX_AGE_DAYS: PriceMaxAgeSchema,
   EODHD_API_KEY: optional(z.string().min(8)),
   EODHD_CALLS_PER_DAY: integerFromEnvironment(1, 1_000_000).default(20),
+  SENTRY_DSN: optional(SentryDsnSchema),
+  IUNO_RELEASE: optional(z.string().regex(/^[0-9a-f]{40}$/, "Must be the full ID of a commit")),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -255,6 +264,8 @@ export type ApiConfig = {
   priceMaxAgeDays: Partial<Record<PricedAssetClass, number>>;
   /** Share prices come from people and files without it. */
   eodhd?: { apiKey: string; callsPerDay: number };
+  /** Errors, spans, and metrics are sent there; nothing is sent without it. */
+  sentry?: { dsn: string; environment: string; release?: string };
   logLevel: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   requestLogging: boolean;
   trustProxy: false | "loopback" | 1;
@@ -323,6 +334,7 @@ export function readApiConfig(
       : { driver: "local" },
     priceMaxAgeDays: result.data.PRICE_MAX_AGE_DAYS,
     ...(result.data.EODHD_API_KEY ? { eodhd: { apiKey: result.data.EODHD_API_KEY, callsPerDay: result.data.EODHD_CALLS_PER_DAY } } : {}),
+    ...(result.data.SENTRY_DSN ? { sentry: { dsn: result.data.SENTRY_DSN, environment: result.data.NODE_ENV, ...(result.data.IUNO_RELEASE && { release: result.data.IUNO_RELEASE }) } } : {}),
     logLevel: result.data.LOG_LEVEL,
     requestLogging: result.data.REQUEST_LOGGING,
     trustProxy: result.data.TRUST_PROXY,

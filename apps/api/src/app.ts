@@ -7,9 +7,9 @@ import type { GetSignInOptions } from "./auth/sign-in-options.js";
 import { errorHandler, notFoundHandler } from "./http/errors.js";
 import type { EventStreamOptions } from "./http/event-stream.js";
 import { createRateLimits, type CreateRateLimitStore } from "./http/rate-limits.js";
-import { createRequestLogger } from "./http/request-logging.js";
 import { configureSecurityMiddleware } from "./http/security.js";
 import type { Authenticate } from "./http/session.js";
+import { traceRequests } from "./http/tracing.js";
 import type { CreateUserServices } from "./http/user-services.js";
 import { createV1Router, type ReadinessCheck } from "./routes/v1/index.js";
 
@@ -37,7 +37,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.disable("x-powered-by");
   app.set("json escape", true);
-  app.use(createRequestLogger(config));
+  app.use(traceRequests(config));
   configureSecurityMiddleware(app, config);
   app.use(createAuthRouter(limits.signIn, options.auth));
   if (options.jobWorkerRouter) app.use(options.jobWorkerRouter);

@@ -1,5 +1,5 @@
 import type { JournalKey } from "@iuno/config";
-import { deleteExpiredDataExports, deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteExpiredSignIns, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
+import { deleteExpiredDataExports, deleteExpiredIdempotencyRecords, deleteExpiredImportPreviews, deleteExpiredSignIns, deleteOldAiUsage, deleteOldConversations, deleteOldDataFetches, deleteOldJobs, deleteOldProductEvents, listUserIds, PUSH_NOTIFICATION, purgeDeletedBehaviorSignals, purgeDeletedJournalEntries, purgeSyncPayloads, type IunoDatabase } from "@iuno/db";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { DEFAULT_SETTINGS } from "@iuno/domain/profile";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { answerQuestion, reportFailedAnswer } from "../assistant/answer.js";
 import { AssistantCipher } from "../assistant/cipher.js";
 import { ANSWER_QUESTION } from "../assistant/service.js";
 import { DELETED_SIGNAL_DAYS, updateBehaviorSignals } from "../behavior/detection.js";
-import { PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
+import { measurePriceAges, PRICES_FINAL_HOUR, refreshPrices } from "../data-sources/price-refresh.js";
 import type { PriceSource } from "../data-sources/providers.js";
 import { createDataExport, reportFailedExport } from "../exports/create.js";
 import { CREATE_DATA_EXPORT } from "../exports/service.js";
@@ -72,6 +72,7 @@ export const createJobDefinitions = (
       await purgeDeletedJournalEntries(db, DEFAULT_SETTINGS.retentionDays.deletedJournals);
       await purgeSyncPayloads(db, DEFAULT_SETTINGS.retentionDays.syncPayloads);
       await purgeDeletedBehaviorSignals(db, DELETED_SIGNAL_DAYS);
+      await deleteOldProductEvents(db);
       await deleteOldAiUsage(db, DEFAULT_SETTINGS.retentionDays.aiUsageLogs);
       await deleteOldConversations(db, DEFAULT_SETTINGS.retentionDays.assistantConversations);
     },
@@ -89,9 +90,10 @@ export const createJobDefinitions = (
     timeoutMs: 10 * 60_000,
     // A source that fails is recorded where the user can see it, and the next
     // hour asks again, so only a failure of Iuno itself counts as one here.
-    run: async (_payload, { jobId, signal }) => {
-      const context = { traceId: `job:${jobId}`, signal };
+    run: async (_payload, { traceId, signal }) => {
+      const context = { traceId, signal };
       await refreshPrices({ db, sources: priceSources }, context);
+      await measurePriceAges(db);
       await checkEveryAlert(db, { ...context, maxAge: priceMaxAge });
       if (priceSources.length > 0) await calculateEveryMetric(db, { signal });
     },
@@ -99,7 +101,10 @@ export const createJobDefinitions = (
   defineJob({
     type: CHECK_ALERTS,
     payload: NoPayloadSchema,
-    run: async (_payload, { jobId, signal }) => checkEveryAlert(db, { traceId: `job:${jobId}`, signal, maxAge: priceMaxAge }),
+    run: async (_payload, { traceId, signal }) => {
+      await measurePriceAges(db);
+      await checkEveryAlert(db, { traceId, signal, maxAge: priceMaxAge });
+    },
   }),
   defineJob({
     type: CALCULATE_METRICS,
@@ -112,64 +117,64 @@ export const createJobDefinitions = (
     payload: RecommendationPayloadSchema,
     maxAttempts: 3,
     timeoutMs: 3 * 60_000,
-    run: async ({ requestId }, { jobId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { priceMaxAge, ai, journalKeys, signal }),
-    onFailure: async ({ requestId }, { jobId, userId, ...failure }) => reportFailedAttempt(db, { requestId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
+    run: async ({ requestId }, { traceId, userId, signal }) => createRecommendation(db, { requestId, userId: ownerOf(userId), traceId }, { priceMaxAge, ai, journalKeys, signal }),
+    onFailure: async ({ requestId }, { traceId, userId, ...failure }) => reportFailedAttempt(db, { requestId, userId: ownerOf(userId), traceId }, failure),
   }),
   defineJob({
     type: ANSWER_QUESTION,
     payload: QuestionPayloadSchema,
     maxAttempts: 2,
     timeoutMs: 3 * 60_000,
-    run: async ({ messageId }, { jobId, userId, signal }) => {
+    run: async ({ messageId }, { traceId, userId, signal }) => {
       if (journalKeys === undefined) throw new JobError("NO_ENCRYPTION_KEY", { retry: false });
-      await answerQuestion(db, { messageId, userId: ownerOf(userId), traceId: `job:${jobId}` }, {
+      await answerQuestion(db, { messageId, userId: ownerOf(userId), traceId }, {
         ai: ai ?? createAiRuntime(), cipher: new AssistantCipher(journalKeys), journalCipher: new JournalCipher(journalKeys), priceMaxAge, signal,
       });
     },
-    onFailure: async ({ messageId }, { jobId, userId, ...failure }) => reportFailedAnswer(db, { messageId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
+    onFailure: async ({ messageId }, { traceId, userId, ...failure }) => reportFailedAnswer(db, { messageId, userId: ownerOf(userId), traceId }, failure),
   }),
   defineJob({
     type: CREATE_DATA_EXPORT,
     payload: ExportPayloadSchema,
     maxAttempts: 3,
     timeoutMs: 3 * 60_000,
-    run: async ({ exportId }, { jobId, userId, signal }) => createDataExport(db, { exportId, userId: ownerOf(userId), traceId: `job:${jobId}` }, { journalKeys, signal }),
-    onFailure: async ({ exportId }, { jobId, userId, ...failure }) => reportFailedExport(db, { exportId, userId: ownerOf(userId), traceId: `job:${jobId}` }, failure),
+    run: async ({ exportId }, { traceId, userId, signal }) => createDataExport(db, { exportId, userId: ownerOf(userId), traceId }, { journalKeys, signal }),
+    onFailure: async ({ exportId }, { traceId, userId, ...failure }) => reportFailedExport(db, { exportId, userId: ownerOf(userId), traceId }, failure),
   }),
   defineJob({
     type: DETECT_BEHAVIOR,
     payload: NoPayloadSchema,
     timeoutMs: 10 * 60_000,
-    run: async (_payload, { jobId, userId, signal }) => {
+    run: async (_payload, { traceId, userId, signal }) => {
       const journalCipher = journalKeys && new JournalCipher(journalKeys);
       for (const id of userId === null ? await listUserIds(db) : [userId]) {
         if (signal.aborted) return;
-        await updateBehaviorSignals(db, id, { traceId: `job:${jobId}`, journalCipher });
+        await updateBehaviorSignals(db, id, { traceId, journalCipher });
       }
     },
   }),
   defineJob({
     type: ANNOUNCE_REVIEWS,
     payload: NoPayloadSchema,
-    run: async (_payload, { jobId, signal }) => announceDueReviews(db, { traceId: `job:${jobId}`, signal }),
+    run: async (_payload, { traceId, signal }) => announceDueReviews(db, { traceId, signal }),
   }),
   defineJob({
     type: PUSH_NOTIFICATION,
     payload: PushPayloadSchema,
     timeoutMs: 3 * 60_000,
-    run: async (work, { jobId, userId, signal }) => {
+    run: async (work, { traceId, userId, signal }) => {
       // Nobody can have subscribed without a key, so there is nobody to tell.
-      if (sendPush !== undefined) await pushNotification(db, work, { userId: ownerOf(userId), traceId: `job:${jobId}`, send: sendPush, signal });
+      if (sendPush !== undefined) await pushNotification(db, work, { userId: ownerOf(userId), traceId, send: sendPush, signal });
     },
   }),
   defineJob({
     type: RECORD_PORTFOLIO_VALUES,
     payload: NoPayloadSchema,
     timeoutMs: 10 * 60_000,
-    run: async (_payload, { jobId, signal }) => {
+    run: async (_payload, { traceId, signal }) => {
       for (const userId of await listUserIds(db)) {
         if (signal.aborted) return;
-        await recordDailyValues(db, userId, { traceId: `job:${jobId}`, priceMaxAge });
+        await recordDailyValues(db, userId, { traceId, priceMaxAge });
       }
     },
   }),

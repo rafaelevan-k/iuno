@@ -162,7 +162,7 @@ describe("work in the background that failed", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValueOnce().mockRejectedValueOnce(new Error("not allowed"));
     const copy = await screen.findByRole("button", { name: "Salin trace ID: Pemeriksaan pantauan" });
     await user.click(copy);
-    expect(writeText).toHaveBeenCalledWith(`job:${job.id}`);
+    expect(writeText).toHaveBeenCalledWith(job.traceId);
     expect(await screen.findByText("Trace ID tersalin")).toBeVisible();
     await user.click(copy);
     expect(await screen.findByText("Trace ID belum tersalin")).toBeVisible();

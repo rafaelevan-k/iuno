@@ -15,7 +15,13 @@ function shapeOfContracts() {
 }
 
 const nextConfig: NextConfig = {
-  env: { CONTRACTS_SHAPE: shapeOfContracts() },
+  // Everybody who opens Iuno can read these.
+  env: {
+    CONTRACTS_SHAPE: shapeOfContracts(),
+    SENTRY_DSN: process.env.SENTRY_DSN ?? "",
+    IUNO_ENVIRONMENT: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
+    IUNO_RELEASE: process.env.IUNO_RELEASE ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "",
+  },
   // Browsers only talk to this origin, so the session cookie is first-party.
   rewrites: async () => [
     { source: "/api/auth/:path*", destination: `${API_URL}/api/auth/:path*` },

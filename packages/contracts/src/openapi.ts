@@ -14,6 +14,7 @@ import { outcomeReviewPaths, outcomeReviewSchemas } from "./openapi-outcome-revi
 import { decisionPaths, decisionSchemas } from "./openapi-decisions.js";
 import { healthPaths, healthSchemas } from "./openapi-health.js";
 import { privacyPaths, privacySchemas } from "./openapi-privacy.js";
+import { productEventPaths, productEventSchemas } from "./openapi-product-events.js";
 import { pushPaths, pushSchemas } from "./openapi-push.js";
 import { recommendationPaths, recommendationSchemas } from "./openapi-recommendations.js";
 import { scenarioPaths, scenarioSchemas } from "./openapi-scenarios.js";
@@ -463,6 +464,7 @@ export function createOpenApiDocument() {
       ...watchlistPaths,
       ...pushPaths,
       ...privacyPaths,
+      ...productEventPaths,
       ...healthPaths,
       ...scenarioPaths,
       ...recommendationPaths,
@@ -726,7 +728,7 @@ export function createOpenApiDocument() {
         PortfolioSummary: toOpenApiSchema(PortfolioSummarySchema),
         PortfolioPerformance: toOpenApiSchema(PortfolioPerformanceSchema),
         PortfolioContributions: toOpenApiSchema(PortfolioContributionsSchema),
-        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...pushSchemas, ...privacySchemas, ...healthSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas, ...behaviorSchemas, ...outcomeReviewSchemas, ...syncSchemas, ...aiSchemas, ...assistantSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
+        ...Object.fromEntries(Object.entries({ ...importSchemas, ...instrumentSchemas, ...priceSchemas, ...corporateActionSchemas, ...dataSourceSchemas, ...watchlistSchemas, ...pushSchemas, ...privacySchemas, ...productEventSchemas, ...healthSchemas, ...scenarioSchemas, ...recommendationSchemas, ...decisionSchemas, ...behaviorSchemas, ...outcomeReviewSchemas, ...syncSchemas, ...aiSchemas, ...assistantSchemas }).map(([name, schema]) => [name, toOpenApiSchema(schema)])),
       },
     },
   } as const;

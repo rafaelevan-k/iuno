@@ -10,6 +10,7 @@ import {
   authUsers,
   authVerifications,
 } from "@iuno/db/schema";
+import { log } from "@iuno/telemetry/node";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
@@ -135,8 +136,8 @@ export function createAuth({ config, db, rateLimit = true }: CreateAuthOptions) 
     onAPIError: { throw: true },
     logger: {
       level: "error",
-      // The extra arguments can hold emails, tokens, or connection details.
-      log: (level, message) => console.error(`[auth] ${level}: ${message}`),
+      // The message and the extra arguments can hold emails, tokens, or connection details.
+      log: (_level, _message, ...more: unknown[]) => log("sign_in_error", {}, more.find((given) => given instanceof Error)),
     },
   });
 }

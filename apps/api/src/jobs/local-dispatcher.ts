@@ -1,5 +1,6 @@
 import { setTimeout as wait } from "node:timers/promises";
 
+import { reportError } from "@iuno/telemetry/node";
 import type { CreateJobDispatcher } from "./jobs.js";
 
 /** Time for running jobs to end when the process stops. What does not make it is recovered at the next start. */
@@ -19,7 +20,7 @@ export const createLocalDispatcher: CreateJobDispatcher = (run) => {
       const timer = setTimeout(() => {
         timers.delete(timer);
         const work = run(jobId)
-          .catch(() => console.error(`Job ${jobId} could not be run; it is retried later`))
+          .catch((error: unknown) => reportError("job_not_run", error, { jobId }))
           .finally(() => running.delete(work));
         running.add(work);
       }, Math.min(delayMs, LONGEST_TIMER_MS));

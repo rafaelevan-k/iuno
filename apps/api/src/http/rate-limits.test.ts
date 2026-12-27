@@ -13,6 +13,7 @@ import { errorHandler } from "./errors.js";
 import { createRateLimits, type CreateRateLimitStore } from "./rate-limits.js";
 import { createRedisRateLimitStore, createUpstashRateLimitStore } from "./redis-rate-limit-store.js";
 import type { UserServices } from "./user-services.js";
+import { readProblems } from "../testing/log.js";
 
 const config = readApiConfig({
   NODE_ENV: "test",
@@ -132,7 +133,6 @@ describe("rate limits in Redis", () => {
 
     // A wrong token must not open what has to stay limited.
     const refused = start(createUpstashRateLimitStore({ url: stub.url, token: "wrong" }).createStore);
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     await refused.send("post", SIGN_IN).expect(500);
     await refused.send("get", SUMMARY, "a").expect(200);
   });
@@ -140,11 +140,13 @@ describe("rate limits in Redis", () => {
   it("keeps data readable but refuses sign-in attempts while Redis is down", async () => {
     const stub = await createRedisStub();
     await stub.close();
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const printed = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { send, statuses } = await connect(stub.url);
 
     expect(await statuses(6, "get", SUMMARY, "a")).toEqual([200, 200, 200, 200, 200, 200]);
     await send("post", SIGN_IN).expect(500);
-    expect(log.mock.calls.filter(([message]) => /Redis is not reachable/.test(String(message)))).toHaveLength(1);
+    expect(readProblems().filter((name) => name === "redis_unreachable")).toHaveLength(1);
+    expect(readProblems()).toContain("rate_limit_not_counted");
+    expect(printed).not.toHaveBeenCalled();
   });
 });

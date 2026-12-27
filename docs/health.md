@@ -58,6 +58,6 @@ Satu permintaan memberi satu percobaan. Kalau gagal lagi, job itu kembali ke daf
 
 ## Yang tidak pernah ditampilkan
 
-Hanya kode, jumlah, dan waktu. Isi job, jawaban sumber, isi perubahan yang ditolak, pesan error, dan SQL tetap di server. Kode yang tidak berbentuk kode tampil sebagai `UNEXPECTED`. `traceId` menghubungkan sebuah job dengan catatan audit dan log.
+Hanya kode, jumlah, dan waktu. Isi job, jawaban sumber, isi perubahan yang ditolak, pesan error, dan SQL tetap di server. Kode yang tidak berbentuk kode tampil sebagai `UNEXPECTED`. `traceId` menghubungkan sebuah job dengan permintaan yang memulainya, [log, jejak audit, dan panggilan AI](observability.md#mencari-penyebab-masalah).
 
 Job milik pengguna lain tidak terlihat. Job untuk data bersama, seperti harga, terlihat oleh semua pengguna.

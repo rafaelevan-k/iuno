@@ -49,7 +49,6 @@ describe("recommendations", () => {
     jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId);
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
   afterAll(() => database?.close());

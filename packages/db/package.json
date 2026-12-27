@@ -26,6 +26,7 @@
     "migrations"
   ],
   "scripts": {
+    "analytics:report": "tsc -p tsconfig.build.json && node dist/scripts/product-report.js",
     "build": "tsc -p tsconfig.build.json",
     "db:check": "drizzle-kit check",
     "db:find-duplicates": "tsc -p tsconfig.build.json && node dist/scripts/find-duplicate-transactions.js",

@@ -232,6 +232,13 @@
       "when": 1798346846295,
       "tag": "0032_account_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798361752131,
+      "tag": "0033_observability",
+      "breakpoints": true
     }
   ]
 }

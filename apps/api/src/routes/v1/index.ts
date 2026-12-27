@@ -36,6 +36,7 @@ import { createPreferencesRouter } from "./preferences.js";
 import { createAccountRouter } from "./account.js";
 import { createPrivacyRouter } from "./privacy.js";
 import { createPriceRouter, PRICE_IMPORT_PATHS } from "./prices.js";
+import { createProductEventRouter } from "./product-events.js";
 import { createProfileRouter } from "./profile.js";
 import { createRecommendationRouter } from "./recommendations.js";
 import { createScenarioRouter } from "./scenarios.js";
@@ -170,6 +171,7 @@ export function createV1Router({
   v1Router.use(createPreferencesRouter());
   v1Router.use(createPrivacyRouter());
   v1Router.use(createAccountRouter());
+  v1Router.use(createProductEventRouter());
 
   return v1Router;
 }

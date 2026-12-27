@@ -24,6 +24,7 @@ import { createJobDefinitions, DELETE_EXPIRED_RECORDS } from "../jobs/definition
 import { Jobs } from "../jobs/jobs.js";
 import { replaceJournalKey } from "../journal/replace-key.js";
 import { browser, signedInAs } from "../testing/browser.js";
+import { readLog } from "../testing/log.js";
 
 const JOURNAL = "/v1/journal";
 const LEDGER = "/v1/portfolio/transactions";
@@ -124,7 +125,6 @@ describe("synchronisation with a device", () => {
       const batch = Array.from({ length: 5 }, (_, index) => create("transaction", deposit(String(1000 * (index + 1)))));
       const record = SyncRepository.prototype.record;
       let calls = 0;
-      vi.spyOn(console, "error").mockImplementation(() => undefined);
       // The connection is gone just when the third deposit is stored, but not yet noted.
       const broken = vi.spyOn(SyncRepository.prototype, "record").mockImplementation(function (this: SyncRepository, ...given) {
         calls += 1;
@@ -211,7 +211,6 @@ describe("synchronisation with a device", () => {
     });
 
     it("reports a fault of its own per operation, to be sent again", async () => {
-      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
       const batch = [create("transaction", deposit("1000")), create("journal_entry", { thesis: "Rahasia" }), create("transaction", deposit("2000"))];
       const isIdTaken = SyncRepository.prototype.isIdTaken;
       const faulty = vi.spyOn(SyncRepository.prototype, "isIdTaken").mockImplementation(function (this: SyncRepository, entity, id) {
@@ -220,7 +219,7 @@ describe("synchronisation with a device", () => {
       const results = await sync(batch);
       expect(results.map(({ status }) => status)).toEqual(["completed", "failed", "completed"]);
       expect(results[1]).toMatchObject({ code: PROBLEM_CODES.internalServerError, retry: true });
-      expect(JSON.stringify([results, log.mock.calls])).not.toContain("Rahasia");
+      expect(JSON.stringify([results, readLog()])).not.toContain("Rahasia");
       faulty.mockRestore();
       expect(await statuses(batch)).toEqual(["completed", "completed", "completed"]);
     });

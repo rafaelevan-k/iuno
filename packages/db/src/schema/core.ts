@@ -1363,6 +1363,7 @@ export const aiUsageEvents = pgTable(
     outputTokens: integer("output_tokens"),
     reasoningTokens: integer("reasoning_tokens"),
     durationMs: integer("duration_ms"),
+    traceId: text("trace_id"),
     createdAt: instant("created_at").notNull().defaultNow(),
     completedAt: instant("completed_at"),
   },
@@ -1809,6 +1810,8 @@ export const jobs = pgTable(
     lockedUntil: instant("locked_until"),
     /** Why the last attempt failed. A code, never a message, which could hold data. */
     errorCode: text("error_code"),
+    /** Of the request that asked for it; null for work that nobody asked for, which has its own ID instead. */
+    traceId: text("trace_id"),
     createdAt: instant("created_at").notNull().defaultNow(),
     finishedAt: instant("finished_at"),
   },
@@ -1917,6 +1920,33 @@ export const accountDeletions = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * What only the browser knows about how Iuno is used. Everything else is worked
+ * out from the tables above, see docs/observability.md. There is no column that
+ * could hold an amount or a text.
+ */
+export const productEvents = pgTable(
+  "product_events",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The recommendation, or the visit: a random number that a tab has until it is closed. */
+    subjectId: uuid("subject_id").notNull(),
+    durationMs: integer("duration_ms"),
+    occurredAt: instant("occurred_at").notNull().defaultNow(),
+  },
+  (table) => [
+    // The first time counts.
+    uniqueIndex("product_events_subject_uidx").on(table.userId, table.name, table.subjectId),
+    index("product_events_occurred_idx").on(table.occurredAt),
+    check("product_events_name_check", sql`${table.name} in ('app_started', 'app_crashed', 'dashboard_shown', 'recommendation_opened')`),
+    check("product_events_duration_check", sql`(${table.durationMs} is not null) = (${table.name} = 'dashboard_shown') and coalesce(${table.durationMs} between 0 and 600000, true)`),
+  ],
+).enableRLS();
+
 export const coreTables = [
   users,
   financialProfiles,
@@ -1967,4 +1997,5 @@ export const coreTables = [
   dataExports,
   dataExportParts,
   accountDeletions,
+  productEvents,
 ] as const;

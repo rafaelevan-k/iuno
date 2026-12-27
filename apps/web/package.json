@@ -15,6 +15,7 @@
     "@hookform/resolvers": "^7.0.24",
     "@iuno/contracts": "workspace:*",
     "@iuno/domain": "workspace:*",
+    "@iuno/telemetry": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "better-auth": "^1.7.31",
     "class-variance-authority": "0.7.1",

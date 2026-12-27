@@ -2,7 +2,7 @@ import { and, count, desc, eq, gte, isNotNull, max, notInArray, sql } from "driz
 
 import type { IunoDatabase } from "../client.js";
 import { aiUsageEvents, userSettings } from "../schema/core.js";
-import { withLockedUserTransaction } from "../transaction.js";
+import { currentTraceId, withLockedUserTransaction } from "../transaction.js";
 
 /** What a request to a model is for. */
 export type AiSubject = { purpose: "recommendation" | "assistant"; id: string };
@@ -113,7 +113,7 @@ export class AiUsageRepository {
 
   async reserve({ subject: { purpose, id }, ...reservation }: AiReservation): Promise<string> {
     const [added] = await this.db.insert(aiUsageEvents)
-      .values({ ...reservation, purpose, ...(purpose === "recommendation" ? { recommendationRequestId: id } : { assistantMessageId: id }), userId: this.ownerUserId }).returning({ id: aiUsageEvents.id });
+      .values({ ...reservation, purpose, ...(purpose === "recommendation" ? { recommendationRequestId: id } : { assistantMessageId: id }), userId: this.ownerUserId, traceId: currentTraceId }).returning({ id: aiUsageEvents.id });
     if (added === undefined) throw new Error("The reservation was not returned");
     return added.id;
   }

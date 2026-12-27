@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, lt, max, or, sql } from "drizzle-o
 
 import type { IunoDatabase } from "../client.js";
 import { jobAttempts, jobs } from "../schema/core.js";
+import { currentTraceId } from "../transaction.js";
 
 export type NewJob = {
   type: string;
@@ -11,15 +12,19 @@ export type NewJob = {
   dedupeKey?: string;
   userId?: string;
   delayMs?: number;
+  /** Of the request that asks for it. Without it the one of the transaction counts, if there is one. */
+  traceId?: string | undefined;
 };
 
-export type ClaimedJob = { id: string; type: string; payload: Record<string, unknown>; userId: string | null; attempt: number; maxAttempts: number };
+export type ClaimedJob = { id: string; type: string; payload: Record<string, unknown>; userId: string | null; attempt: number; maxAttempts: number; traceId: string; /** Since it could have started. */ waitedMs: number };
 
-export type LostJob = Omit<ClaimedJob, "attempt" | "maxAttempts">;
+export type LostJob = Omit<ClaimedJob, "attempt" | "maxAttempts" | "waitedMs">;
 
 /** The worker stopped without saying how it ended, such as after a restart. */
 export const WORKER_LOST = "WORKER_LOST";
 
+/** Work that nobody asked for is the start of its own trace. */
+const traceId = sql<string>`coalesce(${jobs.traceId}, ${jobs.id}::text)`;
 const inMs = (ms: number) => sql`now() + ${ms} * interval '1 millisecond'`;
 
 /** Every time is the database's own, so workers with different clocks agree. */
@@ -27,10 +32,10 @@ export class JobRepository {
   constructor(private readonly db: IunoDatabase) {}
 
   /** `created` is false when this work was accepted before. */
-  async enqueue({ type, payload, maxAttempts, dedupeKey, userId, delayMs = 0 }: NewJob): Promise<{ id: string; created: boolean }> {
+  async enqueue({ type, payload, maxAttempts, dedupeKey, userId, delayMs = 0, traceId: askedBy }: NewJob): Promise<{ id: string; created: boolean }> {
     const [added] = await this.db
       .insert(jobs)
-      .values({ type, payload, maxAttempts, dedupeKey: dedupeKey ?? null, userId: userId ?? null, runAfter: inMs(delayMs) })
+      .values({ type, payload, maxAttempts, dedupeKey: dedupeKey ?? null, userId: userId ?? null, runAfter: inMs(delayMs), traceId: askedBy ?? currentTraceId })
       .onConflictDoNothing({ target: [jobs.type, jobs.dedupeKey] })
       .returning({ id: jobs.id });
     if (added !== undefined) return { id: added.id, created: true };
@@ -46,7 +51,7 @@ export class JobRepository {
   async claim(id: string, leaseMsOf: (type: string) => number): Promise<ClaimedJob | undefined> {
     return this.db.transaction(async (transaction) => {
       const [due] = await transaction
-        .select({ type: jobs.type })
+        .select({ type: jobs.type, waitedMs: sql`extract(epoch from now() - ${jobs.runAfter}) * 1000`.mapWith((ms) => Math.round(Number(ms))) })
         .from(jobs)
         .where(and(eq(jobs.id, id), eq(jobs.status, "queued"), sql`${jobs.runAfter} <= now()`))
         .for("update", { skipLocked: true });
@@ -55,10 +60,10 @@ export class JobRepository {
         .update(jobs)
         .set({ status: "running", attempts: sql`${jobs.attempts} + 1`, lockedUntil: inMs(leaseMsOf(due.type)) })
         .where(eq(jobs.id, id))
-        .returning({ id: jobs.id, type: jobs.type, payload: jobs.payload, userId: jobs.userId, attempt: jobs.attempts, maxAttempts: jobs.maxAttempts });
+        .returning({ id: jobs.id, type: jobs.type, payload: jobs.payload, userId: jobs.userId, attempt: jobs.attempts, maxAttempts: jobs.maxAttempts, traceId });
       if (claimed === undefined) return undefined;
       await transaction.insert(jobAttempts).values({ jobId: id, number: claimed.attempt });
-      return claimed;
+      return { ...claimed, waitedMs: due.waitedMs };
     });
   }
 
@@ -108,13 +113,13 @@ export class JobRepository {
           finishedAt: sql`case when ${mayRetry} then null else now() end`,
         })
         .where(and(eq(jobs.status, "running"), sql`${jobs.lockedUntil} < now()`))
-        .returning({ id: jobs.id, status: jobs.status, type: jobs.type, payload: jobs.payload, userId: jobs.userId });
+        .returning({ id: jobs.id, status: jobs.status, type: jobs.type, payload: jobs.payload, userId: jobs.userId, traceId });
       if (recovered.length === 0) return { queued: [], dead: [] };
       await transaction
         .update(jobAttempts)
         .set({ status: "lost", errorCode: WORKER_LOST, finishedAt: sql`now()` })
         .where(and(inArray(jobAttempts.jobId, recovered.map(({ id }) => id)), eq(jobAttempts.status, "running")));
-      const withStatus = (wanted: string) => recovered.filter(({ status }) => status === wanted).map(({ id, type, payload, userId }) => ({ id, type, payload, userId }));
+      const withStatus = (wanted: string) => recovered.filter(({ status }) => status === wanted).map(({ id, type, payload, userId, traceId: own }) => ({ id, type, payload, userId, traceId: own }));
       return { queued: withStatus("queued"), dead: withStatus("dead") };
     });
   }
@@ -133,7 +138,7 @@ export class JobRepository {
 
 export type JobCounts = { waiting: number; running: number; retrying: number; overdue: number; dead: number };
 /** Without the payload: whoever looks at failures does not need to know about what. */
-export type DeadJobRow = Pick<typeof jobs.$inferSelect, "id" | "type" | "errorCode" | "attempts"> & { failedAt: Date; recoveredAt: Date | null };
+export type DeadJobRow = Pick<typeof jobs.$inferSelect, "id" | "type" | "errorCode" | "attempts"> & { traceId: string; failedAt: Date; recoveredAt: Date | null };
 
 /** What one user may see of the jobs, and start again: their own, and those for the data that everyone shares. */
 export class JobOverviewRepository {
@@ -168,7 +173,7 @@ export class JobOverviewRepository {
   async listDead({ limit, recurring }: { limit: number; recurring: readonly string[] }): Promise<DeadJobRow[]> {
     const rows = await this.db
       .select({
-        id: jobs.id, type: jobs.type, errorCode: jobs.errorCode, attempts: jobs.attempts, failedAt: jobs.finishedAt,
+        id: jobs.id, type: jobs.type, errorCode: jobs.errorCode, attempts: jobs.attempts, traceId, failedAt: jobs.finishedAt,
         // Written out: Drizzle leaves the table out of a column here, which would then be one of `later`.
         recoveredAt: sql<string | null>`(
           select min(later.finished_at) from ${jobs} as later
@@ -183,9 +188,9 @@ export class JobOverviewRepository {
     return rows.map(({ failedAt, recoveredAt, ...row }) => ({ ...row, failedAt: failedAt!, recoveredAt: recoveredAt === null || !recurring.includes(row.type) ? null : new Date(recoveredAt) }));
   }
 
-  async find(id: string): Promise<(Pick<typeof jobs.$inferSelect, "id" | "type" | "status" | "errorCode" | "finishedAt">) | undefined> {
+  async find(id: string): Promise<(Pick<typeof jobs.$inferSelect, "id" | "type" | "status" | "errorCode" | "finishedAt"> & { traceId: string }) | undefined> {
     const [row] = await this.db
-      .select({ id: jobs.id, type: jobs.type, status: jobs.status, errorCode: jobs.errorCode, finishedAt: jobs.finishedAt })
+      .select({ id: jobs.id, type: jobs.type, status: jobs.status, errorCode: jobs.errorCode, finishedAt: jobs.finishedAt, traceId })
       .from(jobs)
       .where(and(this.isVisible(), eq(jobs.id, id)));
     return row;

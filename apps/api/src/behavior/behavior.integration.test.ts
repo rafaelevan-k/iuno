@@ -18,7 +18,7 @@ import { createTestDatabase, seedInstrument, seedRecommendation, seedTransaction
 import { IMPORT_FIELD_LABELS } from "@iuno/domain/imports";
 import { CONSENT_DOCUMENT_VERSIONS } from "@iuno/domain/profile";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
 import { createUserServices } from "../http/user-services.js";
@@ -30,6 +30,7 @@ import { CREATE_RECOMMENDATION } from "../recommendations/service.js";
 import { aiRuntimeWith } from "../testing/ai.js";
 import { browser, signedInAs } from "../testing/browser.js";
 import { completeProfile, post, seedFund } from "../testing/recommendations.js";
+import { readProblems } from "../testing/log.js";
 
 const SIGNALS = "/v1/behavior/signals";
 const LEDGER = "/v1/portfolio/transactions";
@@ -45,7 +46,6 @@ describe("behavior signals", () => {
   let jobs: Jobs;
   let userId: string;
   let provider: FakeProvider;
-  let log: MockInstance<typeof console.error>;
 
   const appFor = (id: string, options: Parameters<typeof createUserServices>[1] = {}) =>
     createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.db, { jobs, journalKeys: [journalKey], ...options }) });
@@ -54,7 +54,6 @@ describe("behavior signals", () => {
   }, 60_000);
   beforeEach(async () => {
     await database.reset();
-    log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     provider = createFakeProvider((request) => ({ output: answerTruthfully(contextOf(request)) }));
     const ai = aiRuntimeWith([provider]);
     // Nothing runs by itself, so a test decides when the work is done.
@@ -207,7 +206,7 @@ describe("behavior signals", () => {
   it("keeps a change although looking again could not be planned", async () => {
     const broken = appFor(userId, { jobs: { enqueue: () => Promise.reject(new Error("queue is down")) } });
     await send("post", LEDGER, { type: "cash_deposit", grossAmount: "150000", occurredAt: "2026-08-01T03:00:00.000Z" }, { from: broken }).expect(201);
-    expect(log).toHaveBeenCalledWith("Behavior signals could not be scheduled: Error");
+    expect(readProblems()).toEqual(["signals_not_scheduled"]);
   });
 
   it("looks at everybody once a day", async () => {
@@ -377,7 +376,7 @@ describe("behavior signals", () => {
     jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }) });
     await detect();
     expect((await list()).items).toEqual([]);
-    expect(log).not.toHaveBeenCalled();
+    expect(readProblems()).toEqual([]);
   });
 
   it("finds quick sales at a loss next to a holding without a thesis, but only where one can be written", async () => {
@@ -553,7 +552,7 @@ describe("behavior signals", () => {
       const [entry, other] = await database.db.select().from(journalEntries);
       await database.db.update(journalEntries).set({ emotion: other!.emotion }).where(eq(journalEntries.id, entry!.id));
       expect(await recommend()).toMatchObject({ action: "CONSIDER_BUY", behavior: [{ type: "fomo" }] });
-      expect(log).toHaveBeenCalledWith("Behavior signals could not be updated: Error");
+      expect(readProblems()).toContain("signals_not_updated");
     });
   });
 

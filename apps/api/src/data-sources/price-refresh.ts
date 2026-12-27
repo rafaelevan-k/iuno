@@ -1,6 +1,7 @@
 import { DEFAULT_FETCH_POLICY, fetchFromProvider, pausedUntil, ProviderFetchError, type FetchPolicy } from "@iuno/data-adapters";
 import { DataFetchRepository, findLatestPrices, listUserIds, PriceRepository, WatchlistRepository, type DataFetchRecord, type IunoDatabase } from "@iuno/db";
 import type { PricedAssetClass } from "@iuno/domain/prices";
+import { log, recordMetric, withSpan } from "@iuno/telemetry/node";
 
 import { jakartaDateOf, startOfJakartaDate } from "../jakarta-time.js";
 import { PriceService } from "../prices/service.js";
@@ -56,6 +57,10 @@ export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY
         if (pausedUntil(state, now()) !== null) break;
         const results = await fetchOne(id);
         await fetches.add(results);
+        for (const { outcome, reason } of results) {
+          recordMetric("price.fetch", 1, { provider: provider.name, assetClass, outcome });
+          if (outcome === "failed") log("price_fetch_failed", { provider: provider.name, assetClass, errorCode: reason ?? undefined });
+        }
         // The source wants to be left alone; the next one would be refused too.
         if (results.some(({ reason }) => reason === "RATE_LIMITED")) break;
 
@@ -63,9 +68,9 @@ export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY
           const about = { provider: provider.name, instrumentId };
           let records;
           try {
-            records = await fetchFromProvider(provider, { instrumentId, symbol, name, assetClass: assetClass as PricedAssetClass },
+            records = await withSpan("price_fetch", { provider: provider.name, assetClass }, () => fetchFromProvider(provider, { instrumentId, symbol, name, assetClass: assetClass as PricedAssetClass },
               // Each attempt would cost a call, and the next hour tries again anyway.
-              callsPerDay === undefined ? policy : { ...policy, attempts: 1 }, context.signal);
+              callsPerDay === undefined ? policy : { ...policy, attempts: 1 }, context.signal));
           } catch (error) {
             const failure = error instanceof ProviderFetchError ? error.failure : "UNAVAILABLE";
             // Not knowing one instrument says nothing about the source itself.
@@ -78,4 +83,19 @@ export async function refreshPrices({ db, sources, policy = DEFAULT_FETCH_POLICY
       }
     }
   }
+}
+
+/** Measures how old the prices are that portfolios are valued with: the oldest of each asset class. */
+export async function measurePriceAges(db: IunoDatabase, now = new Date()): Promise<void> {
+  const oldest = new Map<string, number>();
+  for (const userId of await listUserIds(db)) {
+    const prices = new PriceRepository(db, userId);
+    const held = new Set(await prices.listHeldInstrumentIds());
+    const classes = new Map((await prices.listPricedInstruments()).filter(({ id }) => held.has(id)).map(({ id, assetClass }) => [id, assetClass]));
+    for (const { instrumentId, asOf } of await findLatestPrices(db, [...classes.keys()])) {
+      const assetClass = classes.get(instrumentId) ?? "";
+      oldest.set(assetClass, Math.max(oldest.get(assetClass) ?? 0, (now.getTime() - asOf.getTime()) / HOUR_MS));
+    }
+  }
+  for (const [assetClass, hours] of oldest) recordMetric("price.age", hours, { assetClass });
 }

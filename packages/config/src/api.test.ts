@@ -64,6 +64,14 @@ describe("API configuration", () => {
     expect(readApiConfig({ VAPID_PRIVATE_KEY: "" }).vapid).toBeUndefined();
   });
 
+  it("sends errors and measurements only where it is told to", () => {
+    const [SENTRY_DSN, IUNO_RELEASE] = [`https://${"0a".repeat(16)}@o1.ingest.de.sentry.io/42`, "c".repeat(40)];
+    expect(readApiConfig({ IUNO_RELEASE }).sentry).toBeUndefined();
+    expect(readApiConfig({ SENTRY_DSN: "" }).sentry).toBeUndefined();
+    expect(readApiConfig({ SENTRY_DSN, NODE_ENV: "test" }).sentry).toEqual({ dsn: SENTRY_DSN, environment: "test" });
+    expect(readApiConfig({ SENTRY_DSN, IUNO_RELEASE, NODE_ENV: "test" }).sentry).toEqual({ dsn: SENTRY_DSN, environment: "test", release: IUNO_RELEASE });
+  });
+
   it("treats empty values as missing", () => {
     expect(
       readApiConfig({ IUNO_OWNER_EMAIL: "", BETTER_AUTH_SECRET: "", BETTER_AUTH_URL: "", GOOGLE_CLIENT_ID: "" }).auth,
@@ -85,6 +93,8 @@ describe("API configuration", () => {
     ["a key for notifications that is too short", { VAPID_PRIVATE_KEY: "hunter2" }, "VAPID_PRIVATE_KEY: Must be a VAPID private key"],
     ["a key for notifications that is not on the curve", { VAPID_PRIVATE_KEY: "_".repeat(42) + "8" }, "VAPID_PRIVATE_KEY: Must be a VAPID private key"],
     ["a contact that nobody can use", { VAPID_SUBJECT: "hunter2@example.com" }, "VAPID_SUBJECT: Must start with"],
+    ["an address that is not a project at Sentry", { SENTRY_DSN: "https://hunter2@sentry.io/42" }, "SENTRY_DSN: Must be the DSN of a Sentry project"],
+    ["a release that is not a commit", { IUNO_RELEASE: "hunter2" }, "IUNO_RELEASE: Must be the full ID of a commit"],
     ["half of the Google credentials", { ...authEnvironment, GOOGLE_CLIENT_SECRET: "google-secret" }, "GOOGLE_CLIENT_ID"],
   ])("rejects %s without echoing values", (_name, environment, message) => {
     const read = () => readApiConfig(environment);

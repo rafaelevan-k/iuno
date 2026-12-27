@@ -78,6 +78,7 @@ export async function seedEverythingOfUser(db: IunoDatabase): Promise<{ userId: 
     await transaction.insert(core.jobAttempts).values({ jobId: job!.id, number: 1 });
     const [dataExport] = await transaction.insert(core.dataExports).values({ ...own, sessionId: session.id, expiresAt: later }).returning();
     await transaction.insert(core.dataExportParts).values({ exportId: dataExport!.id, number: 0, content: Buffer.from("a") });
+    await transaction.insert(core.productEvents).values({ ...own, name: "app_started", subjectId: randomUUID() });
     await transaction.insert(core.accountDeletions).values({ ...own, scheduledFor: new Date(Date.now() + 7 * day + 60_000) });
   });
   return { userId, accountId, email };

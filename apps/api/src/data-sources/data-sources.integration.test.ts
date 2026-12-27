@@ -18,6 +18,7 @@ import { browser, signedInAs } from "../testing/browser.js";
 import { refreshPrices } from "./price-refresh.js";
 import { createPriceSources } from "./providers.js";
 import { DataSourceService } from "./service.js";
+import { readLog } from "../testing/log.js";
 
 const DAY_MS = 86_400_000;
 const daysAgo = (days: number) => jakartaDateOf(new Date(Date.now() - days * DAY_MS));
@@ -248,7 +249,6 @@ describe("market data sources", () => {
       expect(createPriceSources({})).toEqual([]);
       expect(createPriceSources({ eodhd: { apiKey: "test-key-123", callsPerDay: 20 } })).toMatchObject([{ provider: { name: "eodhd" }, callsPerDay: 20 }]);
 
-      const logged = (["log", "info", "warn", "error"] as const).map((level) => vi.spyOn(console, level));
       await seedInstrument(database.db, { symbol: "IUNO", name: "Iuno Nusantara", assetClass: "equity" });
       const refreshWith = (body: object, status: number) => refreshPrices({
         db: database.db,
@@ -264,8 +264,8 @@ describe("market data sources", () => {
       // The day of the quote, not the day it was fetched.
       expect(await stored()).toEqual(["2026-12-23 8175 EODHD (tertunda 15–20 menit) 1"]);
       expect(JSON.stringify([await archive(), await database.db.select().from(auditEvents)])).not.toContain("test-key-123");
-      expect(JSON.stringify(logged.flatMap(({ mock }) => mock.calls))).not.toContain("test-key-123");
-      logged.forEach((spy) => spy.mockRestore());
+      expect(JSON.stringify(readLog())).not.toContain("test-key-123");
+      expect(readLog()).toMatchObject([{ msg: "price_fetch_failed", provider: "eodhd", assetClass: "equity", errorCode: "UNAUTHORIZED" }]);
     });
 
     it("spends one call on a failure, and stops when the source says the quota is used up", async () => {

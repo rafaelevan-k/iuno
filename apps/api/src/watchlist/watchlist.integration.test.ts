@@ -11,6 +11,7 @@ import { createUserServices } from "../http/user-services.js";
 import { createJobDefinitions, CHECK_ALERTS } from "../jobs/definitions.js";
 import { browser, signedInAs } from "../testing/browser.js";
 import { checkEveryAlert } from "./alerts.js";
+import { readProblems } from "../testing/log.js";
 
 const WATCHLIST = "/v1/watchlist";
 const REASON = "Dividen rutin dan utang kecil";
@@ -282,20 +283,18 @@ describe("watchlist API", () => {
       await watch({ instrumentId: fundId, reviewOn: "2026-12-22" });
       setClock(22);
       const job = createJobDefinitions(database.db).find(({ type }) => type === CHECK_ALERTS);
-      await job?.run({}, { jobId: "test", attempt: 1, userId: null, signal: new AbortController().signal });
+      await job?.run({}, { jobId: "test", traceId: "test", attempt: 1, userId: null, signal: new AbortController().signal });
       expect(await told()).toEqual(["review_due", "price_target"]);
     });
 
     it("never costs the user a price that was stored", async () => {
       await watch(waitFor("9000"));
-      const log = vi.spyOn(console, "error").mockImplementation(() => {});
       await database.db.execute(sql`alter table alerts rename to alerts_away`);
       try {
         await priced(21, "8900");
-        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^Alerts could not be checked after new prices: \w+$/));
+        expect(readProblems()).toEqual(["alerts_not_checked"]);
       } finally {
         await database.db.execute(sql`alter table alerts_away rename to alerts`);
-        log.mockRestore();
       }
       await check();
       expect(await told()).toEqual(["price_target"]);

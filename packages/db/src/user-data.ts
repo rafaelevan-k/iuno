@@ -83,6 +83,7 @@ const EXPORTED: readonly ExportRule[] = [
   ownedBy(core.syncOperations),
   ownedBy(core.auditEvents),
   ownedBy(core.accountDeletions),
+  ownedBy(core.productEvents),
   { table: core.instruments },
   { table: core.corporateActions },
   { table: core.indicatorValues },

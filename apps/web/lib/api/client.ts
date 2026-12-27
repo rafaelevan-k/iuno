@@ -6,6 +6,7 @@ import {
   type ProblemDetails,
 } from "@iuno/contracts";
 import { reportAnswer } from "@/lib/offline/connection";
+import { recordRequest, reportError } from "@/lib/telemetry";
 import { KEPT_AT } from "@/service-worker/shared";
 
 /** Our own address: `next.config.ts` passes it on, so the session cookie stays first-party. */
@@ -49,20 +50,28 @@ async function readProblem(response: Response): Promise<IunoApiError> {
  * of the wrong shape. Pass `null` as the schema when there is no content.
  */
 export async function apiRequest<Output>(path: string, schema: ResponseSchema<Output> | null, init: RequestInit = {}): Promise<Output> {
+  const { method = "GET" } = init;
+  // The server, the work it starts, and the request to the AI all go by this ID. Not every browser makes one over plain HTTP.
+  const traceId = crypto.randomUUID?.();
+  const startedAt = Date.now();
+  const measure = (answer: { status?: number; errorCode?: string }) => { if (traceId) recordRequest({ traceId, method, address: path, startedAt, durationMs: Date.now() - startedAt, ...answer }); };
   try {
     const response = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         Accept: "application/json, application/problem+json",
         ...(init.body == null ? {} : { "Content-Type": "application/json" }),
+        ...(traceId && { "X-Request-Id": traceId }),
         ...init.headers,
       },
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) throw await readProblem(response);
     // The service worker also answers without a connection.
-    if (!response.headers.has(KEPT_AT)) reportAnswer();
+    const isKept = response.headers.has(KEPT_AT);
+    if (!isKept) measure({ status: response.status });
+    if (!response.ok) throw await readProblem(response);
+    if (!isKept) reportAnswer();
     if (schema === null) return undefined as Output;
 
     const body = schema.safeParse(await response.json().catch((error: unknown) => {
@@ -74,6 +83,9 @@ export async function apiRequest<Output>(path: string, schema: ResponseSchema<Ou
   } catch (error) {
     const failure = error instanceof IunoApiError ? error : new IunoApiError((error as Error | null)?.name === "TimeoutError" ? "TIMEOUT" : "NETWORK", 0);
     if (!isUnreachable(failure)) reportAnswer();
+    if (failure.status === 0) measure({ errorCode: failure.code });
+    // The server is content with this answer, so only the browser can tell.
+    if (failure.code === "INVALID_RESPONSE") reportError(failure, { traceId });
     throw failure;
   }
 }

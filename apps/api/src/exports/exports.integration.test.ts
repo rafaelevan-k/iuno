@@ -138,7 +138,6 @@ describe("data export API", () => {
 
     it("starts one that was stored but never started", async () => {
       vi.spyOn(jobs, "enqueue").mockRejectedValueOnce(new Error("The connection was lost"));
-      vi.spyOn(console, "error").mockImplementation(() => undefined);
       const key = randomUUID();
       await send(EXPORT, {}, { key }).expect(500);
       expect(await waiting()).toEqual([]);
@@ -174,7 +173,6 @@ describe("data export API", () => {
     });
 
     it("tells when it failed, and can be asked for again", async () => {
-      vi.spyOn(console, "error").mockImplementation(() => undefined);
       const { id } = await request();
       await work("dead", createJobs(database.db, null));
       expect(await current()).toMatchObject({ id, status: "failed", sizeBytes: null });

@@ -24,6 +24,7 @@ import { EVENT_STREAM_DEFAULTS } from "../http/event-stream.js";
 import { createRecommendation, STAGE_LIMITS_MS, TOTAL_LIMIT_MS } from "./create.js";
 import { CREATE_RECOMMENDATION } from "./service.js";
 import { assertPublishable } from "./validate.js";
+import { readLog, readProblems } from "../testing/log.js";
 
 vi.mock("./validate.js", { spy: true });
 
@@ -53,7 +54,6 @@ describe("following a recommendation", () => {
     jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId);
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     await completeProfile();
   });
   afterEach(async () => {
@@ -213,7 +213,8 @@ describe("following a recommendation", () => {
       const url = await listen();
       vi.spyOn(RecommendationRepository.prototype, "listEvents").mockResolvedValueOnce([]).mockRejectedValue(new Error("password=secret"));
       expect(await follow(url, id)).toMatchObject({ status: 200, events: [] });
-      expect(vi.mocked(console.error).mock.calls.flat().join()).toBe("An event stream was cut short: Error");
+      expect(readProblems()).toEqual(["stream_cut_short"]);
+      expect(JSON.stringify(readLog())).not.toContain("secret");
     });
 
     it("stops looking when the client leaves", async () => {

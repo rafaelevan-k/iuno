@@ -2,6 +2,7 @@ import { RecommendationRepository, type IunoDatabase, type RecommendationStage }
 import type { JournalKey } from "@iuno/config";
 import type { PriceMaxAge } from "@iuno/domain/prices";
 import { decideInStages, toDecisionInput } from "@iuno/domain/recommendation";
+import { reportError, withSpan } from "@iuno/telemetry/node";
 
 import { AiGateway } from "../ai/gateway.js";
 import type { AiRuntime } from "../ai/runtime.js";
@@ -65,7 +66,7 @@ async function workOut(db: IunoDatabase, { requestId, userId, traceId }: Recomme
     signal?.throwIfAborted();
     if (Date.now() > deadline) throw new JobError("TIMEOUT", { retry: false });
     if (!await recommendations.withRequestTransaction(context, (own) => own.reportProgress(requestId, { type: "stage", stage }))) throw new RequestOver();
-    return withinTime(stageLimitsMs?.[stage] ?? STAGE_LIMITS_MS[stage], async () => perform());
+    return withSpan("recommendation_stage", { stage }, () => withinTime(stageLimitsMs?.[stage] ?? STAGE_LIMITS_MS[stage], async () => perform()));
   }
 
   const { snapshot, policy } = await inStage("data", async () => {
@@ -100,7 +101,7 @@ async function refreshSignals(db: IunoDatabase, { userId, traceId }: Pick<Recomm
   try {
     await updateBehaviorSignals(db, userId, { traceId, journalCipher: journalKeys && new JournalCipher(journalKeys) });
   } catch (error) {
-    console.error(`Behavior signals could not be updated: ${error instanceof Error ? error.name : typeof error}`);
+    reportError("signals_not_updated", error);
   }
 }
 

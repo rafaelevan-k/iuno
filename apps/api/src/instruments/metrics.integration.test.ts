@@ -176,7 +176,7 @@ describe("metrics of an instrument", () => {
   describe("in the background", () => {
     const run = async (payload: object) => {
       const job = createJobDefinitions(database.db).find(({ type }) => type === CALCULATE_METRICS);
-      await job?.run(payload as Record<string, unknown>, { jobId: randomUUID(), attempt: 1, userId: null, signal: new AbortController().signal });
+      await job?.run(payload as Record<string, unknown>, { jobId: randomUUID(), traceId: randomUUID(), attempt: 1, userId: null, signal: new AbortController().signal });
     };
 
     it("is asked to calculate what got a new price", async () => {
@@ -190,7 +190,6 @@ describe("metrics of an instrument", () => {
     });
 
     it("keeps the price when the work cannot be scheduled", async () => {
-      vi.spyOn(console, "error").mockImplementationOnce(() => {});
       enqueue.mockRejectedValueOnce(new Error("no queue"));
       const id = await create(bond);
       await send("post", "/v1/market-snapshots", { instrumentId: id, date: TODAY, unitPrice: "985000", source: "Bursa" }).expect(201);

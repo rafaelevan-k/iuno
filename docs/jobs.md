@@ -8,6 +8,7 @@ Pekerjaan yang lama atau berkala tidak dijalankan saat pengguna menunggu jawaban
 - **Handler harus aman diulang.** Kalau proses mati di tengah jalan, job dijalankan lagi dari awal. Menjalankannya dua kali harus memberi hasil yang sama dengan sekali.
 - **Payload hanya berisi pengenal.** Data finansial dibaca saat job berjalan, tidak disalin ke antrean.
 - **Yang dicatat dari kegagalan hanya kodenya**, bukan pesan error, karena pesan bisa memuat data.
+- **Job melanjutkan trace permintaannya.** Trace ID-nya disimpan di `jobs.trace_id` dan diteruskan ke log, jejak audit, dan panggilan AI. Lihat [observability.md](observability.md).
 
 ## Status
 

@@ -21,6 +21,7 @@ import {
   OnboardingRepository,
   PortfolioRepository,
   PriceRepository,
+  ProductEventRepository,
   PushSubscriptionRepository,
   RecommendationRepository,
   RiskAssessmentRepository,
@@ -30,6 +31,7 @@ import {
 } from "@iuno/db";
 import { DEFAULT_PRICE_MAX_AGE_DAYS, type PriceMaxAge } from "@iuno/domain/prices";
 import type { JournalKey, VapidConfig } from "@iuno/config";
+import { reportError } from "@iuno/telemetry/node";
 import type { RequestHandler, Response } from "express";
 
 import { AiModelService, type AiModelOperations } from "../ai/models.js";
@@ -123,6 +125,7 @@ export type UserServices = {
   onboarding: OnboardingOperations;
   dataExports: DataExportOperations;
   accountDeletion: AccountDeletionOperations;
+  productEvents: Pick<ProductEventRepository, "add">;
   idempotencyStore: IdempotencyStore;
 };
 
@@ -167,12 +170,12 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       await checkEveryAlert(db, { traceId, maxAge });
     } catch (error) {
       // The prices are stored; the next check, at the latest tomorrow, makes up for this one.
-      console.error(`Alerts could not be checked after new prices: ${error instanceof Error ? error.name : typeof error}`);
+      reportError("alerts_not_checked", error);
     }
     try {
       await jobs?.enqueue({ type: CALCULATE_METRICS, payload: { instrumentIds } });
     } catch (error) {
-      console.error(`Metrics could not be scheduled after new prices: ${error instanceof Error ? error.name : typeof error}`);
+      reportError("metrics_not_scheduled", error);
     }
   };
   const detectBehavior = async (userId: string) => {
@@ -180,7 +183,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       await jobs?.enqueue({ type: DETECT_BEHAVIOR, userId });
     } catch (error) {
       // The change itself is stored; the next detection, at the latest tomorrow, makes up for this one.
-      console.error(`Behavior signals could not be scheduled: ${error instanceof Error ? error.name : typeof error}`);
+      reportError("signals_not_scheduled", error);
     }
   };
   return (userId) => {
@@ -256,6 +259,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       sync: andDetect(new SyncService(db, userId, { priceMaxAge: maxAge, ciphers }), "apply", "resolve"),
       accountDeletion: new AccountDeletionService(new AccountDeletionRepository(db, userId)),
       dataExports: new DataExportService(new DataExportRepository(db, userId), ciphers?.export, jobs),
+      productEvents: new ProductEventRepository(db, userId),
       idempotencyStore: new IdempotencyRepository(db, userId),
     };
   };

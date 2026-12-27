@@ -1,6 +1,7 @@
 import { setTimeout as wait } from "node:timers/promises";
 
 import { PROBLEM_CODES } from "@iuno/contracts";
+import { reportError } from "@iuno/telemetry/node";
 import type { Request, Response } from "express";
 import { z } from "zod";
 
@@ -69,7 +70,7 @@ export async function streamEvents<Event extends { sequence: number }>(response:
     }
   } catch (error) {
     // The answer has begun, so all that is left is to let the client connect again.
-    console.error(`An event stream was cut short: ${error instanceof Error ? error.name : typeof error}`);
+    reportError("stream_cut_short", error);
   } finally {
     response.end();
   }

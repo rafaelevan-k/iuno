@@ -82,7 +82,6 @@ describe("job worker endpoints", () => {
   it("answers with an error when the job could not be looked at, so the message comes again", async () => {
     const { jobs, send } = start();
     jobs.run.mockRejectedValue(new Error("database is down"));
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     await send(RUN_PATH, body, sign(body)).expect(500);
     vi.restoreAllMocks();
   });
