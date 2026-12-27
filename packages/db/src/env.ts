@@ -1,4 +1,4 @@
-export type DatabaseUrlName = "DATABASE_URL" | "DATABASE_MIGRATION_URL";
+export type DatabaseUrlName = "DATABASE_URL" | "DATABASE_MIGRATION_URL" | "DATABASE_RESTORE_URL";
 
 const THIS_COMPUTER = ["localhost", "127.0.0.1", "[::1]"];
 const ENCRYPTED = ["require", "verify-ca", "verify-full"];

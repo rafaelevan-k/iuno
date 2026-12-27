@@ -217,4 +217,7 @@ export {
   type UserTransactionContext,
 } from "./transaction.js";
 export { describeReportLine, readProductReport, type ReportArea, type ReportLine } from "./product-report.js";
+export { createBackup, type BackupReport } from "./backup/backup.js";
+export { BackupError } from "./backup/error.js";
+export { restoreBackup } from "./backup/restore.js";
 export { EXPORT_DECISIONS, readUserData, type ExportedColumn, type ExportedEntity } from "./user-data.js";

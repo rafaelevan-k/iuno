@@ -51,7 +51,7 @@ Buat kunci, lalu isikan hasilnya ke `JOURNAL_ENCRYPTION_KEYS` di `.env`:
 node -e "console.log('1:' + require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-**Simpan salinannya di luar komputer ini, misalnya di pengelola password.** Kalau kuncinya hilang, jurnal, pelajaran, dan percakapanmu tidak bisa dibuka lagi oleh siapa pun. Simpan terpisah dari cadangan database, karena keduanya bersama-sama cukup untuk membaca jurnalmu.
+**Simpan salinannya di luar komputer ini, misalnya di pengelola password.** Kalau kuncinya hilang, jurnal, pelajaran, dan percakapanmu tidak bisa dibuka lagi oleh siapa pun. Simpan terpisah dari [cadangan database](backup.md), karena keduanya bersama-sama cukup untuk membaca jurnalmu.
 
 ### Mengganti kunci
 

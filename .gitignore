@@ -14,6 +14,10 @@ apps/web/public/sw.js
 apps/e2e/playwright-report/
 apps/e2e/test-results/
 
+# Backups of the database, which pnpm db:backup makes
+backups/
+*.backup
+
 # Environment files (examples may be committed)
 .env*
 !.env.example

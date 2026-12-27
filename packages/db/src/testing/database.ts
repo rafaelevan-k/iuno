@@ -1,5 +1,3 @@
-import { fileURLToPath } from "node:url";
-
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { sql } from "drizzle-orm";
@@ -7,10 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
 import { actForUser, type IunoDatabase } from "../client.js";
-
-export const migrationsFolder = fileURLToPath(
-  new URL("../../migrations", import.meta.url),
-);
+import { migrationsFolder } from "../migrations-folder.js";
 
 /**
  * The user that owns the database. Like `postgres` of a Supabase project it is no

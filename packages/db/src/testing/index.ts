@@ -1,8 +1,5 @@
-export {
-  createTestDatabase,
-  migrationsFolder,
-  type TestDatabase,
-} from "./database.js";
+export { migrationsFolder } from "../migrations-folder.js";
+export { createTestDatabase, type TestDatabase } from "./database.js";
 export {
   seedInstrument,
   seedMarketSnapshot,

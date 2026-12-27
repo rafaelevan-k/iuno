@@ -24,7 +24,7 @@ Pemilik tabel tidak tunduk pada RLS. Selama semuanya masih memakai `DATABASE_URL
 
 Migration hanya menyiapkan role-nya. **Tidak ada yang berubah sampai kamu mengisi kedua alamat baru.**
 
-1. **Buat cadangan** database lewat dashboard Supabase.
+1. **Buat cadangan** dengan [`pnpm db:backup`](backup.md).
 2. **Jalankan `pnpm db:migrate`.** API yang sedang berjalan tidak terganggu.
 3. **Jalankan `pnpm db:create-logins`.** Perintah ini membuat password acak untuk kedua role, mencoba keduanya, lalu menyimpan alamatnya di `.env` tanpa menampilkannya. Kalau salah satu gagal atau haknya berlebihan, keduanya dimatikan lagi dan `.env` tidak berubah.
 4. **Jalankan ulang API**, lalu periksa seperti di bawah.
