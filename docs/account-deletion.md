@@ -20,7 +20,7 @@ Halamannya `/settings/privacy/delete-account`: menjelaskan yang hilang dan yang 
 
 - **Bukti penghapusan** di `account_deletions`: ID acak, waktu diminta, waktu dijadwalkan, dan waktu dihapus. Tidak ada yang menunjuk ke penggunanya. ID-nya sama dengan yang diterima saat meminta, jadi hanya pengguna itu yang tahu bukti itu miliknya.
 - **Katalog bersama:** instrumen, harga, aksi korporasi, dan indikator, juga yang dulu ditambahkan pengguna ini. Jejak audit katalog tetap ada tanpa pelakunya.
-- **Cadangan database** masih memuat data lama sampai cadangan itu sendiri dihapus.
+- **Cadangan database** masih memuat data lama. [`pnpm db:backup`](backup.md) menghapus cadangannya setelah 30 hari; salinan di tempat lain [dihapus sendiri](runbooks/account-deletion.md#cadangan-yang-masih-memuat-akunnya).
 - **Penyedia AI** menyimpan yang sudah terkirim menurut [kebijakannya sendiri](ai-providers.md).
 
 ## Fungsi penghapusnya

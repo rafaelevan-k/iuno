@@ -8,7 +8,7 @@ Tinjau lagi kalau ada endpoint yang bisa dipakai tanpa masuk, layanan luar baru,
 
 | Aset | Kenapa penting | Tempatnya |
 |---|---|---|
-| Portofolio, transaksi, profil, tujuan | Menunjukkan kekayaan dan kondisi keuangan | Database, salinan terenkripsi di perangkat |
+| Portofolio, transaksi, profil, tujuan | Menunjukkan kekayaan dan kondisi keuangan | Database, salinan terenkripsi di perangkat, [cadangan](backup.md) terenkripsi |
 | Jurnal, percakapan Assistant, pelajaran | Paling pribadi | Database, terenkripsi per teks |
 | Akun dan sesi | Membuka semua yang di atas | Database, cookie |
 | Kebenaran catatan dan rekomendasi | Keputusan uang didasarkan padanya | Database, tabel yang tidak bisa diubah |
@@ -329,6 +329,22 @@ Ada dua arah: file yang diimpor bisa merusak catatan atau membebani server, dan 
 
 Ini dijaga job `Production dependency audit` di CI, bukan oleh test.
 
+### 19. Cadangan dibaca, diubah, atau tidak bisa dipakai
+
+**Tingkat:** tinggi
+
+**Mitigasi:**
+
+- File cadangan dienkripsi dengan AES-256-GCM, dan kuncinya terpisah dari kunci jurnal. Jurnal di dalamnya tetap terenkripsi dengan kuncinya sendiri.
+- File yang diubah, terpotong, atau dibuka dengan kunci lain ditolak sebelum satu baris pun sampai ke database.
+- Pemulihan hanya ke database kosong, membandingkan setiap baris, dan dibatalkan seluruhnya kalau ada yang berbeda.
+- Pemulihannya dilatih di setiap `pnpm check`. Lihat [cadangan](backup.md).
+
+**Test:**
+
+- `packages/db/src/backup/backup.integration.test.ts`: "cannot be read without its key, and is only for the one who made it", "is refused when it was damaged, cut off, or made with another key, before the database is touched", "comes back as it was: every row, and every rule about the rows", "never overwrites a database that is in use"
+- `apps/api/src/testing/restore/restore.concurrency.test.ts`: "costs nothing that was in the backup: the same totals, the same decisions, and the same login"
+
 ## Kebijakan keamanan di halaman web
 
 Aturannya ditulis di `apps/web/lib/content-security-policy.ts`:
@@ -368,5 +384,5 @@ tidak pernah berjalan. Firefox dan Safari belum diperiksa.
 | Orang yang bisa memakai profil browser yang masih masuk bisa membuka semuanya | Sedang | Kunci perangkatmu |
 | Penyedia AI menyimpan yang terkirim menurut kebijakannya | Rendah | Bisa dimatikan. Lihat [penyedia AI](ai-providers.md) |
 | API yang dikuasai bisa menambah jejak audit palsu, walaupun tidak bisa mengubah yang ada | Rendah | Tanda tangan jejak audit tidak sebanding dengan kegunaannya sekarang |
-| Cadangan database memuat data yang sudah dihapus sampai cadangannya dihapus | Rendah | Jadwalnya ditetapkan bersama prosedur cadangan |
+| Cadangan database memuat data yang sudah dihapus sampai cadangannya dihapus | Rendah | `pnpm db:backup` menghapus cadangan yang lebih lama dari 30 hari. Salinan di tempat lain [dihapus sendiri](runbooks/account-deletion.md#cadangan-yang-masih-memuat-akunnya) |
 | `esbuild` lama ikut terpasang lewat `drizzle-kit` (kerentanan sedang) | Rendah | Hanya memengaruhi server pengembangan esbuild, yang tidak dipakai Iuno |

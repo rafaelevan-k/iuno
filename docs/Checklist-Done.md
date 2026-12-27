@@ -439,7 +439,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Validasi timestamp, completeness, outlier, dan corporate actions. Aturan aksi korporasi di `docs/corporate-actions.md`.
 - [~] Integrasikan publikasi resmi BI/OJK/BPS. Dicatat manual atau lewat CSV; alasannya di `docs/data-sources.md`.
 - [x] Implementasikan source, as-of, received-at, dan quality status.
-- [ ] Buat provider failure/degraded-mode runbook.
+- [x] Buat provider failure/degraded-mode runbook. `docs/runbooks/provider-failure.md`.
 
 ### D5. AI Orchestrator
 
@@ -504,7 +504,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus.
 - [ ] Tidak ada auto-trading.
 - [x] Disclaimer dan data limitation terlihat pada titik keputusan.
-- [ ] Runbook provider failure, stale data, OpenAI outage, retry, dan account deletion tersedia.
+- [x] Runbook provider failure, stale data, OpenAI outage, retry, dan account deletion tersedia di `docs/runbooks/`.
 
 ---
 
