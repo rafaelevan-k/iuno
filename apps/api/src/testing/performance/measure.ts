@@ -1,7 +1,7 @@
 import { waitForJobs, type Account } from "./account.js";
 import type { Call, Timing } from "./client.js";
 import { scenarios } from "./scenarios.js";
-import type { Stack } from "./stack.js";
+import type { Stack } from "../stack/stack.js";
 
 export type Measured = { route: string; count: number; median: number; p95: number; slowest: number; roundTrips: number };
 

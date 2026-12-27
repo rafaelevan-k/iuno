@@ -1,0 +1,26 @@
+{
+  "name": "@iuno/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@iuno/api": "workspace:*",
+    "@iuno/contracts": "workspace:*",
+    "@iuno/db": "workspace:*",
+    "@iuno/web": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^20.19.43",
+    "drizzle-orm": "0.45.4",
+    "eslint": "^10.17.0",
+    "fflate": "^0.8.4",
+    "tsx": "4.23.16",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "8.76.0"
+  }
+}
