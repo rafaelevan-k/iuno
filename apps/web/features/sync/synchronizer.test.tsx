@@ -14,7 +14,7 @@ import { depositOf, leaveChange, prepareDevice } from "@/test/queue";
 import { renderPage } from "@/test/render";
 import { recordRequests } from "@/test/requests";
 import { server } from "@/test/server";
-import { refuseBatch, syncServer } from "@/test/sync-server";
+import { batchHandler, refuseBatch, syncServer } from "@/test/sync-server";
 import { Synchronizer } from "./synchronizer";
 
 vi.mock("@/lib/auth/leave");
@@ -79,6 +79,18 @@ describe("sends what waits", () => {
     await settle();
     expect(batches()).toBe(1);
     expect(screen.queryByText(/perubahan terkirim/)).toBeNull();
+  });
+
+  it("and shows what the server has when that was changed somewhere else", async () => {
+    server.use(batchHandler(({ id, entityId }) => ({ id, status: "conflict", entityId })));
+    await leaveDeposit();
+    await open();
+    await waitFor(() => expect(summaries()).toBe(2));
+    // Asking about it again brings nothing new.
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(batches()).toBe(2));
+    await settle();
+    expect(summaries()).toBe(2);
   });
 
   it("when the user comes back to it", async () => {

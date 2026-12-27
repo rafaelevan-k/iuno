@@ -4,7 +4,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { useIsConnected } from "@/lib/offline/connection";
-import { getPending, watchGone, watchPending } from "@/lib/offline/pending";
+import { getPending, watchNews, watchPending } from "@/lib/offline/pending";
 import { isPageOpen } from "@/lib/offline/storage";
 import { refreshAfter, synchronize } from "@/lib/queries/changes";
 import { useAccount } from "@/lib/queries/session";
@@ -62,7 +62,7 @@ export function Synchronizer() {
   const accountId = useAccount().data?.id;
 
   // Also what another tab or the service worker sent.
-  useEffect(() => watchGone((gone) => void refreshAfter(client, gone.map(({ operation }) => ({ entity: operation.entity, data: operation.operation === "delete" ? null : operation.data })))), [client]);
+  useEffect(() => watchNews((news) => void refreshAfter(client, news.map(({ operation }) => ({ entity: operation.entity, data: operation.operation === "delete" ? null : operation.data })))), [client]);
   useEffect(() => accountId !== undefined && isConnected ? keepSending(client) : undefined, [client, accountId, isConnected]);
   return null;
 }

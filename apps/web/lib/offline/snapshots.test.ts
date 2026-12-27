@@ -182,6 +182,19 @@ describe("once Iuno can be reached again", () => {
     expect(client.getQueryData(goalKeys.list)).toHaveLength(1);
   });
 
+  it("asks for the start of a list that was read from this device", async () => {
+    const list = transactionListQuery({ status: "active" });
+    await visitBefore((client) => client.fetchInfiniteQuery(list));
+    server.use(...scenarios.offline());
+    const client = visit();
+    await client.fetchInfiniteQuery(list);
+    serve();
+    requests.loaded.length = 0;
+    await client.refetchQueries({ queryKey: list.queryKey });
+    expect(requests.loaded.map((address) => new URL(address, "http://localhost").searchParams.get("cursor"))).toEqual([null]);
+    expect(ageOf(client, list.queryKey)).toBeGreaterThan(THEN.getTime());
+  });
+
   it("does not ask all the time for a part that stays behind", async () => {
     await visitBefore((client) => client.fetchQuery(summaryQuery));
     server.use(...scenarios.offline());

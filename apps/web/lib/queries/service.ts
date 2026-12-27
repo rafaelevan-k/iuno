@@ -1,7 +1,8 @@
 import { ReadinessResponseSchema } from "@iuno/contracts";
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { apiRequest, isUnreachable } from "@/lib/api/client";
 import { reportNoAnswer, useIsConnected } from "@/lib/offline/connection";
+import { usePageQuery } from "./use-page-query";
 
 export const SERVICE_STATUS = ["service-status"] as const;
 const EVERY_MS = 60_000;
@@ -9,7 +10,7 @@ const EVERY_MS = 60_000;
 const EVERY_MS_WITHOUT_ANSWER = 5_000;
 
 /** Whether the API and its database answer. Checked again and again while the page is visible. */
-export const useServiceStatus = () => useQuery({
+export const useServiceStatus = () => usePageQuery({
   queryKey: SERVICE_STATUS,
   queryFn: () => apiRequest("/v1/ready", ReadinessResponseSchema).catch((error: unknown) => {
     if (isUnreachable(error)) reportNoAnswer();

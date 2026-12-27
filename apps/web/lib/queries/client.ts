@@ -13,15 +13,26 @@ export function isTransient(error: unknown) {
   return error instanceof IunoApiError && error.code !== "JOURNAL_UNAVAILABLE" && error.code !== "ASSISTANT_UNAVAILABLE" && (error.code === "NETWORK" || error.code === "TIMEOUT" || error.status >= 500);
 }
 
+const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const LONGEST_SAVE_MS = 2_000;
+
+/**
+ * A form that just kept its change on this device closes first. The user comes
+ * back to this address, and an empty form would look as if nothing was saved.
+ */
+async function formsToClose(client: QueryClient) {
+  for (const end = Date.now() + LONGEST_SAVE_MS; client.isMutating() > 0 && Date.now() < end;) await pause(20);
+  await pause(0);
+}
+
 export function createQueryClient({ retryDelay }: { retryDelay?: number } = {}) {
   let leaving = false;
   /** Several requests can find out at the same time; only the first one leaves. */
   const onError = (error: unknown) => {
     if (leaving || !(error instanceof IunoApiError) || error.code !== "AUTHENTICATION_REQUIRED") return;
     leaving = true;
-    const next = loginPath(window.location.pathname + window.location.search, { expired: true });
     // Another device can have ended this session, for example because this one is lost.
-    void forgetSnapshots().then(() => leaveFor(next));
+    void Promise.all([forgetSnapshots(), formsToClose(client)]).then(() => leaveFor(loginPath(window.location.pathname + window.location.search, { expired: true })));
   };
 
   const client = new QueryClient({
