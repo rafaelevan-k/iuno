@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { expectNoAxeViolations } from "@/test/axe";
+import { shiftDate } from "@/test/dates";
 import { scenarios } from "@/test/handlers";
 import { makeRecommendation, recommendationHandlers } from "@/test/recommendation-handlers";
 import { renderPage } from "@/test/render";
@@ -40,6 +41,19 @@ describe("the history of recommendations", () => {
     expect(items[1]!).toHaveTextContent("Semua tujuan aktif");
     expect(status()).toBe("6 rekomendasi");
     await expectNoAxeViolations(container);
+  });
+
+  it("says how old the prices behind each result are, and when that is too old", async () => {
+    const pricesFrom = { oldest: "2026-12-20T10:00:00.000Z", newest: "2026-12-23T10:00:00.000Z" };
+    open([
+      make(1, { pricesFrom, freshUntil: `${shiftDate(3)}T10:00:00.000Z` }),
+      make(2, { pricesFrom, freshUntil: `${shiftDate(-2)}T10:00:00.000Z` }),
+      make(3),
+    ]);
+    const [current, outdated, without] = within(await list()).getAllByRole("listitem");
+    expect(current).toHaveTextContent(/Harga per 20 Des 2026, 17\.00 WIB$/);
+    expect(outdated).toHaveTextContent(/Harga per 20 Des 2026, 17\.00 WIB, sudah terlalu lama$/);
+    expect(without).toHaveTextContent(/Tidak memakai harga$/);
   });
 
   it("shows one kind of result and keeps the choice in the address", async () => {

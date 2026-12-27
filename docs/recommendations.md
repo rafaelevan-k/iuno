@@ -96,6 +96,7 @@ Setiap angka punya fakta dengan nilai lengkap, waktu, versi rumus, dan sumber ha
 - **Pola keputusan:** `behavior` berisi kalimat untuk setiap [sinyal](behavior.md) yang berpengaruh, terpisah dari alasan dan tidak pernah ditulis AI.
 - **Alternatif:** paling banyak 3, dan semuanya lolos kelayakan.
 - **Kandidat yang ditolak** disimpan dengan semua alasannya, nilai yang ditemukan, dan batasnya.
+- **Setiap kandidat**, lolos atau tidak, menyebut pembelian terkecil, kelipatan unit, dan harga dengan waktunya. Semuanya dibaca dari snapshot, jadi tetap seperti saat dinilai.
 - **`freshUntil`:** setelah waktu ini, harga yang dipakai dianggap terlalu lama.
 - **Versi:** kebijakan, rumus, skema, dan snapshot tercatat. Kalau AI yang menulis, provider, model, prompt, bentuk jawaban, dan validatornya juga tercatat.
 

@@ -5,7 +5,7 @@ import { CONFIDENCE_LABELS } from "@/components/data/status";
 import { Term } from "@/components/term";
 import { Progress } from "@/components/ui/progress";
 import { ASSET_CLASS_LABELS } from "@/lib/asset-classes";
-import { formatNumber } from "@/lib/format";
+import { formatDateTime, formatMoney, formatNumber, formatQuantity } from "@/lib/format";
 import { Evidence, type Names } from "./evidence";
 import { COMPONENTS, formatMeasure, KIND_LABELS, labelOf, SCORE_GAPS } from "./score-labels";
 
@@ -22,6 +22,16 @@ const NameOf = ({ instrument }: Pick<RecommendationCandidate, "instrument">) => 
     </p>
   </div>
 );
+
+/** At the moment of the recommendation, like everything on this page. */
+function Terms({ terms: { minimumPurchase, lotSize, price } }: Pick<RecommendationCandidate, "terms">) {
+  return (
+    <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+      Pembelian terkecil {minimumPurchase === null ? "belum diketahui" : formatMoney(minimumPurchase)}, kelipatan {lotSize === null ? "belum diketahui" : `${formatQuantity(lotSize)} unit`}.{" "}
+      {price === null ? "Harga belum ada." : `Harga ${formatMoney(price.unitPrice, { fractionDigits: 8 })} per ${formatDateTime(price.asOf)}.`}
+    </p>
+  );
+}
 
 function ComponentScore({ component: { component, weight, score, measures }, facts, names }: { component: Component; facts: Recommendation["facts"]; names: Names }) {
   const { label, about } = COMPONENTS[component];
@@ -58,6 +68,7 @@ function ScoredCandidate({ candidate, score, peers, facts, names }: { candidate:
           <span className="text-xs text-muted-foreground">Data {formatNumber(score.completeness)}% lengkap, keyakinan {CONFIDENCE_LABELS[score.confidence].toLowerCase()}</span>
         </p>
       </div>
+      <Terms terms={candidate.terms} />
       <details>
         <summary className={summaryStyle}>Rincian skor {candidate.instrument.name}</summary>
         <ul className="m-0 mt-2 grid list-none gap-6 p-0">{score.components.map((component) => <ComponentScore key={component.component} component={component} facts={facts} names={names} />)}</ul>
@@ -67,7 +78,7 @@ function ScoredCandidate({ candidate, score, peers, facts, names }: { candidate:
 }
 
 /** Everything that was judged: what was let through with its score, and what was not with every reason. */
-export function Candidates({ recommendation: { candidates, facts }, names }: { recommendation: Recommendation; names: Names }) {
+export function Candidates({ recommendation: { action, candidates, facts }, names }: { recommendation: Recommendation; names: Names }) {
   const scored = candidates.flatMap((candidate) => candidate.score === null ? [] : [{ candidate, score: candidate.score }])
     .sort((left, right) => left.score.kind.localeCompare(right.score.kind) || left.score.rank - right.score.rank);
   const rejected = candidates.filter(({ eligible }) => !eligible);
@@ -83,12 +94,14 @@ export function Candidates({ recommendation: { candidates, facts }, names }: { r
         </div>
       )}
       {rejected.length > 0 && (
-        <details className="border-t border-border pt-2">
+        // Without enough data, what is missing is the only way forward.
+        <details open={action === "INSUFFICIENT_DATA"} className="border-t border-border pt-2">
           <summary className={summaryStyle}>{rejected.length} kandidat tidak lolos</summary>
           <ul aria-label="Kandidat yang tidak lolos" className="m-0 mt-2 grid list-none gap-4 p-0">
-            {rejected.map(({ instrument, reasons }) => (
+            {rejected.map(({ instrument, terms, reasons }) => (
               <li key={instrument.id} className="grid gap-1">
                 <NameOf instrument={instrument} />
+                <Terms terms={terms} />
                 <ul className="m-0 grid gap-1 pl-5 text-sm leading-relaxed text-muted-foreground">{reasons.map(({ code, text }) => <li key={`${code} ${text}`} className="wrap-anywhere">{text}</li>)}</ul>
               </li>
             ))}

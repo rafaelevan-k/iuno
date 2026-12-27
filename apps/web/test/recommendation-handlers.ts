@@ -52,8 +52,8 @@ export const makeRecommendation = (overrides: Partial<Recommendation> = {}): Rec
 });
 
 /** What the history shows of a recommendation. */
-export const listed = ({ id, jobId, createdAt, action, summary, confidence, request, investableCash, remainingCash }: Recommendation): RecommendationListItem =>
-  fixture(RecommendationListItemSchema, { id, jobId, createdAt, action, summary, confidence: confidence.level, goal: request.goal, amount: request.amount, investableCash, remainingCash });
+export const listed = ({ id, jobId, createdAt, action, summary, confidence, request, investableCash, remainingCash, pricesFrom, freshUntil }: Recommendation): RecommendationListItem =>
+  fixture(RecommendationListItemSchema, { id, jobId, createdAt, action, summary, confidence: confidence.level, goal: request.goal, amount: request.amount, investableCash, remainingCash, pricesFrom, freshUntil });
 
 export const makeDecision = (overrides: Partial<RecommendationDecision> = {}): RecommendationDecision =>
   fixture(RecommendationDecisionSchema, { id: crypto.randomUUID(), decision: "accept", actualAmount: null, reason: null, emotion: null, reviewOn: null, decidedAt: "2026-12-24T04:00:00.000Z", ...overrides });

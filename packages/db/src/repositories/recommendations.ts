@@ -81,10 +81,12 @@ export type RecommendationDetailRow = {
   candidates: (RecommendationCandidateRow & { instrument: InstrumentLabel })[];
   allocations: (RecommendationAllocationRow & { instrument: InstrumentLabel })[];
   facts: RecommendationFactRow[];
+  /** What was known about each candidate at that moment, by its ID and without its metrics. */
+  known: Record<string, unknown>;
 };
 
 export type RecommendationPosition = { createdAt: Date; id: string };
-export type RecommendationListRow = Pick<RecommendationRow, "id" | "action" | "summary" | "confidence" | "investableCash" | "unallocatedCash" | "createdAt"> & { requestId: string; goalId: string | null; goalName: string | null; budgetAmount: string };
+export type RecommendationListRow = Pick<RecommendationRow, "id" | "action" | "summary" | "confidence" | "investableCash" | "unallocatedCash" | "dataAsOfOldest" | "dataAsOfNewest" | "createdAt"> & { freshUntil: string | null; requestId: string; goalId: string | null; goalName: string | null; budgetAmount: string };
 
 /** PostgreSQL takes at most 65,535 parameters per statement, and a candidate has thirteen. */
 const INSERT_SIZE = 1_000;
@@ -219,7 +221,7 @@ export class RecommendationRepository {
       .where(and(eq(recommendations.id, id), eq(recommendations.userId, this.ownerUserId)))
       .limit(1);
     if (found === undefined) return undefined;
-    const [candidates, allocations, facts] = await Promise.all([
+    const [candidates, allocations, facts, [snapshot]] = await Promise.all([
       this.db.select({ row: recommendationCandidates, instrument: label }).from(recommendationCandidates)
         .innerJoin(instruments, eq(instruments.id, recommendationCandidates.instrumentId))
         .where(eq(recommendationCandidates.recommendationRequestId, found.request.id))
@@ -236,9 +238,12 @@ export class RecommendationRepository {
         .leftJoin(marketSnapshots, eq(marketSnapshots.id, calculatedFacts.marketSnapshotId))
         .where(eq(recommendationFactLinks.recommendationId, id))
         .orderBy(asc(calculatedFacts.factType), asc(calculatedFacts.id)),
+      this.db.select({ known: sql<Record<string, unknown> | null>`(select jsonb_object_agg(candidate ->> 'id', candidate - 'metrics') from jsonb_array_elements(${recommendationSnapshots.input} -> 'candidates') as candidate)` })
+        .from(recommendationSnapshots)
+        .where(eq(recommendationSnapshots.recommendationRequestId, found.request.id)),
     ]);
     const withLabel = <Row extends object>({ row, instrument }: { row: Row; instrument: InstrumentLabel }) => ({ ...row, instrument });
-    return { ...found, candidates: candidates.map(withLabel), allocations: allocations.map(withLabel), facts };
+    return { ...found, candidates: candidates.map(withLabel), allocations: allocations.map(withLabel), facts, known: snapshot?.known ?? {} };
   }
 
   /** The newest first. */
@@ -246,6 +251,7 @@ export class RecommendationRepository {
     return this.db.select({
       id: recommendations.id, requestId: recommendations.recommendationRequestId, action: recommendations.action, summary: recommendations.summary, confidence: recommendations.confidence,
       investableCash: recommendations.investableCash, unallocatedCash: recommendations.unallocatedCash, createdAt: recommendations.createdAt,
+      dataAsOfOldest: recommendations.dataAsOfOldest, dataAsOfNewest: recommendations.dataAsOfNewest, freshUntil: sql<string | null>`${recommendations.explanation} ->> 'freshUntil'`,
       goalId: recommendationRequests.goalId, goalName: goals.name, budgetAmount: recommendationRequests.budgetAmount,
     }).from(recommendations)
       .innerJoin(recommendationRequests, eq(recommendationRequests.id, recommendations.recommendationRequestId))
