@@ -1,6 +1,7 @@
 "use client";
 
 import { DateTime } from "@/components/data/values";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { IunoApiError } from "@/lib/api/client";
 import { useServiceStatus } from "@/lib/queries/service";
 import styles from "./app-shell.module.css";
@@ -22,7 +23,7 @@ export function ServiceStatus() {
   return (
     <div className={styles.status} data-state={state}>
       <span><i aria-hidden="true" /> {text}</span>
-      {checkedAt > 0 && <small>Dicek <DateTime value={new Date(checkedAt).toISOString()} /></small>}
+      <small>{checkedAt > 0 ? <>Dicek <DateTime value={new Date(checkedAt).toISOString()} /></> : <SkeletonText like="Dicek 31 Des 2030, 00.00 WIB" />}</small>
     </div>
   );
 }

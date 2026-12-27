@@ -24,6 +24,7 @@ Nama Iuno berasal dari Juno, dewi yang dikaitkan dengan bulan dan uang. Karena i
 | Tautan di dalam kalimat | Digarisbawahi, tidak hanya dibedakan oleh warna. |
 | Nama tombol | `aria-label` diawali tulisan yang terlihat di tombolnya, lalu keterangannya: "Jadikan utama: Contoh 1". |
 | Layar sempit dan huruf besar | Breakpoint memakai `rem`, jadi tata letak ikut menyempit saat huruf diperbesar. Isi tetap muat pada 320 px. |
+| Menunggu data | Kerangka setinggi isinya, supaya tidak ada yang bergeser. Aturannya di [web-performance.md](web-performance.md#aturan-saat-menambah-halaman). |
 | Forced colors | Warna latar hilang. Yang hanya terlihat dari latarnya butuh garis tepi atau warna sistem; aturannya di akhir `globals.css`. Batang grafik memakai `bar-track`. |
 
 ## Komponen yang dipakai bersama

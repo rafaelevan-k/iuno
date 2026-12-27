@@ -46,6 +46,8 @@ export function describeNotifications(settings: NotificationSettings): string {
 export function NotificationSettingsPage() {
   const settings = useNotificationSettings();
   const devices = useDevices();
+  // The browser is asked what it can do, which the server cannot know.
+  const isHydrated = useHydrated();
   const heading = useRef<HTMLHeadingElement>(null);
   const failed = [settings, devices].filter(({ isError, data }) => isError && data === undefined);
   return (
@@ -54,10 +56,12 @@ export function NotificationSettingsPage() {
       <div className="grid max-w-[760px] gap-12">
         {failed[0]
           ? <ErrorState title="Pengaturan notifikasi belum dapat dimuat" description={describeApiError(failed[0].error)} retrying={failed.some(({ isFetching }) => isFetching)} onRetry={() => failed.forEach(({ refetch }) => void refetch())} />
+          : !isHydrated || settings.data === undefined || devices.data === undefined
+            ? <div role="status" aria-busy="true" className="grid gap-12"><span className="sr-only">Memuat pengaturan notifikasi…</span><Skeleton className="h-48 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>
           : <>
             <ThisDevice devices={devices.data} settings={settings.data} />
-            {settings.data === undefined ? <Skeleton className="h-72 rounded-xl" /> : <Choices settings={settings.data} />}
-            {devices.data && devices.data.others.length > 0 && <OtherDevices others={devices.data.others} onRemoved={() => heading.current?.focus()} />}
+            <Choices settings={settings.data} />
+            {devices.data.others.length > 0 && <OtherDevices others={devices.data.others} onRemoved={() => heading.current?.focus()} />}
           </>}
       </div>
     </div>
@@ -107,16 +111,15 @@ function DeviceCard({ icon, tone, title, children, action }: { icon: IconName; t
   );
 }
 
-function ThisDevice({ devices, settings }: { devices: Devices | undefined; settings: NotificationSettings | undefined }) {
-  const isHydrated = useHydrated();
+function ThisDevice({ devices, settings }: { devices: Devices; settings: NotificationSettings }) {
   return (
     <Section title="Perangkat ini" about={`Di layar kunci hanya tampil kalimat umum, misalnya "${PUSH_TEXTS.price_target.title}". Nominal, harga, dan nama produk tidak pernah ikut.`}>
-      {!isHydrated || devices === undefined ? <Skeleton className="h-24 rounded-xl" /> : <DeviceState devices={devices} settings={settings} />}
+      <DeviceState devices={devices} settings={settings} />
     </Section>
   );
 }
 
-function DeviceState({ devices: { publicKey, own }, settings }: { devices: Devices; settings: NotificationSettings | undefined }) {
+function DeviceState({ devices: { publicKey, own }, settings }: { devices: Devices; settings: NotificationSettings }) {
   const permission = usePushPermission();
   const turnOn = useTurnOnDevice();
   const turnOff = useTurnOffDevice();
@@ -157,7 +160,7 @@ function DeviceState({ devices: { publicKey, own }, settings }: { devices: Devic
         ? <DeviceCard icon="alert" tone="warning" title={obstacle.title} action={obstacle.action}><p className="m-0">{obstacle.text}</p></DeviceCard>
         : own !== null && permission === "granted"
           ? <DeviceCard icon="bell" tone="positive" title="Notifikasi aktif" action={<OnlineButton variant="secondary" aria-disabled={turnOff.isPending} onClick={() => deactivate(own.id)}>{turnOff.isPending ? "Mematikan…" : "Matikan di sini"}</OnlineButton>}>
-            <p className="m-0">{settings && countOn(settings) === 0 ? "Belum ada jenis yang dipilih, jadi belum ada yang dikirim. Pilih di bawah." : own.lastSentAt === null ? "Belum ada yang dikirim ke sini." : <>Terakhir dikirimi <DateTime value={own.lastSentAt} />.</>}</p>
+            <p className="m-0">{countOn(settings) === 0 ? "Belum ada jenis yang dipilih, jadi belum ada yang dikirim. Pilih di bawah." : own.lastSentAt === null ? "Belum ada yang dikirim ke sini." : <>Terakhir dikirimi <DateTime value={own.lastSentAt} />.</>}</p>
           </DeviceCard>
           : <DeviceCard icon="bell" tone="default" title="Notifikasi belum aktif di sini" action={<OnlineButton aria-disabled={isAsking} onClick={() => void activate()}>{isAsking ? "Mengaktifkan…" : "Aktifkan di sini"}</OnlineButton>}>
             <p className="m-0">{wasIgnored ? "Browsermu belum mendapat jawaban soal izinnya. Tekan lagi, lalu pilih Izinkan." : "Browsermu akan meminta izin setelah kamu menekan tombolnya."}</p>

@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { countUnsent, retryOperations } from "@/lib/offline/queue";
+import { countUnsent, retryOperations } from "@/lib/offline/storage";
 import { synchronize } from "@/lib/queries/changes";
-import { signOut } from "./client";
+import { signOut } from "./account";
 import { describeAuthError } from "./errors";
 import { forgetDevice } from "./forget-device";
 import { leaveFor } from "./leave";

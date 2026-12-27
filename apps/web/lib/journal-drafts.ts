@@ -1,7 +1,7 @@
 import { EmotionSchema } from "@iuno/contracts";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { keepDraftOf, readDraftOf, removeDraftOf, watchDraft } from "./offline/store";
+import { keepDraftOf, readDraftOf, removeDraftOf, watchDraft } from "./offline/storage";
 
 /**
  * What was written and not saved yet, so that closing the tab does not lose it.

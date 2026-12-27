@@ -8,10 +8,10 @@ import {
 import { reportAnswer } from "@/lib/offline/connection";
 import { recordRequest, reportError } from "@/lib/telemetry";
 import { KEPT_AT } from "@/service-worker/shared";
+import { ACCEPT, takeEarly, TIMEOUT_MS } from "./early";
 
 /** Our own address: `next.config.ts` passes it on, so the session cookie stays first-party. */
 export const API_BASE = "/api";
-const TIMEOUT_MS = 15_000;
 
 /** The API's own codes, plus what only the browser can notice. */
 export type ApiErrorCode = ProblemCode | "NETWORK" | "TIMEOUT" | "INVALID_RESPONSE" | "UNKNOWN";
@@ -52,21 +52,22 @@ async function readProblem(response: Response): Promise<IunoApiError> {
 export async function apiRequest<Output>(path: string, schema: ResponseSchema<Output> | null, init: RequestInit = {}): Promise<Output> {
   const { method = "GET" } = init;
   // The server, the work it starts, and the request to the AI all go by this ID. Not every browser makes one over plain HTTP.
-  const traceId = crypto.randomUUID?.();
-  const startedAt = Date.now();
+  const early = method === "GET" ? takeEarly(path) : undefined;
+  const traceId = early ? early.traceId : crypto.randomUUID?.();
+  const startedAt = early?.startedAt ?? Date.now();
   const measure = (answer: { status?: number; errorCode?: string }) => { if (traceId) recordRequest({ traceId, method, address: path, startedAt, durationMs: Date.now() - startedAt, ...answer }); };
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await (early?.answer ?? fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
-        Accept: "application/json, application/problem+json",
+        Accept: ACCEPT,
         ...(init.body == null ? {} : { "Content-Type": "application/json" }),
         ...(traceId && { "X-Request-Id": traceId }),
         ...init.headers,
       },
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    }));
     // The service worker also answers without a connection.
     const isKept = response.headers.has(KEPT_AT);
     if (!isKept) measure({ status: response.status });

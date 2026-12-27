@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { pendingOf, type Pending, type Queued } from "./chain";
-import { readQueue, watchQueue } from "./queue";
+import { openStorage, readQueue, watchQueue } from "./storage";
 
 export type { Pending } from "./chain";
 export type PendingTransaction = Extract<Pending, { entity: "transaction" }>;
@@ -43,11 +43,16 @@ export function watchPending(listener: () => void) {
   };
 }
 
+function watchSoon(listener: () => void) {
+  openStorage();
+  return watchPending(listener);
+}
+
 /** What the server has not confirmed yet, one per entry. Follows other tabs and the service worker while it is watched. */
 export const getPending = () => shown ?? NONE;
 export const usePending = () => useSyncExternalStore(watchPending, getPending, () => NONE);
-/** Whether `usePending` knows. */
-export const useIsPendingKnown = () => useSyncExternalStore(watchPending, () => shown !== undefined, () => false);
+/** Whether `usePending` knows, for a page that waits for it. */
+export const useIsPendingKnown = () => useSyncExternalStore(watchSoon, () => shown !== undefined, () => false);
 
 /** Needed before sending, too: that something left the queue is only noticed when it was seen in it. */
 export async function lookNow() {

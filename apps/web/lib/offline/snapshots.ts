@@ -13,7 +13,7 @@ import { riskAssessmentQuery } from "@/lib/queries/risk-profile";
 import { checkService } from "@/lib/queries/service";
 import { accountQuery, sessionKeys } from "@/lib/queries/session";
 import { watchlistQuery } from "@/lib/queries/watchlist";
-import { claim, keepSnapshot, readSnapshot } from "./store";
+import { claim, keepSnapshot, readSnapshot } from "./storage";
 
 /**
  * What the user can still read without a connection: the Dashboard, the

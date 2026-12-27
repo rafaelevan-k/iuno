@@ -20,6 +20,7 @@ import { describeApiError } from "@/lib/api/errors";
 import { signOf } from "@/lib/format";
 import type { LegalDocument } from "@/lib/legal-documents";
 import { useAiModels, useAiUsage } from "@/lib/queries/ai";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
 import { useSaveSettings, useSettings, useSettingsDraft } from "@/lib/queries/settings";
 import { SETTINGS_PAGE } from "@/lib/settings-address";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
@@ -33,10 +34,12 @@ export function AiSettingsPage({ privacyNotice }: { privacyNotice: LegalDocument
   const settings = useSettings();
   const models = useAiModels();
   const usage = useAiUsage();
+  // What stands in the way of AI is said above everything else.
+  const isLoading = useIsLoading(settings, models, usage);
   return (
     <div className="grid gap-10">
       <PageHeader back={{ href: SETTINGS_PAGE, label: "Pengaturan" }} title="AI" about={<>AI hanya menulis penjelasan rekomendasi dan jawaban di <Link href="/assistant" className="text-iuno-blue-soft underline underline-offset-4">Assistant</Link>. Semua angkanya dihitung Iuno sendiri.</>} />
-      {settings.data === undefined
+      {settings.data === undefined || isLoading
         ? settings.error === null
           ? <div role="status" aria-busy="true" className="grid max-w-[760px] gap-4"><span className="sr-only">Memuat pengaturan AI…</span><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>
           : <ErrorState title="Pengaturan AI belum dapat dimuat" description={describeApiError(settings.error)} retrying={settings.isFetching} onRetry={() => void settings.refetch()} />

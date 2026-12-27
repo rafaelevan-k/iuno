@@ -2,6 +2,7 @@ import type { CreateWatchlistItem, ReadNotifications, WatchlistItem } from "@iun
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { nextCursor } from "@/lib/api/client";
 import { createWatchlistItem, getNotification, getNotifications, getWatchlist, readNotifications, removeWatchlistItem, replaceWatchlistItem } from "@/lib/api/watchlist";
+import { usePageQuery } from "./use-page-query";
 
 const WATCHLIST = ["watchlist"] as const;
 const NOTIFICATIONS = ["notifications"] as const;
@@ -13,7 +14,7 @@ export function refreshAlerts(queryClient: QueryClient) {
 }
 
 export const watchlistQuery = queryOptions({ queryKey: WATCHLIST, queryFn: getWatchlist });
-export const useWatchlist = () => useQuery(watchlistQuery);
+export const useWatchlist = () => usePageQuery(watchlistQuery);
 
 /** One key per intended change: keep it when sending the same change again. */
 type Keyed<Input> = Input & { idempotencyKey: string };

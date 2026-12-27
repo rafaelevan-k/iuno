@@ -16,6 +16,7 @@ import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS, INSTRUMENT_CLASS_LABELS, describeInstrument } from "@/lib/asset-classes";
 import { changeAddress } from "@/lib/change-address";
 import { formatDate } from "@/lib/format";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
 import { useComparison, useInstruments } from "@/lib/queries/instruments";
 import { cn } from "@/lib/utils";
 import { readComparedIds } from "./compared-ids";
@@ -86,8 +87,10 @@ export default function Comparison() {
   const heading = useRef<HTMLHeadingElement>(null);
   const catalog = useInstruments();
   const enough = ids !== null && ids.length >= MINIMUM_COMPARED;
-  const { data, error, isFetching, isPlaceholderData, refetch } = useComparison(ids ?? [], { enabled: enough });
+  const { data, error, failureCount, isFetching, isPlaceholderData, refetch } = useComparison(ids ?? [], { enabled: enough });
   const comparison = enough ? data : undefined;
+  // The choice stands above the comparison and depends on it, so they appear together.
+  const isLoading = useIsLoading(...enough ? [catalog, { data, error, failureCount }] : []);
 
   // An ID that is gone or was merged should not take the place of another instrument.
   const compared = comparison && !isPlaceholderData ? comparison.instruments.map(({ instrument }) => instrument) : (ids ?? []).flatMap((id) => catalog.data?.find((instrument) => instrument.id === id) ?? []);
@@ -118,11 +121,11 @@ export default function Comparison() {
         : (
           <>
             {/* One more would not help instruments that do not suit each other. */}
-            {!mismatched && (shownIds.length < MAXIMUM_COMPARED
+            {!isLoading && !mismatched && (shownIds.length < MAXIMUM_COMPARED
               ? catalog.data
                 ? <Picker catalog={catalog.data} chosen={shownIds} assetClass={compared[0]?.assetClass} onPick={add} onFinished={() => heading.current?.focus()} />
                 : catalog.isError ? <ErrorState title="Katalog belum dapat dimuat" description={describeApiError(catalog.error)} retrying={catalog.isFetching} onRetry={() => void catalog.refetch()} />
-                : !enough && <ContentSkeleton shape="rows" />
+                : <ContentSkeleton shape="rows" />
               : <p className="m-0 text-sm text-muted-foreground">Sudah {MAXIMUM_COMPARED} instrumen. Keluarkan salah satu untuk menambah yang lain.</p>)}
 
             {ids.length === 1 && compared.length === 1 && <Chosen instruments={compared} onRemove={remove} />}
@@ -130,7 +133,7 @@ export default function Comparison() {
 
             {enough && (error
               ? <ErrorState title="Perbandingan belum dapat dimuat" description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />
-              : comparison === undefined ? <ContentSkeleton shape="rows" />
+              : isLoading || comparison === undefined ? <ContentSkeleton shape="rows" />
               : (
                 <div aria-busy={isPlaceholderData} className={cn("grid gap-5 transition-opacity", isPlaceholderData && "opacity-60")}>
                   <ComparisonNotes comparison={comparison} />

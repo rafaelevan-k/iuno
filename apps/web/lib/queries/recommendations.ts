@@ -7,6 +7,7 @@ import { cancelRecommendationJob, getDecisions, getRecommendation, getRecommenda
 import { reviewKeys } from "./journal-keys";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
+import { usePageQuery } from "./use-page-query";
 
 const POLL_MS = 1_500;
 /** While events arrive by themselves: a proxy that holds them back would go unnoticed. */
@@ -122,7 +123,7 @@ export const useRecommendationHistory = (action: RecommendationAction | undefine
 /** Null before the first one. Looked up again on every visit, like the history. */
 export const latestRecommendationQuery =
   queryOptions({ queryKey: recommendationKeys.latest, queryFn: async () => (await getRecommendationPage({ limit: 1 })).items[0] ?? null, staleTime: 0 });
-export const useLatestRecommendation = () => useQuery(latestRecommendationQuery);
+export const useLatestRecommendation = () => usePageQuery(latestRecommendationQuery);
 
 /** The first thing to do is to complete the profile, so the message comes together with what is missing. */
 function refreshProfile(queryClient: QueryClient, error: unknown) {

@@ -37,7 +37,7 @@ export function DataScope({ options, error, retrying, onRetry, kinds, onToggle, 
       </div>
       {options === undefined
         ? error === null
-          ? <div role="status" aria-busy="true"><span className="sr-only">Memuat pilihan data…</span><Skeleton className="h-60 rounded-lg" /></div>
+          ? <div role="status" aria-busy="true"><span className="sr-only">Memuat pilihan data…</span><Skeleton className="h-90 rounded-lg" /></div>
           : <div role="alert" className="grid justify-items-start gap-3 text-sm leading-relaxed text-negative">{describeApiError(error)}<Button variant="secondary" disabled={retrying} onClick={onRetry}>Coba lagi</Button></div>
         : <ul className="m-0 grid list-none gap-4 p-0">
             {ALL_KINDS.map((kind) => (

@@ -6,8 +6,9 @@ import { IconDisc } from "@/components/data/icon-disc";
 import { DateTime } from "@/components/data/values";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { usePending } from "@/lib/offline/pending";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
 import { useDataHealth, useSystemHealth } from "@/lib/queries/health";
 import { useServiceStatus } from "@/lib/queries/service";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -60,7 +61,8 @@ export function SystemHealth() {
   };
   const knownAt = ({ data: known, error }: { data: { checkedAt: string } | undefined; error: Error | null }) => isDown || error !== null ? known?.checkedAt : undefined;
   const isOff = system.data?.ai.obstacle === "turned_off" || system.data?.ai.obstacle === "no_consent";
-  const isLoading = (query: { data: unknown; error: Error | null }) => query.data === undefined && query.error === null && !isDown;
+  const isLoading = useIsLoading(data, system) && !isDown;
+  const isAsked = (query: { data: unknown; error: Error | null }) => query.data === undefined && query.error === null && !isDown;
 
   return (
     <div className="grid max-w-[860px] gap-12">
@@ -70,24 +72,23 @@ export function SystemHealth() {
         <div className="grid min-w-0 flex-[1_1_300px] gap-2">
           <div role="status"><h2 id="service" className="m-0 text-[clamp(1.5rem,1.3rem+0.9vw,2rem)] leading-tight font-semibold tracking-hero">{title}</h2></div>
           <p className="m-0 max-w-[58ch] leading-relaxed text-muted-foreground">{about}</p>
-          {isHydrated && checkedAt > 0 && <p className="m-0 text-sm text-muted-foreground">Dicek <DateTime value={new Date(checkedAt).toISOString()} /></p>}
+          <p className="m-0 text-sm text-muted-foreground">{isHydrated && checkedAt > 0 ? <>Dicek <DateTime value={new Date(checkedAt).toISOString()} /></> : <SkeletonText like="Dicek 31 Des 2030, 00.00 WIB" />}</p>
         </div>
         <Button variant="secondary" aria-disabled={isChecking} onClick={() => void check()}>{isChecking ? "Mengecek…" : "Cek sekarang"}</Button>
       </section>
-      <ProblemList title="Yang perlu dilihat" problems={problems.filter(({ isMissing }) => !isMissing)} />
-      {isLoading(data)
-        ? <Skeleton className="h-48 rounded-xl" />
-        : data.data
+      {/* What needs a look goes on top, so nothing below it is shown before that is known. */}
+      {isLoading ? <><Skeleton className="h-72 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></> : <>
+        <ProblemList title="Yang perlu dilihat" problems={problems.filter(({ isMissing }) => !isMissing)} />
+        {isAsked(data) ? <Skeleton className="h-48 rounded-xl" /> : data.data
           ? <PriceHealth health={data.data} verdict={verdictOf("prices")} knownAt={knownAt(data)} />
           : !isDown && <NotChecked title="Harga dan data" about="Tanggal tiap harga tetap tertulis di sebelah harganya." query={data} />}
-      {isLoading(system)
-        ? <Skeleton className="h-48 rounded-xl" />
-        : system.data
+        {isAsked(system) ? <Skeleton className="h-48 rounded-xl" /> : system.data
           ? <JobHealth health={system.data} verdict={verdictOf("jobs")} knownAt={knownAt(system)} />
           : !isDown && <NotChecked title="Pekerjaan latar belakang dan AI" about="Halaman lain tetap bisa dipakai." query={system} />}
-      <SyncHealth health={system.data?.sync} pending={pending} verdict={verdictOf("sync") === "good" && system.data === undefined ? "unknown" : verdictOf("sync")} knownAt={knownAt(system)} />
-      {system.data && <AiHealth health={system.data.ai} verdict={isOff ? "off" : verdictOf("ai")} knownAt={knownAt(system)} />}
-      <ProblemList title="Belum disiapkan di server" about="Fitur ini menunggu pengaturan dari pengelola server. Yang lain tidak terpengaruh." problems={problems.filter(({ isMissing }) => isMissing)} />
+        <SyncHealth health={system.data?.sync} pending={pending} verdict={verdictOf("sync") === "good" && system.data === undefined ? "unknown" : verdictOf("sync")} knownAt={knownAt(system)} />
+        {system.data && <AiHealth health={system.data.ai} verdict={isOff ? "off" : verdictOf("ai")} knownAt={knownAt(system)} />}
+        <ProblemList title="Belum disiapkan di server" about="Fitur ini menunggu pengaturan dari pengelola server. Yang lain tidak terpengaruh." problems={problems.filter(({ isMissing }) => isMissing)} />
+      </>}
     </div>
   );
 }

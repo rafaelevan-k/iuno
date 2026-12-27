@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { isOnboardingFinished, useOnboarding } from "@/lib/queries/onboarding";
-import { useHydrated } from "@/lib/use-hydrated";
 
 /** The way back to an onboarding that was left halfway, or that needs something again. */
 export function OnboardingReminder() {
-  const hydrated = useHydrated();
   const { data } = useOnboarding(); // Also loaded by `OnboardingGate`.
-  if (!hydrated || data === undefined || isOnboardingFinished(data)) return null;
+  if (data === undefined || isOnboardingFinished(data)) return null;
 
   const done = data.steps.filter(({ status }) => status === "done").length;
   return (

@@ -1,16 +1,17 @@
 import type { CreateFinancialBaseline } from "@iuno/contracts";
-import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { nextCursor } from "@/lib/api/client";
 import { createFinancialBaseline, getFinancialBaseline, getFinancialBaselines } from "@/lib/api/financial-baseline";
 import { onboardingKeys } from "./onboarding";
 import { riskProfileKeys } from "./risk-profile";
+import { usePageQuery } from "./use-page-query";
 
 const currentBaselineKey = ["financial-baseline", "current"] as const;
 const historyKey = ["financial-baseline", "history"] as const;
 const PAGE_SIZE = 20;
 
 export const baselineQuery = queryOptions({ queryKey: currentBaselineKey, queryFn: getFinancialBaseline });
-export const useFinancialBaseline = () => useQuery(baselineQuery);
+export const useFinancialBaseline = () => usePageQuery(baselineQuery);
 
 /** Newest first. */
 export const useBaselineHistory = () => useInfiniteQuery({

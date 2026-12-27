@@ -60,7 +60,11 @@ function serve(world: World = {}) {
 }
 
 const section = (name: string) => screen.findByRole("region", { name });
-const settled = () => waitFor(() => expect(screen.queryAllByRole("status")).toEqual([]));
+/** The parts below the value load their code after it. */
+const settled = () => waitFor(() => {
+  expect(screen.getByRole("region", { name: "Perlu perhatian" })).toBeInTheDocument();
+  expect(screen.queryAllByRole("status")).toEqual([]);
+});
 async function open(world?: World) {
   serve(world);
   const page = renderPage(<Dashboard />);

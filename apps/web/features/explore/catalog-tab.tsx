@@ -19,8 +19,10 @@ import { describeApiError } from "@/lib/api/errors";
 import { describeInstrument } from "@/lib/asset-classes";
 import { changeAddress } from "@/lib/change-address";
 import { formatAge, formatDate } from "@/lib/format";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useCatalog } from "@/lib/queries/instruments";
+import { useWatchlist } from "@/lib/queries/watchlist";
 import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { cn } from "@/lib/utils";
 import { budgetGap } from "./budget-gap";
@@ -85,9 +87,12 @@ function InstrumentRow({ instrument, gap, comparing, watch, onEdit }: { instrume
 
 export function CatalogTab({ onOpen, onAdd }: { onOpen: OpenForm; onAdd: () => void }) {
   const filters = readCatalogFilters(useSearchParams());
-  const { data, error, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData, hasNextPage, fetchNextPage, refetch } = useCatalog(filters);
-  const { data: baseline } = useFinancialBaseline();
+  const { data, error, failureCount, isFetching, isFetchingNextPage, isFetchNextPageError, isPlaceholderData, hasNextPage, fetchNextPage, refetch } = useCatalog(filters);
+  const finances = useFinancialBaseline();
+  const baseline = finances.data;
   const instruments = data?.pages.flatMap((page) => page.items);
+  // What is watched and the budget are part of every row, and make it wider or higher.
+  const isLoading = useIsLoading({ data, error, failureCount }, finances, useWatchlist());
   const filtered = countCatalogFilters(filters) > 0;
   // Kept while the filters change, so that the choice can come from several searches.
   const [chosen, setChosen] = useState<Instrument[]>([]);
@@ -108,9 +113,9 @@ export function CatalogTab({ onOpen, onAdd }: { onOpen: OpenForm; onAdd: () => v
       <h2 id={HEADING} tabIndex={-1} className="sr-only">Daftar instrumen</h2>
       <CatalogFilterBar filters={filters} onChange={change} monthlyBudget={baseline?.investableBudget} />
       <p role="status" className="m-0 text-sm text-muted-foreground">{instruments && !isPlaceholderData ? hasNextPage ? `${instruments.length} instrumen pertama dimuat` : `${instruments.length} instrumen${filtered ? " cocok" : ""}` : error ? "" : "Memuat instrumen…"}</p>
-      {baseline === null && <BudgetHint />}
+      {!isLoading && baseline === null && <BudgetHint />}
       {error && !isFetchNextPageError && <ErrorState title={instruments ? "Data terbaru belum dapat dimuat" : "Katalog belum dapat dimuat"} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
-      {instruments === undefined ? !error && <ContentSkeleton shape="rows" /> : instruments.length === 0
+      {isLoading || instruments === undefined ? !error && <ContentSkeleton shape="rows" /> : instruments.length === 0
         ? filtered
           ? <EmptyState icon="search" title="Tidak ada instrumen yang cocok" description="Ubah atau hapus filternya untuk melihat instrumen lain." action={<Button variant="secondary" onClick={() => { change(NO_CATALOG_FILTERS); document.getElementById(HEADING)?.focus(); }}>Tampilkan semua instrumen</Button>} />
           : <EmptyState icon="compass" title="Katalog masih kosong" description="Instrumen muncul di sini setelah kamu mencatat transaksinya. Kamu juga bisa menambahkannya sendiri lebih dulu." action={<Button onClick={onAdd}><Icon name="plus" />Tambah instrumen pertama</Button>} />

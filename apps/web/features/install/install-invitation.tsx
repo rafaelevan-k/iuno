@@ -3,18 +3,16 @@ import { toast } from "@/components/ui/toast";
 import { refuseInstall, useInstallRefused, useInstallWay } from "@/lib/install";
 import { isOnboardingFinished, useOnboarding } from "@/lib/queries/onboarding";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
-import { useHydrated } from "@/lib/use-hydrated";
 import { InstallButton } from "./install-button";
 
 /** For who already uses Iuno: they are done with the onboarding and recorded something. Stays away once refused. */
 export function InstallInvitation({ onRefused }: { onRefused: () => void }) {
-  const hydrated = useHydrated();
   const way = useInstallWay();
   const isRefused = useInstallRefused();
   const onboarding = useOnboarding();
   const summary = usePortfolioSummary();
   const isInUse = onboarding.data !== undefined && isOnboardingFinished(onboarding.data) && (summary.data?.transactionCount ?? 0) > 0;
-  if (!hydrated || way === null || isRefused || !isInUse) return null;
+  if (way === null || isRefused || !isInUse) return null;
 
   function refuse() {
     refuseInstall();

@@ -18,11 +18,11 @@ import { describeAuthError, needsSignIn } from "@/lib/auth/errors";
 import { useSignOut } from "@/lib/auth/use-sign-out";
 import { describeDevice } from "@/lib/device-name";
 import { formatDate } from "@/lib/format";
-import { useChangePassword, useEndOtherSessions, useEndSession, useSessions, useSignInMethods } from "@/lib/queries/security";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
+import { useChangePassword, useEndOtherSessions, useEndSession, usePasskeys, useSessions, useSignInMethods } from "@/lib/queries/security";
 import { useAccount } from "@/lib/queries/session";
 import { SECURITY_PAGE, SETTINGS_PAGE } from "@/lib/settings-address";
 import { useUnsavedChanges } from "@/lib/unsaved-changes";
-import { useHydrated } from "@/lib/use-hydrated";
 import { Passkeys } from "./passkeys";
 import { PasswordInput } from "./password-input";
 import { Section } from "./section";
@@ -35,10 +35,9 @@ const COMMAND = "rounded-sm bg-crater px-1.5 py-0.5 text-foreground";
 
 /** Who can get into this account, and from where. */
 export function SecurityPage() {
-  // The frame of the app may know the account before this page is shown.
-  const isHydrated = useHydrated();
   const account = useAccount();
   const methods = useSignInMethods();
+  const isLoading = useIsLoading(account, methods, usePasskeys(), useSessions());
   const failed = [account, methods].filter(({ error, data }) => error !== null && data === undefined);
   const hasPassword = methods.data?.includes("credential");
   return (
@@ -47,8 +46,8 @@ export function SecurityPage() {
       <div className="grid max-w-[760px] gap-12">
         {failed[0]
           ? <ErrorState title="Pengaturan keamanan belum dapat dimuat" description={describeAuthError(failed[0].error)} retrying={failed.some(({ isFetching }) => isFetching)} onRetry={() => failed.forEach(({ refetch }) => void refetch())} />
-          : !isHydrated || account.data === undefined || hasPassword === undefined
-            ? <div role="status" aria-busy="true" className="grid gap-4"><span className="sr-only">Memuat pengaturan keamanan…</span><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-32 rounded-xl" /></div>
+          : isLoading || account.data === undefined || hasPassword === undefined
+            ? <div role="status" aria-busy="true" className="grid gap-12"><span className="sr-only">Memuat pengaturan keamanan…</span><Skeleton className="h-64 rounded-xl" /><Skeleton className="h-32 rounded-xl" /></div>
             : <>
               <Passkeys />
               <Section title="Password" about={hasPassword ? "Tetap berguna sebagai cara masuk cadangan kalau kamu memakai passkey." : <>Akunmu masuk lewat Google, jadi belum punya password. Kalau mau punya, jalankan <code className={COMMAND}>pnpm auth:reset-password</code> di komputer tempat API berjalan.</>}>
@@ -56,7 +55,7 @@ export function SecurityPage() {
               </Section>
               <TwoFactor isOn={account.data.twoFactorEnabled === true} hasPassword={hasPassword} />
             </>}
-        <Sessions />
+        {!isLoading && <Sessions />}
       </div>
     </div>
   );

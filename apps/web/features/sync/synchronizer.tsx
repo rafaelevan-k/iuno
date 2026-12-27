@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { useIsConnected } from "@/lib/offline/connection";
 import { getPending, watchGone, watchPending } from "@/lib/offline/pending";
+import { isPageOpen } from "@/lib/offline/storage";
 import { refreshAfter, synchronize } from "@/lib/queries/changes";
 import { useAccount } from "@/lib/queries/session";
 
@@ -42,7 +43,7 @@ function keepSending(client: QueryClient) {
   const comeBack = () => { if (document.visibilityState === "visible") void send(); };
   document.addEventListener("visibilitychange", comeBack);
   const stopWatching = watchPending(plan);
-  void send();
+  void isPageOpen.then(send);
   return () => {
     isStopped = true;
     clearTimeout(timer);

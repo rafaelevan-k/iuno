@@ -29,9 +29,23 @@ type MoneyOptions = NumberOptions & {
   fractionDigits?: number;
 };
 
+/** Making a formatter takes much longer than using it, and one page shows many amounts. */
+function keep<Options, Format>(make: (options: Options) => Format) {
+  const made = new Map<string, Format>();
+  return (options: Options) => {
+    const key = JSON.stringify(options);
+    const format = made.get(key) ?? make(options);
+    made.set(key, format);
+    return format;
+  };
+}
+const numberFormat = keep((options: Intl.NumberFormatOptions) => new Intl.NumberFormat(LOCALE, options));
+const timeFormat = keep((options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: TIME_ZONE }));
+const ageFormat = keep((options: Intl.RelativeTimeFormatOptions) => new Intl.RelativeTimeFormat(LOCALE, options));
+
 function formatDecimal(value: Input, options: Intl.NumberFormatOptions, signed = false): string | null {
   if (value == null || !DECIMAL.test(value)) return null;
-  return new Intl.NumberFormat(LOCALE, { ...options, signDisplay: signed ? "exceptZero" : "negative" }).format(value as `${number}`);
+  return numberFormat({ ...options, signDisplay: signed ? "exceptZero" : "negative" }).format(value as `${number}`);
 }
 
 /** Shows sen only when there are any: "Rp 200.000", "Rp 250.000,50". */
@@ -68,7 +82,7 @@ export function signOf(value: Input): -1 | 0 | 1 {
 
 function formatTime(value: Input, options: Intl.DateTimeFormatOptions): string | null {
   const date = new Date(value ?? NaN);
-  return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: TIME_ZONE }).format(date);
+  return Number.isNaN(date.getTime()) ? null : timeFormat(options).format(date);
 }
 
 /** "20 Des 2026, 10.00 WIB", whatever the time zone of the device. */
@@ -87,7 +101,7 @@ export function formatAge(value: Input, now = new Date()) {
   const date = new Date(value ?? NaN);
   if (Number.isNaN(date.getTime())) return null;
   const dayOf = (moment: Date) => Math.floor((moment.getTime() + JAKARTA_OFFSET_MS) / DAY_MS);
-  return new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" }).format(dayOf(date) - dayOf(now), "day");
+  return ageFormat({ numeric: "auto" }).format(dayOf(date) - dayOf(now), "day");
 }
 
 /** For `<input type="datetime-local">`, which has no time zone of its own. */
