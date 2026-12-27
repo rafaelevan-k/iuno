@@ -13,9 +13,7 @@ type Layer = {
 function list(stack: Layer[], prefix = ""): string[] {
   return stack.flatMap((layer) => {
     if (layer.route) {
-      const path = layer.route.path
-        .replace(/:\w+/g, "8859f13a-4be4-4260-baae-d45f1b1ec37e")
-        .replace(/\*\w+/g, "x");
+      const { path } = layer.route;
       return Object.keys(layer.route.methods).map((method) =>
         `${method === "_all" ? "ALL" : method.toUpperCase()} ${prefix}${path === "/" && prefix ? "" : path}`);
     }
@@ -26,5 +24,8 @@ function list(stack: Layer[], prefix = ""): string[] {
   });
 }
 
-/** Every registered route as "METHOD /path", with parameters filled in. */
-export const listRoutes = (app: Express): string[] => list((app as Express & { router: { stack: Layer[] } }).router.stack);
+/** Every registered route as "METHOD /path/:parameter". */
+export const listRoutePatterns = (app: Express): string[] => list((app as Express & { router: { stack: Layer[] } }).router.stack);
+
+/** The same with the parameters filled in. */
+export const listRoutes = (app: Express): string[] => listRoutePatterns(app).map((route) => route.replace(/:\w+/g, "8859f13a-4be4-4260-baae-d45f1b1ec37e").replace(/\*\w+/g, "x"));

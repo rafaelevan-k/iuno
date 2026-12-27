@@ -31,7 +31,7 @@ describe("notifications on the devices", () => {
   const appFor = (id: string, publicKey: string | undefined = PUBLIC_KEY) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db, { vapid: publicKey === "" ? undefined : { publicKey } }),
+    createUserServices: createUserServices(database.forUser, { vapid: publicKey === "" ? undefined : { publicKey } }),
   });
   /** A time in Jakarta on 21 December 2026. */
   const setClock = (time: string) => vi.setSystemTime(new Date(`2026-12-21T${time}+07:00`));
@@ -44,7 +44,7 @@ describe("notifications on the devices", () => {
     setClock("12:00:00");
     await database.reset();
     send.mockReset().mockResolvedValue("sent");
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { sendPush: send }), createDispatcher: () => ({ dispatch: async () => undefined }) });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { sendPush: send }), createDispatcher: () => ({ dispatch: async () => undefined }) });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId);
   });
@@ -231,7 +231,7 @@ describe("notifications on the devices", () => {
     });
 
     it("does nothing on a server without a key", async () => {
-      jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }) });
+      jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }) });
       await choose({ price_target: true });
       await notify();
       expect(await runJobs()).toEqual(["succeeded"]);

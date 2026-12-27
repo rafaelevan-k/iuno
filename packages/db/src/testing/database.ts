@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 
-import { PGlite } from "@electric-sql/pglite";
+import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
-import type { IunoDatabase } from "../client.js";
+import { actForUser, type IunoDatabase } from "../client.js";
 
 export const migrationsFolder = fileURLToPath(
   new URL("../../migrations", import.meta.url),
@@ -39,13 +39,31 @@ export const supabasePrerequisites = (databaseName: string) => `
 `;
 
 export type TestDatabase = {
+  /** As the owner, who may do everything. */
   db: IunoDatabase;
+  /** As the API before anybody is signed in. */
+  api: IunoDatabase;
+  /** As the API for one user. */
+  forUser: (userId: string) => IunoDatabase;
+  /** As the jobs. */
+  worker: IunoDatabase;
   /** Empties every application table, but keeps the migrated schema and the policies that came with it. */
   reset: () => Promise<void>;
   /** Applies the migrations that have not run yet. */
   migrate: () => Promise<void>;
   close: () => Promise<void>;
 };
+
+/** Like the connections of the API and the jobs: every query runs in a transaction that begins with `settings`. */
+function beginWith(client: PGlite, ...settings: string[]): IunoDatabase {
+  const transaction = <Result>(work: (transaction: Transaction) => Promise<Result>) => client.transaction(async (started) => {
+    await started.exec(settings.join(";"));
+    return work(started);
+  });
+  const query: PGlite["query"] = (...given) => transaction((started) => started.query(...given));
+  // All that Drizzle needs of a client.
+  return drizzle({ client: { query, transaction } as unknown as PGlite });
+}
 
 /**
  * Starts an in-process PostgreSQL and applies every migration from scratch.
@@ -66,6 +84,9 @@ export async function createTestDatabase(
 
     return {
       db,
+      api: beginWith(client, "set local role iuno_api"),
+      forUser: (userId) => beginWith(client, "set local role iuno_api", actForUser(userId)),
+      worker: beginWith(client, "set local role iuno_worker"),
       reset: async () => {
         const tables = await db.execute<{ name: string }>(sql`
           select format('%I.%I', schemaname, tablename) as name

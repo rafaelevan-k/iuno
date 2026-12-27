@@ -79,7 +79,7 @@ import { CorporateActionService, type CorporateActionOperations } from "../instr
 import { ComparisonService, type ComparisonOperations } from "../instruments/comparison.js";
 import { MetricService, type MetricOperations } from "../instruments/metrics.js";
 import { InstrumentService, type InstrumentOperations } from "../instruments/service.js";
-import { CALCULATE_METRICS, DETECT_BEHAVIOR } from "../jobs/definitions.js";
+import { CALCULATE_METRICS, CHECK_ALERTS, DETECT_BEHAVIOR } from "../jobs/definitions.js";
 import type { FailedJobs, JobQueue } from "../jobs/jobs.js";
 import { checkEveryAlert } from "../watchlist/alerts.js";
 import { NotificationService, type NotificationOperations } from "../watchlist/notifications.js";
@@ -162,12 +162,15 @@ function withFollowUp<Service extends object>(service: Service, changes: readonl
   return followed;
 }
 
-export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime(), vapid }: UserServiceOptions = {}): CreateUserServices {
+/** `databaseOf` gives the handle that reaches no more than what is of one user, and what everybody shares. */
+export function createUserServices(databaseOf: (userId: string) => IunoDatabase, { priceMaxAgeDays, priceProviders = [], jobs, journalKeys, ai = createAiRuntime(), vapid }: UserServiceOptions = {}): CreateUserServices {
   const maxAge: PriceMaxAge = { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...priceMaxAgeDays };
   const ciphers = journalKeys && { assistant: new AssistantCipher(journalKeys), journal: new JournalCipher(journalKeys), review: new ReviewCipher(journalKeys), sync: new SyncCipher(journalKeys), export: new ExportCipher(journalKeys) };
-  const updateAfterPrices = async ({ traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
+  const updateAfterPrices = async (db: IunoDatabase, { traceId, instrumentIds }: { traceId: string; instrumentIds: string[] }) => {
     try {
+      // At once for whoever changed the prices. This handle does not see the others, who can wait for the job.
       await checkEveryAlert(db, { traceId, maxAge });
+      await jobs?.enqueue({ type: CHECK_ALERTS });
     } catch (error) {
       // The prices are stored; the next check, at the latest tomorrow, makes up for this one.
       reportError("alerts_not_checked", error);
@@ -187,6 +190,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
     }
   };
   return (userId) => {
+    const db = databaseOf(userId);
     const dataSources = new DataSourceService(db, new PriceRepository(db, userId), new DataFetchRepository(db), maxAge, priceProviders.map(({ name }) => name));
     const indicators = new IndicatorService(new IndicatorRepository(db, userId));
     const aiUsage = new AiUsageService(db, userId, ai);
@@ -212,7 +216,7 @@ export function createUserServices(db: IunoDatabase, { priceMaxAgeDays, pricePro
       metrics: new MetricService(new MetricRepository(db)),
       comparison: new ComparisonService(new InstrumentRepository(db, userId), new MetricService(new MetricRepository(db)), maxAge),
       corporateActions: new CorporateActionService(new CorporateActionRepository(db, userId)),
-      prices: new PriceService(new PriceRepository(db, userId), updateAfterPrices),
+      prices: new PriceService(new PriceRepository(db, userId), (changed) => updateAfterPrices(db, changed)),
       dataSources,
       indicators,
       dataHealth: new DataHealthService(db, userId, { dataSources, indicators, priceMaxAge: maxAge, priceProviders, jobs }),

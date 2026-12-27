@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { readApiConfig } from "@iuno/config";
 import { ReadinessResponseSchema, PROBLEM_CODES } from "@iuno/contracts";
 import {
-  createDatabaseClient,
   pingDatabase,
   type DatabaseClient,
 } from "@iuno/db";
@@ -25,32 +24,30 @@ const ROUNDS = 15;
 /** Two API processes, each with its own connection to one real PostgreSQL. */
 describe("portfolio API under concurrent writes", () => {
   let server: TestDatabaseServer;
-  let clients: DatabaseClient[] = [];
+  let owner: DatabaseClient;
   const apps: ReturnType<typeof createApp>[] = [];
   let instrumentId: string;
   let userId: string;
 
   beforeAll(async () => {
     server = await createTestDatabaseServer();
-    clients = [0, 1].map(() =>
-      createDatabaseClient({ connectionString: server.connectionString }));
-    const user = await seedUser(clients[0]!.db);
+    owner = server.connect("iuno_owner");
+    const user = await seedUser(owner.db);
     userId = user.id;
-    for (const { db } of clients) {
+    for (const { db, forUser } of [server.connect("iuno_api"), server.connect("iuno_api")]) {
       apps.push(createApp({
         config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MUTATION_MAX: "10000" }),
         authenticate: signedInAs(user.id),
-        createUserServices: createUserServices(db),
+        createUserServices: createUserServices(forUser),
         checkReadiness: () => pingDatabase(db),
       }));
     }
   }, 180_000);
   beforeEach(async () => {
     // A new instrument isolates each test without touching earlier entries.
-    instrumentId = (await seedInstrument(clients[0]!.db)).id;
+    instrumentId = (await seedInstrument(owner.db)).id;
   });
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.close()));
     await server?.close();
   }, 30_000);
 
@@ -74,7 +71,8 @@ describe("portfolio API under concurrent writes", () => {
   it("records each daily value once when two workers do it at the same time", async () => {
     await create(0, entry("subscription", 1)).expect(201);
     const now = new Date("2026-08-20T12:00:00.000Z");
-    const results = await Promise.all([0, 1, 0, 1].map((app) => recordDailyValues(clients[app]!.db, userId, { traceId: "test", now })));
+    const workers = [server.connect("iuno_worker"), server.connect("iuno_worker")];
+    const results = await Promise.all([workers[0], workers[1], workers[0], workers[1]].map((worker) => recordDailyValues(worker!.db, userId, { traceId: "test", now })));
     expect(results.map(({ added }) => added).sort()).toEqual([0, 0, 0, 19]);
   });
 

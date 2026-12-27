@@ -29,7 +29,9 @@ loadEnvironmentFileIfPresent(new URL("../../../.env", import.meta.url));
 const config = readApiConfig();
 await startTelemetry({ logLevel: config.logLevel, sentry: config.sentry });
 reportCrashes();
-const database = createDatabaseClient();
+// Each with the few rights that it needs, once docs/database-roles.md is followed.
+const database = createDatabaseClient({ connectionString: config.databaseUrls?.api });
+const worker = config.databaseUrls ? createDatabaseClient({ connectionString: config.databaseUrls.worker }) : database;
 const authConfig = config.auth;
 if (authConfig === undefined) {
   console.warn("Sign-in is disabled, so no data can be opened: set IUNO_OWNER_EMAIL and BETTER_AUTH_SECRET in .env");
@@ -53,8 +55,8 @@ if (aiObstacle !== null) {
   console.warn(`The default AI model is off, so without another choice recommendations use fixed sentences and the assistant cannot answer: ${steps[aiObstacle]}`);
 }
 const jobs = new Jobs({
-  repository: new JobRepository(database.db),
-  definitions: createJobDefinitions(database.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai, journalKeys: config.journalKeys, sendPush: config.vapid && createPushSender(config.vapid) }),
+  repository: new JobRepository(worker.db),
+  definitions: createJobDefinitions(worker.db, { priceSources, priceMaxAge: { ...DEFAULT_PRICE_MAX_AGE_DAYS, ...config.priceMaxAgeDays }, ai, journalKeys: config.journalKeys, sendPush: config.vapid && createPushSender(config.vapid) }),
   recurring: recurringJobs,
   createDispatcher: config.jobs.driver === "qstash" ? createQStashDispatcher(config.jobs) : createLocalDispatcher,
 });
@@ -67,7 +69,7 @@ const server = createApp({
     authenticate: createAuthenticator({ auth, db: database.db, ownerEmail: authConfig.ownerEmail }),
     getSignInOptions: createSignInOptions(authConfig, database.db),
   }),
-  createUserServices: createUserServices(database.db, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider, callsPerDay }) => ({ name: provider.name, callsPerDay })), jobs, journalKeys: config.journalKeys, ai, vapid: config.vapid }),
+  createUserServices: createUserServices(database.forUser, { priceMaxAgeDays: config.priceMaxAgeDays, priceProviders: priceSources.map(({ provider, callsPerDay }) => ({ name: provider.name, callsPerDay })), jobs, journalKeys: config.journalKeys, ai, vapid: config.vapid }),
   checkReadiness: () => pingDatabase(database.db),
   eventStream: { stopSignal: stopping.signal },
   ...(rateLimitStore && { createRateLimitStore: rateLimitStore.createStore }),
@@ -95,7 +97,7 @@ async function shutdown() {
   server.close(async () => {
     await jobs.close();
     rateLimitStore?.close();
-    await database.close();
+    await Promise.all([database.close(), worker.close()]);
     await flushTelemetry();
     process.exitCode = 0;
   });

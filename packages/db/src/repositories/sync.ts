@@ -137,8 +137,9 @@ export class SyncRepository {
 
   /** Whether anything, of any user, was ever stored under this ID. */
   async isIdTaken(entityType: string, entityId: string): Promise<boolean> {
-    const rows = await this.db.select({ id: syncChanges.entityId }).from(syncChanges).where(and(eq(syncChanges.entityType, entityType), eq(syncChanges.entityId, entityId)));
-    return rows.length > 0;
+    // Only the database knows about the other users.
+    const [answer] = await this.db.select({ isTaken: sql<boolean>`public.iuno_is_id_taken(${entityType}, ${entityId})` }).from(sql`(select 1) as one`);
+    return answer?.isTaken ?? true;
   }
 
   /** Whether this user ever had it, also when it was purged since. */

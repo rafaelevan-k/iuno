@@ -47,7 +47,7 @@ describe("synchronisation with a device", () => {
   const appFor = (id: string, journalKeys: { version: number; key: string }[] | undefined = [firstKey]) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_MUTATION_MAX: "10000", RATE_LIMIT_READ_MAX: "10000" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db, { journalKeys: journalKeys.length === 0 ? undefined : journalKeys }),
+    createUserServices: createUserServices(database.forUser, { journalKeys: journalKeys.length === 0 ? undefined : journalKeys }),
   });
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -591,7 +591,7 @@ describe("synchronisation with a device", () => {
       await online("put", `${LEDGER}/${id}`, deposit("222000")).expect(200);
       const [done, open, refused] = [create("transaction", deposit("5000")), update("transaction", id, { version: 1, data }, deposit("1")), create("transaction", deposit("0.001"))];
       expect(await statuses([done, open, refused])).toEqual(["completed", "conflict", "failed"]);
-      const jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }) });
+      const jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }) });
       const cleanUpAfter = async (days: number) => {
         // Triggers would set the time of the change to now.
         await database.db.execute(sql`alter table sync_operations disable trigger user`);

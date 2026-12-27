@@ -53,10 +53,11 @@ export class PushSubscriptionRepository {
   /** A browser that somebody else used before is theirs no longer. */
   async save(record: PushSubscriptionRecord, context: Pick<UserTransactionContext, "traceId">): Promise<PushSubscriptionRow> {
     return this.change({ ...context, actorType: "user" }, async (transaction) => {
+      await transaction.execute(sql`select public.iuno_release_push_endpoint(${record.endpoint}, ${this.ownerUserId})`);
       const [saved] = await transaction
         .insert(pushSubscriptions)
         .values({ ...record, userId: this.ownerUserId })
-        .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { ...record, userId: this.ownerUserId } })
+        .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: record })
         .returning();
       if (saved === undefined) throw new Error("The push subscription was not returned");
       return saved;

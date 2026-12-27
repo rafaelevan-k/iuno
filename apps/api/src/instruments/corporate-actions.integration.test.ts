@@ -40,7 +40,7 @@ describe("corporate actions API", () => {
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(userId),
-      createUserServices: createUserServices(database.db),
+      createUserServices: createUserServices(database.forUser),
     });
   });
   afterAll(async () => {

@@ -65,7 +65,7 @@ describe("deposits per month on PostgreSQL", () => {
     const app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(userId),
-      createUserServices: createUserServices(database.db),
+      createUserServices: createUserServices(database.forUser),
     });
     await browser(app).post("/v1/portfolio/transactions").set("Idempotency-Key", randomUUID())
       .send({ type: "cash_deposit", grossAmount: "200000", occurredAt: new Date(Date.now() - 1_000).toISOString() }).expect(201);

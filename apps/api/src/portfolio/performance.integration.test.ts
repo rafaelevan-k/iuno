@@ -37,7 +37,7 @@ describe("daily values and performance on PostgreSQL", () => {
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(userId),
-      createUserServices: createUserServices(database.db),
+      createUserServices: createUserServices(database.forUser),
     });
     shareId = (await seedInstrument(database.db, { assetClass: "equity", symbol: "ABCD", name: "Saham ABCD" })).id;
   });
@@ -58,7 +58,7 @@ describe("daily values and performance on PostgreSQL", () => {
   const ledger = () => new PortfolioRepository(database.db, userId);
   const performance = async (now: Date, period: PerformancePeriod = "all") =>
     PortfolioPerformanceSchema.parse(await new PerformanceService(ledger(), new PriceRepository(database.db, userId), undefined, () => now).getPerformance({ period }));
-  const recordValues = (now: Date) => recordDailyValues(database.db, userId, { traceId: "test", now });
+  const recordValues = (now: Date) => recordDailyValues(database.worker, userId, { traceId: "test", now });
   const stored = async () => (await database.db.select().from(holdingSnapshots).orderBy(asc(holdingSnapshots.asOf), asc(holdingSnapshots.version)))
     .map((row) => ({ ...row, date: jakartaDateOf(row.asOf) }));
   const positionsOf = (snapshotId: string) => database.db.select().from(holdingSnapshotPositions).where(eq(holdingSnapshotPositions.holdingSnapshotId, snapshotId));

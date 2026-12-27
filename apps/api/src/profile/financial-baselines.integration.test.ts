@@ -31,7 +31,7 @@ describe("financial baselines API", () => {
   const appFor = (id: string) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db),
+    createUserServices: createUserServices(database.forUser),
   });
   beforeAll(async () => {
     database = await createTestDatabase();

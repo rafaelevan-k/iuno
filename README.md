@@ -153,6 +153,15 @@ Salin `.env.example` menjadi `.env`, lalu isi connection string dari tombol
 `packages/db/README.md`. Jangan pernah commit `.env` atau mengirim database URL
 ke browser.
 
+`pnpm db:create-logins` membuat pengguna database terpisah dengan hak minimum untuk
+API dan job. Langkah peralihannya ada di [docs/database-roles.md](docs/database-roles.md).
+
+## Keamanan
+
+Ancaman, mitigasi, test yang membuktikannya, dan risiko yang tersisa ada di
+[docs/threat-model.md](docs/threat-model.md). Cara mengganti setiap kunci dan password
+ada di [docs/secrets.md](docs/secrets.md).
+
 ## Pemeriksaan otomatis
 
 GitHub Actions (`.github/workflows/ci.yml`) memeriksa setiap push dan pull

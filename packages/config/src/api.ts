@@ -3,6 +3,8 @@ import { createECDH } from "node:crypto";
 import { AiConfigSchema, type AiConfig } from "@iuno/ai/config";
 import { z } from "zod";
 
+const DatabaseUrlSchema = z.string().refine((value) => URL.canParse(value) && /^postgres(?:ql)?:$/.test(new URL(value).protocol), { message: "Must be a postgres:// or postgresql:// URL" });
+
 const integerFromEnvironment = (minimum: number, maximum: number) =>
   z.preprocess(
     (value) => {
@@ -138,6 +140,8 @@ const ApiEnvironmentSchema = z.object({
   ),
   UPSTASH_REDIS_REST_URL: optional(OriginSchema),
   UPSTASH_REDIS_REST_TOKEN: optional(z.string()),
+  DATABASE_API_URL: optional(DatabaseUrlSchema),
+  DATABASE_WORKER_URL: optional(DatabaseUrlSchema),
   JOB_DRIVER: z.enum(["local", "qstash"]).default("local"),
   JOB_WORKER_URL: optional(OriginSchema),
   QSTASH_URL: optional(OriginSchema),
@@ -201,6 +205,11 @@ const ApiEnvironmentSchema = z.object({
   if (environment.JOB_DRIVER === "qstash") {
     for (const name of ["JOB_WORKER_URL", "QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"] as const) require(name, "Required when JOB_DRIVER is qstash");
   }
+  if (environment.DATABASE_API_URL !== undefined || environment.DATABASE_WORKER_URL !== undefined) {
+    const message = "Set both DATABASE_API_URL and DATABASE_WORKER_URL, or neither";
+    require("DATABASE_API_URL", message);
+    require("DATABASE_WORKER_URL", message);
+  }
   if (environment.UPSTASH_REDIS_REST_URL !== undefined || environment.UPSTASH_REDIS_REST_TOKEN !== undefined) {
     const message = "The Upstash REST API needs both the URL and the token";
     require("UPSTASH_REDIS_REST_URL", message);
@@ -259,6 +268,8 @@ export type ApiConfig = {
   redisUrl?: string;
   /** The same over HTTP, for hosts that keep no connections open. */
   upstashRedis?: { url: string; token: string };
+  /** Who the API and the jobs are to the database. Both use DATABASE_URL without it. */
+  databaseUrls?: { api: string; worker: string };
   jobs: JobConfig;
   /** Days after which a price is stale, where it differs from the default. */
   priceMaxAgeDays: Partial<Record<PricedAssetClass, number>>;
@@ -304,6 +315,8 @@ export function readApiConfig(
     GOOGLE_CLIENT_SECRET: clientSecret,
     UPSTASH_REDIS_REST_URL: upstashUrl,
     UPSTASH_REDIS_REST_TOKEN: upstashToken,
+    DATABASE_API_URL: api,
+    DATABASE_WORKER_URL: worker,
     JOB_DRIVER: driver,
     JOB_WORKER_URL: workerUrl,
     QSTASH_URL: qstashUrl,
@@ -329,6 +342,7 @@ export function readApiConfig(
     },
     ...(result.data.REDIS_URL ? { redisUrl: result.data.REDIS_URL } : {}),
     ...(upstashUrl && upstashToken ? { upstashRedis: { url: upstashUrl, token: upstashToken } } : {}),
+    ...(api && worker ? { databaseUrls: { api, worker } } : {}),
     jobs: driver === "qstash" && token && current && next && workerUrl
       ? { driver, token, signingKeys: { current, next }, workerUrl, ...(qstashUrl ? { url: qstashUrl } : {}) }
       : { driver: "local" },

@@ -55,14 +55,13 @@ describe("sign-in on PostgreSQL", () => {
       ...environment,
     } as NodeJS.ProcessEnv);
     if (config.auth === undefined) throw new Error("Sign-in is not configured");
-    const { db } = database;
-    const auth = createAuth({ config: { ...config, auth: config.auth }, db, rateLimit });
+    const auth = createAuth({ config: { ...config, auth: config.auth }, db: database.api, rateLimit });
     return createApp({
       config,
       auth,
-      authenticate: createAuthenticator({ auth, db, ownerEmail: config.auth.ownerEmail }),
-      getSignInOptions: createSignInOptions(config.auth, db),
-      createUserServices: createUserServices(db),
+      authenticate: createAuthenticator({ auth, db: database.api, ownerEmail: config.auth.ownerEmail }),
+      getSignInOptions: createSignInOptions(config.auth, database.api),
+      createUserServices: createUserServices(database.forUser),
     });
   }
 

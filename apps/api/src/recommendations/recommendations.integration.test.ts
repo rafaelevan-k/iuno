@@ -37,7 +37,7 @@ describe("recommendations", () => {
     return createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(id),
-      createUserServices: createUserServices(database.db, { jobs: queue }),
+      createUserServices: createUserServices(database.forUser, { jobs: queue }),
     });
   }
   beforeAll(async () => {
@@ -46,7 +46,7 @@ describe("recommendations", () => {
   beforeEach(async () => {
     await database.reset();
     // Nothing runs by itself, so a test decides when the work is done.
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId);
   });
@@ -282,7 +282,7 @@ describe("recommendations", () => {
     it("does not accept what nothing would work on", async () => {
       await completeProfile();
       const { body } = await browser(createApp({
-        config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db),
+        config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.forUser),
       })).post("/v1/recommendation-requests").set("Idempotency-Key", randomUUID()).send({ amount: "200000", confirmedFreeCash: "200000" }).expect(503);
       expect(body.code).toBe("SERVICE_UNAVAILABLE");
       expect(await database.db.select().from(recommendationRequests)).toEqual([]);
@@ -306,8 +306,8 @@ describe("recommendations", () => {
       await seedFund("Obligasi Prima");
       const { id } = await ask();
       const again = { requestId: id, userId, traceId: "job:test" };
-      await Promise.all([createRecommendation(database.db, again), createRecommendation(database.db, again)]);
-      await createRecommendation(database.db, again);
+      await Promise.all([createRecommendation(database.worker, again), createRecommendation(database.worker, again)]);
+      await createRecommendation(database.worker, again);
       expect(await database.db.select().from(recommendations)).toHaveLength(1);
       expect(await database.db.select().from(recommendationSnapshots)).toHaveLength(1);
     });
@@ -340,7 +340,7 @@ describe("recommendations", () => {
       }
       expect(await readJob(id)).toMatchObject({ status: "failed", completedAt: expect.any(String), recommendationId: null });
       vi.restoreAllMocks();
-      await createRecommendation(database.db, { requestId: id, userId, traceId: "job:test" });
+      await createRecommendation(database.worker, { requestId: id, userId, traceId: "job:test" });
       expect(await readJob(id)).toMatchObject({ status: "failed", recommendationId: null });
     });
 
@@ -348,7 +348,7 @@ describe("recommendations", () => {
       await completeProfile();
       const { id } = await ask();
       await work();
-      await reportFailedAttempt(database.db, { requestId: id, userId, traceId: "job:test" }, { code: "UNEXPECTED", willRetry: false });
+      await reportFailedAttempt(database.worker, { requestId: id, userId, traceId: "job:test" }, { code: "UNEXPECTED", willRetry: false });
       expect(await readJob(id)).toMatchObject({ status: "completed", recommendationId: expect.any(String) });
     });
   });

@@ -32,7 +32,7 @@ describe("journal", () => {
   const appFor = (id: string, journalKeys = [firstKey]) => createApp({
     config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
     authenticate: signedInAs(id),
-    createUserServices: createUserServices(database.db, { journalKeys }),
+    createUserServices: createUserServices(database.forUser, { journalKeys }),
   });
   beforeAll(async () => {
     database = await createTestDatabase();
@@ -141,7 +141,7 @@ describe("journal", () => {
   });
 
   it("is off without a key instead of storing readable text", async () => {
-    const without = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db) });
+    const without = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.forUser) });
     for (const answer of [await browser(without).get(JOURNAL), await send("post", JOURNAL, { thesis: "Tidak disimpan" }, without)]) {
       expect(answer).toMatchObject({ status: 503, body: { code: PROBLEM_CODES.journalUnavailable, detail: expect.stringContaining("JOURNAL_ENCRYPTION_KEYS") } });
     }
@@ -260,7 +260,7 @@ describe("journal", () => {
     const kept = [await add(userId, null), await add(userId, 29), await add(patient.id, 31), await add(patient.id, 89)];
     await add(userId, 31);
     await add(patient.id, 91);
-    const jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }) });
+    const jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }) });
     expect(await jobs.run((await jobs.enqueue({ type: DELETE_EXPIRED_RECORDS })).id)).toBe("succeeded");
     expect((await database.db.select({ id: journalEntries.id }).from(journalEntries)).map(({ id }) => id).sort()).toEqual([...kept].sort());
   });

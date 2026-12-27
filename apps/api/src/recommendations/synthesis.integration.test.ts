@@ -55,8 +55,8 @@ describe("an explanation by AI", () => {
     provider = createFakeProvider(answer);
     const ai = aiRuntimeWith([provider], changes);
     // Nothing runs by itself, so a test decides when the work is done.
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db, { ai }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
-    app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db, { jobs, ai }) });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker, { ai }), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    app = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.forUser, { jobs, ai }) });
     return ai;
   }
   const agree = (id = "openai") => post(app, "/v1/consents", { type: "ai_processing", provider: id, granted: true, documentVersion: CONSENT_DOCUMENT_VERSIONS.ai_processing }).expect(200);
@@ -292,7 +292,7 @@ describe("an explanation by AI", () => {
       const ai = use("silence");
       const { id: requestId } = await ask();
       const stop = new AbortController();
-      const running = createRecommendation(database.db, { requestId, userId, traceId: "job:test" }, { ai, signal: stop.signal });
+      const running = createRecommendation(database.worker, { requestId, userId, traceId: "job:test" }, { ai, signal: stop.signal });
       const outcome = expect(running).rejects.toThrow();
       await vi.waitFor(() => { expect(provider.requests).toHaveLength(1); }, { timeout: 3_000 });
       stop.abort();
@@ -301,7 +301,7 @@ describe("an explanation by AI", () => {
       expect((await readJob(requestId)).recommendationId).toBeNull();
 
       const again = createFakeProvider(truthful);
-      await createRecommendation(database.db, { requestId, userId, traceId: "job:test" }, { ai: aiRuntimeWith([again], { models: ai.models, defaultModel: ai.defaultModel }) });
+      await createRecommendation(database.worker, { requestId, userId, traceId: "job:test" }, { ai: aiRuntimeWith([again], { models: ai.models, defaultModel: ai.defaultModel }) });
       expect((await readJob(requestId)).status).toBe("completed");
       expect(again.requests).toHaveLength(1);
     });
@@ -326,7 +326,7 @@ describe("an explanation by AI", () => {
   });
 
   it("can only be asked for so often", async () => {
-    const strict = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_AI_MAX: "1" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.db, { jobs }) });
+    const strict = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false", RATE_LIMIT_AI_MAX: "1" }), authenticate: signedInAs(userId), createUserServices: createUserServices(database.forUser, { jobs }) });
     const request = { amount: "200000", confirmedFreeCash: "200000" };
     const { id } = (await post(strict, "/v1/recommendation-requests", request).expect(202)).body as { id: string };
     await post(strict, "/v1/recommendation-requests", request).expect(429);
@@ -366,7 +366,7 @@ describe("an explanation by AI", () => {
 
       await recommend();
       const { id } = await seedUser(database.db);
-      const other = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.db) });
+      const other = createApp({ config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }), authenticate: signedInAs(id), createUserServices: createUserServices(database.forUser) });
       expect((await browser(other).get("/v1/ai/usage").expect(200)).body).toMatchObject({ obstacle: "not_configured", budget: { used: "0" }, byModel: [], estimate: { isMeasured: false } });
     });
 

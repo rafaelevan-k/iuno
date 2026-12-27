@@ -56,7 +56,7 @@ describe("market data sources", () => {
   const gives = (date: string, nav: unknown, change: object = {}) => async ({ instrumentId }: LatestPriceRequest) =>
     [{ recordId: null, payload: { instrumentId, date, nav, ...change } as RawPrice["payload"] }];
   const refresh = () => refreshPrices(
-    { db: database.db, sources: [{ provider }], policy: { timeoutMs: 100, attempts: 1, waitMs: 1 } },
+    { db: database.worker, sources: [{ provider }], policy: { timeoutMs: 100, attempts: 1, waitMs: 1 } },
     { traceId: "job:test", signal: new AbortController().signal },
   );
   const stored = () => database.db
@@ -82,7 +82,7 @@ describe("market data sources", () => {
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(userId),
-      createUserServices: createUserServices(database.db),
+      createUserServices: createUserServices(database.forUser),
     });
   });
   afterAll(() => database?.close());
@@ -196,7 +196,7 @@ describe("market data sources", () => {
       vi.setSystemTime(now);
     };
     const refreshShares = (callsPerDay: number) => refreshPrices(
-      { db: database.db, sources: [{ provider: shares, callsPerDay }], policy: { timeoutMs: 100, attempts: 3, waitMs: 1 }, now: () => clock },
+      { db: database.worker, sources: [{ provider: shares, callsPerDay }], policy: { timeoutMs: 100, attempts: 3, waitMs: 1 }, now: () => clock },
       { traceId: "job:test", signal: new AbortController().signal },
     );
     const shares: AutomaticPriceProvider = { ...provider, name: "share-feed", capabilities: { automatic: true, assetClasses: ["equity"] } };

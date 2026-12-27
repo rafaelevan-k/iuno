@@ -28,7 +28,7 @@ describe("comparing instruments", () => {
     app = createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs((await seedUser(database.db)).id),
-      createUserServices: createUserServices(database.db),
+      createUserServices: createUserServices(database.forUser),
     });
   });
   afterEach(() => vi.useRealTimers());

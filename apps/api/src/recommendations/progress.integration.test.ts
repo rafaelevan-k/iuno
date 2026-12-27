@@ -41,7 +41,7 @@ describe("following a recommendation", () => {
     return createApp({
       config: readApiConfig({ NODE_ENV: "test", REQUEST_LOGGING: "false" }),
       authenticate: signedInAs(id),
-      createUserServices: createUserServices(database.db, { jobs }),
+      createUserServices: createUserServices(database.forUser, { jobs }),
       eventStream,
     });
   }
@@ -51,7 +51,7 @@ describe("following a recommendation", () => {
   beforeEach(async () => {
     await database.reset();
     // Nothing runs by itself, so a test decides when the work is done.
-    jobs = new Jobs({ repository: new JobRepository(database.db), definitions: createJobDefinitions(database.db), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
+    jobs = new Jobs({ repository: new JobRepository(database.worker), definitions: createJobDefinitions(database.worker), createDispatcher: () => ({ dispatch: async () => undefined }), random: () => 1 });
     userId = (await seedUser(database.db)).id;
     app = appFor(userId);
     await completeProfile();
@@ -76,7 +76,7 @@ describe("following a recommendation", () => {
   const cancel = async (id: string) => RecommendationJobSchema.parse((await post(`/v1/recommendation-jobs/${id}/cancel`).expect(200)).body);
   const queuedJobs = async () => (await database.db.execute(sql`select id from jobs where status = 'queued' and type = ${CREATE_RECOMMENDATION} order by created_at`) as { rows: { id: string }[] }).rows.map(({ id }) => id);
   const makeDue = () => database.db.execute(sql`update jobs set run_after = now() where status = 'queued'`);
-  const workOut = (requestId: string, options?: Parameters<typeof createRecommendation>[2]) => createRecommendation(database.db, { requestId, userId, traceId: "job:test" }, options);
+  const workOut = (requestId: string, options?: Parameters<typeof createRecommendation>[2]) => createRecommendation(database.worker, { requestId, userId, traceId: "job:test" }, options);
   const describeEvents = (events: readonly RecommendationJobEvent[]) => events.map((event) => event.type === "stage" ? event.stage : "reason" in event ? `${event.type}: ${event.reason}` : event.type);
   const published = () => database.db.select().from(recommendations);
 
@@ -366,7 +366,7 @@ describe("following a recommendation", () => {
     const document = readFileSync(new URL("../../../../docs/recommendations.md", import.meta.url), "utf8");
     const rowOf = (name: string) => document.split(/\r?\n/).find((line) => line.startsWith("|") && line.includes(name) && /(detik|menit)/.test(line)) ?? "";
     for (const [stage, limit] of Object.entries(STAGE_LIMITS_MS)) expect(rowOf(`\`${stage}\``)).toContain(`${limit / 1_000} detik`);
-    const { timeoutMs, maxAttempts } = createJobDefinitions(database.db).find(({ type }) => type === CREATE_RECOMMENDATION)!;
+    const { timeoutMs, maxAttempts } = createJobDefinitions(database.worker).find(({ type }) => type === CREATE_RECOMMENDATION)!;
     expect(rowOf("Satu percobaan")).toContain(`${timeoutMs / 60_000} menit`);
     expect(rowOf("Semua percobaan")).toContain(`${TOTAL_LIMIT_MS / 60_000} menit`);
     expect(document).toContain(`Setelah ${maxAttempts} percobaan gagal`);

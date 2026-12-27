@@ -12,3 +12,10 @@ id = "generic-api-key"
   regexTarget = "secret"
   regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
   paths = ['''\.test\.ts$''']
+
+  [[rules.allowlists]]
+  description = "Made-up secrets that the tests look for in logs"
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^rahasia-kuat-sekali-2026$''', '''^tok_9f8e7d6c5b4a39281706$''']
+  paths = ['''^packages/telemetry/src/testing/secrets\.ts$''']

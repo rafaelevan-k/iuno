@@ -14,15 +14,22 @@ to the local Express process.
 ## Access model
 
 Every application table is in `public` with RLS enabled. The first migration
-revokes all table privileges from `anon` and `authenticated` and intentionally
-creates no browser-facing policies. Until an auth provider and ownership mapping
-are selected, only the trusted backend database connection may access these
-tables. Do not add permissive policies merely to silence the informational
-`rls_enabled_no_policy` advisor.
+revokes all table privileges from `anon` and `authenticated`, and no policy is
+for either: browsers never talk to the database. Do not add permissive policies
+merely to silence an advisor.
 
-The only policies are for `iuno_purger`, the role that owns the function which
-deletes an account. Nobody can sign in as it or become it; see
-[docs/account-deletion.md](../../docs/account-deletion.md).
+The policies are for three roles of our own, none of which can change the schema
+or get around RLS:
+
+- `iuno_api` reaches the rows of the user that a transaction names. Use
+  `client.forUser(userId)`; `client.db` is for what comes before sign-in.
+- `iuno_worker` runs the jobs, for everybody, without secrets for signing in.
+- `iuno_purger` owns the function that deletes an account. Nobody can become it;
+  see [docs/account-deletion.md](../../docs/account-deletion.md).
+
+The owner of the tables is not subject to RLS. What each role may do, how to
+switch to them, and what a new table needs is in
+[docs/database-roles.md](../../docs/database-roles.md).
 
 The `users` table stores provider-neutral `identity_provider` and
 `identity_subject` values. A later auth migration can bind those identities to

@@ -40,6 +40,19 @@ function readKey(request: Request): string {
   }]);
 }
 
+/** Tells whether the same key comes with another request. */
+function hashOf(body: unknown): string {
+  let text: string;
+  try {
+    text = canonicalJson(body);
+  } catch (error) {
+    // Nothing that Iuno takes is nested so deeply that the stack is not enough.
+    if (error instanceof RangeError) throw new ApiError(PROBLEM_CODES.validationError, "The request body is nested too deeply.");
+    throw error;
+  }
+  return createHash("sha256").update(text).digest("hex");
+}
+
 function send(response: Response, result: StoredResponse, replayed: boolean) {
   response
     .status(result.status)
@@ -69,7 +82,7 @@ export function idempotentMutation(
       key,
       method: request.method,
       route: request.baseUrl + request.path,
-      payloadHash: createHash("sha256").update(canonicalJson(request.body)).digest("hex"),
+      payloadHash: hashOf(request.body),
     });
 
     if (claim.state === "completed") {
