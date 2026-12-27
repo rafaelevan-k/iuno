@@ -23,7 +23,7 @@ import { Jobs } from "./jobs/jobs.js";
 import { CREATE_RECOMMENDATION } from "./recommendations/service.js";
 import { aiRuntimeWith } from "./testing/ai.js";
 import { browser, signedInAs, WEB_ORIGIN } from "./testing/browser.js";
-import { createSlowConnection, type SlowConnection } from "./testing/performance/slow-connection.js";
+import { createSlowConnection, type SlowConnection } from "./testing/stack/slow-connection.js";
 import { completeProfile, seedFund } from "./testing/recommendations.js";
 
 const LEDGER = "/v1/portfolio/transactions";

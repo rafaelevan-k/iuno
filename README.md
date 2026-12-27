@@ -7,6 +7,7 @@ Iuno Investment Assistant dikelola sebagai monorepo pnpm + Turborepo.
 ```text
 apps/
   api/        # Express REST API
+  e2e/        # Uji end-to-end di browser
   web/        # Next.js PWA
 docs/         # PRD, aturan produk dan desain, checklist implementasi
 packages/
@@ -181,6 +182,11 @@ database, sumber harga, atau AI terganggu, ada di [docs/api-performance.md](docs
 `pnpm backtest` menguji bobot rekomendasi di pasar buatan, dan `pnpm backtest:recorded` dengan
 harga di database. Cara kerja, hasil, dan batas kesimpulannya ada di
 [docs/backtest.md](docs/backtest.md). Bobot tidak pernah berganti sendiri.
+
+## Uji end-to-end
+
+`pnpm e2e` membuka Iuno di Chromium dan WebKit, dengan API dan PostgreSQL sungguhan dan AI palsu.
+Alur yang diuji, cara menjalankannya, dan cara membaca kegagalannya ada di [docs/e2e.md](docs/e2e.md).
 
 ## Pemeriksaan otomatis
 

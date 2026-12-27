@@ -13,11 +13,16 @@ import { DATABASE_OWNER, migrationsFolder, supabasePrerequisites } from "./datab
 /** Who connects: the user that owns the database, or one of those that Iuno runs as. */
 export type TestDatabaseUser = typeof DATABASE_OWNER | "iuno_api" | "iuno_worker";
 
-export type TestDatabaseServer = {
+export type TestDatabase = {
   connectionStringOf: (user: TestDatabaseUser) => string;
-  /** A new connection. It is closed together with the server. */
+  /** A new connection. It is closed together with the database. */
   connect: (user: TestDatabaseUser) => DatabaseClient;
   close: () => Promise<void>;
+};
+
+export type TestDatabaseServer = TestDatabase & {
+  /** Another database, as this one is now. It takes less than a second, but nobody may be connected to this one. */
+  copy: () => Promise<TestDatabase>;
 };
 
 function findFreePort(): Promise<number> {
@@ -60,15 +65,30 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
     onLog: () => undefined,
     onError: () => undefined,
   });
-  const addressFor = (user: string) => `postgresql://${user}:test@127.0.0.1:${port}/postgres`;
-  const clients: DatabaseClient[] = [];
-  const connect = (user: string) => {
-    const client = createDatabaseClient({ connectionString: addressFor(user) });
-    clients.push(client);
-    return client;
+  const open = (database: string) => {
+    const connectionStringOf = (user: string) => `postgresql://${user}:test@127.0.0.1:${port}/${database}`;
+    const clients: DatabaseClient[] = [];
+    const connect = (user: string) => {
+      const client = createDatabaseClient({ connectionString: connectionStringOf(user) });
+      clients.push(client);
+      return client;
+    };
+    return { connectionStringOf, connect, close: async () => { await Promise.all(clients.splice(0).map((client) => client.close())); } };
+  };
+  const main = open("postgres");
+  const administrator = open("template1");
+  let copies = 0;
+  const copy = async () => {
+    copies += 1;
+    const name = `copy_${copies}`;
+    const { db } = administrator.connect("postgres");
+    await db.execute(sql.raw(`CREATE DATABASE ${name} TEMPLATE postgres`));
+    const database = open(name);
+    return { ...database, close: async () => { await database.close(); await db.execute(sql.raw(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)); } };
   };
   const close = async () => {
-    await Promise.all(clients.map((client) => client.close()));
+    await main.close();
+    await administrator.close();
     await server.stop();
     await rm(directory, { recursive: true, force: true, maxRetries: 10 });
   };
@@ -76,11 +96,13 @@ export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
   try {
     await server.initialise();
     await server.start();
-    await connect("postgres").db.execute(sql.raw(supabasePrerequisites("postgres")));
-    const { db } = connect(DATABASE_OWNER);
+    await main.connect("postgres").db.execute(sql.raw(supabasePrerequisites("postgres")));
+    const { db } = main.connect(DATABASE_OWNER);
     await migrate(db, { migrationsFolder });
     for (const role of ["iuno_api", "iuno_worker"]) await db.execute(sql.raw(`ALTER ROLE ${role} LOGIN PASSWORD 'test'`));
-    return { connectionStringOf: addressFor, connect, close };
+    // Without these connections the database can be copied.
+    await main.close();
+    return { ...main, copy, close };
   } catch (error) {
     await close().catch(() => undefined);
     throw error;

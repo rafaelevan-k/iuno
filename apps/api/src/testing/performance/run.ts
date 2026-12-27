@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { BUSY, fillAccount } from "./account.js";
+import { BUSY, fillAccount, OWNER } from "./account.js";
 import { createClient, type Timing } from "./client.js";
 import { measure, type Measured } from "./measure.js";
-import { startStack } from "./stack.js";
+import { startStack } from "../stack/stack.js";
 
 /** What section 18 of the PRD asks of everything that does not wait for a model. */
 const LIMIT_MS = 800;
@@ -21,7 +21,7 @@ if (!Number.isInteger(rounds) || rounds < 1 || !(roundTripMs >= 0)) throw new Er
 
 const tell = (text: string) => process.stderr.write(`${text}\n`);
 tell("Starting a temporary PostgreSQL and the API…");
-const stack = await startStack({ roundTripMs: 0 });
+const stack = await startStack({ ownerEmail: OWNER.email });
 try {
   const timings: Timing[] = [];
   const { call } = createClient(stack.address, { countRoundTrips: stack.connections.requests.countRoundTrips, onAnswer: (timing) => timings.push(timing) });

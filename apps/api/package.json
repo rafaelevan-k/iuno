@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./testing/stack": "./src/testing/stack/stack.ts"
+  },
   "scripts": {
     "auth:reset-password": "tsx src/scripts/reset-password.ts",
     "backtest:recorded": "tsx src/scripts/backtest.ts",

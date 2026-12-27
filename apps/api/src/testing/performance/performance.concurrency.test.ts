@@ -3,11 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "../../app.js";
 import { listRoutePatterns } from "../routes.js";
-import { fillAccount, SMALL, useMore, type Account } from "./account.js";
+import { fillAccount, OWNER, SMALL, useMore, type Account } from "./account.js";
 import { createClient, type Call, type Timing } from "./client.js";
 import { measure, percentile } from "./measure.js";
 import { NOT_MEASURED } from "./scenarios.js";
-import { startStack, type Stack } from "./stack.js";
+import { startStack, type Stack } from "../stack/stack.js";
 
 /**
  * Small enough for every run of the tests. How fast an answer is depends on the
@@ -21,7 +21,7 @@ describe("the work behind every route", () => {
   let account: Account;
 
   beforeAll(async () => {
-    stack = await startStack();
+    stack = await startStack({ ownerEmail: OWNER.email });
     ({ call } = createClient(stack.address, { countRoundTrips: stack.connections.requests.countRoundTrips, onAnswer: (timing) => timings.push(timing) }));
     account = await fillAccount(call, stack, SMALL);
   }, 120_000);

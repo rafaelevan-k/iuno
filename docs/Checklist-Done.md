@@ -362,7 +362,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Sediakan data table alternatif untuk visualisasi. Grafik di Ringkasan memakai tabel di tab Kinerja.
 - [x] Uji reduced motion.
 - [x] Uji zoom 200% dan text resizing.
-- [ ] Uji viewport Android dan iOS utama.
+- [x] Uji viewport Android dan iOS utama.
 - [~] Audit Lighthouse performance/accessibility/PWA. Aksesibilitas, praktik terbaik, dan SEO 100 di lima halaman. Performa ponsel 55–94, desktop 97; lihat `docs/web-performance.md`. Lighthouse tidak lagi punya audit PWA.
 - [~] Tetapkan dan pantau dashboard p75 < 2,5 detik. Tercapai di simulasi 4G (2,4 detik); pemantauan di produksi belum ada.
 - [x] Optimalkan client-component boundary dan bundle size.
@@ -375,11 +375,11 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Unit test allocation dan recommendation presentation states.
 - [x] Component test form validation dan error states.
 - [x] Component test navigation desktop/mobile.
-- [ ] Tambahkan Playwright E2E.
-- [ ] E2E onboarding → import → recommendation → decision.
-- [ ] E2E online → offline → draft → resync.
-- [ ] E2E stale data dan insufficient data.
-- [ ] E2E Android/iOS viewport.
+- [x] Tambahkan Playwright E2E.
+- [x] E2E onboarding → import → recommendation → decision.
+- [x] E2E online → offline → draft → resync.
+- [x] E2E stale data dan insufficient data.
+- [x] E2E Android/iOS viewport.
 - [ ] Tambahkan accessibility regression tests.
 - [ ] Tambahkan screenshot/visual regression baseline.
 
@@ -500,7 +500,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Seluruh output AI schema-valid dan lulus numeric/evidence validation.
 - [x] Recommendation dapat direkonstruksi dari snapshot dan version metadata.
 - [x] Decision accept/reject/defer tercatat dan dapat ditinjau.
-- [ ] Offline read, draft, sync, retry, dan conflict lulus pengujian.
+- [x] Offline read, draft, sync, retry, dan conflict lulus pengujian.
 - [ ] Security, privacy, accessibility, performance, backup/restore, dan AI eval release gates lulus.
 - [ ] Tidak ada auto-trading.
 - [x] Disclaimer dan data limitation terlihat pada titik keputusan.

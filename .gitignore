@@ -10,6 +10,10 @@ node_modules/
 **/dist/
 apps/web/public/sw.js
 
+# What a run of the end-to-end tests leaves behind
+apps/e2e/playwright-report/
+apps/e2e/test-results/
+
 # Environment files (examples may be committed)
 .env*
 !.env.example
