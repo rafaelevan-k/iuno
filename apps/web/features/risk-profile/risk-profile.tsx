@@ -10,6 +10,7 @@ import { IunoApiError } from "@/lib/api/client";
 import { describeApiError, isOutdated } from "@/lib/api/errors";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useRiskAssessment, useRiskQuestionnaire, useSaveRiskAssessment } from "@/lib/queries/risk-profile";
+import { useUnsavedChanges } from "@/lib/unsaved-changes";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 import { answersIn, RiskQuestionnaireForm, type RiskAnswers } from "./risk-questionnaire";
 import { RiskResult } from "./risk-result";
@@ -64,6 +65,7 @@ function LoadedRiskProfile({ answers, onAnswersChange, pending = false, error = 
   // The version that the answers started from. A newer one from elsewhere must not be replaced unnoticed.
   const [basis, setBasis] = useState(current);
   const [switched, setSwitched] = useState(false);
+  useUnsavedChanges(answers !== undefined && questionnaire.questions.some(({ id }) => answers[id] !== undefined && answers[id] !== basis?.answers[id]));
 
   function show(next: RiskAnswers | undefined) {
     save.reset();

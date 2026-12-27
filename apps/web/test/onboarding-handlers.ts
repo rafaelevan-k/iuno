@@ -1,6 +1,7 @@
 import {
   ConsentListSchema,
   CreateFinancialBaselineSchema,
+  FinancialBaselinePageSchema,
   FinancialBaselineSchema,
   OnboardingSchema,
   PROBLEM_CODES,
@@ -33,7 +34,7 @@ import {
 import { http, HttpResponse, type HttpHandler } from "msw";
 import { baseline as savedBaseline, fixture } from "./fixtures";
 import { goalHandlers, makeGoal } from "./goal-handlers";
-import { invalid, problem, readMutation } from "./problems";
+import { invalid, pageOf, problem, readMutation } from "./problems";
 import { answerAll, assess, riskProfileHandlers } from "./risk-profile-handlers";
 
 type Profile = Record<"financial_baseline" | "risk_assessment" | "active_goal", boolean>;
@@ -47,6 +48,8 @@ type InitialState = {
   profile?: Partial<Profile>;
   /** The baseline on record, when it matters what is in it. */
   baseline?: FinancialBaseline;
+  /** The versions before it, newest first. */
+  earlierBaselines?: FinancialBaseline[];
   /** The risk assessment on record, when it matters what is in it. */
   assessment?: RiskAssessment;
   /** The goals on record, when it matters what is in them. */
@@ -66,7 +69,7 @@ const aiProvider = { id: "contoh-ai", name: "Contoh AI" };
 const record = (type: ConsentType, documentVersion: string, provider = aiProvider.id): ConsentRecord => ({ type, provider: isAiConsent(type) ? provider : null, granted: true, documentVersion });
 
 /** The onboarding as the API runs it, with the same rules from `@iuno/domain`. `state` shows what the page did. */
-export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outdated = [], profile = {}, baseline, assessment, goals, step, completed = false }: InitialState = {}) {
+export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outdated = [], profile = {}, baseline, earlierBaselines = [], assessment, goals, step, completed = false }: InitialState = {}) {
   const risk = riskProfileHandlers(assessment ?? (profile.risk_assessment ? assess(answerAll(1)) : null));
   const goal = goalHandlers(goals ?? (profile.active_goal ? [makeGoal()] : []), () => risk.state.assessment?.maxInstrumentRiskLevel ?? 7);
   const state = {
@@ -74,6 +77,7 @@ export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outda
     risk: risk.state,
     goal: goal.state,
     baseline: baseline ?? (profile.financial_baseline ? savedBaseline : null),
+    earlierBaselines,
     /** Every baseline that was added, in order. */
     baselines: [] as CreateFinancialBaseline[],
     step,
@@ -132,6 +136,7 @@ export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outda
     http.get("*/v1/profile/financial-baselines/current", ({ request }) => state.baseline === null
       ? problem(request, 404, PROBLEM_CODES.resourceNotFound, "Kondisi keuangan belum diisi.")
       : HttpResponse.json(state.baseline)),
+    http.get("*/v1/profile/financial-baselines", ({ request }) => HttpResponse.json(fixture(FinancialBaselinePageSchema, pageOf(request, state.baseline === null ? [] : [state.baseline, ...state.earlierBaselines])))),
     // Stores what the page sends. The rules about dates are the API's and are tested there.
     http.post("*/v1/profile/financial-baselines", async ({ request }) => {
       const input = await readMutation(request, CreateFinancialBaselineSchema);
@@ -139,9 +144,11 @@ export function onboardingHandlers({ consents = [], consentsFor, aiNotice, outda
       const version = state.baseline?.version ?? 0;
       if (request.headers.get("If-Match") !== `"${version}"`) return problem(request, 412, PROBLEM_CODES.preconditionFailed, "Data ini sudah diubah dari tempat lain.");
       state.baselines.push(input);
+      if (state.baseline !== null) state.earlierBaselines = [{ ...state.baseline, effectiveTo: recordedAt }, ...state.earlierBaselines];
       state.baseline = fixture(FinancialBaselineSchema, {
         ...savedBaseline,
         ...input,
+        id: crypto.randomUUID(),
         version: version + 1,
         emergencyFundTarget: input.emergencyFundTarget ?? formatDecimal(defaultEmergencyFundTarget(parseDecimal(input.monthlyExpenses, 2)), 2),
         emergencyFundTargetIsDefault: input.emergencyFundTarget === undefined,

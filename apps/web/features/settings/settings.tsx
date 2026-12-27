@@ -1,5 +1,6 @@
 "use client";
 
+import type { Settings as SettingsData } from "@iuno/contracts";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId } from "react";
@@ -7,21 +8,22 @@ import { IconDisc } from "@/components/data/icon-disc";
 import { Money } from "@/components/data/values";
 import { Icon, type IconName } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InstallButton } from "@/features/install/install-button";
 import { REASSESSMENT_REASONS } from "@/features/risk-profile/risk-result";
+import { AI_FAILURE_REASONS } from "@/lib/ai-reasons";
 import { behaviorTab } from "@/lib/behavior-address";
 import { formatDate } from "@/lib/format";
 import { useInstallWay } from "@/lib/install";
 import { useAiUsage } from "@/lib/queries/ai";
+import { useDataSources } from "@/lib/queries/data-sources";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useRiskAssessment } from "@/lib/queries/risk-profile";
 import { NOTIFICATION_SETTINGS_PAGE } from "@/lib/notification-address";
 import { useNotificationSettings } from "@/lib/queries/push";
 import { useAccount } from "@/lib/queries/session";
 import { useSettings } from "@/lib/queries/settings";
+import { AI_SETTINGS_PAGE, DATA_SOURCES_PAGE, LIMITS_PAGE, SECURITY_PAGE } from "@/lib/settings-address";
 import { useHydrated } from "@/lib/use-hydrated";
 import { describeNotifications } from "./notifications-page";
 import { FINANCES_PAGE, RISK_PROFILE_PAGE } from "./profile-page";
@@ -34,48 +36,64 @@ export function Settings() {
   const baseline = useFinancialBaseline();
   const risk = useRiskAssessment();
   const settings = useSettings();
+  const usage = useAiUsage();
+  const sources = useDataSources();
   const notifications = useNotificationSettings();
+  const openPrices = sources.data === undefined ? 0 : sources.data.prices.outdated.length + sources.data.prices.held.length;
   return (
     <div className="grid gap-12">
       <PageHeader title="Pengaturan" about={isHydrated && account.data && <>Masuk sebagai {account.data.name}, {account.data.email}</>} />
 
-      <div className="grid items-start gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid min-w-0 gap-12">
-          <Group title="Profilmu" about="Dasar dari setiap rekomendasi. Setiap perubahan menjadi versi baru, jadi riwayatnya tetap utuh.">
-            <Row icon="wallet" title="Kondisi keuangan" href={FINANCES_PAGE}>
-              <Current query={baseline} missing="Belum diisi. Rekomendasi membutuhkannya.">
-                {(data) => <>Budget investasi <Money value={data.investableBudget} fractionDigits={0} /> per bulan, dana darurat <Money value={data.emergencyFundCurrent} fractionDigits={0} /> dari <Money value={data.emergencyFundTarget} fractionDigits={0} /></>}
-              </Current>
-            </Row>
-            <Row icon="shield" title="Profil risiko" href={RISK_PROFILE_PAGE} needsAttention={(risk.data?.reassessmentReasons.length ?? 0) > 0}>
-              <Current query={risk} missing="Belum dinilai. Rekomendasi membutuhkannya.">
-                {(data) => data.reassessmentReasons.length > 0
-                  ? <>{data.reassessmentReasons.map((reason) => REASSESSMENT_REASONS[reason]).join(" ")} Sebaiknya nilai ulang.</>
-                  : <>Batas risiko {data.riskLimitScore} dari 100, dinilai {formatDate(data.effectiveFrom)}</>}
-              </Current>
-            </Row>
-          </Group>
+      <div className="grid max-w-[760px] gap-12">
+        <Group title="Profilmu" about="Dasar dari setiap rekomendasi. Setiap perubahan menjadi versi baru, jadi riwayatnya tetap utuh.">
+          <Row icon="wallet" title="Kondisi keuangan" href={FINANCES_PAGE}>
+            <Current query={baseline} missing="Belum diisi. Rekomendasi membutuhkannya.">
+              {(data) => <>Budget investasi <Money value={data.investableBudget} fractionDigits={0} /> per bulan, dana darurat <Money value={data.emergencyFundCurrent} fractionDigits={0} /> dari <Money value={data.emergencyFundTarget} fractionDigits={0} /></>}
+            </Current>
+          </Row>
+          <Row icon="activity" title="Profil risiko" href={RISK_PROFILE_PAGE} needsAttention={(risk.data?.reassessmentReasons.length ?? 0) > 0}>
+            <Current query={risk} missing="Belum dinilai. Rekomendasi membutuhkannya.">
+              {(data) => data.reassessmentReasons.length > 0
+                ? <>{data.reassessmentReasons.map((reason) => REASSESSMENT_REASONS[reason]).join(" ")} Sebaiknya nilai ulang.</>
+                : <>Batas risiko {data.riskLimitScore} dari 100, dinilai {formatDate(data.effectiveFrom)}</>}
+            </Current>
+          </Row>
+        </Group>
 
-          <Group title="AI dan pola keputusan" about="Keduanya hanya bekerja dalam batas yang kamu izinkan.">
-            <Row icon="spark" title="Iuno Assistant" href="/assistant">
-              <Current query={settings}>{(data) => data.aiEnabled ? "AI menyala. Data yang dibaca kamu pilih di setiap pertanyaan." : "AI dimatikan. Kamu bisa menyalakannya dari halaman Assistant."}</Current>
-            </Row>
-            <Row icon="journal" title="Pola di keputusanmu" href={behaviorTab("patterns")}>Pilih pola mana yang boleh dicari, dan koreksi yang keliru.</Row>
-          </Group>
+        <Group title="Rekomendasi" about="Apa yang boleh disarankan, siapa yang menulisnya, dan dari mana angkanya.">
+          <Row icon="target" title="Batas investasi" href={LIMITS_PAGE}>
+            <Current query={settings}>{(data) => <>{describeExclusions(data)}, cadangan kas <Money value={data.cashBuffer} fractionDigits={0} /></>}</Current>
+          </Row>
+          <Row icon="spark" title="AI" href={AI_SETTINGS_PAGE} needsAttention={usage.data !== undefined && usage.data.obstacle !== null && usage.data.obstacle !== "turned_off"}>
+            <Current query={usage}>
+              {({ obstacle, model, budget }) => obstacle === "turned_off" ? "Dimatikan. Tidak ada data yang dikirim."
+                : obstacle !== null ? <>Belum bisa dipakai, karena {AI_FAILURE_REASONS[obstacle]}.</>
+                : <>{model.name}, terpakai <Money value={budget.used} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} /> bulan ini</>}
+            </Current>
+          </Row>
+          <Row icon="journal" title="Pola di keputusanmu" href={behaviorTab("patterns")}>Pilih pola mana yang boleh dicari, dan koreksi yang keliru.</Row>
+          <Row icon="sync" title="Sumber data" href={DATA_SOURCES_PAGE} needsAttention={openPrices > 0}>
+            <Current query={sources}>{({ prices: { trackedCount } }) => openPrices > 0 ? `${openPrices} harga perlu dilihat` : trackedCount === 0 ? "Belum ada instrumen di katalog" : `Harga ${trackedCount} instrumen masih baru`}</Current>
+          </Row>
+        </Group>
 
-          <Group title="Pengingat" about="Selalu tercatat di Iuno. Yang sampai ke perangkatmu kamu pilih sendiri.">
-            <Row icon="bell" title="Notifikasi" href={NOTIFICATION_SETTINGS_PAGE}><Current query={notifications}>{describeNotifications}</Current></Row>
-          </Group>
+        <Group title="Akun" about="Siapa yang bisa masuk, dan apa yang sampai ke perangkatmu.">
+          <Row icon="shield" title="Keamanan" href={SECURITY_PAGE}>
+            {!isHydrated || account.data === undefined ? "Password, passkey, dan perangkat yang sedang masuk." : `Verifikasi dua langkah ${account.data.twoFactorEnabled ? "menyala" : "mati"}`}
+          </Row>
+          <Row icon="bell" title="Notifikasi" href={NOTIFICATION_SETTINGS_PAGE}><Current query={notifications}>{describeNotifications}</Current></Row>
+        </Group>
 
-          <ThisDevice />
-        </div>
-        <div className="grid gap-12">
-          <MonthlyBudget />
-          <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">Mengubah budget dan model AI, masa simpan data, ekspor, dan menghapus akun belum bisa dilakukan dari halaman ini.</p>
-        </div>
+        <ThisDevice />
+        <p className="m-0 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">Masa simpan data, ekspor, dan menghapus akun belum bisa dilakukan dari halaman ini.</p>
       </div>
     </div>
   );
+}
+
+function describeExclusions({ excludedInstrumentIds, excludedIssuers }: SettingsData) {
+  const count = excludedInstrumentIds.length + excludedIssuers.length;
+  return count === 0 ? "Belum ada larangan" : `${count} larangan`;
 }
 
 function Group({ title, about, children }: { title: string; about: string; children: React.ReactNode }) {
@@ -123,21 +141,4 @@ function Row({ icon, title, href, needsAttention = false, children }: { icon: Ic
 function Current<Data>({ query, missing, children }: { query: UseQueryResult<Data>; missing?: string; children: (data: NonNullable<Data>) => React.ReactNode }) {
   if (query.data === undefined) return query.isError ? "Keadaannya sekarang belum bisa dimuat." : <Skeleton className="my-1 h-4 w-64 max-w-full" />;
   return query.data === null ? missing : children(query.data as NonNullable<Data>);
-}
-
-function MonthlyBudget() {
-  const id = useId();
-  const { data, isError, isFetching, refetch } = useAiUsage();
-  if (data === undefined && !isError) return <Skeleton className="h-28 rounded-xl" />;
-  return (
-    <section aria-labelledby={id} className="grid gap-4">
-      <h2 id={id} className="m-0 text-section font-strong tracking-title">Biaya AI bulan ini</h2>
-      {data === undefined
-        ? <div className="flex flex-wrap items-center gap-4 text-sm"><p className="m-0">Biayanya belum bisa dimuat.</p><Button variant="secondary" disabled={isFetching} onClick={() => void refetch()}>{isFetching ? "Memuat…" : "Coba lagi"}</Button></div>
-        : <>
-          <p className="m-0 text-3xl font-semibold tracking-hero tabular-nums"><Money value={data.budget.used} fractionDigits={0} /> <span className="text-base font-normal tracking-normal text-muted-foreground">dari <Money value={data.budget.limit} fractionDigits={0} /></span></p>
-          <Progress aria-labelledby={id} value={Number(data.budget.used)} max={Number(data.budget.limit) || 1} />
-        </>}
-    </section>
-  );
 }

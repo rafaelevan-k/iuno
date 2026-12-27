@@ -5,8 +5,8 @@ import { SIGNALS } from "./signal-texts";
 
 type PatternSwitchesProps = {
   settings: Settings;
-  /** The change that is being saved. */
-  changing: { type: BehaviorSignalType; on: boolean } | null;
+  /** How it will be once the change that is being saved is there. */
+  changing: Settings["behaviorSignals"] | null;
   onChange: (type: BehaviorSignalType, on: boolean) => void;
 };
 
@@ -24,7 +24,7 @@ export function PatternSwitches({ settings, changing, onChange }: PatternSwitche
               <p id={`${id}-about`} className="m-0 text-sm leading-relaxed text-muted-foreground">{SIGNALS[type].looksFor}</p>
             </div>
             {/* Disabling it while it is saved would take the focus away. */}
-            <Switch id={id} aria-describedby={`${id}-about`} checked={changing?.type === type ? changing.on : settings.behaviorSignals[type]} onCheckedChange={(on) => { if (changing === null) onChange(type, on); }} className="mt-0.5" />
+            <Switch id={id} aria-describedby={`${id}-about`} checked={(changing ?? settings.behaviorSignals)[type]} onCheckedChange={(on) => { if (changing === null) onChange(type, on); }} className="mt-0.5" />
           </li>
         );
       })}

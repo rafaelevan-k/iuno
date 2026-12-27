@@ -20,13 +20,14 @@ import { StepActions } from "@/components/ui/step-actions";
 import { describeApiError, fieldErrorsOf, isOutdated } from "@/lib/api/errors";
 import { formatDate, fromJakartaInput, todayInJakarta } from "@/lib/format";
 import { useFinancialBaseline, useSaveFinancialBaseline } from "@/lib/queries/financial-baseline";
+import { useUnsavedChanges } from "@/lib/unsaved-changes";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 
 type AmountName = Exclude<keyof FinancialBaselineForm, "effectiveFrom">;
 type FormOutput = ReturnType<typeof FinancialBaselineFormSchema.parse>;
 type AmountField = { name: AmountName; label: string; hint: string; optional?: boolean };
 
-const SECTIONS: { title: string; fields: AmountField[] }[] = [
+export const BASELINE_SECTIONS: { title: string; fields: AmountField[] }[] = [
   {
     title: "Arus kas bulanan",
     fields: [
@@ -50,7 +51,7 @@ const SECTIONS: { title: string; fields: AmountField[] }[] = [
     ],
   },
 ];
-const AMOUNTS = SECTIONS.flatMap(({ fields }) => fields.map(({ name }) => name));
+const AMOUNTS = BASELINE_SECTIONS.flatMap(({ fields }) => fields.map(({ name }) => name));
 const FIELDS = [...AMOUNTS, "effectiveFrom"] as const;
 
 const EMPTY: FinancialBaselineForm = { monthlyIncome: "", monthlyExpenses: "", totalDebt: "", emergencyFundCurrent: "", emergencyFundTarget: "", investableBudget: "", liquidityNeed: "", effectiveFrom: "" };
@@ -100,6 +101,7 @@ type BaselineStepProps = {
   onBack: (() => void) | undefined;
   /** The baseline is on record; continue with the next step. */
   onSaved: () => void;
+  submitLabel?: string;
   secondaryAction?: React.ReactNode;
 };
 
@@ -113,12 +115,13 @@ export function BaselineStep(props: BaselineStepProps) {
   return <BaselineFields {...props} current={data} onReload={async () => (await refetch()).data} />;
 }
 
-function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secondaryAction, current, onReload }: BaselineStepProps & { current: FinancialBaseline | null; onReload: () => Promise<FinancialBaseline | null | undefined> }) {
+function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, submitLabel = "Simpan dan lanjutkan", secondaryAction, current, onReload }: BaselineStepProps & { current: FinancialBaseline | null; onReload: () => Promise<FinancialBaseline | null | undefined> }) {
   const save = useSaveFinancialBaseline();
   // The version that this form started from. A newer one from elsewhere must not be replaced unnoticed.
   const [basis, setBasis] = useState(current);
-  const { control, register, handleSubmit, getValues, setError, reset, formState: { errors } } = useForm<FinancialBaselineForm, unknown, FormOutput>({ defaultValues: draft ?? toForm(current), resolver });
+  const { control, register, handleSubmit, getValues, setError, reset, formState: { errors, isDirty } } = useForm<FinancialBaselineForm, unknown, FormOutput>({ defaultValues: draft ?? toForm(current), resolver });
   const keyFor = useIdempotencyKey();
+  useUnsavedChanges(isDirty);
 
   useEffect(() => () => {
     const typed = getValues();
@@ -149,7 +152,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secon
   return (
     <form noValidate className="grid gap-6" onSubmit={(event) => void handleSubmit(submit)(event)}>
       <p className="m-0 text-sm leading-relaxed text-muted-foreground">Semua nominal dalam Rupiah. Perkiraan sudah cukup, dan kamu bisa mengubahnya nanti. Isi 0 kalau memang tidak ada.</p>
-      {SECTIONS.map(({ title, fields }, index) => (
+      {BASELINE_SECTIONS.map(({ title, fields }, index) => (
         <fieldset key={title} className="m-0 grid min-w-0 gap-6 rounded-xl bg-card shadow-lit p-5 sm:p-6">
           <legend className="text-section font-strong tracking-title float-left w-full p-0">{title}</legend>
           {fields.map(({ name, ...field }) => (
@@ -164,7 +167,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secon
               )}
             />
           ))}
-          {index === SECTIONS.length - 1 && (
+          {index === BASELINE_SECTIONS.length - 1 && (
             <Field
               label="Berlaku sejak"
               optional
@@ -180,7 +183,7 @@ function BaselineFields({ draft, onLeave, pending, error, onBack, onSaved, secon
       <Summary control={control} />
       <StepActions pending={busy} error={save.error ? describeSaveError(save.error) : error} onBack={onBack}>
         {secondaryAction}
-        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : "Simpan dan lanjutkan"}</OnlineButton>
+        <OnlineButton type="submit" size="lg" disabled={busy}>{busy ? "Menyimpan…" : submitLabel}</OnlineButton>
       </StepActions>
     </form>
   );

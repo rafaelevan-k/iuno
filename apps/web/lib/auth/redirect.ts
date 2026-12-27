@@ -12,7 +12,7 @@ export function safeNext(value: unknown): string {
   return pathname + search + hash;
 }
 
-/** `expired` explains why the user has to sign in again. */
-export function loginPath(next: string = HOME, { expired = false } = {}): string {
-  return `/login?${new URLSearchParams({ next: safeNext(next), ...(expired ? { expired: "1" } : {}) })}`;
+/** `expired` and `again` explain why the user has to sign in once more. */
+export function loginPath(next: string = HOME, { expired = false, again = false } = {}): string {
+  return `/login?${new URLSearchParams({ next: safeNext(next), ...(expired ? { expired: "1" } : again ? { again: "1" } : {}) })}`;
 }

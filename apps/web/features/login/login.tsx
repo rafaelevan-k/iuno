@@ -26,10 +26,12 @@ type LoginProps = {
   /** Already checked by `safeNext`. */
   next: string;
   expired?: boolean;
+  /** The user is about to do something that needs a recent sign-in. */
+  again?: boolean;
   returnedError?: string | undefined;
 };
 
-export function Login({ next, expired = false, returnedError }: LoginProps) {
+export function Login({ next, expired = false, again = false, returnedError }: LoginProps) {
   const now = useNow();
   const options = useSignInOptions();
   const [twoFactor, setTwoFactor] = useState(false);
@@ -87,6 +89,7 @@ export function Login({ next, expired = false, returnedError }: LoginProps) {
             {creating && !twoFactor && <p className="m-0 text-sm leading-relaxed text-muted-foreground">Pakai email yang diatur sebagai pemilik Iuno. Akun hanya bisa dibuat sekali.</p>}
           </div>
           {expired && !twoFactor && error === null && <p role="status" className="m-0 rounded-md bg-warning/10 px-4 py-3 text-sm leading-relaxed">Sesimu sudah berakhir. Masuk lagi untuk melanjutkan.{unsent > 0 && ` ${unsent} perubahan yang belum terkirim masih aman di perangkat ini, dan dikirim setelah kamu masuk.`}</p>}
+          {again && !expired && !twoFactor && error === null && <p role="status" className="m-0 rounded-md bg-iuno-blue/10 px-4 py-3 text-sm leading-relaxed">Demi keamanan, masuk lagi dulu. Setelah itu kamu kembali ke halaman tadi.</p>}
           {error !== null && <p role="alert" className="m-0 rounded-md bg-negative/10 px-4 py-3 text-sm leading-relaxed">{error}</p>}
 
           {options.isPending && <LoginSkeleton />}

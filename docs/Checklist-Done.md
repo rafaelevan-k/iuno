@@ -16,7 +16,7 @@ Dokumen ini adalah handoff lintas sesi. Gunakan sebagai sumber status pekerjaan,
 ## Kondisi Proyek Saat Ini
 
 - Frontend Next.js berada di workspace `apps/web` dalam monorepo pnpm + Turborepo.
-- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, Assistant, dan Jurnal membaca API. Pengaturan dan Kesehatan sistem masih berisi contoh yang diberi label.
+- Dashboard, Portofolio, Jelajahi, Tujuan, Rekomendasi, Assistant, Jurnal, dan Pengaturan membaca API. Kesehatan sistem masih berisi contoh yang diberi label.
 - Backend Express sudah terhubung ke Supabase melalui repository Portofolio, lifecycle koneksi, graceful shutdown, dan identitas owner yang dikonfigurasi server. Autentikasi end-user, market data nyata, dan integrasi OpenAI belum tersedia.
 - Shared API contracts, DTO types, dan dokumen OpenAPI 3.1 tersedia di `packages/contracts`.
 - Supabase MCP dan runtime Express terverifikasi ke project `your-project-ref`; migration core serta perbaikan audit actor fallback sudah diterapkan dan CRUD read path berhasil diuji dari API lokal.
@@ -149,7 +149,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] CSV import: preview, mapping, validation, deduplication, commit, dan rollback (BE14, BE15), beserta halamannya (FE14).
 - [x] Assistant menjawab lewat API dengan bukti yang bisa dibuka; simulasinya sudah dihapus (BE35, FE26). Belum dicoba dengan penyedia AI sungguhan karena belum ada API key.
 - [~] Recommendation detail sudah memiliki struktur yang benar, tetapi belum berasal dari pipeline tervalidasi.
-- [~] Explore, Behavior, Settings, dan System Health masih menggunakan shared prototype pattern. Portfolio dan Goals sudah memakai data nyata (FE11).
+- [~] System Health masih menggunakan shared prototype pattern. Halaman lain sudah memakai data nyata.
 - [~] Tombol tambah/catat/filter/save/refresh sebagian besar belum memiliki handler atau persistensi.
 - [x] PWA manifest lengkap dan memenuhi kriteria pemasangan Chrome/Edge.
 - [x] PNG 192x192, 512x512, maskable 512x512, dan apple-touch-icon 180x180 tersedia.
@@ -198,11 +198,11 @@ Bagian ini tidak boleh dianggap production-ready.
 
 - [x] Pilih Better Auth/Auth.js/Clerk sesuai keputusan arsitektur. Better Auth.
 - [x] Buat halaman masuk.
-- [~] Buat passkey/OAuth flow. Halaman masuk selesai (FE05); mendaftarkan passkey menunggu FE35.
-- [~] Buat MFA optional flow. Halaman kode selesai (FE05); mengaktifkan TOTP menunggu FE35.
+- [x] Buat passkey/OAuth flow. Halaman masuk (FE05); passkey didaftarkan di `/settings/security` (FE35).
+- [x] Buat MFA optional flow. Halaman kode (FE05); TOTP dan kode cadangan diatur di `/settings/security` (FE35).
 - [x] Buat loading dan expired-session state.
 - [x] Lindungi seluruh route produk.
-- [ ] Buat session management UI.
+- [x] Buat session management UI. Ada di `/settings/security` (FE35).
 - [x] Pastikan token jangka panjang/API key tidak disimpan di browser.
 
 ### C4. Onboarding Production Flow — P0
@@ -212,7 +212,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Wajibkan privacy notice dan disclaimer sebelum lanjut (BE12, FE07).
 - [ ] Tambahkan pemilihan currency IDR dan timezone Asia/Jakarta.
 - [x] Implementasikan financial baseline lengkap: income, expense, debt, emergency fund, budget, dan liquidity need (BE09, FE08).
-- [~] Tampilkan effective date dan histori perubahan baseline. Tanggal berlaku ada di onboarding (FE08); histori di FE35.
+- [x] Tampilkan effective date dan histori perubahan baseline. Ada di `/settings/finances` (FE08, FE35).
 - [x] Implementasikan risk questionnaire lengkap (BE10, FE09).
 - [x] Hitung capacity, willingness, knowledge, loss tolerance, dan horizon secara terpisah.
 - [x] Gunakan nilai terendah capacity/willingness sebagai default risk limit.
@@ -311,10 +311,10 @@ Bagian ini tidak boleh dianggap production-ready.
 
 ### C12. Settings, Privacy, dan Account Control — P0/P1
 
-- [ ] Implementasikan profile settings dan histori versi.
+- [x] Implementasikan profile settings dan histori versi (FE35).
 - [~] Implementasikan privacy consent settings. API selesai (BE12); halaman di FE36.
-- [ ] Implementasikan data-source settings.
-- [ ] Implementasikan AI monthly budget dan usage limit UI.
+- [x] Implementasikan data-source settings. Ada di `/settings/data-sources` (FE35).
+- [x] Implementasikan AI monthly budget dan usage limit UI. Ada di `/settings/ai` (FE35).
 - [x] Implementasikan notification preferences. Ada di `/settings/notifications`; aturannya di `docs/notifications.md`.
 - [~] Implementasikan JSON/CSV export request flow. API selesai (BE40, `docs/export.md`); halaman di FE36.
 - [~] Implementasikan account deletion dengan re-auth dan grace period. API selesai (BE41, `docs/account-deletion.md`); halaman di FE36.

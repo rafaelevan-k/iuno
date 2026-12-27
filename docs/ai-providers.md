@@ -17,7 +17,7 @@ Iuno bisa memakai model dari OpenAI, Anthropic, Google Gemini, dan server lain y
 
    Perintah pertama memakai saldo penyedia, paling banyak sebesar `--limit` dalam rupiah. Untuk mencoba key dengan satu kasus saja, tambahkan `--only` dengan nama kasusnya.
 3. Nyalakan ulang API, atau bangun dan rilis ulang kalau sudah di server.
-4. Setujui pemrosesan oleh penyedia itu, lalu pilih modelnya. Halamannya dibuat di FE35; sampai saat itu lewat `POST /v1/consents` dan `PUT /v1/settings`.
+4. Buka **Pengaturan > AI** (`/settings/ai`), lalu pilih modelnya. Iuno meminta persetujuanmu dulu kalau penyedianya baru.
 
 | Penyedia | Variabel key | Model bawaan |
 |---|---|---|

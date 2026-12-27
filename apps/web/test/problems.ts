@@ -27,6 +27,14 @@ export function rejectMissingKey(request: Request): Response | null {
     : invalid(request, [{ path: ["headers", "idempotency-key"], code: "invalid_format", message: "A UUID is required" }]);
 }
 
+/** One page of `items`, as given; the cursor is the place of the next one. */
+export function pageOf<Item>(request: Request, items: readonly Item[]) {
+  const query = new URL(request.url).searchParams;
+  const [start, limit] = [Number(query.get("cursor") ?? 0), Number(query.get("limit") ?? 20)];
+  const hasNextPage = items.length > start + limit;
+  return { items: items.slice(start, start + limit), pageInfo: { hasNextPage, nextCursor: hasNextPage ? String(start + limit) : null } };
+}
+
 type Issue = { path: PropertyKey[]; code?: string | undefined; message: string };
 type BodySchema<Output> = { safeParse: (value: unknown) => { success: true; data: Output } | { success: false; error: { issues: Issue[] } } };
 

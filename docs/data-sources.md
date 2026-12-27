@@ -1,6 +1,6 @@
 # Sumber data pasar
 
-Dari mana harga dan indikator di Iuno berasal, mana yang bisa diambil otomatis, dan apa yang terjadi kalau sumbernya bermasalah. Pemeriksaan harga itu sendiri dijelaskan di [prices.md](prices.md).
+Dari mana harga dan indikator di Iuno berasal, mana yang bisa diambil otomatis, dan apa yang terjadi kalau sumbernya bermasalah. Pemeriksaan harga itu sendiri dijelaskan di [prices.md](prices.md). Keadaannya terlihat di **Pengaturan > Sumber data** (`/settings/data-sources`), tempat indikator juga dicatat.
 
 Diperiksa terakhir: 23 Desember 2026. Ketentuan sumber bisa berubah, jadi baca lagi sebelum menambah pengambilan otomatis.
 

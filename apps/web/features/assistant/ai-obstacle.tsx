@@ -1,4 +1,5 @@
 import type { AiObstacle as Obstacle, AiUsage } from "@iuno/contracts";
+import Link from "next/link";
 import { useId } from "react";
 import { Money } from "@/components/data/values";
 import { Icon } from "@/components/icons";
@@ -9,7 +10,8 @@ import { describeApiError } from "@/lib/api/errors";
 import type { LegalDocument } from "@/lib/legal-documents";
 import { showsItself, useRecordConsent } from "@/lib/queries/ai";
 import { useConsents } from "@/lib/queries/onboarding";
-import { useSettings, useTurnOnAi } from "@/lib/queries/settings";
+import { useSaveSettings, useSettings } from "@/lib/queries/settings";
+import { AI_SETTINGS_PAGE } from "@/lib/settings-address";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 
 type ObstacleProps = { usage: AiUsage; privacyNotice: LegalDocument; /** AI can be asked from now on. */ onSolved: () => void };
@@ -21,7 +23,7 @@ export function AiObstacle(props: ObstacleProps) {
     case null: return null;
     case "no_consent": return <MissingConsent {...props} />;
     case "turned_off": return <TurnedOff onSolved={props.onSolved} />;
-    case "budget_used_up": return <Notice title="Budget AI bulan ini habis">Sisanya <Money value={budget.remaining} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} />, kurang untuk satu pertanyaan lagi. Budget dihitung ulang mulai tanggal 1 bulan depan. Percakapan sebelumnya tetap bisa dibaca.</Notice>;
+    case "budget_used_up": return <Notice title="Budget AI bulan ini habis">Sisanya <Money value={budget.remaining} fractionDigits={0} /> dari <Money value={budget.limit} fractionDigits={0} />, kurang untuk satu pertanyaan lagi. Budget dihitung ulang mulai tanggal 1 bulan depan, atau <Link href={AI_SETTINGS_PAGE} className="text-iuno-blue-soft underline-offset-4 hover:underline">naikkan budgetnya di pengaturan</Link>. Percakapan sebelumnya tetap bisa dibaca.</Notice>;
     default: return <Notice title="Assistant belum bisa menjawab">{SERVER_PROBLEMS[obstacle]}</Notice>;
   }
 }
@@ -76,7 +78,7 @@ function MissingConsent({ privacyNotice, onSolved }: ObstacleProps) {
 
 function TurnedOff({ onSolved }: Pick<ObstacleProps, "onSolved">) {
   const { data: settings, error, isFetching, refetch } = useSettings();
-  const turnOn = useTurnOnAi();
+  const turnOn = useSaveSettings();
   const keyFor = useIdempotencyKey();
   return (
     <Notice title="AI sedang kamu matikan">
@@ -84,7 +86,7 @@ function TurnedOff({ onSolved }: Pick<ObstacleProps, "onSolved">) {
       <Failure error={turnOn.error ?? (settings === undefined ? error : null)} />
       {settings === undefined && error !== null
         ? <Button variant="secondary" disabled={isFetching} onClick={() => void refetch()}>Coba lagi</Button>
-        : <OnlineButton disabled={settings === undefined || turnOn.isPending} onClick={() => { if (settings) void turnOn.mutateAsync({ settings, idempotencyKey: keyFor({ turnOn: settings.version }) }).then(onSolved, showsItself); }}>{turnOn.isPending ? "Menyalakan…" : "Nyalakan AI"}</OnlineButton>}
+        : <OnlineButton disabled={settings === undefined || turnOn.isPending} onClick={() => { if (settings) void turnOn.mutateAsync({ settings, changes: { aiEnabled: true }, idempotencyKey: keyFor({ turnOn: settings.version }) }).then(onSolved, showsItself); }}>{turnOn.isPending ? "Menyalakan…" : "Nyalakan AI"}</OnlineButton>}
     </Notice>
   );
 }
