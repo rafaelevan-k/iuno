@@ -6,6 +6,8 @@
   "scripts": {
     "e2e": "playwright test",
     "lint": "eslint .",
+    "release:rehearse": "tsx release/rehearse.ts",
+    "smoke": "tsx release/smoke.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
