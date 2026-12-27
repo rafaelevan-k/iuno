@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
+import { formatDateTime } from "@/lib/format";
 import { expectNoAxeViolations } from "@/test/axe";
 import { shiftDate } from "@/test/dates";
 import { scenarios } from "@/test/handlers";
@@ -60,9 +61,9 @@ const purchase: Partial<Recommendation> = {
   confidence: { level: "medium", reasons: [{ code: "score_incomplete", text: "Sebagian data tidak ada.", factIds: [] }] },
   reviewOn: shiftDate(30), freshUntil: `${shiftDate(3)}T10:00:00.000Z`, pricesFrom: { oldest: "2026-12-20T10:00:00.000Z", newest: asOf },
   candidates: [
-    { instrument: OTHER, eligible: true, reasons: [], score: score(2, "61") },
-    { instrument: RISKY, eligible: false, score: null, reasons: [{ code: "risk_above_limit", actual: "7", limit: "5", text: "Tingkat risikonya 7, di atas batasmu 5." }, { code: "no_price", actual: "none", limit: null, text: "Harganya belum ada." }] },
-    { instrument: FUND, eligible: true, reasons: [], score: score(1, "72.5432") },
+    { instrument: OTHER, eligible: true, reasons: [], terms: { minimumPurchase: "100000", lotSize: "0.0001", price: { unitPrice: "1023.4567", asOf, source: "manual" } }, score: score(2, "61") },
+    { instrument: RISKY, eligible: false, score: null, terms: { minimumPurchase: null, lotSize: "100", price: null }, reasons: [{ code: "risk_above_limit", actual: "7", limit: "5", text: "Tingkat risikonya 7, di atas batasmu 5." }, { code: "no_price", actual: "none", limit: null, text: "Harganya belum ada." }] },
+    { instrument: FUND, eligible: true, reasons: [], terms: { minimumPurchase: "10000", lotSize: "0.0001", price: { unitPrice: "1523.4567", asOf, source: "manual" } }, score: score(1, "72.5432") },
   ],
   facts,
   versions: { model: null, prompt: null, answer: null, validator: null, policy: "policy-v1", formula: "decision-v1+score-v1", schema: "recommendation-v1", snapshot: "snapshot-v1" },
@@ -168,6 +169,21 @@ describe("a recommendation", () => {
     expect(within(rejected).getByRole("link", { name: "Saham Agresif" })).toBeVisible();
     expect(rejected).toHaveTextContent("Tingkat risikonya 7, di atas batasmu 5.");
     expect(rejected).toHaveTextContent("Harganya belum ada.");
+  });
+
+  it("tells of every candidate what the smallest purchase takes, and how old its price is", async () => {
+    const { user } = await open(purchase);
+    const candidates = section("Kandidat yang diperiksa");
+    const [first] = within(candidates).getAllByText(/^Pembelian terkecil/);
+    expect(first).toHaveTextContent("Pembelian terkecil Rp 10.000, kelipatan 0,0001 unit. Harga Rp 1.523,4567 per");
+    expect(first).toHaveTextContent(formatDateTime(asOf)!);
+    await user.click(within(candidates).getByText("1 kandidat tidak lolos"));
+    expect(within(candidates).getByRole("list", { name: "Kandidat yang tidak lolos" })).toHaveTextContent("Pembelian terkecil belum diketahui, kelipatan 100 unit. Harga belum ada.");
+  });
+
+  it("opens the reasons by itself when data is missing, because completing it is the way forward", async () => {
+    await open({ ...purchase, action: "INSUFFICIENT_DATA", candidates: [purchase.candidates![1]!] });
+    expect(within(section("Kandidat yang diperiksa")).getByText("Harganya belum ada.")).toBeVisible();
   });
 
   it("says when nothing was let through, and when there was nothing to judge", async () => {

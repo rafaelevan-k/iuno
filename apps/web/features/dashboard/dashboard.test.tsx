@@ -95,6 +95,7 @@ describe("the dashboard", () => {
     expect(within(await section("Kepemilikan")).getByRole("link", { name: "Test Money Market Fund" })).toHaveAttribute("href", `/portfolio#instrument-${moneyMarketFund.id}`);
     expect(await section("Tujuan utama")).toHaveTextContent(/Dana pendidikan25% terkumpulRp\s3\.000\.000 dari Rp\s12\.000\.000/);
     expect(await section("Setoran rutin")).toHaveTextContent(/Rp\s500\.000dari budget Rp\s200\.000 bulan ini/);
+    expect(await section("Rekomendasi terakhir")).toHaveTextContent("Tidak memakai harga");
     expect(await section("Rekomendasi terakhir")).toHaveTextContent("Kamu belum mencatat keputusan.");
     expect(container.querySelector("mark")).toBeNull();
     await expectNoAxeViolations(container);

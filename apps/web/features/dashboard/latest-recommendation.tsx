@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ACTIONS } from "@/features/recommendations/actions";
 import { DECISIONS } from "@/features/recommendations/decision-texts";
+import { PriceAge } from "@/features/recommendations/price-age";
 import { HISTORY_PAGE, recommendationPage, REQUEST_PAGE } from "@/features/recommendations/request-address";
 import { formatAge, formatDate, todayInJakarta } from "@/lib/format";
 import { useAmountsHidden } from "@/lib/hidden-amounts";
@@ -41,6 +42,7 @@ function RecommendationCard({ item }: { item: RecommendationListItem }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><Badge variant={tone}><Icon name={icon} />{label}</Badge><span className="text-xs text-muted-foreground">{formatAge(item.createdAt)}, <DateTime value={item.createdAt} /></span></div>
         <h3 className="m-0 mt-1 text-page font-strong tracking-title text-balance wrap-anywhere">{hidden ? meaning : item.summary}</h3>
         {!hidden && <p className="m-0 max-w-[62ch] text-sm text-muted-foreground">{meaning}</p>}
+        <p className="m-0 text-sm text-muted-foreground"><PriceAge item={item} /></p>
         <LastDecision recommendationId={item.id} />
         <Button asChild variant="secondary" className="mt-3 justify-self-start"><Link href={recommendationPage(item.id)}>Buka rekomendasi</Link></Button>
       </div>

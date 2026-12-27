@@ -151,6 +151,13 @@ export const RecommendationCandidateSchema = z.strictObject({
   eligible: z.boolean(),
   /** Everything that rules it out; empty when it was let through. */
   reasons: z.array(z.strictObject({ code: z.string(), actual: z.string(), limit: z.string().nullable(), text: z.string() })),
+  /** What it took to buy it at that moment; null for what was not known. */
+  terms: z.strictObject({
+    /** Least money for one purchase, before fees. */
+    minimumPurchase: MoneyAmountSchema.nullable(),
+    lotSize: QuantityAmountSchema.nullable(),
+    price: z.strictObject({ unitPrice: UnitPriceSchema, asOf: z.iso.datetime(), source: z.string() }).nullable(),
+  }),
   /** Null for what was ruled out: a score never makes up for a limit. */
   score: CandidateScoreSchema.nullable(),
 });
@@ -258,6 +265,9 @@ export const RecommendationListItemSchema = z.strictObject({
   amount: MoneyAmountSchema,
   investableCash: MoneyAmountSchema,
   remainingCash: MoneyAmountSchema,
+  /** As in the recommendation itself. */
+  pricesFrom: RecommendationSchema.shape.pricesFrom,
+  freshUntil: RecommendationSchema.shape.freshUntil,
 });
 export type RecommendationListItem = z.infer<typeof RecommendationListItemSchema>;
 

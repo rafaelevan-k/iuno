@@ -32,6 +32,8 @@ import type {
   UserSettingsRepository,
 } from "@iuno/db";
 import { wholeMonthsUntil } from "@iuno/domain/goals";
+import { calculateSmallestPurchase } from "@iuno/domain/instruments";
+import type { SnapshotCandidate } from "@iuno/domain/recommendation";
 import { z } from "zod";
 
 import { listSignalsInForce } from "../behavior/in-force.js";
@@ -70,6 +72,9 @@ const toEvent = ({ type, sequence, createdAt, stage, reason, recommendationId }:
 const toJob = ({ id, status, requestedAt, completedAt }: RecommendationRequestRow, recommendationId: string | null, events: readonly RecommendationJobEventRow[]): RecommendationJob =>
   ({ id, status: status as RecommendationJob["status"], requestedAt: requestedAt.toISOString(), completedAt: completedAt?.toISOString() ?? null, recommendationId, events: events.map(toEvent) });
 
+const toPricesFrom = ({ dataAsOfOldest: oldest, dataAsOfNewest: newest }: Pick<RecommendationListRow, "dataAsOfOldest" | "dataAsOfNewest">): Recommendation["pricesFrom"] =>
+  oldest === null || newest === null ? null : { oldest: oldest.toISOString(), newest: newest.toISOString() };
+
 const toListItem = (row: RecommendationListRow): RecommendationListItem => ({
   id: row.id,
   jobId: row.requestId,
@@ -81,9 +86,23 @@ const toListItem = (row: RecommendationListRow): RecommendationListItem => ({
   amount: canonicalMoney(row.budgetAmount),
   investableCash: canonicalMoney(row.investableCash),
   remainingCash: canonicalMoney(row.unallocatedCash),
+  pricesFrom: toPricesFrom(row),
+  freshUntil: row.freshUntil,
 });
 
-function toRecommendation({ recommendation: row, request, goalName, candidates, allocations, facts }: RecommendationDetailRow, signalsInForce: readonly Readonly<{ id: string }>[]): Recommendation {
+/** Read from what was judged, because the catalog and its prices go on. */
+function toTerms(candidate: SnapshotCandidate | undefined): Recommendation["candidates"][number]["terms"] {
+  if (candidate === undefined) return { minimumPurchase: null, lotSize: null, price: null };
+  const { assetClass, price, facts: { minimumOrder, lotSize, faceValue, fees } } = candidate;
+  const smallest = price === null || minimumOrder === null || lotSize === null || fees === null ? null : calculateSmallestPurchase({ assetClass, minimumOrder, lotSize, faceValue, buyFee: fees.buy }, price.unitPrice);
+  return {
+    minimumPurchase: smallest && moneyFromMinor(smallest.grossMinor),
+    lotSize: lotSize === null ? null : quantityFromMicros(quantityToMicros(lotSize)),
+    price: price && { unitPrice: formatUnitPrice(parseUnitPrice(price.unitPrice)), asOf: price.asOf, source: price.source },
+  };
+}
+
+function toRecommendation({ recommendation: row, request, goalName, candidates, allocations, facts, known }: RecommendationDetailRow, signalsInForce: readonly Readonly<{ id: string }>[]): Recommendation {
   const explanation = StoredExplanationSchema.parse(row.explanation);
   const { assetClasses, instrumentIds, excludedInstrumentIds, maxRiskLevel, committedPurchases } = request.constraints as StoredConstraints;
   const toInstrument = ({ id, assetClass, symbol, name }: RecommendationDetailRow["candidates"][number]["instrument"]): RecommendedInstrument => ({ id, assetClass: assetClass as AssetClass, symbol, name });
@@ -137,11 +156,12 @@ function toRecommendation({ recommendation: row, request, goalName, candidates, 
     pausedUntil: pauseOf(explanation, signalsInForce, new Date()),
     reviewOn: explanation.reviewOn,
     freshUntil: explanation.freshUntil,
-    pricesFrom: row.dataAsOfOldest === null || row.dataAsOfNewest === null ? null : { oldest: row.dataAsOfOldest.toISOString(), newest: row.dataAsOfNewest.toISOString() },
+    pricesFrom: toPricesFrom(row),
     candidates: candidates.map(({ instrument, eligible, reasons, metrics, totalScore }) => ({
       instrument: toInstrument(instrument),
       eligible,
       reasons: StoredReasonsSchema.parse(reasons),
+      terms: toTerms(known[instrument.id] as SnapshotCandidate | undefined),
       score: totalScore === null ? null : CandidateScoreSchema.parse(metrics),
     })),
     facts: facts.map(({ id, factType, subject, numericValue, textValue, unit, instrumentId, asOf, receivedAt, formulaVersion, source }) => ({

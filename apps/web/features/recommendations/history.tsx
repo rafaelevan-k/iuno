@@ -23,6 +23,7 @@ import { useFocusAfterRender } from "@/lib/use-focus-after-render";
 import { cn } from "@/lib/utils";
 import { ACTIONS } from "./actions";
 import { readHistoryFilter, writeHistoryFilter } from "./history-filter";
+import { PriceAge } from "./price-age";
 import { recommendationPage, REQUEST_PAGE } from "./request-address";
 
 const ALL = "all";
@@ -43,6 +44,7 @@ function Item({ item }: { item: RecommendationListItem }) {
           <span>Diajukan <Money value={item.amount} /></span>
           <span>Sisa kas <Money value={item.remainingCash} /></span>
           <span>Keyakinan {CONFIDENCE_LABELS[item.confidence].toLowerCase()}</span>
+          <PriceAge item={item} />
         </p>
       </div>
       <Icon name="chevron" className="mt-3 hidden size-4 shrink-0 text-muted-foreground transition-transform duration-(--duration-slow) group-hover:translate-x-1 sm:block" />

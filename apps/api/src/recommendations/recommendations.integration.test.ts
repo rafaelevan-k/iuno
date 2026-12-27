@@ -111,6 +111,9 @@ describe("recommendations", () => {
       expect(recommendation.summary).toBe("Pertimbangkan membeli Obligasi Prima senilai Rp160.000.");
       expect(recommendation.alternatives.map(({ instrument }) => instrument.id)).toEqual([other.id]);
       expect(recommendation.candidates.find(({ instrument }) => instrument.id === risky.id)).toMatchObject({ eligible: false, score: null, reasons: [{ code: "risk_above_limit", actual: "7", limit: "4", text: "Tingkat risikonya 7, di atas batasmu 4." }] });
+      const price = recommendation.facts.find(({ type, instrumentId }) => type === "unit_price" && instrumentId === best.id)!;
+      expect(recommendation.candidates.map(({ terms }) => terms)).toEqual(recommendation.candidates.map(() => ({ minimumPurchase: "10000", lotSize: "0.0001", price: { unitPrice: "1500", asOf: expect.any(String), source: "test" } })));
+      expect(recommendation.candidates.find(({ instrument }) => instrument.id === best.id)!.terms.price!.asOf).toBe(price.asOf);
       expect(textOf(recommendation.reasons, "purchase")).toBe("Obligasi Prima: perkiraan 106,6666 unit senilai Rp160.000. Reksa dana obligasi sekarang 0% dari portofoliomu, sedangkan targetnya 100%. Nominalnya tidak lebih besar karena porsi kelas asetnya akan melewati batasmu.");
       expect(textOf(recommendation.reasons, "remaining_cash")).toBe("Sisa Rp40.000 tetap disimpan.");
       expect(codes(recommendation.assumptions)).toContain("default_limits");
@@ -119,7 +122,6 @@ describe("recommendations", () => {
       expect(recommendation.pricesFrom).not.toBeNull();
       expect(recommendation.reviewOn).toBe(inMonths(3));
       // The price behind a claim can be found again, with its source.
-      const price = recommendation.facts.find(({ type, instrumentId }) => type === "unit_price" && instrumentId === best.id)!;
       expect(price).toMatchObject({ value: "1500", unit: "idr", source: "test" });
       expect(recommendation.reasons[0]!.factIds).toContain(price.id);
     });
@@ -182,6 +184,10 @@ describe("recommendations", () => {
       expect(recommendation).toMatchObject({ action: "INSUFFICIENT_DATA", purchases: [], alternatives: [], pricesFrom: null, freshUntil: null, confidence: { level: "low" } });
       expect(textOf(recommendation.reasons, "unjudged")).toMatch(/Obligasi (Tanpa Harga|Belum Diperiksa) dan Obligasi/);
       expect(codes(recommendation.invalidationTriggers)).toContain("data_completed");
+      expect(new Map(recommendation.candidates.map(({ instrument, terms }) => [instrument.name, terms]))).toEqual(new Map([
+        ["Obligasi Tanpa Harga", { minimumPurchase: null, lotSize: "0.0001", price: null }],
+        ["Obligasi Belum Diperiksa", { minimumPurchase: null, lotSize: null, price: null }],
+      ]));
     });
 
     it("says so as well when the catalog has nothing to judge", async () => {
@@ -364,9 +370,9 @@ describe("recommendations", () => {
 
       const first = await list("?limit=2");
       expect(first.items.map(({ id }) => id)).toEqual([held.id, bought.id]);
-      expect(first.items[1]).toMatchObject({ action: "CONSIDER_BUY", summary: bought.summary, amount: "200000", investableCash: "200000", remainingCash: "40000", goal: null, confidence: "high" });
+      expect(first.items[1]).toMatchObject({ action: "CONSIDER_BUY", summary: bought.summary, amount: "200000", investableCash: "200000", remainingCash: "40000", goal: null, confidence: "high", pricesFrom: bought.pricesFrom, freshUntil: bought.freshUntil });
       const second = await list(`?limit=2&cursor=${first.pageInfo.nextCursor}`);
-      expect(second).toMatchObject({ items: [{ id: none.id }], pageInfo: { hasNextPage: false, nextCursor: null } });
+      expect(second).toMatchObject({ items: [{ id: none.id, pricesFrom: null, freshUntil: null }], pageInfo: { hasNextPage: false, nextCursor: null } });
       expect((await list("?action=HOLD")).items.map(({ id }) => id)).toEqual([held.id]);
       await browser(app).get("/v1/recommendations?cursor=nonsense").expect(400);
       await browser(app).get("/v1/recommendations?action=BUY").expect(400);
