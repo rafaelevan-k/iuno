@@ -72,7 +72,7 @@ export function RisingMoon({ share, className }: MoonProps) {
   const id = useId();
   return (
     <span aria-hidden="true" className={cn("relative block shrink-0", className)}>
-      <span className="absolute -inset-[60%] rounded-full bg-[radial-gradient(closest-side,var(--color-moonlight),transparent)]" style={{ opacity: 0.03 + 0.22 * lit }} />
+      <span className="pointer-events-none absolute -inset-[60%] rounded-full bg-[radial-gradient(closest-side,var(--color-moonlight),transparent)]" style={{ opacity: 0.03 + 0.22 * lit }} />
       <svg viewBox="0 0 100 100" className="relative block w-full">
         <defs>
           <radialGradient id={`${id}-light`} cx="0.42" cy="0.7" r="0.75"><stop stopColor="var(--color-moon-halo)" /><stop offset="0.65" stopColor="var(--color-moonlight)" /><stop offset="1" stopColor="var(--color-moonlight-shade)" /></radialGradient>
