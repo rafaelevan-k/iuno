@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,6 +39,8 @@ function findFreePort(): Promise<number> {
  */
 export async function createTestDatabaseServer(): Promise<TestDatabaseServer> {
   const directory = await mkdtemp(join(tmpdir(), "iuno-postgres-"));
+  // PostgreSQL refuses to run as root, so in a container the library runs it as another user, who has to write here.
+  if (process.getuid?.() === 0) await chmod(directory, 0o777);
   const port = await findFreePort();
   const server = new EmbeddedPostgres({
     databaseDir: join(directory, "data"),

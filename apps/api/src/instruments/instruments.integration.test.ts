@@ -93,6 +93,9 @@ describe("instrument catalog API", () => {
   const priceAt = (instrumentId: string, unitPrice: string, day: string, qualityStatus = "valid") =>
     seedMarketSnapshot(database.db, instrumentId, { unitPrice, asOf: new Date(`${day}T10:00:00.000Z`), qualityStatus });
 
+  /** Prices get old, so a day that is written down here would only work for a while. */
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
   it("stores verified facts and gives them back", async () => {
     const response = await send("post", INSTRUMENTS, { ...share, ...VERIFIED }).expect(201);
     const created = InstrumentSchema.parse(response.body);
@@ -106,7 +109,7 @@ describe("instrument catalog API", () => {
     expect(response.headers).toMatchObject({ etag: '"1"', location: `${INSTRUMENTS}/${created.id}` });
     expect(await read(created.id)).toEqual(created);
 
-    await priceAt(created.id, "4825", "2026-12-20");
+    await priceAt(created.id, "4825", daysAgo(2));
     expect(await read(created.id)).toMatchObject({ minimumPurchase: "482500", price: { unitPrice: "4825", quality: "valid", source: "test" } });
   });
 
@@ -175,9 +178,9 @@ describe("instrument catalog API", () => {
     const suspended = await create({ ...share, ...VERIFIED, name: "Saham Beku", symbol: "BEKU" });
     await send("patch", `${INSTRUMENTS}/${suspended.id}`, { status: "suspended" }).expect(200);
     await seedInstrument(database.db, { name: "Belum diperiksa" });
-    await priceAt(stock.id, "500", "2026-12-20");
-    await priceAt(stock.id, "9", "2026-12-21", "invalid");
-    await priceAt(money.id, "1523.4567", "2026-12-01", "stale");
+    await priceAt(stock.id, "500", daysAgo(2));
+    await priceAt(stock.id, "9", daysAgo(1), "invalid");
+    await priceAt(money.id, "1523.4567", daysAgo(20), "stale");
 
     expect(await names("")).toEqual(["Belum diperiksa", "Iuno Nusantara", "Iuno Pasar Uang", "Iuno Pasar Uang Plus"]);
     expect(await names("status=all&assetClass=equity")).toEqual(["Iuno Nusantara", "Saham Beku"]);
