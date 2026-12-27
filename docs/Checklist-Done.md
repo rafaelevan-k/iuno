@@ -462,7 +462,7 @@ Bagian ini tidak boleh dianggap production-ready.
 ### D6. Security, Privacy, dan Compliance
 
 - [x] Buat threat model, termasuk prompt injection dari sumber eksternal. `docs/threat-model.md`; setiap ancaman tinggi menyebut test-nya, dan sebuah test memastikan test itu ada.
-- [~] Terapkan encryption in transit dan at rest. Koneksi ke database di komputer lain ditolak tanpa enkripsi, dan jurnal, percakapan, serta ekspor terenkripsi di database. HTTPS dan enkripsi disk di hosting diperiksa saat deployment.
+- [~] Terapkan encryption in transit dan at rest. Koneksi ke database di komputer lain ditolak tanpa enkripsi, dan jurnal, percakapan, serta ekspor terenkripsi di database. Uji asap memeriksa HTTPS dan HSTS setelah setiap rilis (`docs/deployment.md`); enkripsi disk di Supabase diperiksa saat project-nya disiapkan.
 - [x] Terapkan field-level encryption untuk catatan sangat sensitif. Jurnal (`docs/journal.md`) dan percakapan Assistant (`docs/assistant.md`).
 - [~] Terapkan least-privilege DB roles. Role untuk API dan job sudah ada dan dipakai semua test; database yang sudah dipakai belum dialihkan, langkahnya di `docs/database-roles.md`.
 - [x] Review RLS sebagai defense-in-depth. Setiap tabel punya policy untuk role API dan job, dan API hanya mencapai baris pengguna yang sedang masuk.

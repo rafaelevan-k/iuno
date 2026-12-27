@@ -1,0 +1,74 @@
+name: Release
+
+# Only by hand. What has to exist before the first time, and the way back: docs/deployment.md
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to
+        type: choice
+        options: [preview, production]
+        default: preview
+
+permissions:
+  contents: read
+  # To see whether CI passed.
+  actions: read
+
+concurrency:
+  group: release-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release to ${{ inputs.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Has its own secrets and addresses, so a preview cannot reach production.
+    environment: ${{ inputs.target }}
+    env:
+      TARGET: ${{ inputs.target }}
+      WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Only release to production what is on main and passed CI
+        if: inputs.target == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start this from main"; exit 1; }
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          [ "$passed" -gt 0 ] || { echo "::error::CI has not passed for $GITHUB_SHA"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # First, because the version that still runs works with the new tables, but the new one not with the old tables.
+      - name: Migrate the database
+        run: pnpm db:migrate
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+      - name: Release the API
+        run: .github/scripts/deploy.sh "$API_ORIGIN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+      - name: Wait for the API, before a web app relies on it
+        run: curl --silent --show-error --fail --retry 5 --retry-all-errors --max-time 30 "$API_ORIGIN/v1/ready"
+      - name: Release the web app
+        run: .github/scripts/deploy.sh "$WEB_ORIGIN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
+      - name: Smoke test
+        run: pnpm smoke "$WEB_ORIGIN" "$API_ORIGIN" "$GITHUB_SHA"
+      - name: Say how to go back
+        if: failure()
+        run: echo "::error::The release did not finish. How to go back is in docs/deployment.md, under Rollback."

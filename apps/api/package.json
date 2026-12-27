@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./testing/release": "./src/testing/release.ts",
     "./testing/stack": "./src/testing/stack/stack.ts"
   },
   "scripts": {

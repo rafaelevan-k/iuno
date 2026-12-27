@@ -91,6 +91,16 @@ sebelum `pnpm dev` atau `pnpm build`.
 Halaman produk baru harus ditambahkan ke `matcher` di `apps/web/proxy.ts`; test
 akan gagal bila terlewat.
 
+## Deployment
+
+Web dan API siap untuk Vercel sebagai dua project. Variabel, langkah rilis, uji asap,
+dan rollback ada di [docs/deployment.md](docs/deployment.md). Untuk mencoba semuanya di
+komputer sendiri, tanpa layanan luar:
+
+```bash
+pnpm release:rehearse
+```
+
 ## Kunci jurnal dan percakapan
 
 Isi jurnal dan percakapan dengan Assistant dienkripsi dengan

@@ -1,11 +1,10 @@
-import { createHash, createHmac } from "node:crypto";
-
 import { readApiConfig } from "@iuno/config";
 import { PROBLEM_CODES } from "@iuno/contracts";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app.js";
+import { signLikeQStash } from "../testing/qstash-stub.js";
 import { createJobWorkerRouter, createQStashDispatcher, RUN_PATH, TICK_PATH } from "./qstash.js";
 
 const JOB_ID = "8859f13a-4be4-4260-baae-d45f1b1ec37e";
@@ -22,17 +21,7 @@ const config = readApiConfig({
 if (config.jobs.driver !== "qstash") throw new Error("Expected the QStash driver");
 const qstash = config.jobs;
 
-const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-/** Signs like QStash does: an HS256 token that covers the address and the text. */
-function sign(body: string, { path = RUN_PATH, key = "current-test-key", ageSeconds = 0 } = {}) {
-  const now = Math.floor(Date.now() / 1_000) - ageSeconds;
-  const content = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
-    iss: "Upstash", sub: `${WORKER_URL}${path}`, iat: now, nbf: now, exp: now + 300, jti: "jwt_test",
-    body: createHash("sha256").update(body).digest("base64url"),
-  })}`;
-  return `${content}.${createHmac("sha256", key).update(content).digest("base64url")}`;
-}
+const sign = (body: string, { path = RUN_PATH, key = "current-test-key", ageSeconds = 0 } = {}) => signLikeQStash(body, { url: `${WORKER_URL}${path}`, key, ageSeconds });
 
 describe("job worker endpoints", () => {
   const start = () => {
