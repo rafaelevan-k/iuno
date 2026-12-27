@@ -424,6 +424,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Implementasikan stale data gate.
 - [x] Implementasikan emergency-fund dan cash-buffer gate.
 - [x] Implementasikan versioned scoring policy. Aturannya di `docs/scoring.md`.
+- [x] Uji bobotnya dengan backtest walk-forward yang menolak data masa depan. Cara dan hasilnya di `docs/backtest.md`; harga tercatatnya belum cukup untuk mengusulkan bobot baru.
 - [x] Implementasikan nominal optimizer dengan min subscription/lot, fee, exposure, dan cash buffer. Aturannya di `docs/allocation.md`.
 - [x] Pastikan total allocation tidak melebihi investable cash.
 - [x] Hasilkan HOLD/ACCUMULATE_CASH saat tidak ada solusi feasible.

@@ -59,6 +59,7 @@ export {
   type CorporateActionRecord,
 } from "./corporate-actions.js";
 export type { CorporateActionRow } from "./corporate-action-queries.js";
+export { readMarketHistory, type MarketHistory } from "./market-history.js";
 export {
   PriceRepository,
   type PriceHistoryOptions,

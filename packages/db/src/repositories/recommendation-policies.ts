@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import type { IunoDatabase } from "../client.js";
 import { recommendationPolicyVersions } from "../schema/core.js";
@@ -18,6 +18,11 @@ export class RecommendationPolicyRepository {
   async find(version: string): Promise<RecommendationPolicyRow | undefined> {
     const [row] = await this.db.select().from(recommendationPolicyVersions).where(eq(recommendationPolicyVersions.version, version)).limit(1);
     return row;
+  }
+
+  /** Oldest first. */
+  async list(): Promise<RecommendationPolicyRow[]> {
+    return this.db.select().from(recommendationPolicyVersions).orderBy(asc(recommendationPolicyVersions.createdAt), asc(recommendationPolicyVersions.version));
   }
 
   /** Adds a version that is not used until `activate`. The database refuses a name that is taken. */
