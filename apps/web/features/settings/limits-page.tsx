@@ -14,7 +14,7 @@ import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { DecimalInput, MoneyInput } from "@/components/ui/money-input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { InstrumentChoice } from "@/features/recommendations/instrument-choice";
 import { describeApiError } from "@/lib/api/errors";
@@ -60,7 +60,7 @@ function Shares({ settings }: { settings: Settings }) {
   const id = useId();
   const draft = useSettingsDraft(settings, ({ maxAssetClassExposure, maxIssuerExposure }) => ({ maxAssetClassExposure, maxIssuerExposure }));
   const [wasSent, setWasSent] = useState(false);
-  const { data: summary } = usePortfolioSummary();
+  const { data: summary, isPending: isSummaryPending } = usePortfolioSummary();
   const { values } = draft;
   const errors = wasSent ? errorsOf(values) : {};
   const isDefault = CLASSES.every((name) => values.maxAssetClassExposure[name] === DEFAULT_SETTINGS.maxAssetClassExposure[name]) && values.maxIssuerExposure === DEFAULT_SETTINGS.maxIssuerExposure;
@@ -84,7 +84,7 @@ function Shares({ settings }: { settings: Settings }) {
               key={name}
               id={`${id}-maxAssetClassExposure.${name}`}
               label={INSTRUMENT_CLASS_LABELS[name]}
-              hint={<ShareEffect limit={values.maxAssetClassExposure[name]} current={summary && (summary.allocation.find(({ assetClass }) => assetClass === name)?.percent ?? (summary.allocation.length > 0 ? "0" : undefined))} />}
+              hint={isSummaryPending ? <SkeletonText like="Porsimu sekarang 10,00%." /> : <ShareEffect limit={values.maxAssetClassExposure[name]} current={summary && (summary.allocation.find(({ assetClass }) => assetClass === name)?.percent ?? (summary.allocation.length > 0 ? "0" : undefined))} />}
               error={errors[`maxAssetClassExposure.${name}`]}
               value={values.maxAssetClassExposure[name]}
               isSaving={draft.isSaving}

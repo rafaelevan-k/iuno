@@ -1,6 +1,6 @@
 import { IunoApiError, type ApiErrorCode } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
-import { AuthError } from "./client";
+import { AuthError } from "./account";
 
 const CLOSED = "Pendaftaran ditutup. Hanya email pemilik Iuno yang bisa membuat akun, dan hanya sekali.";
 const CODE = "Kodenya salah atau sudah kedaluwarsa. Coba kode terbaru.";

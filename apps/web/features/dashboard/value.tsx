@@ -2,13 +2,13 @@ import type { PerformancePeriod, PortfolioPerformance, PortfolioSummary } from "
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Figure } from "@/components/data/figure";
-import { HeroAmount } from "@/components/data/hero-amount";
+import { HeroAmount, HeroAmountSkeleton } from "@/components/data/hero-amount";
 import { DateTime, Percent } from "@/components/data/values";
 import { Icon } from "@/components/icons";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { PerformanceChart, PeriodChoice, PERIODS } from "@/features/portfolio/performance-chart";
 import { NotYetCounted } from "@/features/sync/pending-notice";
 import { describeApiError } from "@/lib/api/errors";
@@ -23,6 +23,8 @@ import styles from "./scene.module.css";
 import { Loading } from "./section";
 
 const note = "m-0 text-sm text-muted-foreground";
+/** Always the same rows, however long the amounts are. */
+const FIGURES = "m-0 grid grid-cols-2 *:last:col-span-full gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10";
 
 /** Without a chart the water is flat, and says why. */
 function CalmSea({ children }: { children?: React.ReactNode }) {
@@ -39,6 +41,7 @@ function History({ performance }: { performance: PortfolioPerformance }) {
 
 function Sea({ period, onPeriod }: { period: PerformancePeriod; onPeriod: (period: PerformancePeriod) => void }) {
   const performance = usePortfolioPerformance(period);
+  const isLoading = performance.data === undefined && performance.error === null;
   const { returnPercent, assumedDeposits } = performance.data ?? { returnPercent: null, assumedDeposits: "0" };
   return (
     <div className={cn(styles.sea, "grid min-w-0 grid-cols-1 content-end gap-3")}>
@@ -46,6 +49,7 @@ function Sea({ period, onPeriod }: { period: PerformancePeriod; onPeriod: (perio
         <PeriodChoice value={period} onChange={onPeriod} />
         <Link href={`/portfolio?tab=performance&period=${period}`} className="inline-flex min-h-touch items-center text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground">Rincian kinerja</Link>
       </div>
+      {isLoading && <p className={cn(styles.inside, note)}><SkeletonText like="Return 3 bulan terakhir, tanpa pengaruh setoran: +0,00%" /></p>}
       {(returnPercent !== null || signOf(assumedDeposits) !== 0) && (
         <div className={cn(styles.inside, "grid gap-1")}>
           {returnPercent !== null && <p className={note}>Return {period === "all" ? "sejak awal" : `${PERIODS[period]} terakhir`}, tanpa pengaruh setoran: <Percent signed value={returnPercent} className="font-strong" /></p>}
@@ -66,11 +70,27 @@ function Now({ summary, hidden }: { summary: PortfolioSummary; hidden: boolean }
         <HeroAmount value={summary.totalValue} hidden={hidden} />
         <p className="m-0 text-xs text-muted-foreground">Per <DateTime value={summary.asOf} /></p>
       </div>
-      <dl className="m-0 flex flex-wrap gap-x-10 gap-y-4">
+      <dl className={FIGURES}>
         <Figure term="Modal tercatat"><Amount value={summary.investedAmount} /></Figure>
         <Figure term="Kas"><Amount value={summary.cashBalance} /></Figure>
         <Figure term="Laba/rugi belum terealisasi"><Amount signed value={summary.unrealizedPnl} /></Figure>
       </dl>
+    </div>
+  );
+}
+
+function NowLoading() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Memuat nilai portofolio" className="grid gap-6">
+      <div className="grid gap-2">
+        <HeroAmountSkeleton />
+        <p className="m-0 text-xs"><SkeletonText like="Per 31 Des 2030, 00.00 WIB" /></p>
+      </div>
+      <div className={FIGURES}>
+        {["Modal tercatat", "Kas", "Laba/rugi belum terealisasi"].map((term) => (
+          <div key={term} className="grid gap-1"><span className="text-xs text-muted-foreground">{term}</span><span className="text-lg font-strong"><SkeletonText like="Rp 1.000.000" /></span></div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -92,13 +112,14 @@ export function PortfolioValue() {
         </div>
         {error !== null && <ErrorState as="h3" title={`Nilai portofolio belum dapat ${summary ? "diperbarui" : "dimuat"}`} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
         {summary === undefined
-          ? error === null && <Skeleton role="status" aria-busy="true" aria-label="Memuat nilai portofolio" className="h-44 bg-crater/40" />
+          ? error === null && <NowLoading />
           : isEmpty
             ? <EmptyState icon="wallet" title="Portofoliomu masih kosong" description="Catat setoran atau pembelian pertamamu. Nilai, alokasi, dan grafiknya dihitung dari situ." action={<Button asChild><Link href="/portfolio?add=transaction"><Icon name="plus" />Catat transaksi pertama</Link></Button>} className="justify-items-start px-0 py-4 text-left" />
             : <Now summary={summary} hidden={hidden} />}
         <NotYetCounted pending={pending} className="mt-2" />
       </div>
-      {summary && !isEmpty ? <Sea period={period} onPeriod={setPeriod} /> : <div className={styles.sea}><CalmSea /></div>}
+      {/* Most portfolios have a history, so its place is there from the start. */}
+      {(summary ? !isEmpty : error === null) ? <Sea period={period} onPeriod={setPeriod} /> : <div className={styles.sea}><CalmSea /></div>}
     </section>
   );
 }

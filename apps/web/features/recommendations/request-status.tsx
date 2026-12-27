@@ -9,6 +9,7 @@ import { OnlineButton } from "@/components/online-button";
 import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Button } from "@/components/ui/button";
+import { SkeletonText } from "@/components/ui/skeleton";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { HOME } from "@/lib/auth/redirect";
@@ -55,7 +56,7 @@ function Status({ job, connectionError }: { job: RecommendationJob; connectionEr
       <header className="grid gap-3">
         <h1 ref={heading} tabIndex={-1} id="status-heading" className="m-0 text-page font-strong tracking-title outline-none">{title}</h1>
         {/* Always there, so a screen reader notices every change. */}
-        <p role="status" className="m-0 text-base leading-relaxed">{text}</p>
+        <p role="status" className="m-0 text-base leading-relaxed">{text ?? <><span className="sr-only">Memuat hasilnya…</span><SkeletonText like="Pertimbangkan membeli reksa dana pasar uang sebesar Rp 1.000.000." /></>}</p>
         <p className="m-0 text-sm text-muted-foreground">Diminta {formatDateTime(job.requestedAt)}{job.completedAt !== null && `, berakhir ${formatDateTime(job.completedAt)}`}.</p>
       </header>
 
@@ -94,10 +95,10 @@ const NewRequest = () => <Button asChild variant="secondary"><Link href={REQUEST
 
 const RETRY_REASONS = { timeout: "terlalu lama", error: "mengalami kendala teknis" } as const;
 
-function describe({ status, events }: RecommendationJob, { stages, current, failedAttempts, lastFailure }: Progress, recommendation: Recommendation | undefined): { title: string; text: string } {
+function describe({ status, events }: RecommendationJob, { stages, current, failedAttempts, lastFailure }: Progress, recommendation: Recommendation | undefined): { title: string; /** Null while the result loads. */ text: string | null } {
   switch (status) {
     case "completed":
-      if (recommendation === undefined) return { title: "Analisisnya selesai", text: "Memuat hasilnya…" };
+      if (recommendation === undefined) return { title: "Analisisnya selesai", text: null };
       return { title: recommendation.action === "INSUFFICIENT_DATA" ? "Datanya belum cukup" : "Analisisnya selesai", text: recommendation.summary };
     case "failed": {
       const last = events.at(-1);

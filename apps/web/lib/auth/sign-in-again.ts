@@ -1,5 +1,5 @@
-import { forgetSnapshots } from "@/lib/offline/store";
-import { signOut } from "./client";
+import { forgetSnapshots } from "@/lib/offline/storage";
+import { signOut } from "./account";
 import { leaveFor } from "./leave";
 import { loginPath } from "./redirect";
 

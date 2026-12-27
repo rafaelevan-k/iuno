@@ -1,6 +1,7 @@
 import { passkeyClient } from "@better-auth/passkey/client";
 import { createAuthClient } from "better-auth/client";
 import { twoFactorClient } from "better-auth/client/plugins";
+import { AuthError, authError, retryAfterOf } from "./account";
 
 /** Uses `/api/auth` on this origin. The cookie is httpOnly; no token is kept in the browser. */
 const client = createAuthClient({
@@ -9,30 +10,17 @@ const client = createAuthClient({
   fetchOptions: { customFetchImpl: (...request) => fetch(...request) },
 });
 
-export class AuthError extends Error {
-  constructor(readonly code: string, readonly status: number, readonly retryAfter?: number) {
-    super(`${code} (${status})`);
-    this.name = "AuthError";
-  }
-}
-
 type Failure = { code?: string | undefined; status: number };
 type FetchOptions = { onError: (context: { response: Response }) => void };
 
 /** Turns the client's `{ data, error }` into a result or an `AuthError`. */
 async function send<Data>(run: (options: FetchOptions) => Promise<{ data: Data | null; error: Failure | null }>): Promise<Data | null> {
   let retryAfter: number | undefined;
-  const onError: FetchOptions["onError"] = ({ response }) => {
-    const seconds = Number(response.headers.get("Retry-After") ?? response.headers.get("X-Retry-After") ?? NaN);
-    if (Number.isFinite(seconds)) retryAfter = seconds;
-  };
+  const onError: FetchOptions["onError"] = ({ response }) => { retryAfter = retryAfterOf(response); };
   const { data, error } = await run({ onError }).catch(() => { throw new AuthError("NETWORK", 0); });
   if (error === null) return data;
-  throw new AuthError(error.status === 429 ? "RATE_LIMIT_EXCEEDED" : error.code ?? (error.status >= 500 ? "SERVICE_UNAVAILABLE" : "UNKNOWN"), error.status, retryAfter);
+  throw authError(error, retryAfter);
 }
-
-/** The signed-in account, or null. */
-export const getAccount = async () => (await send((options) => client.getSession({ fetchOptions: options })))?.user ?? null;
 
 export const createAccount = (input: { name: string; email: string; password: string }) =>
   send((options) => client.signUp.email(input, options));
@@ -51,8 +39,6 @@ export const signInWithPasskey = () => send<unknown>((options) => client.signIn.
 /** Leaves for Google, which returns to `next`, or to `failure` with an `error` code. */
 export const signInWithGoogle = (next: string, failure: string) =>
   send((options) => client.signIn.social({ provider: "google", callbackURL: next, errorCallbackURL: failure }, options));
-
-export const signOut = () => send((options) => client.signOut({ fetchOptions: options }));
 
 /** A place where the account is signed in. `token` only serves to end it: signing in takes the cookie. */
 export type ActiveSession = { id: string; token: string; userAgent: string | null; ipAddress: string | null; startedAt: string; lastUsedAt: string; isCurrent: boolean };

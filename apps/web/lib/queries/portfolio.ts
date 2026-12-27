@@ -2,6 +2,7 @@ import type { PerformancePeriod } from "@iuno/contracts";
 import { infiniteQueryOptions, keepPreviousData, queryOptions, useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
 import type { TransactionFilters } from "@/features/portfolio/transaction-filters";
 import { IunoApiError } from "@/lib/api/client";
+import { forgetEarly } from "@/lib/api/early";
 import {
   getPortfolioContributions,
   getPortfolioPerformance,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/api/portfolio";
 import { goalKeys } from "./goals";
 import { scenarioKeys } from "./scenarios";
+import { usePageQuery } from "./use-page-query";
 
 export const portfolioKeys = {
   all: ["portfolio"] as const,
@@ -27,15 +29,15 @@ export const portfolioKeys = {
 };
 
 export const summaryQuery = queryOptions({ queryKey: portfolioKeys.summary(), queryFn: () => getPortfolioSummary() });
-export const usePortfolioSummary = () => useQuery(summaryQuery);
+export const usePortfolioSummary = () => usePageQuery(summaryQuery);
 /** At a moment in the past, or now without one. */
 export const usePortfolioSummaryAt = (asOf: string | undefined, enabled: boolean) => useQuery({ queryKey: portfolioKeys.summaryAt(asOf), queryFn: () => getPortfolioSummary(asOf), enabled });
 /** What the charts show until the user picks another period. */
 export const FIRST_PERIOD: PerformancePeriod = "3m";
 export const performanceQuery = (period: PerformancePeriod) => queryOptions({ queryKey: portfolioKeys.performance(period), queryFn: () => getPortfolioPerformance(period) });
-export const usePortfolioPerformance = (period: PerformancePeriod) => useQuery({ ...performanceQuery(period), placeholderData: keepPreviousData });
+export const usePortfolioPerformance = (period: PerformancePeriod) => usePageQuery({ ...performanceQuery(period), placeholderData: keepPreviousData });
 export const contributionsQuery = queryOptions({ queryKey: portfolioKeys.contributions(), queryFn: getPortfolioContributions });
-export const usePortfolioContributions = () => useQuery(contributionsQuery);
+export const usePortfolioContributions = () => usePageQuery(contributionsQuery);
 /** Of every instrument, or only of one. */
 export const useRecentTransactions = (limit: number, instrumentId?: string) =>
   useQuery({ queryKey: portfolioKeys.recent(limit, instrumentId), queryFn: () => getPortfolioTransactions({ limit, instrumentId }) });
@@ -60,8 +62,10 @@ export const useTransactionsFollowing = (recommendationId: string) => useQuery(f
 export const useTransaction = (id: string) => useQuery({ queryKey: portfolioKeys.transaction(id), queryFn: () => getPortfolioTransaction(id) });
 
 /** The progress of a goal and a simulation are calculated from the ledger. */
-export const refreshLedger = (queryClient: QueryClient) =>
-  Promise.all([portfolioKeys.all, goalKeys.all, scenarioKeys.results].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+export const refreshLedger = (queryClient: QueryClient) => {
+  forgetEarly();
+  return Promise.all([portfolioKeys.all, goalKeys.all, scenarioKeys.results].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+};
 
 /** The ledger on screen is behind, or the change may have been saved after all. */
 export function ledgerMayDiffer(error: unknown) {

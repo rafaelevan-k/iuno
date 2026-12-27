@@ -2,6 +2,7 @@ import type { CreateGoal, Goal, ReplaceGoal } from "@iuno/contracts";
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { archiveGoal, createGoal, getGoals, projectGoal, replaceGoal, type ProjectionInput } from "@/lib/api/goals";
 import { onboardingKeys } from "./onboarding";
+import { usePageQuery } from "./use-page-query";
 
 export const goalKeys = {
   all: ["goals"] as const,
@@ -11,7 +12,7 @@ export const goalKeys = {
 };
 
 export const goalsQuery = queryOptions({ queryKey: goalKeys.list, queryFn: () => getGoals() });
-export const useGoals = () => useQuery(goalsQuery);
+export const useGoals = () => usePageQuery(goalsQuery);
 
 export const useArchivedGoals = ({ enabled }: { enabled: boolean }) =>
   useQuery({ queryKey: goalKeys.archived, queryFn: () => getGoals({ archived: true }), enabled });

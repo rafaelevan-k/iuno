@@ -167,6 +167,11 @@ ada di [docs/secrets.md](docs/secrets.md).
 Hasil audit WCAG 2.2 AA, yang diperbaiki, dan yang belum diuji ada di
 [docs/accessibility-report.md](docs/accessibility-report.md).
 
+## Kecepatan
+
+Cara mengukur Ringkasan, hasilnya, dan batas ukuran JavaScript per halaman ada di
+[docs/web-performance.md](docs/web-performance.md). `pnpm build` gagal kalau batasnya terlewati.
+
 ## Pemeriksaan otomatis
 
 GitHub Actions (`.github/workflows/ci.yml`) memeriksa setiap push dan pull

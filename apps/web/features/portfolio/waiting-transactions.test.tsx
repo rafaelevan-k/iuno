@@ -81,7 +81,8 @@ describe("without a connection", () => {
     const { user } = await renderPortfolio();
     const form = await openNewTransaction(user);
     await choose(user, "Jenis transaksi", "Dividen");
-    await user.click(form.getByRole("option", { name: /^Dana Baru/ }));
+    // The list follows the device, which can answer after the form is open.
+    await user.click(await form.findByRole("option", { name: /^Dana Baru/ }));
     expect(form.getByText("Dana Baru")).toBeVisible();
     await user.type(form.getByLabelText("Nominal dividen"), "50");
     await user.click(form.getByRole("button", { name: "Simpan transaksi" }));

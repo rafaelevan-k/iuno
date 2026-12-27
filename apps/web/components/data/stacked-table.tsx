@@ -10,7 +10,7 @@ export function StackedTable({ label, columns, children }: { label: string; colu
       <table role="table" aria-label={label} className="relative block w-full border-separate border-spacing-0 text-sm xl:table">
         <thead role="rowgroup" className="sr-only xl:not-sr-only xl:table-header-group">
           <tr role="row">
-            {columns.map((column) => <th key={column} role="columnheader" scope="col" className="px-4 py-2.5 text-right text-xs font-normal text-muted-foreground first:text-left">{column}</th>)}
+            {columns.map((column) => <th key={column} role="columnheader" scope="col" className="px-4 py-2.5 text-right text-xs font-normal whitespace-nowrap text-muted-foreground first:text-left">{column}</th>)}
           </tr>
         </thead>
         <tbody role="rowgroup" className="grid gap-3 md:grid-cols-2 xl:table-row-group">{children}</tbody>

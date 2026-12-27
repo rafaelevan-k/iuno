@@ -1,4 +1,4 @@
-import { forgetEverything } from "@/lib/offline/store";
+import { forgetEverything } from "@/lib/offline/storage";
 import { unsubscribeFromPush } from "@/lib/push";
 import { clearCaches } from "@/lib/service-worker";
 

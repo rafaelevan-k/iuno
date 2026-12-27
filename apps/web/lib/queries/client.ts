@@ -3,7 +3,7 @@ import { IunoApiError, isUnreachable } from "@/lib/api/client";
 import { leaveFor } from "@/lib/auth/leave";
 import { loginPath } from "@/lib/auth/redirect";
 import { showAge, withSnapshot } from "@/lib/offline/snapshots";
-import { forgetSnapshots } from "@/lib/offline/store";
+import { forgetSnapshots } from "@/lib/offline/storage";
 import { checkService, SERVICE_STATUS } from "./service";
 
 const MAX_RETRIES = 2;

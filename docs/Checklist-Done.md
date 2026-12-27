@@ -363,9 +363,9 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Uji reduced motion.
 - [x] Uji zoom 200% dan text resizing.
 - [ ] Uji viewport Android dan iOS utama.
-- [ ] Audit Lighthouse performance/accessibility/PWA.
-- [ ] Tetapkan dan pantau dashboard p75 < 2,5 detik.
-- [ ] Optimalkan client-component boundary dan bundle size.
+- [~] Audit Lighthouse performance/accessibility/PWA. Aksesibilitas, praktik terbaik, dan SEO 100 di lima halaman. Performa ponsel 55–94, desktop 97; lihat `docs/web-performance.md`. Lighthouse tidak lagi punya audit PWA.
+- [~] Tetapkan dan pantau dashboard p75 < 2,5 detik. Tercapai di simulasi 4G (2,4 detik); pemantauan di produksi belum ada.
+- [x] Optimalkan client-component boundary dan bundle size.
 
 ### C16. Frontend Testing — P0
 

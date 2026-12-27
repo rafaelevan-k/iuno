@@ -8,7 +8,7 @@ import { Moon, RisingMoon } from "@/components/data/moon";
 import { Glints, Sea } from "@/components/sea";
 import { Stars, useDayPart } from "@/components/sky";
 import { Button } from "@/components/ui/button";
-import { getAccount } from "@/lib/auth/client";
+import { getAccount } from "@/lib/auth/account";
 import { HOME, loginPath } from "@/lib/auth/redirect";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";

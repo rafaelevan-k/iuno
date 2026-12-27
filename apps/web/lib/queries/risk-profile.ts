@@ -3,6 +3,7 @@ import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient }
 import { nextCursor } from "@/lib/api/client";
 import { createRiskAssessment, getRiskAssessment, getRiskAssessments, getRiskQuestionnaire } from "@/lib/api/risk-profile";
 import { onboardingKeys } from "./onboarding";
+import { usePageQuery } from "./use-page-query";
 
 export const riskProfileKeys = {
   questionnaire: ["risk-profile", "questionnaire"] as const,
@@ -13,7 +14,7 @@ const PAGE_SIZE = 20;
 
 export const useRiskQuestionnaire = () => useQuery({ queryKey: riskProfileKeys.questionnaire, queryFn: getRiskQuestionnaire });
 export const riskAssessmentQuery = queryOptions({ queryKey: riskProfileKeys.current, queryFn: getRiskAssessment });
-export const useRiskAssessment = () => useQuery(riskAssessmentQuery);
+export const useRiskAssessment = () => usePageQuery(riskAssessmentQuery);
 
 /** Newest first. */
 export const useRiskHistory = () => useInfiniteQuery({

@@ -14,15 +14,18 @@ import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { requestAddress } from "@/features/recommendations/request-address";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { ASSET_CLASS_LABELS, isFund } from "@/lib/asset-classes";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
 import { useFinancialBaseline } from "@/lib/queries/financial-baseline";
 import { useInstrument } from "@/lib/queries/instruments";
 import { usePortfolioSummary } from "@/lib/queries/portfolio";
+import { useWatchlist } from "@/lib/queries/watchlist";
 import { cn } from "@/lib/utils";
 import { budgetGap } from "./budget-gap";
 import { compareAddress } from "./compared-ids";
@@ -74,6 +77,7 @@ type Form = "price" | "facts" | "action" | { cancel: CorporateAction } | { watch
 function Detail({ instrument }: { instrument: Instrument }) {
   const { name, symbol, assetClass, issuerOrManager, status, fees, liquidity, metadata, minimumPurchase } = instrument;
   const summary = usePortfolioSummary();
+  const isLoading = useIsLoading(summary, useWatchlist());
   const { data: baseline } = useFinancialBaseline();
   const [form, setForm] = useState<Form | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -157,19 +161,21 @@ function Detail({ instrument }: { instrument: Instrument }) {
           )}
         </div>
         <div className="grid min-w-0 gap-8">
-          <Panel title="Kepemilikanmu" raised>
-            {summary.data ? <Position holding={summary.data.holdings.find((holding) => holding.instrument.id === instrument.id)} />
-              : summary.isError ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Kepemilikanmu belum dapat dimuat. {describeApiError(summary.error)}</p>
-              : <p role="status" className="m-0 text-sm text-muted-foreground">Memuat kepemilikan…</p>}
-          </Panel>
-          <Panel title="Watchlist" raised><WatchPanel instrument={instrument} onEdit={(watch) => open({ watch })} /></Panel>
-          <Panel title="Pembelian">
-            <Facts>
-              <Fact term="Minimum pembelian" note={gap === null ? undefined : `${formatMoney(gap)} di atas budget bulananmu`}>{minimumPurchase === null ? null : <Money value={minimumPurchase} />}</Fact>
-              <Fact term="Kelipatan unit">{instrument.lotSize === null ? null : <Quantity value={instrument.lotSize} />}</Fact>
-            </Facts>
-            {status === "active" && <Button asChild variant="secondary" className="justify-self-start"><Link href={requestAddress({ instrumentIds: [instrument.id] })}><Icon name="spark" />Minta rekomendasi</Link></Button>}
-          </Panel>
+          {isLoading ? <div role="status" aria-busy="true"><span className="sr-only">Memuat kepemilikan dan watchlist…</span><Skeleton className="h-96 rounded-xl" /></div> : <>
+            <Panel title="Kepemilikanmu" raised>
+              {summary.data ? <Position holding={summary.data.holdings.find((holding) => holding.instrument.id === instrument.id)} />
+                : summary.isError ? <p className="m-0 text-sm leading-relaxed text-muted-foreground">Kepemilikanmu belum dapat dimuat. {describeApiError(summary.error)}</p>
+                : <p role="status" className="m-0 text-sm text-muted-foreground">Memuat kepemilikan…</p>}
+            </Panel>
+            <Panel title="Watchlist" raised><WatchPanel instrument={instrument} onEdit={(watch) => open({ watch })} /></Panel>
+            <Panel title="Pembelian">
+              <Facts>
+                <Fact term="Minimum pembelian" note={gap === null ? undefined : `${formatMoney(gap)} di atas budget bulananmu`}>{minimumPurchase === null ? null : <Money value={minimumPurchase} />}</Fact>
+                <Fact term="Kelipatan unit">{instrument.lotSize === null ? null : <Quantity value={instrument.lotSize} />}</Fact>
+              </Facts>
+              {status === "active" && <Button asChild variant="secondary" className="justify-self-start"><Link href={requestAddress({ instrumentIds: [instrument.id] })}><Icon name="spark" />Minta rekomendasi</Link></Button>}
+            </Panel>
+          </>}
         </div>
       </div>
 

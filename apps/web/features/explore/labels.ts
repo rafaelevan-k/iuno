@@ -48,10 +48,11 @@ export const FACT_LABELS: Record<InstrumentFact, string> = {
   rating: "rating",
 };
 
-const listFormat = new Intl.ListFormat("id-ID");
-export const listNames = (names: readonly string[]) => listFormat.format(names);
+/** Made when it is first needed: it takes a phone 50 ms, and the Dashboard loads this file too. */
+let listFormat: Intl.ListFormat | undefined;
+export const listNames = (names: readonly string[]) => (listFormat ??= new Intl.ListFormat("id-ID")).format(names);
 /** "Kurang biaya, likuiditas, dan kategori", or null when nothing is missing. */
-export const describeMissing = (missing: readonly InstrumentFact[]) => missing.length === 0 ? null : `Kurang ${listFormat.format(missing.map((fact) => FACT_LABELS[fact]))}`;
+export const describeMissing = (missing: readonly InstrumentFact[]) => missing.length === 0 ? null : `Kurang ${listNames(missing.map((fact) => FACT_LABELS[fact]))}`;
 
 /** "1 tahun", "18 bulan". */
 export const describeMonths = (months: number) => months > 0 && months % 12 === 0 ? `${months / 12} tahun` : `${months} bulan`;

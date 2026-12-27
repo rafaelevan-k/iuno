@@ -5,7 +5,7 @@ import { Percent } from "@/components/data/values";
 import { ErrorState } from "@/components/states/page-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { describeApiError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
 import { useGoals } from "@/lib/queries/goals";
@@ -38,6 +38,19 @@ function GoalFigures({ goal: { name, targetAmount, targetDate, plan, progress },
   );
 }
 
+/** Line for line what the figures of a goal take. */
+function GoalLoading() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Memuat tujuan" className="grid justify-items-start gap-0.5 xl:justify-items-center">
+      <span className="text-section font-strong tracking-title"><SkeletonText like="Dana darurat" /></span>
+      <span className="text-sm"><SkeletonText like="10,00% terkumpul" /></span>
+      <span className="text-sm"><SkeletonText like={"Rp\u00a01.000.000 dari Rp\u00a010.000.000"} /></span>
+      <span className="text-sm text-balance"><SkeletonText like={"Butuh Rp\u00a01.000.000 per bulan sampai 31 Des 2030"} /></span>
+      <span className="inline-flex min-h-touch items-center text-sm"><SkeletonText like="Kelola tujuan" /></span>
+    </div>
+  );
+}
+
 export function MainGoal() {
   const { data, error, isFetching, refetch } = useGoals();
   const goal = mainGoalOf(data);
@@ -48,7 +61,7 @@ export function MainGoal() {
         <h2 id="dashboard-goal" className="m-0 text-sm font-medium text-muted-foreground">Tujuan utama</h2>
         {error !== null && <ErrorState as="h3" title={`Tujuan belum dapat ${data ? "diperbarui" : "dimuat"}`} description={describeApiError(error)} retrying={isFetching} onRetry={() => void refetch()} />}
         {data === undefined
-          ? error === null && <Skeleton role="status" aria-busy="true" aria-label="Memuat tujuan" className="h-24 w-48 bg-crater/40" />
+          ? error === null && <GoalLoading />
           : goal
             ? <GoalFigures goal={goal} others={activeGoals(data).length - 1} />
             : <>

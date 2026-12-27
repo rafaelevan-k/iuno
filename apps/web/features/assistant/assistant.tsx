@@ -9,12 +9,14 @@ import { ContentSkeleton } from "@/components/states/page-skeleton";
 import { EmptyState, ErrorState } from "@/components/states/page-states";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SCENARIOS_PAGE } from "@/features/scenarios/scenario-address";
 import { IunoApiError } from "@/lib/api/client";
 import { describeApiError } from "@/lib/api/errors";
 import { changeAddress } from "@/lib/change-address";
 import type { LegalDocument } from "@/lib/legal-documents";
 import { useAiUsage } from "@/lib/queries/ai";
+import { useIsLoading } from "@/lib/queries/use-is-loading";
 import { isAnswering, useAskAssistant, useAssistantOptions, useThread } from "@/lib/queries/assistant";
 import { useInstrument } from "@/lib/queries/instruments";
 import { useFocusAfterRender } from "@/lib/use-focus-after-render";
@@ -37,7 +39,10 @@ const isCode = (error: unknown, code: keyof typeof PROBLEM_CODES) => error insta
 export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocument }) {
   const { threadId, instrumentId } = readAssistantAddress(useSearchParams());
   const options = useAssistantOptions();
-  const usage = useAiUsage().data;
+  const usageQuery = useAiUsage();
+  const usage = usageQuery.data;
+  // What stands in the way of an answer is said above the question, so that comes first.
+  const isLoading = useIsLoading(usageQuery);
   const thread = useThread(threadId);
   const focusAfterRender = useFocusAfterRender();
   const [chosen, setChosen] = useState<AssistantDataKind[]>([...DEFAULT_ASSISTANT_DATA]);
@@ -59,7 +64,7 @@ export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocum
       <div className="grid items-start gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid min-w-0 gap-8">
           {usage && <AiObstacle usage={usage} privacyNotice={privacyNotice} onSolved={() => focusIn(threadId, "textarea")} />}
-          {threadId !== null && thread.data === undefined
+          {isLoading ? <ContentSkeleton shape="rows" /> : threadId !== null && thread.data === undefined
             ? thread.error === null
               ? <ContentSkeleton shape="rows" />
               : isCode(thread.error, "resourceNotFound")
@@ -84,7 +89,7 @@ export default function Assistant({ privacyNotice }: { privacyNotice: LegalDocum
               focusAfterRender(() => document.querySelector<HTMLElement>("[data-ai-obstacle]"));
             }}
           />
-          {usage && <AiBudget usage={usage} estimate={options.data?.estimate} />}
+          {isLoading ? <Skeleton className="h-56 rounded-xl" /> : usage && <AiBudget usage={usage} estimate={options.data?.estimate} />}
           <ThreadList
             currentId={threadId} onCurrentDeleted={() => show(null)}
             onOpen={(id) => focusIn(id, "li:last-child h2")}

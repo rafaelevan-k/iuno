@@ -2,6 +2,7 @@ import type { CompleteOutcomeReview, OutcomeReview, OutcomeReviewStatus, Postpon
 import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { completeReview, getDecisionQuality, getReview, getReviewPage, postponeReview } from "@/lib/api/reviews";
 import { refreshJournal, reviewKeys } from "./journal-keys";
+import { usePageQuery } from "./use-page-query";
 
 const PAGE_SIZE = 20;
 
@@ -18,7 +19,7 @@ export const useReview = (id: string) => useQuery({ queryKey: reviewKeys.one(id)
 
 /** Also tells how many reviews are due. */
 export const decisionQualityQuery = queryOptions({ queryKey: reviewKeys.quality, queryFn: getDecisionQuality });
-export const useDecisionQuality = () => useQuery(decisionQualityQuery);
+export const useDecisionQuality = () => usePageQuery(decisionQualityQuery);
 
 /** One key per intended change: keep it when sending the same change again. */
 type Keyed<Input> = { review: Pick<OutcomeReview, "id" | "version">; input: Input; idempotencyKey: string };

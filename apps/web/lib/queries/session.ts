@@ -1,8 +1,9 @@
 import { SignInOptionsSchema } from "@iuno/contracts";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { apiRequest, IunoApiError } from "@/lib/api/client";
-import { getAccount } from "@/lib/auth/client";
+import { getAccount } from "@/lib/auth/account";
 import { toApiError } from "@/lib/auth/errors";
+import { usePageQuery } from "./use-page-query";
 
 export const sessionKeys = {
   account: ["session", "account"] as const,
@@ -18,7 +19,7 @@ export const accountQuery = queryOptions({
     return account;
   },
 });
-export const useAccount = () => useQuery(accountQuery);
+export const useAccount = () => usePageQuery(accountQuery);
 
 export const useSignInOptions = () => useQuery({
   queryKey: sessionKeys.options,
