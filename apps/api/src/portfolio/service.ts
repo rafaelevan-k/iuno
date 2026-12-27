@@ -88,7 +88,7 @@ export function deriveCashAmount(input: {
   }
 }
 
-function mapInstrument(
+export function mapInstrument(
   row: NonNullable<PortfolioTransactionRow["instrument"]>,
 ): PortfolioInstrument {
   return {

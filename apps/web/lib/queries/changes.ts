@@ -13,6 +13,7 @@ import { refreshJournal } from "./journal-keys";
 import { ledgerMayDiffer, refreshLedger } from "./portfolio";
 import { checkService } from "./service";
 import { accountQuery, useAccount } from "./session";
+import { conflictKeys } from "./sync-keys";
 
 /** The change is safe on this device by then, so a form does not have to wait any longer. */
 const WAIT_FOR_ANSWER_MS = 10_000;
@@ -41,6 +42,7 @@ export async function synchronize(client: QueryClient, options: { everything?: b
   if (sending.end === "unreachable") checkService(client);
   // Asking who is signed in leads to the sign-in page. The queue stays.
   if (sending.end === "signed-out") void client.invalidateQueries({ queryKey: accountQuery.queryKey });
+  if (sending.results.some(({ status }) => status === "conflict")) void client.invalidateQueries({ queryKey: conflictKeys.all });
   return sending;
 }
 
@@ -102,14 +104,16 @@ type NewData = { entity: Change["entity"]; data: object | null };
 /**
  * Saves a change: first on this device, then on the server. The result says how
  * far it got, and an error that the user has to correct something. The same
- * change keeps its ID, so trying again never saves it twice.
+ * change keeps its ID, so trying again never saves it twice. `instead` takes
+ * over what happens to it, for a form that settles a conflict.
  */
-export function useSaveChange() {
+export function useSaveChange(instead?: (data: Change["data"]) => Promise<Saved>) {
   const client = useQueryClient();
   const accountId = useAccount().data?.id;
   const last = useRef({ text: "", id: "", entityId: "" });
   return useMutation({
     mutationFn: async (change: NewChange) => {
+      if (instead) return instead(change.data);
       const text = JSON.stringify([change.entity, change.entityId, change.seen?.version, change.after?.id, change.data]);
       if (last.current.text !== text) last.current = { text, id: crypto.randomUUID(), entityId: change.entityId ?? crypto.randomUUID() };
       const { id, entityId } = last.current;

@@ -325,7 +325,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [ ] Hubungkan data-health endpoint.
 - [ ] Tampilkan feed freshness per provider.
 - [ ] Tampilkan quality status, stale source, dan provider outage.
-- [x] Tampilkan sync queue dan conflict count. Halaman Sinkronisasi dan jumlahnya di kerangka aplikasi; menyelesaikan konflik menyusul di FE33.
+- [x] Tampilkan sync queue dan conflict count. Halaman Sinkronisasi dan jumlahnya di kerangka aplikasi.
 - [ ] Tampilkan failed/retrying jobs.
 - [ ] Tampilkan AI usage dan cost.
 - [ ] Tampilkan OpenAI outage/degraded mode.
@@ -346,7 +346,7 @@ Bagian ini tidak boleh dianggap production-ready.
 - [x] Buat idempotent sync queue. Sisi server di `docs/sync.md`, sisi perangkat di `docs/offline.md`.
 - [x] Buat retry with backoff.
 - [x] Buat pending-sync indicators.
-- [ ] Buat conflict resolution UI.
+- [x] Buat conflict resolution UI. Aturannya di `docs/sync.md`.
 - [x] Buat service-worker update prompt.
 - [x] Buat IndexedDB schema migration strategy dan tests.
 - [x] Buat iOS Add to Home Screen guidance.

@@ -7,6 +7,7 @@ import {
   SyncChangePageSchema,
   SyncCompletedSchema,
   SyncConflictListSchema,
+  SyncConflictPreviewSchema,
   type SyncOperationInput,
   type SyncOperationResult,
 } from "@iuno/contracts";
@@ -70,6 +71,8 @@ describe("synchronisation with a device", () => {
   const conflicts = async (from = app) => SyncConflictListSchema.parse((await browser(from).get("/v1/sync/conflicts").expect(200)).body);
   const resolve = (id: string, body: object, from = app) => browser(from).post(`/v1/sync/conflicts/${id}/resolve`).set("Idempotency-Key", randomUUID()).send(body);
   const resolved = async (id: string, body: object) => SyncCompletedSchema.parse((await resolve(id, body).expect(200)).body);
+  const preview = (id: string, body: object, from = app) => browser(from).post(`/v1/sync/conflicts/${id}/preview`).send(body);
+  const previewed = async (id: string, body: object) => SyncConflictPreviewSchema.parse((await preview(id, body).expect(200)).body);
   const online = (method: "post" | "put" | "delete", path: string, body?: object, from = app) => browser(from)[method](path).set("Idempotency-Key", randomUUID()).send(body);
   const ledger = () => database.db.select().from(transactions).where(eq(transactions.userId, userId));
   const journal = () => database.db.select().from(journalEntries).where(eq(journalEntries.userId, userId));
@@ -343,6 +346,65 @@ describe("synchronisation with a device", () => {
       expect((await ledger()).find((row) => row.id === id)?.voidedAt).not.toBeNull();
       // Cancelling what is cancelled needs no decision.
       expect(await syncOne(remove("transaction", id, { version: 1 }))).toMatchObject({ status: "completed", version: 2 });
+    });
+  });
+
+  describe("what a choice about a transaction would change", () => {
+    const bought = (instrumentId: string, quantity: string, more: object = {}) => ({ type: "buy" as const, instrumentId, quantity, unitPrice: "1000", grossAmount: String(Number(quantity) * 1000), occurredAt: "2026-08-02T03:00:00.000Z", ...more });
+
+    it("shows the cash and the units, for every choice, and stores nothing", async () => {
+      const instrument = await seedInstrument(database.db);
+      const { id: moneyId } = await existingDeposit();
+      const { body } = await online("post", LEDGER, bought(instrument.id, "10")).expect(201);
+      await online("put", `${LEDGER}/${body.id}`, bought(instrument.id, "20")).expect(200);
+      const change = update("transaction", body.id, { version: 1, data: bought(instrument.id, "10") }, bought(instrument.id, "50", { feeAmount: "500" }));
+      expect(await syncOne(change)).toMatchObject({ status: "conflict" });
+
+      expect(await previewed(change.id, { choice: "device", serverVersion: 2 })).toEqual({
+        cashBefore: "80000",
+        cashAfter: "49500",
+        holdings: [expect.objectContaining({ instrument: expect.objectContaining({ id: instrument.id }), quantityBefore: "20", quantityAfter: "50", costBasisBefore: "20000", costBasisAfter: "50500" })],
+      });
+      expect(await previewed(change.id, { choice: "server", serverVersion: 2 })).toEqual({ cashBefore: "80000", cashAfter: "80000", holdings: [] });
+      expect(await previewed(change.id, { choice: "custom", serverVersion: 2, data: deposit("1000") })).toMatchObject({ cashAfter: "101000", holdings: [{ quantityBefore: "20", quantityAfter: "0", costBasisAfter: "0" }] });
+
+      expect(await transaction(body.id)).toMatchObject({ quantity: "20", version: 2 });
+      expect(await transaction(moneyId)).toMatchObject({ version: 1 });
+      expect((await transaction(body.id)).history).toHaveLength(2);
+      expect((await conflicts()).total).toBe(1);
+      expect(await resolved(change.id, { choice: "device", serverVersion: 2 })).toMatchObject({ outcome: "applied", version: 3 });
+    });
+
+    it("counts what was cancelled elsewhere, and what the device cancelled", async () => {
+      const [kept, gone] = [await existingDeposit(), await existingDeposit()];
+      await online("put", `${LEDGER}/${kept.id}`, deposit("222000")).expect(200);
+      await online("delete", `${LEDGER}/${gone.id}`).expect(204);
+      const [cancelled, corrected] = [remove("transaction", kept.id, { version: 1 }), update("transaction", gone.id, { version: 1, data: gone.data }, deposit("111000"))];
+      expect(await statuses([cancelled, corrected])).toEqual(["conflict", "conflict"]);
+      expect(await previewed(cancelled.id, { choice: "device", serverVersion: 2 })).toEqual({ cashBefore: "222000", cashAfter: "0", holdings: [] });
+      expect(await previewed(corrected.id, { choice: "device", serverVersion: null })).toEqual({ cashBefore: "222000", cashAfter: "333000", holdings: [] });
+      expect(await ledger()).toHaveLength(2);
+    });
+
+    it("refuses what the choice itself would refuse", async () => {
+      const instrument = await seedInstrument(database.db);
+      const { body: purchase } = await online("post", LEDGER, bought(instrument.id, "10")).expect(201);
+      await online("put", `${LEDGER}/${purchase.id}`, bought(instrument.id, "20")).expect(200);
+      await online("post", LEDGER, { ...bought(instrument.id, "15", { occurredAt: "2026-08-03T03:00:00.000Z" }), type: "sell" }).expect(201);
+      const change = update("transaction", purchase.id, { version: 1, data: bought(instrument.id, "10") }, bought(instrument.id, "11"));
+      expect(await syncOne(change)).toMatchObject({ status: "conflict" });
+      expect((await preview(change.id, { choice: "device", serverVersion: 2 }).expect(409)).body.code).toBe(PROBLEM_CODES.portfolioConflict);
+      await preview(change.id, { choice: "device", serverVersion: 1 }).expect(412);
+      await preview(randomUUID(), { choice: "device", serverVersion: 1 }).expect(404);
+      await preview(change.id, { choice: "device", serverVersion: 2 }, appFor((await seedUser(database.db)).id)).expect(404);
+      await resolved(change.id, { choice: "server", serverVersion: 2 });
+      await preview(change.id, { choice: "server", serverVersion: 2 }).expect(412);
+
+      const { id, data } = await existingEntry();
+      await online("put", `${JOURNAL}/${id}`, { ...data, thesis: "Versi laptop" }).expect(200);
+      const note = update("journal_entry", id, { version: 1, data }, { ...data, thesis: "Versi HP" });
+      expect(await syncOne(note)).toMatchObject({ status: "conflict" });
+      await preview(note.id, { choice: "device", serverVersion: 2 }).expect(400);
     });
   });
 

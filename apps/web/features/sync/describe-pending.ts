@@ -1,3 +1,4 @@
+import type { ValidationIssue } from "@iuno/contracts";
 import type { Pending } from "@/lib/offline/pending";
 import { describeApiError } from "@/lib/api/errors";
 import { errorOf } from "@/lib/queries/changes";
@@ -14,12 +15,16 @@ export const STATUS = {
   conflict: { label: "Perlu kamu pilih", tone: "warning", icon: "info" },
 } as const satisfies Record<Pending["status"], object>;
 
+/** Our own rules explain themselves; the built-in checks of the schema do not. */
+export function describeRefusal(issues: readonly ValidationIssue[], error: unknown): string {
+  const own = issues.filter(({ code }) => code === "custom").map(({ message }) => message);
+  return own.length > 0 ? own.join(" ") : describeApiError(error);
+}
+
 /** Why it is not on the server, or null when it is only waiting for its turn. */
 export function describeObstacle({ status, problem }: Pick<Pending, "status" | "problem">): string | null {
   if (status === "conflict") return "Data ini juga diubah dari tempat lain. Perubahanmu disimpan, dan yang dipakai tetap versi di server sampai kamu memilih.";
   if (problem === null) return null;
-  // Our own rules explain themselves; the built-in checks of the schema do not.
-  const own = problem.issues.filter(({ code }) => code === "custom").map(({ message }) => message);
-  const reason = own.length > 0 ? own.join(" ") : describeApiError(errorOf(problem));
+  const reason = describeRefusal(problem.issues, errorOf(problem));
   return status === "waiting" ? `${reason} Iuno mencobanya lagi otomatis.` : reason;
 }

@@ -35,6 +35,17 @@ Setiap perubahan lewat layanan yang sama dengan alamat API biasa, jadi aturannya
 
 `POST /v1/sync/conflicts/:id/resolve` menerima `device`, `server`, atau `custom` dengan isi baru, beserta `serverVersion` yang dilihat pengguna saat memilih. Kalau server sudah berubah lagi, jawabannya 412 dan pengguna memilih ulang. Transaksi yang sudah dibatalkan di server tetap dibatalkan: memilih versi perangkat mencatatnya sebagai transaksi baru dengan ID baru.
 
+`POST /v1/sync/conflicts/:id/preview` menerima isi yang sama untuk transaksi, dan memberi kas, unit, dan modal sebelum dan sesudah pilihan itu. Perhitungannya memakai jalur yang sama dengan `resolve` lalu dibatalkan, jadi tidak ada yang tersimpan. Pilihan yang akan ditolak ditolak dengan alasan yang sama.
+
+## Layar konflik
+
+`/sync` menampilkan semua konflik di server, juga yang ditinggalkan perangkat lain. Memilih butuh koneksi, karena versi yang lain hanya ada di server. Halaman `/sync/conflicts/:id` membandingkan versi perangkat, server, dan semula per isian.
+
+- **Transaksi:** pakai satu versi, atau "Ubah manual" yang membuka formulir transaksi berisi versi perangkat. Tidak ada gabungan, karena transaksinya hanya terjadi dengan satu cara.
+- **Jurnal:** hanya isian yang diubah berbeda di kedua sisi yang ditanyakan. Tesis dan ekspektasi bisa disimpan keduanya selama masih muat. Sisanya digabung otomatis dan ditampilkan sebagai informasi, dengan `mergeChange` yang sama seperti di server.
+- **Kedua versi ternyata sama:** cukup dikonfirmasi.
+- **Server berubah lagi saat halaman terbuka:** perbandingannya diperbarui dan pilihan sebelumnya dikosongkan. Isian di "Ubah manual" tetap ada.
+
 ## Mengambil perubahan
 
 `GET /v1/sync/changes` memberi semua yang berubah sejak `cursor` terakhir, yang paling lama berubah lebih dulu. Data yang berubah dua kali hanya muncul sekali. Data yang dihapus muncul sebagai `deleted`, juga lama setelah isinya dihapus permanen.

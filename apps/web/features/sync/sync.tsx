@@ -18,7 +18,10 @@ import type { Sending } from "@/lib/offline/send";
 import { useSendAgain } from "@/lib/queries/changes";
 import { useInstruments } from "@/lib/queries/instruments";
 import { useAccount } from "@/lib/queries/session";
+import { useConflicts } from "@/lib/queries/sync";
+import { asPending } from "./conflict-parts";
 import { PendingList } from "./pending-item";
+import { conflictPage } from "./sync-address";
 
 const RESULTS: Record<Sending["end"], string> = {
   done: "Semua sudah dicoba. Yang masih ada di sini perlu kamu periksa.",
@@ -38,7 +41,12 @@ export function Sync() {
   const instruments = useInstruments().data;
   const accountId = useAccount().data?.id;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const conflicts = useConflicts();
   const withStatus = (status: Pending["status"]) => pending.filter((item) => item.status === status);
+  // The server knows them all, also from other devices, and is needed to settle one.
+  const onServer = conflicts.data?.items ?? [];
+  const toChoose = [...onServer.map(asPending), ...withStatus("conflict").filter(({ entityId }) => !onServer.some((conflict) => conflict.entityId === entityId))];
+  const isEmpty = pending.length === 0 && toChoose.length === 0;
 
   async function edit(item: Pending) {
     if (item.entity === "transaction") return setEditing({ item });
@@ -57,11 +65,17 @@ export function Sync() {
       <p role="status" className="m-0 max-w-[68ch] text-sm leading-relaxed text-muted-foreground empty:hidden">{pending.length > 0 && again.data && !again.isPending ? RESULTS[again.data.end] : null}</p>
       {!isKnown
         ? <ContentSkeleton shape="rows" />
-        : pending.length === 0
+        : isEmpty
           ? <EmptyState as="h2" icon="check" title="Semua perubahan sudah terkirim" description={isConnected ? "Yang kamu catat tanpa koneksi akan muncul di sini sampai server menyimpannya." : "Kamu tetap bisa mencatat transaksi dan menulis jurnal. Keduanya menunggu di sini sampai Iuno tersambung."} />
           : <>
             <PendingList title="Perlu diperbaiki" items={withStatus("failed")} onEdit={(item) => void edit(item)} />
-            <PendingList title="Perlu kamu pilih" items={withStatus("conflict")} onEdit={(item) => void edit(item)} />
+            <PendingList
+              title="Perlu kamu pilih"
+              items={toChoose}
+              note={isConnected ? undefined : "Memilih versi butuh koneksi, karena versi yang lain disimpan di server."}
+              choosePageOf={({ id }) => isConnected && onServer.some((conflict) => conflict.id === id) ? conflictPage(id) : undefined}
+              onEdit={(item) => void edit(item)}
+            />
             <PendingList title="Menunggu dikirim" items={withStatus("waiting")} onEdit={(item) => void edit(item)} />
           </>}
       {editing && !("draft" in editing) && <TransactionDialog editing={editing.item.seen} pending={editing.item} instruments={instruments} onClose={close} onSaved={done} />}
