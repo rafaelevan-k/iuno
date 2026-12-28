@@ -46,5 +46,15 @@ beforeEach(() => {
   server.resetHandlers(...handlers());
   reportAnswer();
 });
-afterEach(cleanup);
-afterAll(() => server.close());
+// A toast removes itself 200 ms after it was closed, also when nothing shows it anymore.
+// When the last test of a file is over sooner, that happens in a page that is gone, and fails the run.
+const later = globalThis.setTimeout;
+let hadToast = false;
+afterEach(() => {
+  hadToast ||= document.querySelector("[data-sonner-toast]") !== null;
+  cleanup();
+});
+afterAll(async () => {
+  if (hadToast) await new Promise((resolve) => later(resolve, 300));
+  server.close();
+});
