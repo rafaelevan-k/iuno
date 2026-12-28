@@ -11,13 +11,13 @@
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p service-worker"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.31",
-    "@hookform/resolvers": "^7.0.24",
+    "@better-auth/passkey": "^1.7.32",
+    "@hookform/resolvers": "^7.0.29",
     "@iuno/contracts": "workspace:*",
     "@iuno/domain": "workspace:*",
     "@iuno/telemetry": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",

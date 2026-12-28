@@ -29,10 +29,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.22.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@iuno/contracts": "workspace:*",
     "@iuno/domain": "workspace:*",
-    "openai": "7.80.0",
+    "openai": "7.82.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -41,7 +41,7 @@
     "eslint": "10.17.0",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.76.0",
+    "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
   }
 }
