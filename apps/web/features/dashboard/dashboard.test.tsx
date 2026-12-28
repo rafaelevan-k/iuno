@@ -28,6 +28,8 @@ import { server } from "@/test/server";
 import { makeWatched, watchlistHandlers } from "@/test/watchlist-handlers";
 import Dashboard from "./dashboard";
 import { Greeting } from "./greeting";
+// Loaded here, so that the first test does not spend its waiting time on it. That was too long on a busy CI runner.
+import "./parts";
 
 vi.mock("@/lib/auth/leave", () => ({ leaveFor: vi.fn() }));
 vi.mock("@/components/charts/time-chart", () => ({ default: ({ label, points }: { label: string; points: unknown[] }) => <div role="img" aria-label={label} data-points={points.length} /> }));
