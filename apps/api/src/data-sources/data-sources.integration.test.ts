@@ -352,5 +352,4 @@ describe("market data sources", () => {
       expect((await list())[0]).toMatchObject({ latest: { value: "4.75" } });
     });
   });
-  vi.setConfig({ testTimeout: 15_000 });
 });

@@ -153,5 +153,5 @@ describe("portfolio API under concurrent writes", () => {
     expect(unready.body.code).toBe(PROBLEM_CODES.serviceUnavailable);
     expect(JSON.stringify(unready.body)).not.toMatch(/127\.0\.0\.1|ECONN/);
     await browser(apps[0]!).get("/v1/health").expect(200);
-  }, 20_000);
+  });
 });

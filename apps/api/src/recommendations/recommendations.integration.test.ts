@@ -216,7 +216,7 @@ describe("recommendations", () => {
       expect(await read(before.id)).toEqual(before);
     });
 
-    it("notices when what is stored is not what was calculated", { timeout: 15_000 }, async () => {
+    it("notices when what is stored is not what was calculated", async () => {
       await completeProfile();
       await seedFund("Obligasi Prima");
       const { id } = await recommend();

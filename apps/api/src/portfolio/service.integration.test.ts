@@ -285,7 +285,7 @@ describe("portfolio API on PostgreSQL", () => {
       await database.db.insert(transactions).values(deposits.slice(start, start + 2_000));
     }
     expect(await summary()).toMatchObject({ transactionCount: 10_001, cashBalance: "10001" });
-  }, 20_000);
+  });
 
   it("rejects overselling and protects lots that later sales use", async () => {
     const bought = await create(subscription("1.5", "1500")).expect(201);

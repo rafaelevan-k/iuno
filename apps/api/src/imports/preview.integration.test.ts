@@ -121,7 +121,7 @@ describe("import previews on PostgreSQL", () => {
     const batch = await preview(...Array.from({ length: 5_000 }, (_, index) => `01/08/2026;Setoran;;;;;;;${index + 1};;;${"catatan panjang ".repeat(20)};`));
     expect(batch.counts).toEqual({ total: 5_000, valid: 5_000, duplicate: 0, error: 0 });
     expect(await database.db.$count(importRows)).toBe(5_000);
-  }, 20_000);
+  });
 
   it("returns the first preview when the same request is repeated", async () => {
     const key = randomUUID();
